@@ -1051,7 +1051,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({'ok':True,'id':tid,'queue_pos':_qp,
                            'eta_minutes': self._eta_minutes('skill', _qp)})
 
-    # ---------------------------------------------------------- 修改稿反馈
+    # ---------------------------------------------------------- 定稿反馈
     def _feedback_sources(self, u, task_id=None):
         """该账号本人已完成任务里可比对的交付件（与详情页下载列表同一口径）。"""
         if task_id:
@@ -1098,9 +1098,9 @@ class Handler(BaseHTTPRequestHandler):
         if task_id:
             row = db.task_get(task_id)
             if not row or row["username"] != u["username"]:
-                return self._err(404, "任务不存在（只能对自己的任务提交修改稿）")
+                return self._err(404, "任务不存在（只能对自己的任务提交定稿）")
             if row["status"] != "done":
-                return self._err(409, "任务完成后才能上传修改稿")
+                return self._err(409, "任务完成后才能上传定稿")
         try:
             raw = base64_decode(body.get("b64") or "")
         except Exception:

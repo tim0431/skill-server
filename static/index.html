@@ -195,6 +195,9 @@
 .mem-upload b{display:block;font-size:12px;font-weight:500;color:#51678b}
 .mem-upload span{font-size:11px;color:#7b8ca5;line-height:1.7}
 .mem-upload input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.fb-drop{margin-top:0;padding:24px 22px;gap:16px}
+.fb-drop b{font-size:14px;font-weight:600;margin-bottom:2px}
+.fb-drop span{font-size:12px}
 </style>
 <style id="ui-v2-theme">/* NTD UI v2 — light, precise, quiet technology */
 :root{--bg:#f5f7fb;--surface:#fff;--ink:#18243a;--muted:#78849a;--primary:#4361ee;--line:#e6eaf2;--soft:#eef2ff;--rail:212px}
@@ -700,9 +703,12 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
     <div class="oa-task-cols">
       <section class="oa-task-card"><h3>运行进度</h3><div class="oa-task-stats" id="oa-task-progress"></div><div id="oa-task-error" class="oa-task-error" hidden></div></section>
       <section class="oa-task-card"><h3>产物下载</h3><div class="oa-task-files" id="oa-task-files"></div>
-        <div id="oa-fb" hidden style="margin-top:14px;border-top:1px dashed #e2e8f1;padding-top:12px">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="cited-add" for="oa-fb-file" style="cursor:pointer">＋ 上传修改稿</label><span class="hint" style="font-size:11px">改完产物后传回，自动比对并把术语、写法偏好记进记忆 · docx/doc/md/txt ≤20 MB</span></div>
-          <input type="file" id="oa-fb-file" accept=".docx,.doc,.md,.txt" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+        <div id="oa-fb" hidden style="margin-top:18px">
+          <label class="mem-upload fb-drop" for="oa-fb-file" data-fb-box="oa-fb-box">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+            <div><b>上传定稿</b><span>点击或拖拽定稿到这里 · 与本任务产物比对，把术语和写法偏好记进记忆 · DOCX / DOC / MD / TXT · ≤20 MB</span></div>
+            <input type="file" id="oa-fb-file" accept=".docx,.doc,.md,.txt" aria-label="上传定稿">
+          </label>
           <div id="oa-fb-box" style="margin-top:8px"></div>
         </div></section>
       <section class="oa-task-card" id="oa-task-preview" hidden>
@@ -729,11 +735,20 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
         <h3 style="font-size:13px;color:#435a7d;margin:0 0 6px">术语对照 <span class="hint" id="memTermCount" style="font-weight:400"></span></h3>
         <div id="memTerms" class="hint" style="font-size:12px;line-height:1.9;white-space:pre-wrap"></div>
       </div>
-      <div style="margin-top:20px">
-        <h3 style="font-size:13px;color:#435a7d;margin:0 0 6px">上传修改稿</h3>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="cited-add" for="memFbFile" style="cursor:pointer">＋ 选择修改稿</label><span class="hint" style="font-size:11px">自动匹配 7 天内任务的门户产物，比对后把术语、写法偏好记进记忆 · docx/doc/md/txt ≤20 MB</span></div>
-        <input type="file" id="memFbFile" accept=".docx,.doc,.md,.txt" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
-        <div id="memFb" style="margin-top:8px"></div>
+    </div>
+  </div>
+  <div class="list" id="final-view" hidden>
+    <div class="list-head"><h2>上传定稿</h2><span class="list-sub">定稿传回后自动匹配门户原产物，比对修改并把术语、写法偏好记进记忆</span></div>
+    <div style="padding:0 26px 30px">
+      <label class="mem-upload fb-drop" for="finalFile" data-fb-box="finalFb">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+        <div><b>上传定稿</b><span>点击或拖拽到这里 · 自动匹配 7 天内已完成任务的门户产物 · DOCX / DOC / MD / TXT · ≤20 MB</span></div>
+        <input type="file" id="finalFile" accept=".docx,.doc,.md,.txt" aria-label="上传定稿">
+      </label>
+      <div id="finalFb" style="margin-top:12px"></div>
+      <div style="margin-top:22px">
+        <h3 style="font-size:13px;color:#435a7d;margin:0 0 6px">最近上传的定稿</h3>
+        <div id="finalList" class="hint" style="font-size:12px"></div>
       </div>
     </div>
   </div>
@@ -1260,6 +1275,8 @@ function showWorkspaceView(view, scroll = true) {
   // 2026-11-25：记忆页也要跟着收起来，否则从「我的记忆」切到「我的任务」会两页叠在一起
   const _mv = document.getElementById('memory-view');
   if (_mv) _mv.hidden = true;
+  const _fv = document.getElementById('final-view');
+  if (_fv) _fv.hidden = true;
   document.getElementById('oa-task-view').hidden = view !== 'oa-task';
   document.getElementById('kinds').hidden = tasksView;
   document.getElementById('quickHeading').hidden = view !== 'home';
@@ -1322,6 +1339,10 @@ function renderSkillHome() {
     '<span class="card-top"><span class="card-icon">' + skillIcon('memory-upload') + '</span></span>' +
     '<span class="card-title">上传记忆</span><span class="card-desc">维护个人偏好记忆：查看、编辑或上传文件，任务开始时自动注入</span>' +
     '<span class="card-bottom"><span>打开我的记忆</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
+  const _finalCard = '<button type="button" class="skill-card" data-final-entry="1" aria-label="上传定稿">' +
+    '<span class="card-top"><span class="card-icon">' + skillIcon('memory-upload') + '</span></span>' +
+    '<span class="card-title">上传定稿</span><span class="card-desc">传回改好的定稿，自动比对门户产物，把术语和写法偏好记进记忆</span>' +
+    '<span class="card-bottom"><span>上传定稿</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
   grid.innerHTML = list.length ? HOME_STAGES.map((stage, index) => {
     const members = list.filter(s => homeStageId(s.id) === stage.id);
     if (!members.length) return '';
@@ -1335,15 +1356,15 @@ function renderSkillHome() {
     const _other = grid.querySelector('[data-stage="other"]');
     const _target = _other && _other.querySelector('.stage-grid, .skill-grid');
     if (_target) {
-      _target.insertAdjacentHTML('beforeend', _memCard);
+      _target.insertAdjacentHTML('beforeend', _memCard + _finalCard);
       const _cnt = _other.querySelector('.stage-count');
       if (_cnt) _cnt.textContent = _target.children.length + ' 个入口';
     } else {
       grid.insertAdjacentHTML('beforeend',
         '<section class="skill-stage" data-stage="other">' +
         '<div class="stage-heading"><h3><span class="stage-number" aria-hidden="true">04</span>其他</h3>' +
-        '<span class="stage-count">1 个入口</span></div>' +
-        '<div class="skill-grid stage-grid">' + _memCard + '</div></section>');
+        '<span class="stage-count">2 个入口</span></div>' +
+        '<div class="skill-grid stage-grid">' + _memCard + _finalCard + '</div></section>');
     }
   }
 }
@@ -3004,7 +3025,7 @@ function showMemoryView() {
   if (!mv) return;
   document.getElementById('skill-home').hidden = true;
   document.getElementById('task-list').hidden = true;
-  ['oa-task-view'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+  ['oa-task-view', 'final-view'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
   mv.hidden = false;
   document.getElementById('memoryNav').classList.add('on');
   document.getElementById('skillsNav').classList.remove('on');
@@ -3026,7 +3047,7 @@ async function loadMemory() {
     document.getElementById('memTermCount').textContent = terms.length ? terms.length + ' 条' : '';
     document.getElementById('memTerms').textContent = terms.length
       ? terms.map(x => x.source + ' → ' + x.target).join('\n')
-      : '（暂无。上传修改稿后，代理人统一替换的用词会记在这里）';
+      : '（暂无。上传定稿后，代理人统一替换的用词会记在这里）';
   } catch (e) {
     msg.textContent = '读取失败：' + (e.message || '');
   }
@@ -3068,7 +3089,7 @@ async function uploadMemory(files) {
     msg.textContent = '上传失败：' + (e.message || '');
   }
 }
-/* ---- 修改稿反馈：上传改过的产物 → 匹配原产物 → 比对总结 → 自动写入记忆（可撤销）---- */
+/* ---- 定稿反馈：上传改好的定稿 → 匹配原产物 → 比对总结 → 自动写入记忆（可撤销）---- */
 const FB_EXTS = ['.docx', '.doc', '.md', '.txt'];
 const FB_SRC = ['.docx', '.md', '.txt', '.html', '.htm'];
 function fbExt(n) { const s = String(n || ''); const i = s.lastIndexOf('.'); return i < 0 ? '' : s.slice(i).toLowerCase(); }
@@ -3079,7 +3100,7 @@ function fbRender(box, fb) {
   if (fb.status === 'running') {
     h = '<div class="hint">正在比对「' + esc(fb.edited_name) + '」与原产物「' + esc(fb.output_name) + '」并总结修改…（通常 10–60 秒）</div>';
   } else if (fb.status === 'failed') {
-    h = fbErr('修改稿反馈未完成：' + (fb.error || '未知原因'));
+    h = fbErr('定稿比对未完成：' + (fb.error || '未知原因'));
   } else if (fb.status === 'need_choice') {
     h = '<div class="hint">「' + esc(fb.edited_name) + '」对应哪个门户产物？请选择：</div>' + (fb.candidates || []).map((c, i) => (
       '<div class="file-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="ghost mini" data-fb-choose="' + i + '">选这个</button>' +
@@ -3088,7 +3109,7 @@ function fbRender(box, fb) {
   } else if (fb.status === 'done') {
     const st = fb.stats || {};
     const mem = fb.memory_written || [];
-    h = '<div class="hint">修改稿「' + esc(fb.edited_name) + '」↔ 原产物「' + esc(fb.output_name) + '」· 修改 ' + (st.modified || 0) +
+    h = '<div class="hint">定稿「' + esc(fb.edited_name) + '」↔ 原产物「' + esc(fb.output_name) + '」· 修改 ' + (st.modified || 0) +
         ' 段 · 新增 ' + (st.inserted || 0) + ' 段 · 删除 ' + (st.deleted || 0) + ' 段' + (fb.revised ? ' · 已按接受修订后的文字比对' : '') + '</div>' +
       '<div class="oa-question" style="margin:8px 0">' + esc(fb.summary || '') + '</div>' +
       '<div class="hint">' + (fb.undone ? '本次写入的记忆已撤销' : (mem.length ? '已写入记忆：' : '没有需要沉淀到记忆的修改')) + '</div>' +
@@ -3106,8 +3127,8 @@ function fbRender(box, fb) {
   }; });
   const undoBtn = box.querySelector('[data-fb-undo]');
   if (undoBtn) undoBtn.onclick = async () => {
-    if (!confirm('撤销这次修改稿写入的记忆？')) return;
-    try { const j = await postJson('/api/feedback/' + encodeURIComponent(fb.id) + '/undo', {}); fbRender(box, j.feedback); if (box.id === 'memFb') loadMemory(); }
+    if (!confirm('撤销这次定稿写入的记忆？')) return;
+    try { const j = await postJson('/api/feedback/' + encodeURIComponent(fb.id) + '/undo', {}); fbRender(box, j.feedback); if (box.id === 'finalFb') loadFinalList(); }
     catch (e) { box.insertAdjacentHTML('beforeend', fbErr(e.message || '撤销失败')); }
   };
 }
@@ -3120,14 +3141,14 @@ function fbTrack(box, fb) {
       const j = await fetchJson('/api/feedback/' + encodeURIComponent(fb.id));
       if (box.dataset.fid !== fb.id) return;
       fbTrack(box, j.feedback);
-      if (j.feedback.status === 'done' && box.id === 'memFb') loadMemory();
+      if (j.feedback.status !== 'running' && box.id === 'finalFb') loadFinalList();
     } catch (e) { setTimeout(() => fbTrack(box, fb), 3000); }
   }, 3000);
 }
 async function fbUpload(file, box, taskId) {
   if (!file) return;
-  if (!FB_EXTS.includes(fbExt(file.name))) { box.innerHTML = fbErr('修改稿仅支持 docx、doc、md、txt'); return; }
-  if (file.size > 20 * 1024 * 1024) { box.innerHTML = fbErr('修改稿不得超过 20 MB'); return; }
+  if (!FB_EXTS.includes(fbExt(file.name))) { box.innerHTML = fbErr('定稿仅支持 docx、doc、md、txt'); return; }
+  if (file.size > 20 * 1024 * 1024) { box.innerHTML = fbErr('定稿不得超过 20 MB'); return; }
   box.dataset.fid = '';
   box.innerHTML = '<div class="hint">正在上传并匹配原产物…</div>';
   try {
@@ -3164,9 +3185,55 @@ document.getElementById('oa-fb-file').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; e.target.value = '';
   if (f && DETAIL_ID) fbUpload(f, document.getElementById('oa-fb-box'), DETAIL_ID);
 });
-document.getElementById('memFbFile').addEventListener('change', e => {
+document.getElementById('finalFile').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0]; e.target.value = '';
-  if (f) fbUpload(f, document.getElementById('memFb'), null);
+  if (f) fbUpload(f, document.getElementById('finalFb'), null);
+});
+const FB_STATE = {running: '比对中', need_choice: '待选择原产物', done: '已完成', failed: '未完成'};
+async function loadFinalList() {
+  const el = document.getElementById('finalList');
+  if (!el) return;
+  try {
+    const j = await fetchJson('/api/feedback');
+    const rows = j.feedbacks || [];
+    el.innerHTML = rows.length ? rows.map(f => (
+      '<div class="file-row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><a class="link" href="#" data-fb-open="' + esc(f.id) + '">' + esc(f.edited_name) + '</a>' +
+      '<span>' + (f.output_name ? '↔ ' + esc(f.output_name) : '') + '</span><span class="hint">' + esc(FB_STATE[f.status] || f.status) + ' · ' + esc(f.created || '') + '</span></div>'
+    )).join('') : '还没有上传过定稿。';
+  } catch (e) { el.textContent = '读取失败：' + (e.message || ''); }
+}
+document.addEventListener('click', async e => {
+  const a = e.target.closest('[data-fb-open]');
+  if (!a) return;
+  e.preventDefault();
+  try { const j = await fetchJson('/api/feedback/' + encodeURIComponent(a.dataset.fbOpen)); fbTrack(document.getElementById('finalFb'), j.feedback); window.scrollTo({top: 0, behavior: 'smooth'}); }
+  catch (err) { document.getElementById('finalFb').innerHTML = fbErr(err.message || '读取失败'); }
+});
+function showFinalView() {
+  const fv = document.getElementById('final-view');
+  if (!fv) return;
+  ['skill-home', 'task-list', 'oa-task-view', 'memory-view', 'panel'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+  fv.hidden = false;
+  ['memoryNav', 'skillsNav', 'tasksNav'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('on'); });
+  const hero = document.querySelector('.page-hero');
+  if (hero) hero.querySelector('h1').textContent = '上传定稿';
+  window.scrollTo({top: 0, behavior: 'instant'});
+  loadFinalList();
+}
+document.addEventListener('click', e => {
+  const card = e.target.closest('[data-final-entry]');
+  if (card) { e.preventDefault(); showFinalView(); }
+});
+document.querySelectorAll('.fb-drop').forEach(z => {
+  z.addEventListener('dragover', e => { e.preventDefault(); z.style.background = '#f2f5ff'; });
+  z.addEventListener('dragleave', () => { z.style.background = ''; });
+  z.addEventListener('drop', e => {
+    e.preventDefault(); z.style.background = '';
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    const box = document.getElementById(z.dataset.fbBox);
+    if (box.id === 'oa-fb-box') { if (DETAIL_ID) fbUpload(f, box, DETAIL_ID); } else fbUpload(f, box, null);
+  });
 });
 
 document.getElementById('memoryNav').addEventListener('click', e => { e.preventDefault(); showMemoryView(); });
@@ -3179,7 +3246,7 @@ document.getElementById('memoryReload').addEventListener('click', loadMemory);
 document.getElementById('memoryFile').addEventListener('change', e => { uploadMemory(e.target.files); e.target.value = ''; });
 // 虚线框支持拖拽（与其他操作页一致）
 (function(){
-  const z = document.querySelector('.mem-upload');
+  const z = document.querySelector('label[for="memoryFile"]');
   if (!z) return;
   z.addEventListener('dragover', e => { e.preventDefault(); z.style.background = '#f2f5ff'; });
   z.addEventListener('dragleave', () => { z.style.background = ''; });
