@@ -116,6 +116,11 @@ def merge(row, params, history):
     result=[initial_message(row,params),*history]
     # Accepted replies remain visible during queuing, before the SDK consumes
     # Command(resume). Storing in task params is atomic with paused -> queued.
+    # 带附件的回复：交给模型的文本含 /in/ 文件说明（entry['sent']），聊天里只显示「[附件] 原文件名」。
+    sent={e['sent']:e.get('response') for e in params.get('_oa_chat_replies',[])
+          if isinstance(e,dict) and isinstance(e.get('sent'),str) and isinstance(e.get('response'),str)}
+    for r in result:
+        if r['role']=='user' and r.get('text') in sent:r['text']=sent[r['text']]
     cursor=0
     for entry in params.get('_oa_chat_replies',[]):
         if not isinstance(entry,dict): continue

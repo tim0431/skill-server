@@ -171,7 +171,9 @@ def resume_params(row,body,cfg,attached=None):
     # Display-only OA replies persist atomically with the accepted state change.
     # They do not enter the model request or alter any other skill's params.
     if row['kind'] in ('oa', 'skill'):
-        params['_oa_chat_replies'] = list(params.get('_oa_chat_replies', [])) + [{'interrupt_id':pending['interrupt_id'],'question':pending['question'],'response':shown}]
+        entry={'interrupt_id':pending['interrupt_id'],'question':pending['question'],'response':shown}
+        if response!=shown:entry['sent']=response
+        params['_oa_chat_replies'] = list(params.get('_oa_chat_replies', [])) + [entry]
     return params
 
 def progress(work):
