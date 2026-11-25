@@ -1,0 +1,1772 @@
+#!/usr/bin/env python3
+"""专利工作门户：只开放三个功能入口（校对 / 检索同族 / OA 答复）。
+
+设计约束（1.6 GB / 2 vCPU）：
+  · 仅标准库，无第三方依赖；单进程 ThreadingHTTPServer。
+  · 重活交给上游 skill-server 的既有队列，本进程只做鉴权、排队与产物收纳。
+  · 工具白名单：路由只映射三条固定管道，不存在任意命令/任意 URL 入口。
+"""
+import argparse
+import base64
+import json
+import os
+import re
+import sys
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse, unquote
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+import auth      # noqa: E402
+import db        # noqa: E402
+import jobs      # noqa: E402
+import pipes     # noqa: E402
+import skill_runtime
+sys.dont_write_bytecode = True
+
+CFG = {}
+STATIC = HERE / "static"
+JOBS = None
+_TID_RE = re.compile(r"^[0-9a-f]{16}$")
+_ZIP_REBUILD_LOCK = threading.Lock()  # 同族 zip 重建串行化（见 _family_country_zips）
+_SAFE_NAME = re.compile(r"^[^/\\\x00]{1,160}$")
+FOLLOW_EXTS = frozenset({'docx','doc','pdf','txt','md','csv','xlsx','xls','png','jpg','jpeg'})  # 追问附件白名单（带点，下方用 .suffix 比对）
+FOLLOW_EXTS = frozenset('.' + x for x in FOLLOW_EXTS)
+# Shared workbench page: exactly these seven skill ids, nothing else is served.
+WORKBENCH_SIDS = frozenset((
+    "patent-family-claim-translation",
+    "patent-drawing-translate",
+    "terminology-upload",
+    "patent-formal-review",
+    "patent-writing",
+    "patent-oa-translation",
+    "patent-search",
+))
+_LOGIN_FAIL = {}
+_LOGIN_LOCK = threading.Lock()
+# 同一办公室出口 IP 常有数十人共用：IP 维度阈值放宽，账号维度单独限流，
+# 避免个别输错导致整间办公室首次成功登录被误锁。
+_LOGIN_FAIL_USER = 8
+_LOGIN_FAIL_IP = 100
+_LOGIN_WINDOW = 600
+
+
+
+def log_line(msg):
+    try:
+        with open(HERE / "access.log", "a", encoding="utf-8") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), msg))
+    except Exception:
+        pass
+
+
+def load_cfg(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _fail_count(key):
+    with _LOGIN_LOCK:
+        cnt, ts = _LOGIN_FAIL.get(key, (0, 0))
+        if time.time() - ts >= _LOGIN_WINDOW:
+            _LOGIN_FAIL.pop(key, None)
+            return 0
+        return cnt
+
+
+def _fail_hit(key):
+    ts_now = time.time()
+    with _LOGIN_LOCK:
+        cnt, ts = _LOGIN_FAIL.get(key, (0, 0))
+        _LOGIN_FAIL[key] = ((cnt + 1) if ts_now - ts < _LOGIN_WINDOW else 1, ts_now)
+        if len(_LOGIN_FAIL) > 4000:
+            for k, (_, t) in list(_LOGIN_FAIL.items()):
+                if ts_now - t >= _LOGIN_WINDOW:
+                    _LOGIN_FAIL.pop(k, None)
+
+
+def _fail_clear(*keys):
+    with _LOGIN_LOCK:
+        for k in keys:
+            _LOGIN_FAIL.pop(k, None)
+
+
+# 仅在 static/password.html 缺失时使用的最小自助改密页；不引入外部资源。
+_PASSWORD_FALLBACK = """<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>修改初始密码</title>
+<style>body{font-family:system-ui,sans-serif;max-width:420px;margin:12vh auto;padding:0 20px}
+h1{font-size:20px}label{display:block;margin:14px 0 6px;font-size:14px}
+input{width:100%;padding:10px;box-sizing:border-box;font-size:15px}
+button{margin-top:20px;width:100%;padding:11px;font-size:15px}
+p{color:#666;font-size:13px;line-height:1.6}#msg{color:#b00020;min-height:20px}</style>
+</head><body>
+<h1>修改初始密码</h1>
+<p>首次登录必须设置新密码。新密码至少 8 位，需同时包含字母和数字，且不能与用户名相同。</p>
+<label for="old">当前密码</label><input id="old" type="password" autocomplete="current-password">
+<label for="new">新密码</label><input id="new" type="password" autocomplete="new-password">
+<div id="msg"></div>
+<button id="go" type="button">保存并重新登录</button>
+<script>
+document.getElementById('go').onclick=async function(){
+  var m=document.getElementById('msg');m.textContent='';
+  var r=await fetch('/api/me/password',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF':'1'},
+    body:JSON.stringify({old_password:document.getElementById('old').value,
+                         new_password:document.getElementById('new').value})});
+  var d=await r.json().catch(function(){return {};});
+  if(r.ok&&d.ok){location.replace('/login');return;}
+  m.textContent=d.error||'修改失败，请重试';
+};
+</script></body></html>"""
+
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "AgentWeb/1.0"
+    protocol_version = "HTTP/1.1"
+
+    # ---------------------------------------------------------- 基础工具
+    def log_message(self, fmt, *args):
+        pass
+
+    def _send(self, code, body=b"", ctype="application/json; charset=utf-8", extra=None):
+        if isinstance(body, str):
+            body = body.encode("utf-8")
+        # Rejected POSTs with unread bodies must not poison a reused stream.
+        if self.command == 'POST' and not getattr(self, '_body_consumed', False):
+            if self.headers.get('Content-Length', '0') != '0' or self.headers.get('Transfer-Encoding'):
+                self.close_connection = True
+        self.send_response(code)
+        if self.close_connection:
+            self.send_header('Connection', 'close')
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "same-origin")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        for k, v in (extra or []):
+            self.send_header(k, v)
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
+
+    def _json(self, obj, code=200, extra=None):
+        self._send(code, json.dumps(obj, ensure_ascii=False), extra=extra or [
+            ("Cache-Control", "no-store")])
+
+    def _err(self, code, msg):
+        self._json({"ok": False, "error": msg}, code)
+
+    def _read_json(self, limit=None):
+        limit = limit or int(CFG.get("max_body_mb", 40)) * 1024 * 1024
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self.close_connection = True
+            return None
+        if n <= 0 or n > limit:
+            # 不读超限的体，直接断开，避免 keep-alive 与后续请求串包
+            self.close_connection = True
+            return None
+        try:
+            raw = self.rfile.read(n)
+            self._body_consumed = len(raw) == n
+            return json.loads(raw.decode("utf-8"))
+        except Exception:
+            self.close_connection = True
+            return None
+
+    def _cookies(self):
+        out = {}
+        raw = self.headers.get("Cookie") or ""
+        for part in raw.split(";"):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                out[k.strip()] = v.strip()
+        return out
+
+    def _session_user(self):
+        tok = self._cookies().get("aw_sid")
+        if not tok:
+            return None
+        s = db.sess_get(tok)
+        if not s:
+            return None
+        if s["expires"] < db.now():
+            db.sess_del(tok)
+            return None
+        u = db.user_get(s["username"])
+        if not u or not u["active"]:
+            return None
+        return u
+
+    def _same_origin(self):
+        origin = self.headers.get("Origin")
+        if not origin:
+            return True  # Existing non-browser clients still require X-CSRF on protected writes.
+        parsed = urlparse(origin)
+        return parsed.scheme in ("http", "https") and parsed.netloc.lower() == (self.headers.get("Host") or "").lower()
+
+    def _csrf_ok(self):
+        return (self.headers.get("X-CSRF") or "") == "1" and self._same_origin()
+
+    def _must_change(self, u):
+        return bool(int((u or {}).get("must_change") or 0))
+
+    def _password_required(self):
+        return self._json({"ok": False, "error": "请先修改初始密码",
+                           "password_change_required": True}, 403)
+
+    def _password_page(self):
+        target = STATIC / "password.html"
+        if target.is_file():
+            return self._serve_static("password.html")
+        return self._send(200, _PASSWORD_FALLBACK, ctype="text/html; charset=utf-8",
+                          extra=[("Cache-Control", "no-store")])
+
+    def _query(self):
+        from urllib.parse import parse_qs
+        return parse_qs(urlparse(self.path).query, keep_blank_values=True)
+
+    def _query_int(self, qs, key, default, lo, hi):
+        """严格整数参数；非法返回 None（由调用方回 400）。"""
+        vals = qs.get(key)
+        if not vals:
+            return default
+        raw = vals[0].strip()
+        if not re.fullmatch(r"[0-9]{1,9}", raw):
+            return None
+        n = int(raw)
+        if n < lo or n > hi:
+            return None
+        return n
+
+
+    # ---------------------------------------------------------- 路由
+    def do_GET(self):
+        p = urlparse(self.path).path
+        try:
+            if p in ("/login", "/login/"):
+                return self._serve_static("login.html", public=True)
+            if p.startswith("/static/"):
+                return self._serve_static(p[len("/static/"):], public=True)
+            if p in ("/password", "/password/"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._password_page()
+            # 首次登录强制改密：除 /api/me 外的接口一律拒绝，业务页跳改密页。
+            _u = self._session_user()
+            if _u and self._must_change(_u) and p != "/api/me":
+                if p.startswith("/api/"):
+                    return self._password_required()
+                return self._redirect("/password")
+            if p in ("/", "/index.html"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._serve_static("index.html")
+            if p in ("/skills/patent-new-application-template", "/skills/patent-new-application-template/"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._serve_static("new-application.html")
+            if p in ("/skills/patent-proofreading", "/skills/patent-proofreading/"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._serve_static("proofread.html")
+            if p in ("/skills/patent-office-action", "/skills/patent-office-action/"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._serve_static("office-action.html")
+            if p in ("/skills/patent-cited-docs-patsnap", "/skills/patent-cited-docs-patsnap/"):
+                if not self._session_user():return self._redirect("/login")
+                return self._serve_static("cited-download.html")
+            m_family = re.fullmatch(r'/tasks/family/([0-9a-f]{16})/?', p)
+            if m_family:
+                u=self._session_user()
+                if not u:return self._redirect('/login')
+                row=db.task_get(m_family[1])
+                if not row or row['kind']!='family' or (row['username']!=u['username'] and u['role']!='admin'):
+                    return self._err(404,'任务不存在')
+                return self._serve_static("family-task.html")
+            if p in ("/skills/patent-family-search", "/skills/patent-family-search/"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._serve_static("family-search.html")
+            # One shared template for the seven configured skills; the id is
+            # taken from the path and must be in the frozen whitelist above.
+            if p.startswith("/skills/"):
+                sid = p[len("/skills/"):].rstrip("/")
+                if sid in WORKBENCH_SIDS:
+                    if not self._session_user():
+                        return self._redirect("/login")
+                    return self._serve_static("skill-workbench.html")
+            if p in ("/admin", "/admin/"):
+                u = self._session_user()
+                if not u:
+                    return self._redirect("/login")
+                if u["role"] != "admin":
+                    return self._err(403, "需要管理员权限")
+                return self._serve_static("admin.html")
+
+            if p == "/api/memory":
+                # 个人记忆（users/{账号}/memory.md）：查看与编辑
+                _u = self._session_user()
+                if not _u:
+                    return self._err(401, "未登录")
+                _mdir = Path(CFG.get("mem_root") or (Path(CFG["work_root"]).parent / "users")) / re.sub(r"[^0-9A-Za-z_-]", "", _u["username"])[:40]
+                _mp = _mdir / "memory.md"
+                _txt = ""
+                try:
+                    if _mp.is_file():
+                        _txt = _mp.read_text(encoding="utf-8")[-20000:]
+                except OSError:
+                    _txt = ""
+                _entries = [ln for ln in _txt.splitlines() if ln.strip().startswith("- [")]
+                return self._json({"ok": True, "username": _u["username"], "text": _txt,
+                                   "entries": _entries[-200:], "count": len(_entries)})
+
+            if p == "/api/me":
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                states=db.skill_states()
+                return self._json({"ok": True, "user": u["username"], "role": u["role"],
+                                   "display_name": u["display_name"] or "",
+                                   "must_change": self._must_change(u),
+                                   "kinds": [{"id": k, "label": v["label"], "desc": v["desc"],
+                                              "fields": v["fields"], "heavy": v["heavy"]}
+                                             for k, v in pipes.KINDS.items()
+                                             if not states.get(skill_runtime.LEGACY_SKILLS.get(k),{}).get('disabled')],
+                                   "queue": JOBS.depth() if JOBS else {}})
+
+            if p == "/api/skills":
+                if not self._session_user():return self._err(401, "未登录")
+                try:return self._json({"ok":True,"skills":skill_runtime.catalog(CFG)})
+                except Exception:return self._err(503,"技能目录暂时不可用")
+
+            if p == "/api/tasks":
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                rows = db.task_list(u["username"], 60)
+                return self._json({"ok": True, "tasks": [self._task_view(r) for r in rows]})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})$", p)
+            if m:
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                row = db.task_get(m.group(1))
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                v = self._task_view(row)
+                v["log"] = self._tail(row["id"], 40)
+                if row['kind']=='family':self._family_detail(row,v)
+                import oa_chat
+                chat = oa_chat.conversation(row, CFG)
+                if chat is not None:
+                    v['conversation'] = chat
+                return self._json({"ok": True, "task": v})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/(file|view)/(.+)$", p)
+            if m:
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                return self._serve_artifact(u, m.group(1), unquote(m.group(3)),
+                                            inline=(m.group(2) == 'view'))
+
+            if p == "/api/admin/skills":
+                if not self._require_admin():return None
+                try:
+                    order=db.skill_order_get()
+                    rows=skill_runtime.catalog(CFG,include_disabled=True,order_state=order)
+                    chat=db.skill_chat_map()
+                    for row in rows:row['chat']=chat.get(row['id'],True)
+                    return self._json({'ok':True,'skills':rows,'order_revision':order['revision']})
+                except Exception:return self._err(503,'技能目录暂时不可用')
+
+            if p == "/api/admin/users":
+                u = self._require_admin()
+                if not u:
+                    return None
+                return self._json({"ok": True, "users": db.user_list()})
+
+            if p == "/api/admin/overview":
+                u = self._require_admin()
+                if not u:
+                    return None
+                day = time.strftime("%Y-%m-%d")
+                mon = day[:7]
+                return self._json({
+                    "ok": True,
+                    "queue": JOBS.depth() if JOBS else {},
+                    "counts": db.task_counts(),
+                    "users": len(db.user_list()),
+                    "today": db.usage_sum(day),
+                    "month": db.one("SELECT COALESCE(SUM(tokens_in),0) AS ti, "
+                                    "COALESCE(SUM(tokens_out),0) AS to_, "
+                                    "COALESCE(SUM(cost),0) AS cost, COUNT(*) AS n "
+                                    "FROM usage WHERE ts LIKE ?", (mon + "%",)),
+                    "by_user": db.usage_by_user(mon),
+                    "daily": db.usage_daily(30),
+                    "alert": float(CFG.get("soft_cost_alert_cny") or 0),
+                })
+
+            if p == "/api/admin/tasks":
+                u = self._require_admin()
+                if not u:
+                    return None
+                qs = self._query()
+                username = (qs.get("username") or [""])[0].strip()
+                status = (qs.get("status") or [""])[0].strip()
+                limit = self._query_int(qs, "limit", 200, 1, 200)
+                offset = self._query_int(qs, "offset", 0, 0, 100000)
+                if limit is None or offset is None:
+                    return self._err(400, "limit 须为1-200，offset 须为0-100000")
+                if status and status not in db.TASK_STATUSES:
+                    return self._err(400, "状态筛选无效")
+                if username and not db.LEGACY_USERNAME_RE.fullmatch(username):
+                    return self._err(400, "用户名筛选无效")
+                try:
+                    rows, total = db.task_list_admin(username or None, status or None,
+                                                     limit, offset)
+                except ValueError:
+                    return self._err(400, "状态筛选无效")
+                return self._json({"ok": True,
+                                   "tasks": [self._task_view(r) for r in rows],
+                                   "total": total, "limit": limit, "offset": offset})
+
+            if p == "/api/admin/user-audit":
+                if not self._require_admin():
+                    return None
+                limit = self._query_int(self._query(), "limit", 50, 1, 200)
+                if limit is None:
+                    return self._err(400, "limit 须为1-200")
+                entries = db.audit_list(limit)
+                return self._json({"ok": True, "limit": limit,
+                                   "audit": entries, "entries": entries})
+
+            return self._err(404, "not found")
+        except Exception as e:                                   # noqa: BLE001
+            log_line("GET-EXC %s %s" % (p, e))
+            return self._err(500, "服务内部错误")
+
+    def do_POST(self):
+        self._body_consumed = False
+        p = urlparse(self.path).path
+        try:
+            # Short release admission lock: installed checks finish before any
+            # new mutation is accepted; GET/history remain available.
+            if (Path(CFG['work_root']).parent / '.oa-chat-release-lock').exists():
+                self.close_connection = True
+                return self._err(503, '界面更新校验中，请稍后重试；本次操作尚未提交。')
+            if not self._same_origin():
+                return self._err(403, "不允许跨站请求")
+            if p == "/api/login":
+                return self._login()
+            if p == "/api/logout":
+                tok = self._cookies().get("aw_sid")
+                if tok:
+                    db.sess_del(tok)
+                return self._json({"ok": True}, extra=[
+                    ("Set-Cookie", "aw_sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
+
+            u = self._session_user()
+            if not u:
+                if p in ('/api/admin/skills','/api/admin/skills/order','/api/admin/skills/name'):self.close_connection=True
+                return self._err(401, "未登录")
+            # 首次改密唯一放行的写接口是自助改密；其余接口一律 403。
+            if self._must_change(u) and p != "/api/me/password":
+                return self._password_required()
+            if not self._csrf_ok():
+                if p in ('/api/admin/skills','/api/admin/skills/order','/api/admin/skills/name'):self.close_connection=True
+                return self._err(403, "缺少 CSRF 标记")
+
+            if p == "/api/me/password":
+                return self._change_password(u)
+
+            if p == "/api/tasks":
+                return self._create_task(u)
+
+            m_family = re.fullmatch(r'/api/tasks/([0-9a-f]{16})/family-download',p)
+            if m_family:return self._family_download(u,m_family[1])
+            if p == "/api/tasks/cancel-active":
+                # 2026-11-25：一次取消本人所有进行中任务（queued/running/paused）
+                _u2 = self._session_user()
+                if not _u2:
+                    return self._err(401, "未登录")
+                _rows = db.q("SELECT id,kind,status FROM tasks WHERE username=? "
+                             "AND status IN ('queued','running','paused')", (_u2["username"],))
+                _n = 0
+                for _r in _rows:
+                    if db.task_transition(_r["id"], _r["status"], "canceled", finished=db.now()):
+                        _n += 1
+                        if _r["kind"] in ("skill", "oa", "family"):
+                            try:
+                                skill_runtime.cancel(Path(CFG["work_root"]) / _r["id"])
+                            except Exception:
+                                pass
+                return self._json({"ok": True, "canceled": _n, "total": len(_rows)})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/cancel$", p)
+            if m:
+                row = db.task_get(m.group(1))
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                if int(self.headers.get('Content-Length') or 0)>0:self.close_connection=True
+                if row["status"] in ("queued","running","paused"):
+                    if db.task_transition(row['id'],row['status'],'canceled',finished=db.now()):
+                        if row['kind'] in ('skill','oa','family'):skill_runtime.cancel(Path(CFG['work_root'])/row['id'])
+                        return self._json({"ok": True, "status": "canceled"})
+                    # 2026-11-25 修：原先无论是否真的改成 canceled 都回 ok:true，
+                    # 前端显示"已取消"而任务还在跑并继续烧 token。
+                    fresh = db.task_get(row['id']) or {}
+                    return self._json({"ok": True, "status": fresh.get('status'),
+                                       "note": "任务状态已变更，未执行取消"})
+                return self._json({"ok": True, "status": row["status"], "note": "任务已结束，无需取消"})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/resume$", p)
+            if m:
+                row=db.task_get(m.group(1))
+                if not row or (row['username']!=u['username'] and u['role']!='admin'):return self._err(404,'任务不存在')
+                if row['kind'] not in ('skill','oa','family'):return self._err(400,'任务不支持继续')
+                try:params=skill_runtime.resume_params(row,self._read_json(64*1024),CFG)
+                except (ValueError,OSError):return self._err(400,'当前确认无效或任务不在等待确认')
+                if not db.task_transition(row['id'],'paused','queued',params=json.dumps(params,ensure_ascii=False),error=''):return self._err(409,'任务状态已变化')
+                JOBS.submit(row['id'],row['kind']);return self._json({'ok':True,'id':row['id']})
+
+            m2 = re.match(r"^/api/tasks/([0-9a-f]{16})/message$", p)
+            if m2:
+                row = db.task_get(m2.group(1))
+                if not row or (row['username'] != u['username'] and u['role'] != 'admin'):
+                    return self._err(404, '任务不存在')
+                if row['kind'] not in ('skill', 'oa'):
+                    return self._err(400, '该任务不支持继续对话')
+                if row['status'] not in ('done', 'failed', 'blocked'):
+                    return self._err(409, '任务仍在进行，请等待完成后再继续对话')
+                # 2026-11-25：追问支持附带文件（原先只收 64 KB 的纯文本）。
+                # 上限：单份 20 MB、最多 5 份，合计不超过 max_body_mb。
+                body = self._read_json(12 * 1024 * 1024)
+                text = (body or {}).get('text') if isinstance(body, dict) else None
+                files = (body or {}).get('files') if isinstance(body, dict) else None
+                if files is None:
+                    files = {}
+                if not isinstance(files, dict) or len(files) > 5:
+                    return self._err(400, '追问附件最多 5 份')
+                if not isinstance(text, str):
+                    text = ''
+                if not text.strip() and not files:
+                    return self._err(400, '请填写内容或添加附件')
+                if len(text) > 12000:
+                    return self._err(400, '内容须为 1 至 12000 字')
+                _wd = Path(CFG['work_root']) / row['id'] / 'in'
+                _wd.mkdir(parents=True, exist_ok=True)
+                _saved = []
+                for _slot, _f in files.items():
+                    if not isinstance(_f, dict):
+                        return self._err(400, '附件格式错误')
+                    _name = str(_f.get('name') or '')
+                    if (not _SAFE_NAME.fullmatch(_name) or _name in ('.', '..')
+                            or any(ord(c) < 32 or ord(c) == 127 for c in _name)):
+                        return self._err(400, '文件名非法')
+                    _suffix = Path(_name).suffix.lower()
+                    if _suffix not in FOLLOW_EXTS:
+                        return self._err(400, '追问附件仅支持 docx、doc、pdf、txt、md、csv、xlsx、图片')
+                    try:
+                        _raw = base64_decode(_f.get('b64') or '')
+                    except Exception:
+                        return self._err(400, '附件编码无效')
+                    if len(_raw) > 20 * 1024 * 1024:
+                        return self._err(400, '单个附件不得超过 20 兆字节')
+                    _dest = _wd / ('follow_%s%s' % (re.sub(r'[^0-9A-Za-z]', '', str(_slot)) or 'f', _suffix))
+                    _dest.write_bytes(_raw)
+                    _saved.append(_dest.name)
+                params = json.loads(row['params'])
+                params.pop('resume', None)
+                params['followup'] = {'text': text.strip(), 'at': time.strftime('%Y-%m-%d %H:%M:%S')}
+                if _saved:
+                    params['followup']['files'] = _saved
+                if not db.task_transition(row['id'], row['status'], 'queued',
+                                          params=json.dumps(params, ensure_ascii=False), error=''):
+                    return self._err(409, '任务状态已变化')
+                JOBS.submit(row['id'], row['kind'])
+                return self._json({'ok': True, 'id': row['id']})
+
+            if p == "/api/memory":
+                _b = self._read_json(4 * 1024 * 1024)
+                if not isinstance(_b, dict):
+                    return self._err(400, "参数无效")
+                _act = str(_b.get("action") or "append").strip()
+                _mdir = Path(CFG.get("mem_root") or (Path(CFG["work_root"]).parent / "users")) / re.sub(r"[^0-9A-Za-z_-]", "", u["username"])[:40]
+                _mp = _mdir / "memory.md"
+                _added = 0
+                try:
+                    _mdir.mkdir(parents=True, exist_ok=True)
+                    if _act == "replace":
+                        _new = str(_b.get("text") or "")
+                        if len(_new) > 200000:
+                            return self._err(400, "记忆内容不得超过 20 万字")
+                        _mp.write_text(_new, encoding="utf-8")
+                    elif _act == "upload":
+                        _files = _b.get("files") or {}
+                        if not isinstance(_files, dict) or not _files:
+                            return self._err(400, "请选择要上传的记忆文件")
+                        _lines = []
+                        for _k, _f in list(_files.items())[:3]:
+                            if not isinstance(_f, dict):
+                                continue
+                            try:
+                                _raw = base64_decode(_f.get("b64") or "")
+                            except Exception:
+                                return self._err(400, "文件编码无效")
+                            if len(_raw) > 2 * 1024 * 1024:
+                                return self._err(400, "单个记忆文件不得超过 2 兆字节")
+                            for _ln in _raw.decode("utf-8", "replace").splitlines():
+                                _ln = _ln.strip()
+                                if not _ln:
+                                    continue
+                                _lines.append(_ln if _ln.startswith("- [") else "- [%s] %s" % (time.strftime("%Y-%m-%d"), _ln))
+                                _added += 1
+                        if _lines:
+                            with _mp.open("a", encoding="utf-8") as _f2:
+                                _f2.write("\n".join(_lines) + "\n")
+                    else:
+                        _note = str(_b.get("text") or "").strip()
+                        if not _note:
+                            return self._err(400, "内容不能为空")
+                        if len(_note) > 600:
+                            return self._err(400, "单条记忆不超过 600 字")
+                        with _mp.open("a", encoding="utf-8") as _f3:
+                            _f3.write("- [%s] %s\n" % (time.strftime("%Y-%m-%d"), _note.replace("\n", " ")))
+                        _added = 1
+                    try:
+                        os.chmod(_mp, 0o644)
+                    except OSError:
+                        pass
+                    _txt = _mp.read_text(encoding="utf-8")
+                    _entries = [ln for ln in _txt.splitlines() if ln.strip().startswith("- [")]
+                    return self._json({"ok": True, "added": _added, "count": len(_entries),
+                                       "text": _txt[-20000:], "entries": _entries[-200:]})
+                except OSError as _exc:
+                    return self._err(500, "写入记忆失败：" + type(_exc).__name__)
+
+            if p == '/api/admin/skills/chat':
+                if not self._require_admin():
+                    self.close_connection=True
+                    return None
+                if self.command!='POST':return self._err(405,'方法不允许')
+                data=self._read_json(8*1024)
+                if not isinstance(data,dict) or set(data)!={'skill_id','enabled'}:return self._err(400,'参数无效')
+                if not isinstance(data['enabled'],bool):return self._err(400,'enabled 须为布尔值')
+                try:db.skill_chat_set(str(data['skill_id']),data['enabled'],u['username'])
+                except ValueError as e:return self._err(400,str(e))
+                return self._json({'ok':True,'skill_id':data['skill_id'],'enabled':data['enabled']})
+
+            if p == '/api/admin/skills/name':
+                if not self._require_admin():
+                    self.close_connection=True
+                    return None
+                return self._admin_skill_name_post(u)
+
+            if p == '/api/admin/skills/order':
+                if not self._require_admin():
+                    self.close_connection=True
+                    return None
+                return self._admin_skill_order_post(u)
+
+            if p == "/api/admin/skills":
+                # This new route must close an unread unauthorized request body
+                # rather than poison a reused HTTP/1.1 connection.
+                if not self._require_admin():
+                    self.close_connection=True
+                    return None
+                return self._admin_skills_post(u)
+
+            if p == "/api/admin/users":
+                if not self._require_admin():
+                    return None
+                return self._admin_users_post(u)
+
+            return self._err(404, "not found")
+        except Exception as e:                                   # noqa: BLE001
+            log_line("POST-EXC %s %s" % (p, e))
+            return self._err(500, "服务内部错误")
+
+    # ---------------------------------------------------------- 鉴权
+    def _require_admin(self):
+        u = self._session_user()
+        if not u:
+            self._err(401, "未登录")
+            return None
+        if u["role"] != "admin":
+            self._err(403, "需要管理员权限")
+            return None
+        return u
+
+    def _login(self):
+        body = self._read_json(64 * 1024)
+        if not isinstance(body, dict):
+            return self._err(400, "请求格式错误")
+        raw_name = body.get("username")
+        raw_pwd = body.get("password")
+        if not isinstance(raw_name, str) or not isinstance(raw_pwd, str):
+            return self._err(400, "请求格式错误")
+        name = raw_name.strip()
+        pwd = raw_pwd
+        if not name or len(name) > 64 or len(pwd) > 200 or any(ord(c) < 32 or ord(c) == 127 for c in raw_name):
+            return self._err(400, "请求格式错误")
+        ip = self.client_address[0]
+        ukey = ("user", name.casefold())
+        ikey = ("ip", ip)
+        if _fail_count(ukey) >= _LOGIN_FAIL_USER or _fail_count(ikey) >= _LOGIN_FAIL_IP:
+            return self._err(429, "失败次数过多，请 10 分钟后再试")
+        u = db.user_resolve(name)
+        ok = bool(u) and bool(int(u["active"] or 0)) and auth.verify_password(pwd, u["pwd"])
+        if not ok:
+            _fail_hit(ukey)
+            _fail_hit(ikey)
+            log_line("LOGIN-FAIL user=%s ip=%s" % (name[:40], ip))
+            return self._err(401, "账号或密码错误")
+
+        tok = auth.new_token()
+        days = int(CFG.get("session_days", 7))
+        # 重置/停用与登录竞争：会话创建与口令、启用状态复核在同一把锁内完成。
+        row = db.login_session(u["username"], u["pwd"], tok, auth.expiry(days),
+                               self.headers.get("User-Agent") or "")
+        if not row:
+            _fail_hit(ukey)
+            log_line("LOGIN-RACE user=%s ip=%s" % (name[:40], ip))
+            return self._err(401, "账号或密码错误")
+
+        _fail_clear(ukey, ikey)
+        log_line("LOGIN-OK user=%s ip=%s" % (row["username"], ip))
+        return self._json({"ok": True, "user": row["username"], "role": row["role"],
+                           "display_name": row["display_name"] or "",
+                           "must_change": bool(int(row["must_change"] or 0))}, extra=[
+            ("Set-Cookie", "aw_sid=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Lax"
+             % (tok, days * 86400))])
+
+    # ---------------------------------------------------------- 自助改密
+    def _change_password(self, u):
+        body = self._read_json(16 * 1024)
+        if not isinstance(body, dict) or set(body) != {"old_password", "new_password"}:
+            return self._err(400, "需要 old_password 与 new_password 两个字段")
+        old = body["old_password"]
+        new = body["new_password"]
+        if not isinstance(old, str) or not isinstance(new, str):
+            return self._err(400, "密码必须为文本")
+        if len(old) > 200 or len(new) > 200:
+            return self._err(400, "密码过长")
+        if not auth.verify_password(old, u["pwd"]):
+            return self._err(400, "当前密码不正确")
+        if old == new:
+            return self._err(400, "新密码不能与当前密码相同")
+        err = auth.check_password_policy(new, u["username"])
+        if err:
+            return self._err(400, err)
+        if not db.password_change(u["username"], u["pwd"], auth.hash_password(new)):
+            return self._err(409, "密码状态已变化，请重新登录后再试")
+        log_line("PASSWORD-CHANGE user=%s" % u["username"])
+        return self._json({"ok": True, "relogin": True}, extra=[
+            ("Set-Cookie", "aw_sid=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
+
+    # ---------------------------------------------------------- 建任务
+    def _create_task(self, u):
+        body = self._read_json()
+        if not body:
+            return self._err(400, "请求体过大或格式错误")
+        if not isinstance(body,dict):return self._err(400,'请求须为JSON对象')
+        kind = str(body.get("kind") or "")
+        # 2026-11-23：校对改走 SDK 技能本体（patent-proofreading），与本地执行一致；
+        # 原 52741 固定流水线保留但不再作为默认路径。
+        if kind=='proofread' and str(CFG.get('proofread_backend') or 'pipeline')=='sdk':
+            return self._create_sdk_proofread_task(u,body)
+        if kind=='skill':return self._create_skill_task(u,body)
+        if kind not in pipes.KINDS:
+            return self._err(400, "不支持的功能")
+        admission_skill_id=skill_runtime.LEGACY_SKILLS.get(kind)
+        if admission_skill_id:
+            try:skill_runtime.require_enabled(admission_skill_id,CFG)
+            except ValueError as e:return self._err(400,str(e))
+            except Exception:return self._err(503,'技能目录暂时不可用')
+
+        proofread_files = None
+        if kind == "proofread":
+            try:
+                proofread_files = validate_proofread_upload(body)
+            except ValueError as e:
+                return self._err(400, str(e))
+
+        oa_files = None
+        if kind == 'oa':
+            try:
+                oa_files = validate_oa_upload(body)
+            except ValueError as e:
+                return self._err(400, str(e))
+
+        if kind=='family':
+            from family_portal import REGIONS
+            country=body.get('country') or 'CN'
+            number=body.get('number')
+            if not isinstance(country,str) or country.upper() not in REGIONS:
+                return self._err(400,'请选择有效受理地区')
+            if not isinstance(number,str) or not number.strip():return self._err(400,'请填写公开号或申请号')
+            if len(number)>60 or any(ord(c)<32 or ord(c)==127 for c in number):return self._err(400,'公开号或申请号最多60字，不能包含控制字符')
+            if body.get('files') or set(body)-{'kind','country','number','case_no','files','source'}:
+                return self._err(400,'同族分析仅接受受理地区、号码和来源，文书须在结果页确认后下载')
+            source=body.get('source','')
+            if source not in ('','patsnap'):
+                return self._err(400,'同族检索来源无效')
+        tid = uuid.uuid4().hex[:16]
+        wd = Path(CFG["work_root"]) / tid
+        (wd / "in").mkdir(parents=True, exist_ok=True)
+        params = {"case_no": str(body.get("case_no") or "")[:60],
+                  "country": str(body.get("country") or "")[:4].upper(),
+                  "number": str(body.get("number") or "")[:60]}
+        if kind=='family':
+            params.update(country=country.upper(),number=number.strip(),family_phase='analysis')
+            if source:params['patsnap_fallback']=True
+        files = body.get("files") or {}
+        saved = {}
+        slots = {"proofread": ("src", "trans", "term"), "family": (),
+                 "oa": ("oa", "claims", "ref1", "ref2", "ref3", "ref4", "ref5")}[kind]
+        try:
+            if proofread_files is not None:
+                params['case_no'] = str(body.get('case_no') or '').strip()
+                params['mode'] = body.get('mode', 'full')
+                params['scope'] = body.get('scope', 'full')
+            checked_files = proofread_files if proofread_files is not None else oa_files
+            if oa_files is not None:
+                params['case_no'] = body.get('case_no', '').strip()
+                params['refs'] = []          # 由下方落盘循环填充（选填）
+            for slot in slots:
+                if checked_files is not None:
+                    if slot not in checked_files:
+                        continue
+                    suffix, raw = checked_files[slot]
+                    dest = wd / 'in' / (slot + suffix)
+                    dest.write_bytes(raw)
+                    saved[slot] = dest.name
+                    if str(slot).startswith('ref'):
+                        params.setdefault('refs', []).append(dest.name)
+                    continue
+                f = files.get(slot)
+                if not f:
+                    continue
+                name = str(f.get("name") or "")
+                if not _SAFE_NAME.match(name):
+                    raise ValueError("文件名非法")
+                raw = base64_decode(f.get("b64") or "")
+                if len(raw) > 20 * 1024 * 1024:
+                    raise ValueError("单个文件不得超过 20 MB")
+                suffix = Path(name).suffix.lower()
+                dest = wd / "in" / (slot + suffix)
+                dest.write_bytes(raw)
+                saved[slot] = dest.name
+                if str(slot).startswith('ref'):
+                    params.setdefault('refs', []).append(dest.name)
+        except Exception as e:                                   # noqa: BLE001
+            import shutil
+            shutil.rmtree(wd, ignore_errors=True)
+            return self._err(400, str(e))
+
+        if kind == "proofread":
+            missing = [s for s in ("src", "trans") if s not in saved]
+        elif kind == "oa":
+            missing = [s for s in ("oa", "claims") if s not in saved]
+        else:
+            missing = []
+        if missing:
+            import shutil
+            shutil.rmtree(wd, ignore_errors=True)
+            return self._err(400, "缺少文件：%s" % "、".join(missing))
+        if kind == "family" and not params.get("number"):
+            import shutil
+            shutil.rmtree(wd, ignore_errors=True)
+            return self._err(400, "请填写公开号或申请号")
+
+        params.update({"%s_file" % k: v for k, v in saved.items()})
+        title = params.get("case_no") or params.get("number") or "未命名"
+        try:db.task_add(tid, u["username"], kind, title, params, admission_skill_id=admission_skill_id)
+        except ValueError as e:
+            import shutil
+            shutil.rmtree(wd)
+            return self._err(400,str(e))
+        JOBS.submit(tid, kind)
+        log_line("TASK-NEW user=%s kind=%s id=%s" % (u["username"], kind, tid))
+        self._purge_old()
+        return self._json({"ok": True, "id": tid,
+                           "queue_pos": db.task_queue_pos(tid, kind)})
+
+    def _create_sdk_proofread_task(self,u,body):
+        """把旧的校对请求转成技能任务：原文/译文/术语表 → file1/file2/file3。"""
+        try:
+            files=validate_proofread_upload(body)
+        except ValueError as e:
+            return self._err(400,str(e))
+        case=str(body.get('case_no') or '').strip()
+        mode=str(body.get('mode') or 'full')
+        scope=str(body.get('scope') or 'full')
+        names=(body.get('files') or {})
+        mapped={}
+        for src_slot,dst in (('src','file1'),('trans','file2'),('term','file3')):
+            entry=files.get(src_slot)
+            if not entry:continue
+            suffix,raw=entry
+            name=(names.get(src_slot) or {}).get('name') or (dst+suffix)
+            if src_slot=='term' and suffix in ('.xlsx','.xls'):
+                if suffix=='.xls':
+                    return self._err(400,'旧版 Excel（.xls）请另存为 .xlsx 或 .csv 后上传')
+                try:
+                    md,md_name=xlsx_terms_to_md(raw, Path(name).stem or '术语表')
+                except ValueError as e:
+                    return self._err(400,str(e))
+                name=md_name;raw=md.encode('utf-8')
+            mapped[dst]={'name':name,'b64':base64.b64encode(raw).decode('ascii')}
+        request=('按 /skills/patent-proofreading/SKILL.md 校对本次译文：file1 为原文，file2 为译文'
+                 + ('，file3 为术语表' if 'file3' in mapped else '') + '。'
+                 '案号 '+ (case or '（未提供，用日期临时号）') + '；'
+                 '模式 '+ ('2 快速模式' if mode=='fast' else '1 完整模式') + '；'
+                 '范围 '+ ('权利要求' if scope=='claim' else '全文') + '；无本申请中文既有文本。'
+                 '按 SKILL.md 完整执行（对齐→分批 A1 逐对裁决→A2 briefing→M 单语通读→B 交叉仲裁→C 抽样审计）；'
+                 '分批必须按 _pair_batch_index_*.json 用 parallel_subagents 一次性并发提交，不得自行细分；'
+                 '最后生成自包含 HTML 报告到 out/。')
+        newbody={'kind':'skill','skill_id':'patent-proofreading','case_no':case,'request':request,'files':mapped,
+                 'proofread_options':{'mode':mode,'scope':scope}}
+        return self._create_skill_task(u,newbody)
+
+    def _apply_chat_setting(self,params):
+        """按管理员对该技能的设置决定是否保留对话框；关闭时连确认点也自动应答。"""
+        sid=params.get('skill_id') or ''
+        if sid and not db.skill_chat_enabled(sid):params['auto_continue']=True
+        return params
+
+    def _create_skill_task(self,u,body):
+        try:
+            params=self._apply_chat_setting(skill_runtime.validate_request(body,CFG))
+            decoded=[];total=0
+            for slot,f in (body.get('files') or {}).items():
+                if not isinstance(f,dict):raise ValueError('附件格式错误')
+                name=f.get('name','')
+                if not isinstance(name,str) or not _SAFE_NAME.fullmatch(name) or name in ('.','..'):raise ValueError('文件名非法')
+                suffix=Path(name).suffix.lower()
+                if suffix not in ('.txt','.md','.json','.csv','.docx','.doc','.pdf'):raise ValueError('支持txt/md/json/csv/docx/doc/pdf，扫描OCR暂未接入')
+                raw=base64_decode(f.get('b64',''));total+=len(raw)
+                if params.get('workflow')=='cited_download' and not raw:raise ValueError('不能上传空通知书')
+                if len(raw)>20*1024*1024 or total>25*1024*1024:raise ValueError('单文件最多20MB，附件合计最多25MB')
+                decoded.append((slot+suffix,name,raw))
+            if len(db.q("SELECT id FROM tasks WHERE username=? AND status IN ('running','queued','paused')",(u['username'],)))>=4:raise ValueError('每人最多4个排队或运行任务')
+        except ValueError as e:return self._err(400,str(e))
+        except Exception:return self._err(503,'技能目录或上传暂时不可用')
+        tid=uuid.uuid4().hex[:16];wd=Path(CFG['work_root'])/tid
+        (wd/'in').mkdir(parents=True);params['attachments']=[]
+        pre_existing={q.name for q in (wd/'in').iterdir()}
+        for file,name,raw in decoded:
+            (wd/'in'/file).write_bytes(raw)
+            entry={'file':file,'name':name}
+            if Path(file).suffix.lower()=='.doc':
+                # 转成 docx 后再交给技能：技能侧只解析 docx（修订与批注经实测可保留）
+                try:
+                    converted=_convert_doc_to_docx(wd/'in'/file)
+                except ValueError as exc:
+                    return self._err(400,str(exc))
+                # 同名冲突：目录里原本就有同名 docx（同批上传 doc+docx）时改名，避免互相覆盖
+                target=converted
+                if converted.name in pre_existing:
+                    target=converted.with_name(Path(converted.name).stem+'-converted.docx')
+                    converted.replace(target)
+                file=target.name
+                entry={'file':file,'name':name,'source_name':name,'converted':True}
+            params['attachments'].append(entry)
+        params['case_no']=str(body.get('case_no') or '')[:60]
+        try:db.task_add(tid,u['username'],'skill',params['case_no'] or params['skill_id'],params,admission_skill_id=params['skill_id'])
+        except ValueError as e:
+            import shutil
+            shutil.rmtree(wd)
+            return self._err(400,str(e))
+        JOBS.submit(tid,'skill');log_line('TASK-NEW user=%s kind=skill id=%s' % (u['username'],tid))
+        _qp = db.task_queue_pos(tid, 'skill')
+        return self._json({'ok':True,'id':tid,'queue_pos':_qp,
+                           'eta_minutes': self._eta_minutes('skill', _qp)})
+
+    # ---------------------------------------------------------- 任务视图
+    def _family_detail(self,row,view):
+        from family_portal import download_id, DOWNLOAD
+        params=json.loads(row['params'] or '{}');result=json.loads(row['result'] or '{}')
+        phase=params.get('family_phase')
+        view['family_phase']=phase or 'legacy'
+        view['family_country']=params.get('country') or 'JP'
+        if phase=='analysis':
+            view['family_analysis']=result.get('family_analysis')
+            view['family_downloads']=[]
+            try:
+                notice=json.loads((Path(CFG['work_root'])/row['id']/'state/family_notice.json').read_text(encoding='utf-8'))
+                if isinstance(notice,dict) and notice.get('kind')=='jplatpat-maintenance':
+                    view['family_notice']='jplatpat-maintenance'
+            except (OSError,ValueError):
+                pass
+            if row['status']=='done' and isinstance(view['family_analysis'],dict):
+                from itertools import combinations
+                for i in range(1,len(DOWNLOAD)+1):
+                    for regions in combinations(DOWNLOAD,i):
+                        child=db.task_get(download_id(row['id'],regions))
+                        if not child or child['kind']!='family' or child['username']!=row['username']:continue
+                        cp=json.loads(child['params']);res=json.loads(child['result'] or '{}')
+                        if cp.get('family_parent')!=row['id'] or cp.get('regions')!=list(regions):continue
+                        view['family_downloads'].append({'id':child['id'],'regions':list(regions),'status':child['status'],
+                            'files':res.get('files',[]) if child['status']=='done' else [],'missing':res.get('family_missing',[]),'error':child['error'] or ''})
+        elif phase=='download':
+            view['family_parent']=params.get('family_parent')
+            view['family_regions']=params.get('regions',[])
+            view['family_missing']=result.get('family_missing',[])
+
+    def _family_download(self,u,tid):
+        import family_portal as family
+        body=self._read_json(4096)
+        row=db.task_get(tid)
+        if not row or row['kind']!='family' or (row['username']!=u['username'] and u['role']!='admin'):
+            return self._err(404,'任务不存在')
+        try:
+            result=json.loads(row['result'] or '{}');params=json.loads(row['params'] or '{}')
+            if row['status']!='done' or params.get('family_phase')!='analysis' or not isinstance(result.get('family_analysis'),dict):
+                return self._err(409,'请等待同族分析完成后再下载')
+            regions=family.requested_regions(body,result['family_analysis'])
+            child=family.download_id(tid,regions)
+            existing=db.task_get(child)
+            if not existing:skill_runtime.require_enabled('patent-family-search',CFG)
+            created=db.family_download_add(child,row,regions)
+        except ValueError as exc:return self._err(400,str(exc))
+        except (KeyError,TypeError):return self._err(409,'同族清单不可用，请重新分析')
+        except Exception:return self._err(503,'暂时无法确认同族功能状态，请稍后再试')
+        if created:JOBS.submit(child,'family')
+        return self._json({'ok':True,'id':child,'created':created})
+
+    def _eta_minutes(self, kind, qpos):
+        """排队任务的预计等待（分钟）。粗估，只用于让用户知道要不要现在提交。
+
+        并发取配置里的实际值；单任务时长按历史实测取整：
+        技能/OA 约 25 分钟（190077 实测 21~27），校对 25，同族 5。
+        估算偏保守（按「前面的任务各占满一轮」算），不做精确调度预测。
+        """
+        try:
+            q = int(qpos or 0)
+        except (TypeError, ValueError):
+            q = 0
+        if kind in ("skill", "oa"):
+            conc = int(CFG.get("agent_workers") or 2); avg = 25
+        elif kind == "proofread":
+            conc = int(CFG.get("heavy_workers") or 2); avg = 25
+        else:
+            conc = int(CFG.get("light_workers") or 2); avg = 5
+        rounds = max(1, -(-(q + 1) // max(1, conc)))       # ceil((qpos+1)/conc)
+        return rounds * avg
+
+    def _task_view(self, r):
+        out = {"id": r["id"], "kind": r["kind"], "status": r["status"],
+               "title": r["title"], "created": r["created"], "finished": r["finished"],
+               "error": r["error"] or "", "tokens": r["tokens"], "cost": r["cost"],
+               "owner": r["username"]}
+        try:
+            res = json.loads(r["result"] or "{}")
+        except Exception:
+            res = {}
+        _params = json.loads(r["params"] or "{}") or {}
+        out["files"] = _product_files(res.get("files") or [], r["kind"], _params.get("skill_id") or "")
+        # 同族任务：审查文件按国家打 zip 交付，明细 pdf 不再单列（v4.6.3）
+        if r["kind"] == "family" or _params.get("skill_id") == "patent-family-search":
+            _sum = _family_summary_text(Path(CFG["work_root"]) / r["id"])
+            if _sum:
+                out["family_summary"] = _sum
+            if r["status"] in ("done", "blocked", "failed"):
+                zips = _family_country_zips(Path(CFG["work_root"]) / r["id"])
+                if zips:
+                    kept = [f for f in out["files"] if not str(f.get("name") or "").lower().endswith(".pdf")]
+                    out["files"] = zips + kept
+                    out["file_zips"] = [z["name"] for z in zips]
+        if r['kind'] == 'proofread':
+            params = json.loads(r['params'] or '{}')
+            out['mode'] = params.get('mode', 'full')
+            out['scope'] = params.get('scope', 'full')
+        if r['kind'] in ('skill','oa'):
+            params=json.loads(r['params'] or '{}');out['skill_id']=params.get('skill_id','patent-office-action' if r['kind']=='oa' else '')
+            if params.get('auto_continue'):out['no_chat']=True
+            for _k in ('skill_version','skill_sha256','model'):
+                if res.get(_k):out[_k]=res.get(_k)[:120]
+            _po=params.get('proofread_options')
+            if isinstance(_po,dict):
+                out.setdefault('mode',_po.get('mode') or 'full')
+                out.setdefault('scope',_po.get('scope') or 'full')
+                out['origin_kind']='proofread'
+            out['progress']=skill_runtime.progress(Path(CFG['work_root'])/r['id'])
+            out['pending']=res.get('pending') if r['status']=='paused' else None
+        if r['kind']=='family':
+            params=json.loads(r['params'] or '{}')
+            if params.get('_patsnap_stage') or params.get('patsnap_fallback'):
+                out['pending']=res.get('pending') if r['status']=='paused' else None
+                out['fallback_source']='patsnap'
+        if r["status"] == "queued":
+            out["queue_pos"] = db.task_queue_pos(r["id"], r["kind"])
+            if r["status"] == "queued":
+                out["eta_minutes"] = self._eta_minutes(r["kind"], out["queue_pos"])
+        return out
+
+    def _tail(self, tid, n=40):
+        p = Path(CFG["work_root"]) / tid / "run.log"
+        if not p.exists():
+            return []
+        try:
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            return lines[-n:]
+        except Exception:
+            return []
+
+    def _serve_artifact(self, u, tid, name, inline=False):
+        row = db.task_get(tid)
+        if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+            return self._err(404, "任务不存在")
+        if not _SAFE_NAME.match(name):
+            return self._err(400, "文件名非法")
+        base = (Path(CFG["work_root"]) / tid / "out").resolve()
+        target = (base / name).resolve()
+        try:
+            target.relative_to(base)
+        except ValueError:
+            return self._err(400, "文件名非法")
+        try:declared=json.loads(row['result'] or '{}').get('files',[])
+        except ValueError:declared=[]
+        # 2026-11-25 修：_family_country_zips 在 GET 时动态打包 CC.zip 并只放进响应的 files，
+        # 没有写回 result；原先这里按 result.files 校验 → 列表里点 CC.zip 直接 404。
+        # 放宽为：除已登记产物外，也接受「两字母国家码.zip」这一形态（名字受正则约束）。
+        if name not in {f.get('name') for f in declared} and not re.fullmatch(r'[A-Z]{2}\.zip', name):
+            return self._err(404,'产物未登记')
+        if not target.is_file() or (base/name).is_symlink():
+            return self._err(404, "产物不存在或已清理")
+        data = target.read_bytes()
+        if row['kind'] == 'family' and target.suffix.lower() == '.zip':
+            try:
+                params = json.loads(row['params'] or '{}')
+                if params.get('family_phase')=='download':
+                    from hashlib import sha256
+                    result=json.loads(row['result'] or '{}')
+                    if result.get('family_archive_sha256')!=sha256(data).hexdigest():
+                        raise ValueError('下载件校验失败')
+                else:pipes._verify_jp_family_publication(
+                    (params.get('country') or 'JP').strip().upper(),
+                    (params.get('number') or '').strip(), data)
+            except (pipes.UserError, ValueError, TypeError):
+                return self._err(409, '同族资料的公开号与提交号码不一致或无法核验，已阻止下载；历史任务状态不变')
+        # 内联预览只对 HTML 开放：附件型响应浏览器不会在 iframe 里渲染，
+        # 且原 CSP 的 sandbox 会额外限制内联样式；预览用独立头部但仍禁脚本。
+        if inline:
+            if target.suffix.lower() != '.html':
+                return self._err(400, '只有 HTML 产物支持内联预览')
+            # 报告靠一段内联脚本渲染表格与分页；预览必须放行内联脚本，否则只剩空模板。
+            # 宽度由服务端注入样式修正（iframe 用独立源沙箱，父页面读不到它，改不了）。
+            embed = (b'<style id="portal-embed">'
+                     b'.main{max-width:none !important}'
+                     b'html,body{height:auto !important;min-height:0 !important}'
+                     b'.wrap,.layout,.sidebar,.main{max-width:none !important;min-height:0 !important}'
+                     b'</style>')
+            if b'<body' in data:
+                idx = data.index(b'>', data.index(b'<body')) + 1
+                data = data[:idx] + embed + data[idx:]
+            else:
+                data = embed + data
+            return self._send(200, data, ctype='text/html; charset=utf-8', extra=[
+                ("Content-Disposition", "inline"),
+                ("Cache-Control", "no-store, private"),
+                ("X-Robots-Tag", "noindex, nofollow"),
+                ("Content-Security-Policy",
+                 "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                 "img-src data:; font-src data:"),
+            ])
+        ctype = "text/html; charset=utf-8" if target.suffix == ".html" else "application/octet-stream"
+        return self._send(200, data, ctype=ctype, extra=[
+            ("Content-Disposition", "attachment; filename*=UTF-8''%s" % quote_name(name)),
+            ("Cache-Control", "no-store, private"),
+            ("X-Robots-Tag", "noindex, nofollow"),
+            ("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'"),
+        ])
+
+    def _serve_static(self, rel, public=False):
+        if "\x00" in rel or ".." in Path(rel).parts:
+            return self._err(400, "invalid path")
+        target = (STATIC / rel).resolve()
+        try:
+            target.relative_to(STATIC.resolve())
+        except ValueError:
+            return self._err(400, "invalid path")
+        if not target.is_file():
+            return self._err(404, "not found")
+        ctype = {".html": "text/html; charset=utf-8",
+                 ".css": "text/css; charset=utf-8",
+                 ".js": "application/javascript; charset=utf-8",
+                 ".svg": "image/svg+xml"}.get(target.suffix, "application/octet-stream")
+        return self._send(200, target.read_bytes(), ctype=ctype, extra=[
+            ("Cache-Control", "no-store" if not public else "public, max-age=300")])
+
+    def _redirect(self, where):
+        return self._send(302, b"", ctype="text/plain", extra=[("Location", where)])
+
+    # ---------------------------------------------------------- 管理动作
+    def _admin_skill_name_post(self,u):
+        body=self._read_json(16*1024)
+        if not isinstance(body,dict) or set(body)!={'skill_id','name'}:
+            return self._err(400,'需要skill_id与name两个字段；空名称恢复默认')
+        sid=body['skill_id'];name=body['name']
+        if not isinstance(sid,str) or not re.fullmatch(r'[A-Za-z0-9-]{1,120}',sid) or not isinstance(name,str):
+            return self._err(400,'技能标识或显示名称格式无效')
+        try:name=db.normalize_skill_name(name)
+        except ValueError as e:return self._err(400,str(e))
+        try:skill=next((r for r in skill_runtime.catalog(CFG,include_disabled=True) if r['id']==sid),None)
+        except Exception:return self._err(503,'技能目录暂时不可用，未修改名称')
+        if not skill:return self._err(404,'技能不存在')
+        try:db.skill_name_set(sid,name,u['username'])
+        except ValueError as e:return self._err(400,str(e))
+        # Do not write user-provided names into the global audit log.
+        log_line('SKILL-NAME user=%s skill=%s reset=%s' % (u['username'],sid,int(not name.strip())))
+        return self._json({'ok':True,'skill_id':sid,'name':name.strip() or skill['default_name'],
+                           'default_name':skill['default_name'],'custom_name':bool(name.strip())})
+
+    def _admin_skill_order_post(self,u):
+        body=self._read_json(256*1024)
+        if not isinstance(body,dict) or set(body)!={'order','revision'}:
+            return self._err(400,'需要完整order列表与revision版本')
+        ids=body['order'];revision=body['revision']
+        if (not isinstance(ids,list) or len(ids)>2000 or type(revision) is not int or revision<0 or
+            any(not isinstance(s,str) or not re.fullmatch(r'[A-Za-z0-9-]{1,120}',s) for s in ids) or len(set(ids))!=len(ids)):
+            return self._err(400,'技能排序必须为不重复的有效技能标识列表')
+        try:current={s['id'] for s in skill_runtime.catalog(CFG,include_disabled=True)}
+        except Exception:return self._err(503,'技能目录暂时不可用，未保存顺序')
+        if set(ids)!=current:return self._err(409,'技能目录已变化或排序不完整，请刷新后重新排序')
+        saved=db.skill_order_save(ids,revision,u['username'])
+        if saved is None:return self._err(409,'其他管理员已更新顺序，请刷新后重新排序')
+        log_line('SKILL-ORDER user=%s count=%s revision=%s' % (u['username'],len(ids),saved['revision']))
+        return self._json({'ok':True,'order':ids,'order_revision':saved['revision']})
+
+    def _admin_skills_post(self,u):
+        body=self._read_json(16*1024)
+        if not isinstance(body,dict) or set(body)!={'skill_id','disabled'}:
+            return self._err(400,'需要skill_id与disabled两个字段')
+        sid=body['skill_id'];disabled=body['disabled']
+        if not isinstance(sid,str) or not re.fullmatch(r'[A-Za-z0-9-]{1,120}',sid) or not isinstance(disabled,bool):
+            return self._err(400,'技能标识无效或disabled不是布尔值')
+        try:skill=next((r for r in skill_runtime.catalog(CFG,include_disabled=True) if r['id']==sid),None)
+        except Exception:return self._err(503,'技能目录暂时不可用，未修改状态')
+        if not skill:return self._err(404,'技能不存在')
+        if skill['upstream_disabled'] and not disabled:return self._err(409,'上游已停用，不能在门户强制启用')
+        # Explicit desired state is idempotent, unlike a blind toggle.
+        db.skill_set(sid,disabled,u['username'])
+        log_line('SKILL-STATE user=%s skill=%s disabled=%s' % (u['username'],sid,int(disabled)))
+        return self._json({'ok':True,'skill_id':sid,'disabled':disabled})
+
+    def _admin_users_post(self, actor):
+        body = self._read_json(64 * 1024)
+        if not isinstance(body, dict):
+            return self._err(400, "请求须为JSON对象")
+        act = body.get("action")
+        if not isinstance(act, str) or act not in (
+                "create", "reset", "set_active", "toggle", "profile", "model_key"):
+            return self._err(400, "未知动作")
+        raw_name = body.get("username")
+        if not isinstance(raw_name, str) or not raw_name.strip():
+            return self._err(400, "请填写用户名")
+        name = raw_name.strip()
+
+        if act == "create":
+            try:
+                name = db.normalize_new_username(name)
+            except ValueError as e:
+                return self._err(400, str(e))
+            pwd = body.get("password")
+            if not isinstance(pwd, str):
+                return self._err(400, "请填写初始密码")
+            err = auth.check_password_policy(pwd, name)
+            if err:
+                return self._err(400, err)
+            role = body.get("role", "user")
+            if role is None:
+                role = "user"
+            if not isinstance(role, str) or role not in ("user", "admin"):
+                return self._err(400, "角色无效")
+            try:
+                display_name = db.normalize_display_name(body.get("display_name", ""))
+            except ValueError as e:
+                return self._err(400, str(e))
+            try:
+                db.admin_create_user(actor["username"], name, auth.hash_password(pwd),
+                                     role, display_name)
+            except ValueError as e:
+                return self._err(400, str(e))
+            log_line("USER-ADD %s role=%s by=%s" % (name, role, actor["username"]))
+            return self._json({"ok": True, "username": name, "role": role,
+                               "display_name": display_name, "must_change": True})
+
+        try:
+            name = db.normalize_existing_username(name)
+        except ValueError as e:
+            return self._err(400, str(e))
+        target = db.user_resolve(name)
+        if not target:
+            return self._err(404, "账号不存在")
+        name = target["username"]
+
+        if act == "model_key":
+            key = body.get("api_key")
+            if not isinstance(key, str):
+                return self._err(400, "请填写模型 Key")
+            key = key.strip()
+            if key and not re.fullmatch(r"sk-[A-Za-z0-9_\-]{8,200}", key):
+                return self._err(400, "Key 格式无效（应以 sk- 开头，仅字母数字与 -_）")
+            base_url = body.get("base_url") or ""
+            model = body.get("model") or ""
+            if not isinstance(base_url, str) or not isinstance(model, str):
+                return self._err(400, "参数格式错误")
+            db.set_user_model_key(actor["username"], name, key, base_url.strip()[:200], model.strip()[:80])
+            log_line("USER-MODELKEY %s set=%s by=%s" % (name, bool(key), actor["username"]))
+            return self._json({"ok": True, "username": name, "has_model_key": bool(key)})
+
+        if act == "reset":
+            if name == actor["username"]:
+                return self._err(400, "请通过自助改密修改自己的密码")
+            pwd = body.get("password")
+            if not isinstance(pwd, str):
+                return self._err(400, "请填写新密码")
+            err = auth.check_password_policy(pwd, name)
+            if err:
+                return self._err(400, err)
+            if not db.admin_reset_password(actor["username"], name, auth.hash_password(pwd)):
+                return self._err(404, "账号不存在")
+            log_line("USER-RESET %s by=%s" % (name, actor["username"]))
+            return self._json({"ok": True, "username": name, "must_change": True,
+                               "sessions_revoked": True})
+
+        if act == "set_active":
+            active = body.get("active")
+            if type(active) is not bool:
+                return self._err(400, "active 须为布尔值")
+            if name == actor["username"] and not active:
+                return self._err(400, "不能停用自己的账号")
+            result = db.admin_set_active(actor["username"], name, active)
+            if result == "missing":
+                return self._err(404, "账号不存在")
+            if result == "last_admin":
+                return self._err(400, "至少保留一个启用中的管理员")
+            log_line("USER-STATE %s active=%d by=%s" % (name, int(active), actor["username"]))
+            return self._json({"ok": True, "username": name, "active": active})
+
+        if act == "toggle":
+            # 兼容旧调用：显式取反后走同一套幂等启停与保护逻辑。
+            active = not bool(int(target["active"] or 0))
+            if name == actor["username"] and not active:
+                return self._err(400, "不能停用自己的账号")
+            result = db.admin_set_active(actor["username"], name, active)
+            if result == "missing":
+                return self._err(404, "账号不存在")
+            if result == "last_admin":
+                return self._err(400, "至少保留一个启用中的管理员")
+            log_line("USER-TOGGLE %s -> %d by=%s" % (name, int(active), actor["username"]))
+            return self._json({"ok": True, "username": name, "active": active})
+
+        if act == "profile":
+            if "display_name" not in body:
+                return self._err(400, "需要 display_name 字段；空字符串恢复未设置")
+            try:
+                display_name = db.normalize_display_name(body["display_name"])
+            except ValueError as e:
+                return self._err(400, str(e))
+            if not db.admin_set_profile(actor["username"], name, display_name):
+                return self._err(404, "账号不存在")
+            log_line("USER-PROFILE %s by=%s" % (name, actor["username"]))
+            return self._json({"ok": True, "username": name, "display_name": display_name})
+
+        return self._err(400, "未知动作")
+
+    def _purge_old(self):
+        days = int(CFG.get("retention_days", 7))
+        cutoff = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - days * 86400))
+        rows = db.q("SELECT id FROM tasks WHERE created < ? AND status IN "
+                    "('done','failed','canceled')", (cutoff,))
+        import shutil
+        for r in rows:
+            shutil.rmtree(Path(CFG["work_root"]) / r["id"], ignore_errors=True)
+        if rows:
+            db.task_purge_before(cutoff)
+            log_line("PURGE %d tasks" % len(rows))
+
+
+OA_DOCUMENT_EXTS = ('.docx', '.pdf', '.txt', '.md')
+OA_MAX_FILE = 20 * 1024 * 1024
+OA_MAX_TOTAL = 28 * 1024 * 1024
+
+
+def validate_oa_upload(body):
+    """Check the existing two-file OA bridge without changing its workflow."""
+    if set(body) - {'kind', 'case_no', 'files'}:
+        raise ValueError('答复辅助入口仅接受案件编号、通知书和当前权利要求；工作模式在任务中确认')
+    case = body.get('case_no', '')
+    if (not isinstance(case, str) or len(case) > 60 or
+            any(ord(c) < 32 or ord(c) == 127 for c in case)):
+        raise ValueError('案件编号最多60字，不能包含控制字符')
+    files = body.get('files')
+    _ref_slots = {'ref%d' % i for i in range(1, 6)}
+    # 2026-11-25：允许附带「相关资料」（对比文件、审查指南摘录、客户指示等），最多 4 份。
+    # 原先要求 set(files) 恰好 == {'oa','claims'}，多传任何一份都会被整单拒绝。
+    if (not isinstance(files, dict) or not {'oa', 'claims'} <= set(files)
+            or not set(files) <= ({'oa', 'claims'} | _ref_slots)):
+        raise ValueError('请分别上传一份审查意见通知书和一份当前权利要求（相关资料为选填）')
+    decoded = {}
+    total = 0
+    for slot, f in files.items():
+        if not isinstance(f, dict):
+            raise ValueError('附件格式错误')
+        name = f.get('name')
+        if (not isinstance(name, str) or not _SAFE_NAME.fullmatch(name) or
+                name in ('.', '..') or any(ord(c) < 32 or ord(c) == 127 for c in name)):
+            raise ValueError('文件名非法')
+        suffix = Path(name).suffix.lower()
+        if suffix not in OA_DOCUMENT_EXTS:
+            raise ValueError('材料仅支持新版文字处理文档、文本型便携文档、纯文本和标记文本')
+        encoded = f.get('b64')
+        if not isinstance(encoded, str):
+            raise ValueError('附件编码无效')
+        if len(encoded) > 4 * ((OA_MAX_FILE + 2) // 3):
+            raise ValueError('单文件最多20兆字节')
+        try:
+            raw = base64_decode(encoded)
+        except (ValueError, TypeError):
+            raise ValueError('附件编码无效') from None
+        if not raw:
+            raise ValueError('不能上传空文件')
+        if len(raw) > OA_MAX_FILE:
+            raise ValueError('单文件最多20兆字节')
+        total += len(raw)
+        if total > OA_MAX_TOTAL:
+            raise ValueError('附件合计最多28兆字节')
+        decoded[slot] = (suffix, raw)
+    return decoded
+
+
+PROOFREAD_TERM_EXTS = ('.csv', '.tsv', '.txt', '.md', '.json', '.xlsx', '.docx')
+PROOFREAD_MAX_TOTAL = 28 * 1024 * 1024
+
+
+
+_PRODUCT_EXT = {'.docx', '.doc', '.pdf', '.xlsx', '.xls', '.pptx', '.ppt', '.html', '.htm',
+                '.md', '.txt', '.csv', '.zip', '.png', '.jpg', '.jpeg'}
+_PROCESS_NAMES = {'result.html', 'result.md'}
+_PROCESS_HINTS = ('parsed', '-text.md', '_text.md', 'trace', '_issues', '-full-review')
+# v4.6.2：用户只应看到最终交付件。以下为「输入/中间产物」的识别规则——
+# 实测 233078 的产物列表里混着 原文_claims.txt / 译文_claims.txt / 译文_full_norm.txt，
+# 这些是流程中间件，展示给用户只会造成误解（以为要下载）。
+_INPUT_PREFIX = ('原文_', '译文_', '附件', 'file1', 'file2', 'file3')
+_PROCESS_TOKENS = ('_raw', '_norm', '.ocr.', '_pair_', '_briefing', '_alignment', '_sentence',
+                   '_coverage', '_src_verify', '_det_', '_c_sample', '_risk_segments',
+                   '_path_verdicts', '_dedup', 'merged_issues',
+                   # v4.6.2：实测漏出的中间件（候选清单、解析产物、检索中间表）
+                   'parsed', 'ledger', 'candidates', 'cand-', '-text', 'family-expand',
+                   'family-seed', 'subagents', 'trace',
+                   # v4.6.7：同族脚本的中间件（用户界面反复出现这些，已明确不要展示）
+                   'document_list', 'family_query', 'family_req', '_query.txt',
+                   'download_report', 'patsnap_resolve', 'patsnap_family')
+# 校对任务的最终交付：修订清单（html/md/docx）、译文更新稿、全案复核、打包 zip
+_DELIVERABLE_RE = re.compile(
+    r'(-revisions?\.(html|md|docx)|-full-review\.md|-translation-updated\.(md|docx)|-同族[^/]*\.md|\.zip)$',
+    re.I)
+
+
+def _convert_doc_to_docx(target):
+    """老式 .doc → .docx（LibreOffice headless）。返回 docx 路径，失败抛 ValueError（v4.6.9）。
+
+    校对链路只认 docx 结构（段落、run、上下标），.doc 必须先转，不能按纯文本处理。
+    """
+    import subprocess
+    target = Path(target)
+    outdir = target.parent
+    env = {'HOME': '/tmp', 'PATH': '/usr/bin:/bin:/usr/local/bin', 'LANG': 'C.UTF-8'}
+    try:
+        run = subprocess.run(['soffice', '--headless', '--norestore',
+                              '--convert-to', 'docx', '--outdir', str(outdir), str(target)],
+                             shell=False, capture_output=True, text=True, timeout=180, env=env)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError('doc 转换失败：%s' % type(exc).__name__)
+    converted = target.with_suffix('.docx')
+    if not converted.is_file() or converted.stat().st_size < 1024:
+        detail = (run.stderr or run.stdout or '').strip().splitlines()
+        raise ValueError('doc 转换失败' + ('：' + detail[-1][:120] if detail else '（未生成 docx）'))
+    return converted
+
+
+def _family_summary_text(workdir):
+    """从 out/同族一覧.md 的「## 0. 同族状態小結」段取小结原文（v4.6.8）。
+
+    门户直接展示这段，不再依赖对话记录（auto_continue 模式下对话里可能根本没有小结）。
+    """
+    md = Path(workdir) / 'out' / '同族一覧.md'
+    if not md.is_file():
+        return ''
+    try:
+        text = md.read_text(encoding='utf-8', errors='replace')
+    except OSError:
+        return ''
+    m = re.search(r'##\s*0\.\s*同族状態小結\s*\n+(.+?)(?:\n##\s|\Z)', text, re.S)
+    if not m:
+        return ''
+    lines = [ln.strip() for ln in m.group(1).splitlines() if ln.strip().startswith('本願の対応')]
+    return '\n'.join(lines)
+
+
+def _family_country_zips(workdir):
+    """把同族下载的审查文件按国家打成 zip（v4.6.4）。
+
+    国的确定：pdf 文件名以国别前缀开头（JP_/US_/EP_/CN_）。
+    申请归组：读 out/download_report.json 的 filename→appNo 映射；同一国家出现 2 个以上
+    申请时，zip 内按申请号建子目录（母案/分案各一层），只有 1 个申请时保持平铺（不制造无意义目录）。
+    幂等：zip 比组内最新 pdf 还新就复用，避免每次刷新都重压。
+    """
+    import zipfile
+    from collections import defaultdict
+    out = Path(workdir) / 'out'
+    if not out.is_dir():
+        return []
+    # filename → appNo
+    app_of = {}
+    rp = out / 'download_report.json'
+    if rp.exists():
+        try:
+            data = json.loads(rp.read_text(encoding='utf-8', errors='replace'))
+            for d in (data.get('documents') or []):
+                if not isinstance(d, dict):
+                    continue
+                fn, ap = d.get('filename') or '', d.get('appNo') or ''
+                if fn and ap:
+                    app_of[fn] = ap
+        except (OSError, ValueError):
+            app_of = {}
+    groups = defaultdict(list)
+    for pdf in sorted(out.glob('*.pdf')):
+        m = re.match(r'([A-Z]{2})[_-]', pdf.name)
+        groups[m.group(1) if m else 'OTHER'].append(pdf)
+    result = []
+    for cc in sorted(groups):
+        files = groups[cc]
+        apps = {app_of[f.name] for f in files if app_of.get(f.name)}
+        by_app = len(apps) >= 2
+        target = out / (cc + '.zip')
+        try:
+            newest = max(f.stat().st_mtime for f in files)
+            # 2026-11-25 修：GET 轮询会并发进入这里，原先直接 ZipFile(target,'w') 覆盖正式产物，
+            # 两个写者互相截断 → 用户下载到损坏的交付件（法律文书）。
+            # 改为「进程内锁 + 临时文件 + 原子 rename」，重建过程对读取方不可见。
+            if not target.exists() or target.stat().st_mtime < newest:
+                with _ZIP_REBUILD_LOCK:
+                    if not target.exists() or target.stat().st_mtime < newest:
+                        tmp = out / (cc + '.zip.tmp')
+                        with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zf:
+                            for f in files:
+                                arc = (app_of.get(f.name, '') + '/' + f.name) if by_app and app_of.get(f.name) else f.name
+                                zf.write(f, arcname=arc)
+                        tmp.replace(target)
+            result.append({'name': target.name, 'size': target.stat().st_size,
+                           'count': len(files), 'apps': len(apps) if by_app else 1})
+        except OSError:
+            continue
+    return result
+
+
+def _product_files(items, kind='', skill_id=''):
+    """只展示最终交付件：剔除输入件、解析缓存、中间 JSON/CSV 与临时文件。"""
+    out = []
+    for item in items or []:
+        name = str((item or {}).get('name') or '')
+        if not name or name.startswith(('_', '.')):
+            continue
+        if name in _PROCESS_NAMES:
+            continue
+        low = name.lower()
+        if name.startswith(_INPUT_PREFIX):
+            continue
+        if any(tok in low for tok in _PROCESS_TOKENS):
+            continue
+        if any(hint in low for hint in _PROCESS_HINTS):
+            continue
+        if Path(name).suffix.lower() not in _PRODUCT_EXT:
+            continue
+        # 校对类：只放行明确的交付件名（修订清单/更新稿/复核/打包）
+        if kind == 'proofread':
+            if not _DELIVERABLE_RE.search(name):
+                continue
+        # 同族类：只放行文书与打包（pdf/zip）及最终报告 md
+        elif kind == 'family':
+            if Path(name).suffix.lower() not in ('.pdf', '.zip', '.md', '.docx'):
+                continue
+        # 同族技能（skill 形态）：同样只放行成品扩展名，杜绝 document_list*.txt 之类混入
+        elif skill_id == 'patent-family-search':
+            if Path(name).suffix.lower() not in ('.pdf', '.zip', '.md', '.docx'):
+                continue
+        out.append(item)
+    # 已有正式交付件（docx/html/md/zip…）时，纯 txt 一律视为草稿/中间版
+    if any(Path(str(i.get('name') or '')).suffix.lower() != '.txt' for i in out):
+        out = [i for i in out if Path(str(i.get('name') or '')).suffix.lower() != '.txt']
+    # 兜底：若上面的规则把全部文件都排掉了，只保留「强交付件」扩展名（docx/pdf/html/md/zip…）；
+    # 一个都没有就返回空——宁可显示"没有产物文件"，也不把 txt/json 中间件当成成果给用户。
+    if not out:
+        strong = ('.docx', '.doc', '.pdf', '.html', '.htm', '.md', '.zip', '.xlsx', '.pptx')
+        for item in items or []:
+            name = str((item or {}).get('name') or '')
+            if not name or name in _PROCESS_NAMES or name.startswith(('_', '.')):
+                continue
+            if Path(name).suffix.lower() in strong and not any(t in name.lower() for t in _PROCESS_TOKENS):
+                out.append(item)
+    return out
+
+
+
+def xlsx_terms_to_md(raw, stem):
+    """把 Excel 术语表转成 Markdown 表格，供技能直接读取（技能侧只认文本术语表）。"""
+    import io
+    try:
+        import openpyxl
+    except Exception:
+        raise ValueError('服务器未安装 Excel 解析库，请把术语表另存为 .csv 后上传')
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+    except Exception:
+        raise ValueError('Excel 术语表无法解析（文件可能损坏或带密码）')
+    ws = wb[wb.sheetnames[0]]
+    rows = []
+    for row in ws.iter_rows(values_only=True):
+        cells = [('' if v is None else str(v).replace('|', '／')).strip() for v in row]
+        while cells and not cells[-1]:
+            cells.pop()
+        if any(cells):
+            rows.append(cells)
+    if not rows:
+        raise ValueError('Excel 术语表是空的')
+    width = max(len(r) for r in rows)
+    rows = [r + [''] * (width - len(r)) for r in rows]
+    head, body = rows[0], rows[1:]
+    lines = ['# 术语表（Excel 转换）', '', '| ' + ' | '.join(head) + ' |', '|' + '---|' * width]
+    for r in body:
+        lines.append('| ' + ' | '.join(r) + ' |')
+    return '\n'.join(lines) + '\n', stem + '.md'
+
+def validate_proofread_upload(body):
+    """Validate proofreading choices and attachments before creating a task."""
+    if body.get('mode', 'full') not in ('full', 'fast'):
+        raise ValueError('校对模式仅支持完整模式和快速模式')
+    if body.get('scope', 'full') not in ('full', 'claim'):
+        raise ValueError('校对范围仅支持全文和权利要求')
+    case = body.get('case_no', '')
+    if case is None:
+        case = ''
+    if not isinstance(case, str) or len(case) > 60 or any(ord(c) < 32 or ord(c) == 127 for c in case):
+        raise ValueError('案件编号最多60字，不能包含控制字符')
+    files = body.get('files')
+    if not isinstance(files, dict) or not set(files).issubset({'src', 'trans', 'term'}):
+        raise ValueError('仅接受原文、译文和可选术语表三个附件字段')
+    if any(slot not in files for slot in ('src', 'trans')):
+        raise ValueError('请同时上传原文和译文')
+    decoded = {}
+    total = 0
+    for slot, f in files.items():
+        if not isinstance(f, dict):
+            raise ValueError('附件格式错误')
+        name = f.get('name')
+        if (not isinstance(name, str) or not _SAFE_NAME.fullmatch(name) or
+                name in ('.', '..') or any(ord(c) < 32 or ord(c) == 127 for c in name)):
+            raise ValueError('文件名非法')
+        suffix = Path(name).suffix.lower()
+        allowed = PROOFREAD_TERM_EXTS if slot == 'term' else ('.docx', '.doc', '.pdf')
+        if suffix not in allowed:
+            raise ValueError('术语表文件类型不支持' if slot == 'term' else '原文和译文仅支持 DOCX、DOC 和 PDF')
+        limit = (5 if slot == 'term' else 15) * 1024 * 1024
+        encoded = f.get('b64')
+        if not isinstance(encoded, str) or len(encoded) > 4 * ((limit + 2) // 3):
+            raise ValueError('术语表最多5兆字节' if slot == 'term' else '原文和译文各最多15兆字节')
+        try:
+            raw = base64_decode(encoded)
+        except (ValueError, TypeError):
+            raise ValueError('附件编码无效') from None
+        if not raw:
+            raise ValueError('不能上传空文件')
+        if len(raw) > limit:
+            raise ValueError('术语表最多5兆字节' if slot == 'term' else '原文和译文各最多15兆字节')
+        total += len(raw)
+        if total > PROOFREAD_MAX_TOTAL:
+            raise ValueError('附件合计最多28兆字节')
+        decoded[slot] = (suffix, raw)
+    return decoded
+
+
+def base64_decode(s):
+    import base64
+    return base64.b64decode(s, validate=True)
+
+
+def quote_name(name):
+    from urllib.parse import quote
+    return quote(name, safe="")
+
+
+def bootstrap_admin():
+    if db.user_list():
+        return
+    pwd = os.environ.get("AGENTWEB_ADMIN_PWD") or ""
+    if not pwd:
+        # 不生成、不打印任何临时口令：空库必须由部署方显式配置初始管理员口令。
+        raise SystemExit("首次启动需设置 AGENTWEB_ADMIN_PWD 环境变量后重新启动"
+                         "（不会显示或生成口令）")
+    err = auth.check_password_policy(pwd, "admin")
+    if err:
+        raise SystemExit("AGENTWEB_ADMIN_PWD 不符合口令策略：%s" % err)
+    db.user_add("admin", auth.hash_password(pwd), "admin", must_change=True)
+    print("=" * 62)
+    print("初次启动：已创建管理员账号  admin")
+    print("首次登录必须修改初始密码；口令不在此处显示。")
+    print("=" * 62, flush=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default=str(HERE / "config.json"))
+    ap.add_argument("--port", type=int, default=None)
+    args = ap.parse_args()
+
+    cfg = load_cfg(args.config)
+    if args.port:
+        cfg["port"] = args.port
+    CFG.update(cfg)
+    pipes.configure(cfg)
+
+    db.init(str(HERE / "agentweb.db"))
+    db.sess_purge()
+    bootstrap_admin()
+
+    global JOBS
+    JOBS = jobs.Jobs(cfg)
+    Path(cfg["work_root"]).mkdir(parents=True, exist_ok=True)
+
+    host = cfg.get("bind", "0.0.0.0")
+    port = int(cfg["port"])
+    srv = ThreadingHTTPServer((host, port), Handler)
+    srv.daemon_threads = True
+    print("agentweb listening on %s:%d" % (host, port), flush=True)
+    log_line("START %s:%d" % (host, port))
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        JOBS.stop()
+        srv.server_close()
+
+
+if __name__ == "__main__":
+    main()

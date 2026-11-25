@@ -1,0 +1,23 @@
+{
+  "skill_id": "patent-family-claim-translation",
+  "note": "SKILL.md 声明 2 个 ⏸️ 确认检查点；流水线化后改为提交时一次性定策（见下），运行中不再询问。",
+  "policies": [
+    "修订标记：按文档内实际格式自动识别，识别不确定时按「原样保留并在报告标注」处理，不暂停。",
+    "术语冲突：一律以母案中文说明书用词为准，冲突项写入一致性报告。"
+  ],
+  "stages": [
+    {"id": "parse-parent-cn", "title": "解析母案中文说明书", "kind": "builtin", "op": "parse", "inputs": ["file1"]},
+    {"id": "parse-claims", "title": "解析外文权利要求", "kind": "builtin", "op": "parse", "inputs": ["file2"]},
+    {"id": "parse-parent-foreign", "title": "解析母案外文（选填）", "kind": "builtin", "op": "parse", "inputs": ["file3"], "skip_if_missing": true},
+    {"id": "terms", "title": "母案术语映射", "kind": "script", "script": "map_foreign_terms.py",
+     "args": ["--parent-cn", "{out}/file1.txt", "--parent-foreign", "{out}/file3.txt",
+              "--foreign-claims", "{out}/file2.txt", "--lang", "JP", "-o", "{out}/term-mapping.csv"],
+     "skip_if_missing": true},
+    {"id": "translate", "title": "约束翻译", "kind": "llm", "skill_section": "## 核心原则",
+     "inputs": ["{out}/file1.txt", "{out}/file2.txt", "{out}/term-mapping.csv"],
+     "output": "{out}/claims-CN.txt",
+     "instruction": "依据 SKILL.md 的「核心原则」与「完整工作流」中的翻译阶段要求，把外文权利要求翻译成中文：术语必须与母案中文说明书完全一致（优先采用术语映射表），句式沿用母案风格，母案没有的技术特征标注【新增】。只输出中文权利要求译文，不要解释。"},
+    {"id": "new-features", "title": "新增特征检测", "kind": "script", "script": "detect_new_features.py",
+     "args": ["--claims-cn", "{out}/claims-CN.txt", "--parent-cn", "{out}/file1.txt", "-o", "{out}/new-features.csv"]}
+  ]
+}

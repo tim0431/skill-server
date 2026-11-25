@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>技能专属操作页 · 专利工作门户</title>
+<style>
+:root{--bg:#f5f7fb;--ink:#18243a;--muted:#68758d;--primary:#4059df;--line:#e5eaf2;--soft:#eef2ff;--rail:212px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--primary);text-decoration:none}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer;border:0;border-radius:9px;padding:10px 17px;background:var(--primary);color:#fff;font-size:13px}
+button:disabled{cursor:not-allowed;opacity:.55}
+button:hover:not(:disabled){filter:brightness(.97)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #b6c4ff;outline-offset:3px}
+[hidden]{display:none!important}
+svg{vertical-align:middle;flex-shrink:0}
+.ghost{background:#fff;color:#596c86;border:1px solid var(--line)}
+.rail{width:var(--rail);position:fixed;inset:0 auto 0 0;background:#fff;border-right:1px solid var(--line);padding:28px 19px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:10px;margin:0 8px 40px;color:var(--ink);min-width:0}
+.brand-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(155deg,#5974f3,#4059df);color:#fff;box-shadow:0 4px 12px #4059df24}
+.brand-word{font-size:16px;font-weight:650;line-height:1.3;white-space:nowrap}
+.brand-sub{font-size:9px;color:var(--muted)}
+.rail-section{font-size:10px;color:#73809a;margin:0 12px 12px}
+.rail-link{display:flex;align-items:center;gap:12px;border-radius:10px;padding:13px 14px;color:#606f87;font-size:13px;min-width:0}
+.rail-link.on{background:var(--soft);color:var(--primary);font-weight:600}
+.rail-link:hover{background:#f1f4fb}
+.rail-note{margin-top:auto;padding:14px 13px;background:#f8faff;border:1px solid var(--line);border-radius:12px;font-size:11px;color:#72819a;overflow-wrap:anywhere}
+.rail-note b{display:block;color:#4b5a74;margin-bottom:4px;font-size:12px}
+.rail-foot{margin:18px 12px 0;font-size:10px;color:#7d8ba1}
+header{margin-left:var(--rail);height:68px;padding:0 34px;background:#ffffffed;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;backdrop-filter:blur(14px)}
+.breadcrumb{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted);min-width:0}
+.breadcrumb strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow{flex:1;min-width:0}
+.who{font-size:12px;color:#586880;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar{width:30px;height:30px;display:grid;place-items:center;background:var(--soft);color:var(--primary);border-radius:8px;font-size:11px;font-weight:600}
+.header-link{font-size:12px;color:#586880}
+.logout{border:0;background:transparent;color:#586880;padding:4px 0;font-size:12px;border-radius:4px}
+main{margin-left:var(--rail);padding:30px clamp(18px,3vw,48px) 28px}
+main>*{max-width:1000px}
+.hero{margin-bottom:20px;min-width:0}
+.eyebrow{color:#617496;font-size:10px}
+.hero h1{font-size:28px;line-height:1.4;letter-spacing:-.6px;margin:7px 0 8px;font-weight:650;overflow-wrap:anywhere}
+.hero p{font-size:13px;color:#64758d;margin:0;overflow-wrap:anywhere}
+.load-status{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 17px;margin-bottom:18px;font-size:12px;color:var(--muted);min-width:0}
+.load-status.error{background:#fff8f7;border-color:#f2d8d5;color:#a45149}
+.load-status span{min-width:0;overflow-wrap:anywhere}
+.load-status button{margin-left:auto;padding:6px 12px;flex-shrink:0}
+.layout{display:block;width:100%;max-width:100%}
+.work-panel{width:100%;max-width:100%;background:#fff;border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 5px 16px #1d315104}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:19px 24px}
+.panel-head h2{font-size:15px;margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere}
+.mode-badge{font-size:11px;color:#5c70b1;background:var(--soft);padding:4px 10px;border-radius:6px;white-space:nowrap;flex-shrink:0}
+fieldset{min-width:0;padding:0;margin:0;border:0}
+.spec{min-width:0;display:block}
+.step-section{padding:23px 24px;border-bottom:1px solid var(--line);min-width:0}
+.section-title{display:flex;align-items:center;gap:10px;margin-bottom:16px;min-width:0}
+.step-num{display:grid;place-items:center;width:25px;height:25px;background:#f1f4ff;color:var(--primary);border:1px solid #e0e7fd;border-radius:8px;font-size:11px;flex-shrink:0}
+.section-title h3{font-size:14px;margin:0;font-weight:600}
+.section-title small{font-size:11px;color:#75849b;margin-left:auto;min-width:0;overflow-wrap:anywhere;text-align:right}
+.mat{margin-bottom:19px;min-width:0}
+.mat:last-child{margin-bottom:0}
+.field{min-width:0}
+.field-label,.field>label{display:block;font-size:12px;color:#53657f;margin-bottom:8px;overflow-wrap:anywhere}
+.required{color:#b1655f;font-size:10px;margin-left:5px}
+.optional{font-size:10px;color:#7b8ba3;margin-left:5px}
+.hint{font-size:11px;line-height:1.75;color:var(--muted);overflow-wrap:anywhere}
+.upload{position:relative;display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 16px;border:1px dashed #c8d3ef;border-radius:11px;background:#fafbff;cursor:pointer;min-height:104px;min-width:0;transition:border-color .15s,background .15s}
+.upload:hover,.upload:focus-within{background:#f2f5ff;border-color:#8f9fe7}
+.upload svg{width:28px;height:32px;color:#7890c3}
+.upload>div{min-width:0}
+.upload b{font-size:12px;font-weight:500;color:#51678b;display:block;overflow-wrap:anywhere}
+.upload p{font-size:10px;color:#7b8ca5;line-height:1.8;margin:5px 0 0;overflow-wrap:anywhere}
+.file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.file-list:empty{display:none}
+.file-row{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;background:#f8faff;border:1px solid #e8edf7;border-radius:9px;min-width:0}
+.file-name{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+.file-name b{display:block;font-weight:500;color:#3f5375;overflow-wrap:anywhere}
+.file-name small{display:block;font-size:10px;color:#8492a8;margin-top:2px}
+.remove{background:#fff;color:#a05a55;border:1px solid #f0d9d6;padding:6px 11px;font-size:11px;border-radius:7px;flex-shrink:0}
+textarea{width:100%;max-width:100%;min-height:118px;background:#fcfdff;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:11px 12px;font-size:13px;line-height:1.75;resize:vertical}
+textarea:focus{border-color:#8b9cf4}
+textarea::placeholder{color:#8a97ab;opacity:1;font-size:12px}
+input[type=text]{width:100%;max-width:100%;height:42px;background:#fcfdff;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:10px 12px;font-size:13px}
+input[type=text]:focus{border-color:#8b9cf4}
+input::placeholder{color:#78869c;opacity:1;font-size:12px}
+.choice{display:flex;gap:9px;flex-wrap:wrap;min-width:0}
+.opt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fcfdff;border-radius:9px;padding:9px 15px;font-size:12px;color:#53657f;cursor:pointer;min-width:0}
+.opt input{accent-color:var(--primary);margin:0}
+.opt.on{border-color:#b9c6f7;background:var(--soft);color:var(--primary);font-weight:600}
+.file-summary{margin-top:13px;font-size:11px;color:#7686a1;overflow-wrap:anywhere}
+.result-note{background:#f8faff;border:1px solid #e8edf7;border-radius:10px;padding:13px 15px;color:#6b7d98;font-size:11px;margin-top:16px;min-width:0}
+.result-note b{display:block;color:#536782;font-weight:500;margin-bottom:5px}
+.result-note p{margin:0;overflow-wrap:anywhere}
+.action-area{padding:19px 24px}
+.action-row{display:flex;justify-content:space-between;align-items:center;gap:18px;min-width:0}
+.action-row .hint{min-width:0}
+.submit{display:inline-flex;align-items:center;gap:18px;padding:12px 22px;font-size:12px;font-weight:500;white-space:nowrap;box-shadow:0 4px 10px #4059df20;flex-shrink:0}
+.message{margin:0 24px 19px;border:1px solid #f0d7d3;background:#fff7f6;color:#a0524a;border-radius:9px;padding:12px 14px;font-size:12px;overflow-wrap:anywhere}
+.page-foot{display:flex;justify-content:space-between;gap:12px;margin-top:24px;color:#7c89a1;font-size:9px;flex-wrap:wrap}
+@media(max-width:1150px){:root{--rail:178px}.rail{padding:25px 12px}header{padding:0 24px}main{padding:27px 22px}.panel-head,.step-section,.action-area{padding-left:20px;padding-right:20px}.message{margin-left:20px;margin-right:20px}}
+@media(max-width:950px){:root{--rail:72px}.rail{padding:24px 13px}.rail .brand{margin:0 6px 32px}.rail .brand>div:last-child,.rail-section,.rail-link span,.rail-note,.rail-foot{display:none}.rail-link{justify-content:center;padding:14px 10px}.hero h1{font-size:25px}}
+@media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 16px;gap:8px}.breadcrumb{font-size:10px;max-width:calc(100% - 96px)}.who{max-width:80px;font-size:10px}.avatar,.header-link{display:none}.logout{font-size:10px}main{padding:22px 16px}.hero h1{font-size:23px;margin-top:8px}.hero p{font-size:12px}.panel-head{padding:16px 16px}.panel-head h2{font-size:14px}.mode-badge{font-size:9px;padding:4px 7px}.step-section{padding:19px 16px}.section-title small{display:none}.upload{padding:20px 12px;gap:10px;min-height:96px}.upload p{font-size:9px}.action-area{padding:16px}.action-row{flex-direction:column;align-items:stretch;gap:13px}.submit{width:100%;justify-content:center}.message{margin:0 16px 16px}.page-foot{font-size:8px}.load-status{align-items:flex-start}}
+@media(max-width:420px){main{padding:18px 12px}.panel-head,.step-section,.action-area{padding-left:13px;padding-right:13px}.message{margin-left:13px;margin-right:13px}.hero h1{font-size:21px}.choice{gap:7px}.opt{padding:8px 12px;font-size:11px}.upload{padding:16px 10px;gap:9px}.upload svg{width:24px;height:28px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+<style id="file-drop-style">
+.file-drop-target{transition:background-color .15s,outline-color .15s;position:relative;min-width:0}
+.file-drop-target.file-dragging{background:#edf2ff!important;outline:2px solid #5368d9;outline-offset:-2px;box-shadow:0 0 0 4px #5368d914}
+.file-drop-hint{display:block;color:#687b9a;font-size:11px;font-weight:400;line-height:1.65;margin-top:5px;overflow-wrap:anywhere}
+label.reference-upload.file-drop-target{flex-wrap:wrap;gap:4px 8px}
+label.reference-upload .file-drop-hint{flex-basis:100%;margin-top:0}
+.upload-zone .file-drop-hint{position:relative;pointer-events:none}
+.fld.file-drop-target{padding:10px 12px;background:#f8faff;border:1px dashed #ccd6ea;border-radius:10px}
+.file-drop-selected{display:block;color:#435779;font-size:12px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}
+.file-drop-target .file-format-hint{display:block;color:#7b8da9;font-size:12px;font-weight:400;line-height:1.7;margin:5px 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+label.reference-upload.file-drop-target{max-width:100%;min-width:0;flex-shrink:1}
+label.reference-upload .file-format-hint{flex-basis:100%;max-width:320px;margin:2px 0 0;text-align:left}
+fieldset[disabled] .file-drop-hint,fieldset[disabled] .file-format-hint{color:#94a0b4}
+@media(max-width:650px){.file-drop-hint{font-size:11px}.fld.file-drop-target{padding:10px}}
+</style>
+<style id="chinese-ui-spacing">.action-row{justify-content:flex-end}.hero [hidden]{display:none}</style>
+<style id="workbench-ui-simplify">
+/* 本轮布局：hero 仅留主标题，隐藏重复的 eyebrow/intro 与 panel-head 徽标；保留 DOM 与 render 绑定不变。 */
+#skill-eyebrow,#skill-intro,.panel-head{display:none}
+/* 本轮：说明节点按 ID / 结构定点隐藏，DOM 与 render 绑定保持不变；错误/格式/校验提示不隐藏。 */
+#skill-note{display:none}
+#case-hint,.section-title small{display:none}
+.upload > .hint,.field > .hint,.mat > .hint{display:none}
+/* 布局间距与上传高度向 proofread.html 看齐。 */
+main{padding:30px clamp(24px,3vw,48px) 28px}
+.hero{margin-bottom:23px}
+.hero h1{font-size:29px;letter-spacing:-.8px;margin:7px 0 10px}
+.load-status{margin-bottom:19px}
+.panel-head{padding:19px 25px}
+.step-section{padding:24px 25px}
+.section-title{margin-bottom:17px}
+.upload{gap:15px;padding:27px 16px;min-height:118px}
+.action-area{padding:20px 25px}
+.action-row{gap:22px}
+@media(max-width:1150px){main{padding:27px 24px}.panel-head,.step-section,.action-area{padding-left:21px;padding-right:21px}.message{margin-left:21px;margin-right:21px}}
+@media(max-width:950px){.hero h1{font-size:26px}}
+@media(max-width:650px){main{padding:24px 16px}.hero h1{font-size:24px;margin-top:8px}.hero p{font-size:11px}.step-section{padding:20px 17px}.upload{padding:22px 12px;gap:11px;min-height:100px}.action-area{padding:17px}.action-row{gap:14px}.message{margin:0 17px 17px}}
+@media(max-width:420px){main{padding:18px 12px}.step-section,.action-area{padding-left:13px;padding-right:13px}.message{margin-left:13px;margin-right:13px}.hero h1{font-size:21px}.choice{gap:7px}.opt{padding:8px 12px;font-size:11px}.upload{padding:16px 10px;gap:9px}.upload svg{width:24px;height:28px}}
+</style>
+<link rel="stylesheet" href="/static/portal-theme.css?v=1">
+<script src="/static/portal-theme.js?v=1"></script>
+</head>
+<body>
+<aside class="rail" aria-label="工作台导航">
+  <a class="brand" href="/" aria-label="专利工作台"><span class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6" stroke-linejoin="round"/></svg></span><div><div class="brand-word">专利工作台</div></div></a>
+  <nav class="rail-nav"><a class="rail-link on" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>全部技能</span></a><a class="rail-link" href="/?view=tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>我的任务</span></a></nav>
+</aside>
+<header>
+  <nav class="breadcrumb" aria-label="面包屑"><a href="/">技能工作台</a><span>/</span><strong id="crumb-name">专属操作页</strong></nav>
+  <span class="grow"></span><span class="avatar">专</span><span class="who" id="who">加载中</span><a class="header-link" id="adminLink" href="/admin" hidden>管理</a><button type="button" class="logout" id="logout">退出</button>
+</header>
+<main>
+  <section class="hero"><div class="eyebrow" id="skill-eyebrow">专属操作页</div><h1 id="skill-title">正在加载…</h1><p id="skill-intro"></p></section>
+  <div class="load-status" id="load-status" role="status"><span id="load-text">正在核对登录状态与技能可用性…</span><button type="button" class="ghost" id="retry" hidden>重试</button></div>
+  <div class="layout">
+    <form class="work-panel" id="work-form" novalidate>
+      <div class="panel-head"><h2 id="panel-title">任务材料</h2><span class="mode-badge">专属表单</span></div>
+      <fieldset id="editor" disabled>
+        <section class="step-section">
+          <div class="section-title"><span class="step-num">01</span><h3>材料</h3><small id="material-hint"></small></div>
+          <div id="spec-host">
+            <fieldset class="spec" id="spec-patent-family-claim-translation" hidden></fieldset>
+            <fieldset class="spec" id="spec-patent-drawing-translate" hidden></fieldset>
+            <fieldset class="spec" id="spec-terminology-upload" hidden></fieldset>
+            <fieldset class="spec" id="spec-patent-formal-review" hidden></fieldset>
+            <fieldset class="spec" id="spec-patent-writing" hidden></fieldset>
+            <fieldset class="spec" id="spec-patent-oa-translation" hidden></fieldset>
+            <fieldset class="spec" id="spec-patent-search" hidden></fieldset>
+          </div>
+          <div class="file-summary" id="file-summary">附件合计 0 份 · 0 字节 / 25 兆字节</div>
+          <div class="result-note" id="skill-note"></div>
+        </section>
+        <section class="step-section">
+          <div class="section-title"><span class="step-num">02</span><h3 id="case-section-title">案号与备注</h3><small>案号选填</small></div>
+          <div class="field"><label for="case-no">案号 <span class="optional">选填</span></label><input type="text" id="case-no" maxlength="6" inputmode="numeric" placeholder="6 位数字" autocomplete="off"><div class="hint" id="case-hint" style="margin-top:7px">填写时必须为 6 位数字，用于文件命名与回查；留空不影响提交。</div></div>
+          <div class="field" style="margin-top:16px"><label for="notes">用户备注 <span class="optional">选填</span></label><textarea id="notes" maxlength="2000" placeholder="补充要求、术语偏好或交付说明" spellcheck="false"></textarea></div>
+        </section>
+        <div class="action-area"><div class="action-row"><div class="hint" id="submit-hint" hidden></div><button class="submit" id="submit" type="submit">提交 <span aria-hidden="true">→</span></button></div></div>
+      </fieldset>
+      <div class="message" id="form-error" role="alert" hidden></div>
+    </form>
+  </div>
+  
+</main>
+<script type="application/json" id="skill-config">[
+  {
+    "sid": "patent-family-claim-translation",
+    "name": "同族权利要求翻译",
+    "eyebrow": "同族翻译 · 专属操作页",
+    "intro": "上传母案中文说明书与外文权利要求，选择外文语种，生成中文译稿。",
+    "submit": "提交",
+    "materialHint": "说明书与权项必填，母案外文说明书选填",
+    "note": "母案中文说明书（file1）与外文权利要求（file2）必需，母案外文说明书（file3）选填；只做翻译与支持性核对，不改写技术方案，译稿需人工确认。",
+    "intent": "请把所选外文语种的外文权利要求逐项翻译为中文，以母案中文说明书为术语与支持依据，输出中文权利要求译稿及必要的术语与支持对照说明；不新增或删减技术特征。",
+    "role": "角色与路径：优先使用上传的材料；用户明确要求补查且给出公开号时，只能经逐次确认查询智慧芽同族和权项。不要求用户提供密钥，译稿需人工确认。", 
+    "fields": [
+      {"kind": "file", "id": "fam-src", "slot": "file1", "label": "母案中文说明书", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：术语与支持依据"},
+      {"kind": "file", "id": "fam-claims", "slot": "file2", "label": "外文权利要求", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：待翻译权项"},
+      {"kind": "file", "id": "fam-src-foreign", "slot": "file3", "label": "母案外文说明书", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "选填：用于核对术语"},
+      {"kind": "choice", "id": "fam-lang", "label": "外文语种", "required": true, "options": ["JP", "EN"], "hint": "选择权利要求所用外文语种"}
+    ],
+    "anyOf": []
+  },
+  {
+    "sid": "patent-drawing-translate",
+    "name": "附图文字翻译",
+    "eyebrow": "附图文字 · 专属操作页",
+    "intro": "上传附图 PDF + 说明书日文原文 + 中文译文，输出「附图标记 / 外文原文 / 中文译文」三列对照表，并核校附图文字与正文的差异。",
+    "submit": "提交",
+    "materialHint": "三件：附图 PDF + 日文说明书 + 中文译文",
+    "note": "附图有文字层最快；图片型/文字转曲也能做，会自动走本地 OCR（耗时明显更长，识别质量取决于分辨率）。中文译文缺失时只能降级硬译，不做附图·正文差异核校。",
+    "intent": "请提取附图 PDF 中的日文标签，翻译为中文，按图号顺序输出「附图标记 / 外文原文 / 中文译文」三列对照表；并与说明书日文原文、中文译文核校附图文字与正文用词是否一致，列出不一致项。",
+    "role": "角色与路径：以专利附图翻译身份工作，读取附图 PDF（有文字层优先，无文字层走本地 OCR）、说明书日文原文、说明书中文译文；交付 Word 对照表与差异清单。",
+    "fields": [
+      {"kind": "file", "id": "drw-pdf", "slot": "file1", "label": "附图 PDF", "required": false, "exts": ["pdf"], "hint": "必需：附图（图1~图N）"},
+      {"kind": "file", "id": "drw-src", "slot": "file2", "label": "说明书日文原文", "required": false, "exts": ["docx", "pdf"], "hint": "必需：建立术语基准、核对附图与正文"},
+      {"kind": "file", "id": "drw-trans", "slot": "file3", "label": "说明书中文译文", "required": false, "exts": ["docx"], "hint": "建议：核对附图译名是否与正文一致"},
+      {"kind": "text", "id": "drw-paste", "label": "粘贴标签文字（无 PDF 文字层时）", "required": false, "hint": "每行一条，可用「图1：…」标注位置"}
+    ],
+    "anyOf": [["drw-pdf", "drw-paste"]]
+  },
+  {
+    "sid": "terminology-upload",
+    "name": "个人术语整理",
+    "eyebrow": "术语整理 · 专属操作页",
+    "intro": "上传或粘贴术语表，得到去重与冲突清单。",
+    "submit": "提交",
+    "materialHint": "术语文件或粘贴文本，二选一",
+    "note": "只做去重与冲突整理，结果不写入个人词库、不绑定账号；本页绝不索要任何密钥或登录信息。",
+    "intent": "请对术语做去重与冲突整理：合并重复词条，标出同一原文对应多个译法、同一译法对应多个原文的冲突项，输出整理后的术语表与冲突清单。",
+    "role": "角色与路径：以术语整理身份工作，只处理上传文件或粘贴文本；不调用外部词库、不写入个人词库、不需要任何密钥。",
+    "fields": [
+      {"kind": "file", "id": "term-file", "slot": "file1", "label": "术语文件", "required": false, "exts": ["csv", "txt", "json"], "hint": "二选一：CSV/TXT/JSON"},
+      {"kind": "text", "id": "term-paste", "label": "粘贴术语", "required": false, "hint": "每行一条，原文与译文用逗号或制表符分隔"}
+    ],
+    "anyOf": [["term-file", "term-paste"]]
+  },
+  {
+    "sid": "patent-formal-review",
+    "name": "专利形式审查",
+    "eyebrow": "形式审查 · 专属操作页",
+    "intro": "上传申请文件，输出形式缺陷清单。",
+    "submit": "提交",
+    "materialHint": "最多 8 个附件，或粘贴文本，二选一",
+    "note": "只做形式层面检查（组成、编号、引用、术语一致性等），不代表技术质量或授权前景已验收，结论需人工复核。",
+    "intent": "请对申请文件做形式检查：核对说明书、权利要求书、摘要、附图的组成与编号连续性、引用关系、术语一致性及明显格式缺陷，输出问题清单与修改建议；不做实质性质量评价。",
+    "role": "角色与路径：以形式审查助手身份工作，只使用上传或粘贴的申请文件，不检索外部数据库；结论为形式分析，需人工确认。",
+    "fields": [
+      {"kind": "file", "id": "fr-files", "slot": "file1", "multi": 8, "label": "申请文件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "最多 8 个附件"},
+      {"kind": "text", "id": "fr-paste", "label": "粘贴申请文件文本", "required": false, "hint": "可粘贴说明书或权利要求文本"}
+    ],
+    "anyOf": [["fr-files", "fr-paste"]]
+  },
+  {
+    "sid": "patent-writing",
+    "name": "专利交底书撰写",
+    "eyebrow": "交底撰写 · 专属操作页",
+    "intro": "粘贴或上传技术交底，起草申请文件初稿。",
+    "submit": "提交",
+    "materialHint": "交底材料或粘贴文本，二选一",
+    "note": "只产出起草初稿，需发明人或代理人人工确认；不访问外部检索，不对新颖性下结论。",
+    "intent": "请根据技术交底起草申请文件初稿：包括技术领域、背景技术、发明内容、具体实施方式与权利要求建议稿；不补充交底之外的技术内容，不进行外部检索。",
+    "role": "角色与路径：以专利撰写助手身份工作，只依据交底材料；初稿需人工确认后定稿，未做任何检索。",
+    "fields": [
+      {"kind": "file", "id": "pw-file", "slot": "file1", "label": "技术交底附件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "二选一"},
+      {"kind": "text", "id": "pw-paste", "label": "粘贴技术交底", "required": false, "hint": "可直接粘贴交底正文"}
+    ],
+    "anyOf": [["pw-file", "pw-paste"]]
+  },
+  {
+    "sid": "patent-oa-translation",
+    "name": "审查意见翻译",
+    "eyebrow": "OA 翻译 · 专属操作页",
+    "intro": "上传或粘贴 OA 文本，选择目标语言，得到文本译稿；可附相关资料供术语与引证核对。",
+    "submit": "提交",
+    "materialHint": "OA 文件或粘贴文本（二选一）+ 相关资料（选填）",
+    "note": "下游模型只接收纯文本译稿，不保留原格式、不做 OCR；正式答复文件需人工排版。附带的参考资料仅用于术语与引证核对，不会并入译稿正文。",
+    "intent": "请把审查意见通知书文本翻译为所选目标语言，保留段落与编号结构，术语与引证文献编号原样保留；输出纯文本译稿。",
+    "role": "角色与路径：以专利翻译身份工作，只处理上传文件或粘贴文本；不保留版式、不做图像识别，译稿需人工校对后使用。",
+    "fields": [
+      {"kind": "file", "id": "oa-file", "slot": "file1", "label": "OA 文本文件", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "二选一"},
+      {"kind": "text", "id": "oa-paste", "label": "粘贴 OA 文本", "required": false, "hint": "可直接粘贴通知书正文"},
+      {"kind": "choice", "id": "oa-lang", "label": "目标语言", "required": true, "options": ["JP", "EN"], "hint": "译稿语言"},
+      {"kind": "file", "id": "oa-refs", "slot": "file2", "multi": 5, "label": "相关资料", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "选填：对比文件、术语表、客户指示等，最多 5 份"}
+    ],
+    "anyOf": [["oa-file", "oa-paste"]]
+  },
+  {
+    "sid": "patent-search",
+    "name": "现有技术检索",
+    "eyebrow": "检索整理",
+    "intro": "填写检索主题，整理检索式与已有文献。",
+    "submit": "提交",
+    "materialHint": "检索主题必填，已有文献选填",
+    "note": "智慧芽检索须逐次确认，命中结果需人工核验。",
+    "intent": "请围绕主题拆解技术特征，整理表达式或语义检索请求，使用门户受控智慧芽工具发起逐次确认。未确认或没有核验过的返回时，仅交付检索式及已有文献分析，不得声称已完成检索。",
+    "role": "角色与路径：只有门户受控智慧芽检索可以访问外部专利库，必须逐次暂停等用户确认，不得使用浏览器或其他接口。" ,
+    "fields": [
+      {"kind": "text", "id": "ps-topic", "label": "检索主题", "required": true, "max": 2000, "hint": "必填：技术主题、关键特征与排除项"},
+      {"kind": "file", "id": "ps-files", "slot": "file1", "multi": 4, "label": "相关文献", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "选填，最多 4 个"}
+    ],
+    "anyOf": []
+  }
+]</script>
+<script>
+'use strict';
+// Display only: never rewrite account identifiers, filenames, source material or API values.
+function uiText(value){
+  let text=String(value==null?'':value);
+  const replacements=[[/out\/term_mapping\.csv/g,'术语映射表'],[/\bspan(?=坐标)/g,'文本片段'],[/\bOffice\b/g,'办公文档'],[/Deep Agents(?: SDK)?/g,'代理运行框架'],[/\bSDK\b/g,'运行框架'],[/\bOA\b/g,'审查意见'],[/\bAPI\b/g,'接口'],[/\bOCR\b/g,'文字识别'],[/\bID\b/g,'标识'],[/\bHTTP\b/g,'未加密'],[/\b[Tt]okens?\b/g,'词元'],[/\bMiB\b/g,'兆字节'],[/\bKiB\b/g,'千字节'],[/\bOutlook\b/g,'邮件客户端'],[/Aipatent/g,'专利翻译软件'],[/Markdown/g,'标记文本'],[/CN(?=公开号)/g,'中国'],[/file1/g,'附件一'],[/file2/g,'附件二'],[/file3/g,'附件三']];
+  text=text.replace(/图像识别（OCR）/g,'图像识别').replace(/\bOA *意见/g,'审查意见').replace(/\bOA +(?=[\u4e00-\u9fff])/g,'审查意见');
+  replacements.forEach(([pattern,label])=>{text=text.replace(pattern,label);});
+  return text;
+}
+const SIDS=['patent-family-claim-translation','patent-drawing-translate','terminology-upload','patent-formal-review','patent-writing','patent-oa-translation','patent-search'];
+const MAX_FILE=20*1024*1024,MAX_TOTAL=25*1024*1024,MAX_COUNT=8,MAX_REQUEST=12000;
+const DOC_EXT=['txt','md','json','csv','docx','pdf'];
+const $=id=>document.getElementById(id);
+const CONFIG=JSON.parse($('skill-config').textContent);
+const SKILLS={};CONFIG.forEach(item=>{SKILLS[item.sid]=item;});
+const SID=(function(){
+  const m=/^\/skills\/([a-z0-9-]+)\/?$/.exec(location.pathname);
+  return m && Object.prototype.hasOwnProperty.call(SKILLS,m[1]) ? m[1] : '';
+})();
+const SPEC=SID?SKILLS[SID]:null;
+const PICKED={};
+let READY=false,BUSY=false,SUBMITTED=false,BOOTING=false;
+function esc(value){return String(value==null?'':value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function size(n){if(n<1024)return n+' 字节';if(n<1024*1024)return (n/1024).toFixed(1)+' 千字节';return (n/(1024*1024)).toFixed(1)+' 兆字节';}
+function showError(text){$('form-error').textContent=text||'';$('form-error').hidden=!text;}
+function netError(e){return !!(e && (e.name==='TypeError' || /Failed to fetch|NetworkError|Load failed|网络异常/i.test(e.message||'')));}
+async function api(url,body){
+  const response=await fetch(url,body===undefined?{credentials:'same-origin',cache:'no-store'}:{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':'1'},body:JSON.stringify(body)});
+  if(response.status===401){SUBMITTED=true;location.href='/login';throw new Error('登录已过期，请重新登录。');}
+  let data;
+  try{data=await response.json();}
+  catch(e){throw new Error(body===undefined?'服务返回异常，请稍后重试。':'服务返回异常，请先查看「我的任务」确认是否已提交，避免重复建任务。');}
+  if(!response.ok || !data || data.ok===false)throw new Error(data && data.error || '服务请求失败，请重试。');
+  return data;
+}
+function fieldById(id){return SPEC && SPEC.fields.filter(f=>f.id===id)[0];}
+function labelOf(id){const f=fieldById(id);return f?f.label:id;}
+function textValue(id){const el=$(id);return el && typeof el.value==='string'?el.value:'';}
+function choiceValue(id){const el=document.querySelector('input[name="'+id+'"]:checked');return el?el.value:'';}
+function picked(id){return PICKED[id]||[];}
+function sumBytes(list){return list.reduce((n,f)=>n+f.size,0);}
+function totalCount(exclude){let n=0;Object.keys(PICKED).forEach(k=>{if(k!==exclude)n+=picked(k).length;});return n;}
+function totalBytes(exclude){let n=0;Object.keys(PICKED).forEach(k=>{if(k!==exclude)n+=sumBytes(picked(k));});return n;}
+function hasValue(id){const f=fieldById(id);if(!f)return false;if(f.kind==='file')return picked(id).length>0;if(f.kind==='choice')return !!choiceValue(id);return !!textValue(id).trim();}
+function fileProblem(file,exts){
+  if(!file || typeof file.name!=='string' || !Number.isFinite(file.size) || file.size<=0)return '不能上传空文件或无效文件。';
+  if(file.name.length>160 || /[/\\\x00-\x1f\x7f]/.test(file.name) || ['.','..'].includes(file.name))return '文件名无效或超过 160 字。';
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(!DOC_EXT.includes(ext))return '仅支持 txt、md、json、csv、docx、pdf 文件。';
+  if(exts && exts.indexOf(ext)<0)return '此处仅接受 '+exts.join('、')+' 文件。';
+  if(file.size>MAX_FILE)return '单个文件不得超过 20 兆字节。';
+  return '';
+}
+function renderList(id){
+  const box=$(id+'-list');
+  if(!box)return;
+  box.innerHTML=picked(id).map((f,i)=>'<div class="file-row"><span class="file-name"><b>'+esc(f.name)+'</b><small>'+size(f.size)+'</small></span><button type="button" class="remove" data-input="'+esc(id)+'" data-index="'+i+'" aria-label="移除'+esc(f.name)+'">移除</button></div>').join('');
+}
+function updateSummary(){
+  const n=totalCount(),b=totalBytes();
+  $('file-summary').textContent='附件合计 '+n+' 份 · '+(b?size(b):'0 字节')+' / 25 兆字节';
+}
+function addFiles(id,files){
+  if(BUSY || !READY || !SPEC)return;
+  const field=fieldById(id);
+  if(!field)return;
+  const incoming=Array.from(files||[]);
+  if(!incoming.length)return;
+  const max=field.multi?Math.min(Number(field.multi)||1,MAX_COUNT):1;
+  const before=picked(id).slice();
+  let list=before.slice(),err='';
+  for(const f of incoming){
+    const problem=fileProblem(f,field.exts);
+    if(problem){err=problem;continue;}
+    if(!field.multi){list=[f];continue;}
+    if(list.length>=max){err='此处最多选择 '+max+' 个文件。';break;}
+    if(list.some(x=>x.name===f.name && x.size===f.size))continue;
+    list.push(f);
+  }
+  if(!err && totalCount(id)+list.length>MAX_COUNT)err='附件合计最多 8 个。';
+  if(!err && totalBytes(id)+sumBytes(list)>MAX_TOTAL)err='附件合计不得超过 25 兆字节。';
+  PICKED[id]=err?before:list;
+  renderList(id);updateSummary();showError(err);
+}
+function syncChoice(name){
+  const group=document.querySelectorAll('input[name="'+name+'"]');
+  Array.prototype.forEach.call(group,el=>{
+    const wrap=el.closest('.opt');
+    if(wrap)wrap.classList.toggle('on',el.checked);
+  });
+}
+function buildFields(block){
+  block.textContent='';
+  SPEC.fields.forEach(f=>{
+    const wrap=document.createElement('div');
+    wrap.className='mat';
+    const badge=f.required?'<span class="required">必填</span>':'<span class="optional">选填</span>';
+    if(f.kind==='file'){
+      const accept=f.exts.map(x=>'.'+x).join(',');
+      const multi=f.multi?' multiple':'';
+      const cap=f.multi?' · 最多 '+f.multi+' 个':'';
+      wrap.innerHTML='<span class="field-label">'+esc(uiText(f.label))+' '+badge+'</span>'+
+        '<label class="upload" for="'+esc(f.id)+'"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M7 3h12l6 6v20H7zM18 3v7h7M11 16h10M11 21h7"/></svg><div><b>选择'+esc(uiText(f.label))+'</b><p>'+esc(f.exts.join(' / ').toUpperCase())+' · 单个不超过 20 兆字节'+cap+'</p></div><input class="file-input" id="'+esc(f.id)+'" type="file" accept="'+accept+'"'+multi+' aria-label="选择'+esc(uiText(f.label))+'"></label>'+
+        '<div class="hint">'+esc(uiText(f.hint||''))+'</div><div class="file-list" id="'+esc(f.id)+'-list"></div>';
+    }else if(f.kind==='text'){
+      wrap.innerHTML='<label class="field-label" for="'+esc(f.id)+'">'+esc(uiText(f.label))+' '+badge+'</label>'+
+        '<textarea id="'+esc(f.id)+'" maxlength="'+(Number(f.max)||6000)+'" placeholder="'+esc(uiText(f.hint||''))+'" spellcheck="false" aria-label="'+esc(uiText(f.label))+'"></textarea>';
+    }else if(f.kind==='choice'){
+      wrap.innerHTML='<span class="field-label">'+esc(uiText(f.label))+' '+badge+'</span><div class="choice">'+
+        f.options.map(o=>'<label class="opt"><input type="radio" name="'+esc(f.id)+'" value="'+esc(o)+'"><span>'+esc(({JP:'日语',EN:'英语'})[o]||o)+'</span></label>').join('')+
+        '</div><div class="hint">'+esc(uiText(f.hint||''))+'</div>';
+    }
+    block.appendChild(wrap);
+  });
+}
+function render(){
+  if(!SPEC)return;
+  $('skill-eyebrow').textContent='';$('skill-eyebrow').hidden=true;
+  $('skill-intro').textContent='';$('skill-intro').hidden=true;
+  $('panel-title').textContent=uiText(SPEC.name)+' · 材料';
+  $('material-hint').textContent=uiText(SPEC.materialHint);
+  $('skill-note').innerHTML='<b>约束与交付</b><p>'+esc(uiText(SPEC.note))+'</p>';
+  $('submit').innerHTML=esc(SPEC.submit)+' <span aria-hidden="true">→</span>';
+  const block=$('spec-'+SID);
+  if(block){buildFields(block);block.hidden=false;}
+  // Screenshot refinements apply only to novelty-search presentation.
+  // Validation, request intent, uploads and every other skill stay unchanged.
+  if(SID==='patent-search'){
+    $('skill-intro').remove();
+    $('panel-title').closest('.panel-head').remove();
+    $('material-hint').remove();
+    $('skill-note').remove();
+    $('case-section-title').textContent='案号';
+    $('case-hint').remove();
+  }
+}
+async function availability(){
+  if(!SPEC)throw new Error('地址中的技能标识不在开放范围，无法新建任务。');
+  const data=await api('/api/skills');
+  if(!Array.isArray(data.skills))throw new Error('技能目录格式异常。');
+  const skill=data.skills.filter(s=>s && s.id===SID && !s.disabled)[0];
+  if(!skill){READY=false;throw new Error('该技能已被关闭或不可用，暂不能新建任务。历史任务仍可在「我的任务」查看。');}
+  const name=(typeof skill.name==='string' && skill.name.trim())?skill.name.trim():SPEC.name;
+  $('skill-title').textContent=uiText(name);$('crumb-name').textContent=uiText(name);document.title=uiText(name)+' · 专利工作门户';
+  READY=true;return skill;
+}
+async function recheck(){
+  const me=await api('/api/me');
+  $('who').textContent=(me.display_name || me.user || '')+(me.role==='admin'?'（管理员）':'');
+  $('adminLink').hidden=me.role!=='admin';
+  const kinds=Array.isArray(me.kinds)?me.kinds.map(k=>typeof k==='string'?k:(k && k.id)):[];
+  if(kinds.indexOf('skill')<0)throw new Error('当前账号未启用技能工作台入口。');
+  await availability();
+  return me;
+}
+async function boot(){
+  if(BOOTING || BUSY)return;
+  showError('');BOOTING=true;READY=false;$('editor').disabled=true;$('retry').hidden=true;
+  $('load-status').hidden=false;$('load-status').classList.remove('error');$('load-text').textContent='正在核对登录状态与技能可用性…';
+  try{
+    if(!SPEC)throw new Error('地址中的技能标识不在开放范围，请从技能工作台进入。');
+    await recheck();
+    $('editor').disabled=false;$('load-status').hidden=true;
+  }catch(e){
+    $('load-status').classList.add('error');
+    $('load-text').textContent=netError(e)?'网络异常，未能确认登录与技能状态。请检查网络后重试。':(e.message || '加载失败');
+    $('retry').hidden=false;
+  }finally{BOOTING=false;}
+}
+function validate(){
+  if(!SPEC)throw new Error('地址中的技能标识不在开放范围，请从技能工作台进入。');
+  if(!READY)throw new Error('技能当前不可用，请重试核对。');
+  const caseNo=$('case-no').value.trim();
+  if(caseNo && !/^\d{6}$/.test(caseNo))throw new Error('案号需为 6 位数字，或留空。');
+  const notes=$('notes').value.trim();
+  if(notes.length>2000)throw new Error('备注最多 2000 字。');
+  const missing=[];
+  SPEC.fields.forEach(f=>{
+    if(f.required && !hasValue(f.id))missing.push(f.label);
+  });
+  if(missing.length)throw new Error('请补充：'+missing.join('、')+'。');
+  (SPEC.anyOf||[]).forEach(group=>{
+    if(!group.some(hasValue))throw new Error('请至少提供：'+group.map(labelOf).join(' 或 ')+'。');
+  });
+  if(totalCount()>MAX_COUNT)throw new Error('附件合计最多 8 个。');
+  if(totalBytes()>MAX_TOTAL)throw new Error('附件合计不得超过 25 兆字节。');
+  return {caseNo:caseNo,notes:notes};
+}
+function buildRequest(ctx){
+  const lines=[];
+  SPEC.fields.forEach(f=>{
+    if(f.kind==='file'){
+      const list=picked(f.id);
+      if(list.length)lines.push(f.label+'：'+list.map(x=>x.name).join('、'));
+    }else if(f.kind==='choice'){
+      const value=choiceValue(f.id);
+      if(value)lines.push(f.label+'：'+value);
+    }else if(f.kind==='text'){
+      const value=textValue(f.id).trim();
+      if(value)lines.push('【'+f.label+'】\n'+value);
+    }
+  });
+  if(ctx.caseNo)lines.push('案号：'+ctx.caseNo);
+  const parts=[SPEC.intent,'材料与字段：\n'+(lines.length?lines.join('\n'):'（未上传附件）'),SPEC.role];
+  if(ctx.notes)parts.push('用户备注：'+ctx.notes);
+  const request=parts.join('\n\n');
+  if(request.length>MAX_REQUEST)throw new Error('材料文字过长，请精简粘贴内容或改用附件。');
+  return request;
+}
+function b64(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1] || '');reader.onerror=()=>reject(new Error('读取文件失败：'+file.name));reader.readAsDataURL(file);});}
+async function submit(event){
+  event.preventDefault();
+  if(BUSY || SUBMITTED)return;
+  showError('');
+  let ctx;
+  try{ctx=validate();}
+  catch(e){showError(e.message);$('form-error').scrollIntoView({block:'nearest'});return;}
+  BUSY=true;$('editor').disabled=true;$('submit').disabled=true;$('submit').textContent='正在提交…';$('work-form').setAttribute('aria-busy','true');
+  try{
+    await recheck();
+    const request=buildRequest(ctx);
+    const chosen={};
+    const fileFields=SPEC.fields.filter(f=>f.kind==='file');
+    fileFields.filter(f=>!f.multi).forEach(f=>{const list=picked(f.id);if(list.length)chosen[f.slot]=list[0];});
+    fileFields.filter(f=>f.multi).forEach(f=>{
+      let n=Number(String(f.slot).replace('file',''))||1;
+      picked(f.id).forEach(file=>{
+        while(chosen['file'+n])n++;
+        if(n>MAX_COUNT)throw new Error('附件合计最多 8 个。');
+        chosen['file'+n]=file;n++;
+      });
+    });
+    const keys=Object.keys(chosen);
+    if(keys.length>MAX_COUNT)throw new Error('附件合计最多 8 个。');
+    const files={};
+    for(const key of keys){
+      if(chosen[key].size>MAX_FILE)throw new Error('单个文件不得超过 20 兆字节。');
+      files[key]={name:chosen[key].name,b64:await b64(chosen[key])};
+    }
+    const payload={kind:'skill',skill_id:SID,request:request,case_no:ctx.caseNo,files:files};
+    const result=await api('/api/tasks',payload);
+    if(typeof result.id!=='string' || !/^[0-9a-f]{16}$/.test(result.id))throw new Error('任务标识异常，请先到「我的任务」确认是否已提交。');
+    SUBMITTED=true;location.href='/?task='+encodeURIComponent(result.id);
+  }catch(e){
+    showError(netError(e)?'网络异常，提交状态未确认。请先到「我的任务」确认没有新任务后再重试，避免重复提交。':(e.message || '提交失败，材料仍保留在本页。'));
+    if(!READY){$('load-status').hidden=false;$('load-status').classList.add('error');$('load-text').textContent='技能当前不可用，请重试核对。';$('retry').hidden=false;}
+  }finally{
+    BUSY=false;$('editor').disabled=!READY;$('submit').disabled=!READY;
+    $('submit').innerHTML=(SPEC?esc(SPEC.submit):'提交')+' <span aria-hidden="true">→</span>';
+    $('work-form').setAttribute('aria-busy','false');
+  }
+}
+function dirty(){
+  if($('case-no').value.trim() || $('notes').value.trim())return true;
+  if(Object.keys(PICKED).some(k=>picked(k).length>0))return true;
+  if(!SPEC)return false;
+  return SPEC.fields.some(f=>(f.kind==='text' && !!textValue(f.id).trim()) || (f.kind==='choice' && !!choiceValue(f.id)));
+}
+$('work-form').addEventListener('change',event=>{
+  const el=event.target;
+  if(!el)return;
+  if(el.type==='file'){addFiles(el.id,el.files);el.value='';}
+  else if(el.type==='radio'){syncChoice(el.name);showError('');}
+});
+$('work-form').addEventListener('click',event=>{
+  const btn=event.target.closest('.remove');
+  if(!btn || BUSY || !READY)return;
+  const id=btn.getAttribute('data-input'),idx=Number(btn.getAttribute('data-index'));
+  const list=picked(id).slice();
+  if(!isFinite(idx) || idx<0 || idx>=list.length)return;
+  list.splice(idx,1);PICKED[id]=list;renderList(id);updateSummary();showError('');
+});
+$('work-form').addEventListener('submit',submit);
+$('retry').addEventListener('click',boot);
+$('logout').addEventListener('click',async()=>{
+  if(BUSY)return;
+  if(dirty() && !confirm('尚有未提交的材料或文字，退出后将丢失当前填写内容。确定退出？'))return;
+  try{
+    const response=await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'X-CSRF':'1'}});
+    if(!response.ok)throw new Error('退出失败，请重试。');
+    SUBMITTED=true;location.href='/login';
+  }catch(e){showError(netError(e)?'网络异常，退出状态未确认。请重试。':e.message);}
+});
+window.addEventListener('beforeunload',event=>{if(!SUBMITTED && dirty()){event.preventDefault();event.returnValue='';}});
+window.addEventListener('pageshow',event=>{if(event.persisted)boot();});
+render();updateSummary();boot();
+</script>
+<script id="file-drop-support">
+/* Shared inline file-drop adapter: transfer to the existing change validators. */
+(() => {
+  'use strict';
+  const selector = 'input[type="file"]';
+  const hosts = 'label.upload,label.reference-upload,.upload-zone,.fld';
+  let active = null;
+  let depth = 0;
+  function element(target) {
+    return target && target.nodeType === 1 ? target : target && target.parentElement;
+  }
+  function reset() {
+    if (active) active.classList.remove('file-dragging');
+    active = null;
+    depth = 0;
+  }
+  function isFiles(dt) {
+    return !!dt && (Array.from(dt.types || []).includes('Files') ||
+      Array.from(dt.items || []).some(item => item.kind === 'file') ||
+      !!(dt.files && dt.files.length));
+  }
+  function formatHint(input, host) {
+    const order = ['DOCX', 'PDF', 'MD', 'TXT', 'CSV', 'TSV', 'JSON', 'XLSX'];
+    const formats = [...new Set(input.accept.split(',').map(value => value.trim().replace(/^\./, '').toUpperCase()).filter(Boolean))];
+    formats.sort((a, b) => {
+      const rank = value => order.includes(value) ? order.indexOf(value) : order.length;
+      return rank(a) - rank(b) || a.localeCompare(b);
+    });
+    if (!formats.length) return null;
+    const container = host.matches('label.upload,.upload-zone') ? host.querySelector('div') || host : host;
+    // Reuse the existing format/size line, so formats are never repeated.
+    const old = [...container.querySelectorAll('p,span')].find(el => {
+      const prefix = el.textContent.split(' · ')[0].trim();
+      const tokens = prefix.split('/').map(value => value.trim());
+      const sameFormats = tokens.length === formats.length && tokens.every(value => formats.includes(value));
+      const descriptions = ['支持文字处理文档、纯文本、标记文本与文本型便携文档', '新版文字处理文档、文本型便携文档、纯文本或标记文本'];
+      return sameFormats || descriptions.includes(prefix);
+    });
+    const line = old || document.createElement('span');
+    const suffix = old && old.textContent.includes(' · ') ? ' · ' + old.textContent.split(' · ').slice(1).join(' · ') : '';
+    line.classList.add('file-format-hint');
+    line.id = 'file-format-hint-' + input.id;
+    line.textContent = formats.join(' / ') + suffix;
+    line.dataset.formats = formats.join(',');
+    if (!old) {
+      const title = container.querySelector('b');
+      if (title) title.insertAdjacentElement('afterend', line);
+      else container.appendChild(line);
+    }
+    return line;
+  }
+  function decorate() {
+    document.querySelectorAll(selector).forEach(input => {
+      const host = input.closest(hosts);
+      if (!host || host.classList.contains('file-drop-target')) return;
+      host.classList.add('file-drop-target');
+      const formats = formatHint(input, host);
+      const hint = document.createElement('span');
+      hint.className = 'file-drop-hint';
+      hint.textContent = host.matches('.upload-zone') ? '拖入后加入待提交列表，不会自动提交' : '或将文件拖到此处';
+      hint.id = 'file-drop-hint-' + input.id;
+      (host.matches('label.upload,.upload-zone') ? host.querySelector('div') || host : host).appendChild(hint);
+      const described = input.getAttribute('aria-describedby') || '';
+      input.setAttribute('aria-describedby', (described + ' ' + (formats ? formats.id + ' ' : '') + hint.id).trim());
+    });
+  }
+  function resolve(target) {
+    const el = element(target);
+    const host = el && el.closest('.file-drop-target');
+    const input = host && host.querySelector(selector);
+    return input ? {host, input} : null;
+  }
+  function enabled(pair) {
+    if (!pair || !pair.host.isConnected || pair.host.getClientRects().length === 0) return false;
+    if (pair.input.matches(':disabled') || pair.input.closest('[hidden]')) return false;
+    if (typeof BUSY !== 'undefined' && BUSY) return false;
+    if (typeof READY !== 'undefined' && !READY) return false;
+    const submit = document.getElementById('submit');
+    return !(submit && submit.disabled);
+  }
+  function error(message) {
+    const el = document.getElementById('form-error') || document.getElementById('file-err') || document.getElementById('err');
+    if (el) { el.textContent = message; el.hidden = false; el.setAttribute('role', 'alert'); }
+  }
+  function legacyProblem(input, files) {
+    // Legacy forms have no change validator; preserve their accept list and limits.
+    if (!input.closest(hosts).matches('.fld')) return '';
+    const accept = input.accept.toLowerCase().split(',').map(x => x.trim()).filter(Boolean);
+    const limit = typeof MAX_FILE !== 'undefined' ? MAX_FILE : 20 * 1024 * 1024;
+    for (const f of files) {
+      const ext = '.' + f.name.split('.').pop().toLowerCase();
+      if (!f.name || /[/\\\x00]/.test(f.name)) return '文件名无效，请重新选择。';
+      if (!f.size) return '不能上传空文件，请重新选择。';
+      if (accept.length && !accept.includes(ext)) return '此处文件类型不支持：' + f.name;
+      if (f.size > limit) return '文件超过此处的大小限制：' + f.name;
+    }
+    return '';
+  }
+  document.addEventListener('dragenter', event => {
+    if (!isFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    const pair = resolve(event.target);
+    if (!enabled(pair)) { reset(); return; }
+    if (active !== pair.host) { reset(); active = pair.host; }
+    depth++;
+    active.classList.add('file-dragging');
+  });
+  document.addEventListener('dragover', event => {
+    if (!isFiles(event.dataTransfer)) return;
+    event.preventDefault();
+    const pair = resolve(event.target);
+    if (!enabled(pair)) {
+      reset();
+      event.dataTransfer.dropEffect = 'none';
+      return;
+    }
+    if (active !== pair.host) { reset(); active = pair.host; depth = 1; }
+    active.classList.add('file-dragging');
+    event.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('dragleave', event => {
+    if (!active) return;
+    const el = element(event.target);
+    const next = element(event.relatedTarget);
+    if (!el || !active.contains(el)) return;
+    depth = Math.max(0, depth - 1);
+    if (next && active.contains(next)) return;
+    if (depth === 0 || el === active) reset();
+  });
+  document.addEventListener('drop', event => {
+    if (!isFiles(event.dataTransfer)) return;
+    // A dropped file outside a target must not navigate away from this task.
+    event.preventDefault();
+    const pair = resolve(event.target);
+    reset();
+    if (!enabled(pair)) return;
+    const dt = event.dataTransfer;
+    if (Array.from(dt.items || []).some(item => {
+      const entry = typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
+      return entry && entry.isDirectory;
+    })) { error('暂不支持拖入文件夹，请选择文件。'); return; }
+    const files = Array.from(dt.files || []);
+    if (!files.length) return;
+    if (files.some(file => !file.size)) { error('不能上传空文件，请重新选择。'); return; }
+    if (!pair.input.multiple && files.length > 1) { error('此处每次只能选择一份文件，请分别添加。'); return; }
+    const problem = legacyProblem(pair.input, files);
+    if (problem) { error(problem); return; }
+    const previous = pair.input.files;
+    try {
+      const transfer = new DataTransfer();
+      files.forEach(file => transfer.items.add(file));
+      pair.input.files = transfer.files;
+    } catch (_) {
+      try { pair.input.files = previous; } catch (_) { /* Best effort restoration. */ }
+      error('当前浏览器不支持拖拽选择，请点击上传区域选择文件。');
+      return;
+    }
+    pair.input.dispatchEvent(new Event('change', {bubbles: true}));
+  });
+  document.addEventListener('change', event => {
+    const input = element(event.target);
+    if (!input || !input.matches(selector)) return;
+    const host = input.closest(hosts);
+    if (!host || !host.matches('.fld')) return;
+    const old = host.querySelector('.file-drop-selected');
+    if (old) old.remove();
+    const files = Array.from(input.files || []);
+    if (files.length) {
+      const selected = document.createElement('span');
+      selected.className = 'file-drop-selected';
+      selected.textContent = '已选择：' + files.map(file => file.name).join('、');
+      host.appendChild(selected);
+      const err = document.getElementById('err');
+      if (err) err.textContent = '';
+    }
+  });
+  document.addEventListener('dragend', reset);
+  window.addEventListener('blur', reset);
+  decorate();
+  // Delegation covers re-rendered shared skill fields and all legacy forms.
+  new MutationObserver(decorate).observe(document.body, {childList: true, subtree: true});
+})();
+</script>
+<link rel="stylesheet" href="/static/portal-rail.css?v=3">
+<script src="/static/portal-rail.js?v=3" defer></script>
+</body>
+</html>

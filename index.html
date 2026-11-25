@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>专利工作门户</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#F4F4F1; color:#2C2C2A;
+         font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif; font-size:14px; }
+  header { height:52px; background:#fff; border-bottom:1px solid #E3E3DE;
+           display:flex; align-items:center; padding:0 20px; gap:12px; }
+  header h1 { margin:0; font-size:15px; font-weight:500; }
+  .grow { flex:1; }
+  .who { font-size:12px; color:#8A8A82; max-width:180px; overflow:hidden;
+         text-overflow:ellipsis; white-space:nowrap; }
+  .link { font-size:12px; color:#185FA5; text-decoration:none; cursor:pointer; }
+  .link:hover { text-decoration:underline; }
+  main { max-width:980px; margin:0 auto; padding:20px; }
+  .kinds { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+           gap:12px; margin-bottom:16px; }
+  .kind { background:#fff; border:1px solid #E3E3DE; border-radius:12px; padding:14px 16px;
+          cursor:pointer; }
+  .kind:hover { border-color:#B5D4F4; }
+  .kind.on { border-color:#185FA5; background:#F3F8FD; }
+  .kind:focus-visible { outline:2px solid #185FA5; outline-offset:2px; }
+  .kind b { display:block; font-size:14px; font-weight:500; margin-bottom:4px; }
+  .kind span { font-size:12px; color:#8A8A82; line-height:1.5; }
+  .panel { background:#fff; border:1px solid #E3E3DE; border-radius:12px; padding:18px 20px; margin-bottom:20px; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; }
+  .fld { flex:1; min-width:180px; margin-bottom:12px; }
+  .fld label { display:block; font-size:12px; color:#5F5E5A; margin-bottom:6px; }
+  input[type=text], select, textarea { width:100%; font-size:13px; color:#2C2C2A;
+          border:1px solid #D8D8D2; border-radius:8px; background:#fff; outline:none; }
+  input[type=text], select { height:36px; padding:0 10px; }
+  textarea { min-height:104px; padding:10px 12px; line-height:1.7; resize:vertical;
+             font-family:inherit; }
+  input[type=text]:focus, select:focus, textarea:focus { border-color:#185FA5; }
+  input[type=file] { width:100%; font-size:12px; color:#5F5E5A; }
+  .actions { display:flex; align-items:center; gap:12px; margin-top:4px; flex-wrap:wrap; }
+  button { height:36px; padding:0 18px; font-size:13px; color:#fff; background:#185FA5;
+           border:0; border-radius:8px; cursor:pointer; font-family:inherit; }
+  button:hover { background:#134B84; }
+  button:disabled { background:#B5D4F4; cursor:default; }
+  button.mini { height:28px; padding:0 10px; font-size:12px; border-radius:6px; }
+  button.ghost { background:#fff; color:#2C2C2A; border:1px solid #D8D8D2; }
+  button.ghost:hover { background:#F7F7F3; }
+  button.danger { background:#A32D2D; }
+  button.danger:hover { background:#8A2424; }
+  button.danger-ghost { background:#fff; color:#A32D2D; border:1px solid #E8C4C4; }
+  button.danger-ghost:hover { background:#FCEBEB; }
+  button.linkbtn { height:auto; padding:0; margin-left:6px; background:none; border:0;
+                   border-radius:0; color:#185FA5; font-size:12px; }
+  button.linkbtn:hover { background:none; text-decoration:underline; }
+  .hint { font-size:12px; color:#8A8A82; line-height:1.6; }
+  .err { font-size:12px; color:#A32D2D; }
+  .alert { background:#FCEBEB; border:1px solid #F5C6C6; color:#A32D2D;
+           padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.6;
+           margin-bottom:12px; }
+  .alert.warn { background:#FDF5E6; border-color:#EFD9A8; color:#8A5A00; }
+  .alert.info { background:#EAF3FB; border-color:#C9E0F5; color:#185FA5; }
+  .alert .mini { height:24px; margin-left:8px; }
+  .notice { flex:1 1 100%; background:#F7F9FB; border:1px solid #DCE7F2; color:#3D5A75;
+            padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.7; }
+  table { width:100%; border-collapse:collapse; background:#fff; table-layout:fixed; }
+  .list { background:#fff; border:1px solid #E3E3DE; border-radius:12px; overflow:hidden; }
+  .list h2 { margin:0; padding:14px 18px; font-size:13px; font-weight:500; border-bottom:1px solid #EFEFEA; }
+  .list .alert { margin:12px 14px 0; }
+  .table-wrap { overflow-x:auto; }
+  th, td { text-align:left; padding:10px 14px; border-bottom:1px solid #F1F1EC; font-size:13px; }
+  th { font-size:12px; color:#8A8A82; font-weight:400; background:#FAFAF7; }
+  tr:last-child td { border-bottom:0; }
+  .chip { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px;
+          white-space:nowrap; }
+  .s-queued { background:#F1EFE8; color:#5F5E5A; }
+  .s-running { background:#E6F1FB; color:#185FA5; }
+  .s-paused { background:#FDF3E3; color:#8A5A00; }
+  .s-done { background:#EAF3DE; color:#3B6D11; }
+  .s-failed { background:#FCEBEB; color:#A32D2D; }
+  .s-canceled { background:#F1EFE8; color:#8A8A82; }
+  .s-blocked { background:#FDF0DC; color:#8A5A00; }
+  .empty { padding:22px 18px; font-size:12px; color:#8A8A82; }
+  .mono { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:#5F5E5A; }
+  .sub { font-size:11px; color:#8A8A82; margin-top:3px; line-height:1.4;
+         overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row-err { color:#A32D2D; }
+  .name-cell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .ops { white-space:nowrap; }
+  .ops button + button { margin-left:6px; }
+
+  .skill-pick { flex:1 1 100%; display:grid; grid-template-columns:1.05fr .95fr;
+                gap:14px; margin-bottom:4px; }
+  .skill-left { min-width:0; }
+  .skill-left .fld { margin-bottom:8px; }
+  .skill-list { max-height:300px; overflow:auto; padding-right:4px; }
+  .sk-item { display:block; width:100%; height:auto; padding:10px 12px; margin:0 0 6px;
+             text-align:left; background:#fff; color:#2C2C2A; border:1px solid #E3E3DE;
+             border-radius:8px; font-size:13px; }
+  .sk-item:hover { background:#FAFAF7; border-color:#B5D4F4; }
+  .sk-item.on { border-color:#185FA5; background:#F3F8FD; }
+  .sk-item b { display:block; font-size:13px; font-weight:500; margin-bottom:3px; }
+  .sk-item span { display:block; font-size:11px; color:#8A8A82; line-height:1.5;
+                  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .skill-detail { background:#FAFAF7; border:1px solid #E3E3DE; border-radius:10px;
+                  padding:12px 14px; min-height:180px; max-height:340px; overflow:auto;
+                  min-width:0; }
+  .skill-detail .empty { padding:16px 0; }
+  .sk-head { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
+  .sk-head b { font-size:14px; font-weight:500; word-break:break-word; }
+  .ver { display:inline-block; padding:1px 6px; border-radius:8px; background:#F1EFE8;
+         color:#5F5E5A; font-size:11px; white-space:nowrap; }
+  .sk-desc { font-size:12px; color:#5F5E5A; line-height:1.7; margin:0 0 10px;
+             white-space:pre-wrap; word-break:break-word; }
+  .sk-block { margin-top:10px; }
+  .sk-label { font-size:11px; color:#8A8A82; margin-bottom:4px; }
+  .caps { margin:0; padding-left:18px; font-size:12px; line-height:1.7; color:#2C2C2A; }
+  .caps li { margin:2px 0; word-break:break-word; }
+
+  .filelist { margin-top:8px; }
+  .file-row { display:flex; align-items:center; gap:10px; padding:6px 0;
+              border-bottom:1px solid #F1F1EC; font-size:12px; }
+  .file-row:last-child { border-bottom:0; }
+  .file-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;
+               white-space:nowrap; }
+
+  dialog.dlg { border:1px solid #E3E3DE; border-radius:14px; padding:0;
+               width:min(820px,94vw); max-height:88vh; background:#fff; color:#2C2C2A;
+               box-shadow:0 20px 60px rgba(0,0,0,.18); position:fixed; inset:0;
+               margin:auto; z-index:100; overflow:hidden; }
+  dialog.dlg:not([open]) { display:none; }
+  dialog.dlg[open] { display:flex; flex-direction:column; }
+  dialog.dlg::backdrop { background:rgba(30,30,28,.35); }
+  .dlg-head { display:flex; align-items:center; gap:10px; padding:14px 18px;
+              border-bottom:1px solid #EFEFEA; }
+  .dlg-head-main { flex:1; min-width:0; }
+  .dlg-head-main b { display:block; font-size:14px; font-weight:500;
+                     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dlg-body { padding:16px 18px; overflow:auto; flex:1; min-height:0; }
+  .dlg-foot { display:flex; align-items:center; gap:10px; padding:12px 18px;
+              border-top:1px solid #EFEFEA; }
+  .meta { display:grid; grid-template-columns:1fr 1fr; gap:8px 18px; font-size:12px; }
+  .meta-item { display:flex; gap:8px; min-width:0; }
+  .meta-item span { width:64px; flex:none; color:#8A8A82; }
+  .meta-item b { font-weight:400; min-width:0; overflow:hidden; text-overflow:ellipsis;
+                 white-space:nowrap; }
+  .sec { margin-top:18px; }
+  .sec h3 { margin:0 0 8px; font-size:12px; font-weight:500; color:#5F5E5A; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .stat { background:#FAFAF7; border:1px solid #EFEFEA; border-radius:8px; padding:10px 12px; }
+  .stat b { display:block; font-size:16px; font-weight:500; }
+  .stat span { display:block; margin-top:2px; font-size:11px; color:#8A8A82; }
+  .errbox { background:#FCEBEB; border:1px solid #F5C6C6; color:#A32D2D;
+            padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.7;
+            white-space:pre-wrap; word-break:break-word; }
+  .qbox { background:#F3F8FD; border:1px solid #DCE7F2; border-radius:8px;
+          padding:10px 12px; font-size:13px; line-height:1.7; white-space:pre-wrap;
+          word-break:break-word; margin-bottom:8px; }
+  .log { margin:0; background:#FAFAF7; border:1px solid #E3E3DE; border-radius:8px;
+         padding:10px 12px; max-height:220px; overflow:auto; font-size:12px;
+         line-height:1.6; color:#5F5E5A; white-space:pre-wrap; word-break:break-word;
+         font-family:ui-monospace,Menlo,monospace; }
+  .files .file-row { font-size:12px; }
+
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
+           background:#2C2C2A; color:#fff; padding:10px 16px; border-radius:8px;
+           font-size:13px; line-height:1.5; box-shadow:0 8px 24px rgba(0,0,0,.18);
+           z-index:50; max-width:82vw; }
+  .toast.err { background:#A32D2D; }
+  .d-toast { position:absolute; left:50%; bottom:64px; transform:translateX(-50%);
+             background:#2C2C2A; color:#fff; padding:9px 14px; border-radius:8px;
+             font-size:12px; line-height:1.5; box-shadow:0 8px 24px rgba(0,0,0,.18);
+             max-width:80%; z-index:3; }
+  .d-toast.err { background:#A32D2D; }
+
+  @media (max-width:760px) {
+    main { padding:14px; }
+    .skill-pick { grid-template-columns:1fr; }
+    .kinds { grid-template-columns:1fr 1fr; }
+    .meta { grid-template-columns:1fr; }
+    .stats { grid-template-columns:1fr; }
+    dialog.dlg { width:96vw; max-height:92vh; }
+  }
+  @media (max-width:520px) {
+    .kinds { grid-template-columns:1fr; }
+    .table-wrap table { min-width:640px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>专利工作门户</h1>
+  <span class="grow"></span>
+  <span class="who" id="who"></span>
+  <a class="link" id="adminLink" style="display:none" href="/admin">管理</a>
+  <a class="link" id="out">退出</a>
+</header>
+
+<main>
+  <div class="alert" id="bootErr" style="display:none">
+    <span id="bootErrMsg"></span>
+    <button class="ghost mini" id="bootRetry" type="button">重试</button>
+  </div>
+
+  <div class="kinds" id="kinds"></div>
+
+  <div class="panel" id="panel">
+    <div class="row" id="form"></div>
+    <div class="actions">
+      <button id="submit" type="button">提交任务</button>
+      <span class="hint" id="hint"></span>
+      <span class="err" id="err"></span>
+    </div>
+  </div>
+
+  <div class="list">
+    <div class="alert" id="listErr" style="display:none">
+      <span id="listErrMsg"></span>
+      <button class="ghost mini" id="retryList" type="button">重试</button>
+    </div>
+    <h2>我的任务</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:150px">功能</th><th>名称</th><th style="width:104px">状态</th>
+        <th style="width:116px">提交时间</th><th style="width:150px">操作</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="empty">加载中…</div>
+  </div>
+</main>
+
+<dialog id="dlg" class="dlg" aria-labelledby="d-title">
+  <div class="dlg-head">
+    <div class="dlg-head-main">
+      <b id="d-title">任务详情</b>
+      <div class="hint" id="d-sub"></div>
+    </div>
+    <span class="chip" id="d-state" style="display:none"></span>
+    <button class="ghost mini" id="d-close" type="button">关闭</button>
+  </div>
+  <div class="dlg-body">
+    <div class="alert" id="d-alert" style="display:none">
+      <span id="d-alert-msg"></span>
+      <button class="linkbtn" id="d-retry" type="button" style="display:none">重试</button>
+    </div>
+    <div class="meta" id="d-meta"></div>
+
+    <div class="sec" id="d-progress-sec">
+      <h3>进度</h3>
+      <div class="stats" id="d-progress"></div>
+    </div>
+
+    <div class="sec" id="d-error-sec" style="display:none">
+      <h3>错误</h3>
+      <div class="errbox" id="d-error"></div>
+    </div>
+
+    <div class="sec" id="d-pending-sec" style="display:none">
+      <h3>需要你的回答</h3>
+      <div class="qbox" id="d-question"></div>
+      <textarea id="d-answer" maxlength="12000" placeholder="请输入回答后继续任务…"></textarea>
+      <div class="actions">
+        <button id="d-resume" type="button">继续任务</button>
+        <span class="err" id="d-resume-err"></span>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>产物下载</h3>
+      <div class="files" id="d-files"></div>
+    </div>
+
+    <div class="sec">
+      <h3>运行日志</h3>
+      <pre class="log" id="d-log"></pre>
+    </div>
+  </div>
+  <div class="dlg-foot">
+    <span class="hint" id="d-foot-hint"></span>
+    <span class="grow"></span>
+    <button class="danger mini" id="d-cancel" type="button" style="display:none">取消任务</button>
+  </div>
+  <div class="d-toast" id="d-toast" role="status" aria-live="polite" style="display:none"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" style="display:none"></div>
+
+<script>
+const KIND_FORM = {
+  proofread: `
+    <div class="fld"><label>案号</label><input type="text" id="f-case" placeholder="如 232766-SNS"></div>
+    <div class="fld"><label>原文（docx）</label><input type="file" id="f-src" accept=".docx"></div>
+    <div class="fld"><label>译文（docx）</label><input type="file" id="f-trans" accept=".docx"></div>
+    <div class="fld"><label>术语表（可选）</label><input type="file" id="f-term" accept=".csv,.xlsx,.docx,.json"></div>`,
+  family: `
+    <div class="fld" style="max-width:140px"><label>国家</label>
+      <select id="f-country"><option>JP</option><option>US</option><option>EP</option>
+      <option>CN</option><option>KR</option><option>WO</option></select></div>
+    <div class="fld"><label>公开号 / 申请号</label><input type="text" id="f-number" placeholder="如 JP2023045254A"></div>`,
+  oa: `
+    <div class="fld"><label>案号</label><input type="text" id="f-case" placeholder="如 192402"></div>
+    <div class="fld"><label>OA 通知书</label><input type="file" id="f-oa" accept=".pdf,.docx"></div>
+    <div class="fld"><label>权利要求</label><input type="file" id="f-claims" accept=".docx"></div>`
+};
+
+const KIND_LABEL = {proofread: '翻译校对', family: '检索同族', oa: 'OA 答复', skill: '通用技能'};
+const KIND_DESC = {
+  proofread: '上传原文与译文（docx），跑完整校对链路，输出 HTML 报告',
+  family: '按公开号/申请号查同族，可下载各国审查文件',
+  oa: '上传 OA 通知书与权利要求，生成特征对比表与论证要点',
+  skill: '用自然语言描述需求，由已启用的通用技能执行'
+};
+const STATE = {queued: '排队中', running: '处理中', paused: '等待回答', done: '已完成',
+               failed: '失败', canceled: '已取消', blocked: '能力不足'};
+const CANCELABLE = {queued: true, running: true, paused: true};
+const ALLOWED_EXT = ['txt', 'md', 'json', 'csv', 'docx', 'pdf'];
+const MAX_FILES = 8;
+const MAX_FILE = 20 * 1024 * 1024;
+const MAX_TOTAL = 25 * 1024 * 1024;
+const MAX_REQ = 12000;
+
+let ME = null, KINDS = [], CUR = null, TIMER = null, LOADING = false, LOAD_PENDING = false;
+let SKILLS = [], SKILLS_LOADED = false, SKILL_LOADING = false, SKILL_ERR = '';
+let SKILL_Q = '', SKILL_SEL = '', SKILL_FILES = [];
+let DETAIL_ID = null, DETAIL_TASK = null, DETAIL_SEQ = 0;
+let TOAST_T = null;
+
+function has(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => (
+    {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]
+  ));
+}
+
+function csrf() { return {'X-CSRF': '1', 'Content-Type': 'application/json'}; }
+
+async function fetchJson(url, opts) {
+  const r = await fetch(url, opts);
+  if (r.status === 401) {
+    location.href = '/login';
+    throw new Error('登录已过期');
+  }
+  if (r.status === 413) {
+    throw new Error('请求体过大，请减少附件或缩短请求内容');
+  }
+  let j = null;
+  try {
+    j = await r.json();
+  } catch (e) {
+    throw new Error('服务返回异常（HTTP ' + r.status + '）');
+  }
+  if (!j || typeof j !== 'object') throw new Error('服务返回格式异常');
+  if (!r.ok || j.ok === false) {
+    throw new Error(String(j.error || ('请求失败（HTTP ' + r.status + '）')));
+  }
+  return j;
+}
+
+function postJson(url, body) {
+  return fetchJson(url, {method: 'POST', headers: csrf(), body: JSON.stringify(body || {})});
+}
+
+function isActive(s) { return s === 'queued' || s === 'running' || s === 'paused'; }
+
+function statusClass(s) {
+  return ['queued', 'running', 'paused', 'done', 'failed', 'canceled', 'blocked'].includes(s)
+    ? s : 'queued';
+}
+
+function statusText(s) { return has(STATE, s) ? STATE[s] : String(s || '未知'); }
+
+function kindLabel(t) {
+  const k = String((t && t.kind) || '');
+  return has(KIND_LABEL, k) ? KIND_LABEL[k] : (k || '未知');
+}
+
+function normalizeKind(k) {
+  if (typeof k === 'string') {
+    return {id: k, label: has(KIND_LABEL, k) ? KIND_LABEL[k] : k,
+            desc: has(KIND_DESC, k) ? KIND_DESC[k] : '',
+            heavy: k === 'proofread' || k === 'oa'};
+  }
+  if (!k || !k.id) return null;
+  const id = String(k.id);
+  return {
+    id: id,
+    label: k.label ? String(k.label) : (has(KIND_LABEL, id) ? KIND_LABEL[id] : id),
+    desc: k.desc ? String(k.desc) : (has(KIND_DESC, id) ? KIND_DESC[id] : ''),
+    heavy: !!k.heavy
+  };
+}
+
+function fmtNum(n) {
+  n = Number(n);
+  if (!isFinite(n)) return '0';
+  return n.toLocaleString('zh-CN');
+}
+
+function fmtSize(n) {
+  n = Number(n);
+  if (!isFinite(n) || n < 0) n = 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + ' KB';
+  return (n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MiB';
+}
+
+function fmtTime(s) {
+  s = String(s || '');
+  return s ? s.slice(5, 16) : '—';
+}
+
+function short(s, n) {
+  s = String(s == null ? '' : s);
+  return s.length > n ? s.slice(0, n) + '…' : s;
+}
+
+function textOf(v) {
+  if (v == null) return '';
+  if (Array.isArray(v)) return v.map(textOf).join(' ');
+  if (typeof v === 'object') return Object.keys(v).map(k => textOf(v[k])).join(' ');
+  return String(v);
+}
+
+function toArr(v) {
+  if (Array.isArray(v)) return v;
+  if (v == null || v === '') return [];
+  if (typeof v === 'string') {
+    return v.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  }
+  return [v];
+}
+
+function itemText(x) {
+  if (x && typeof x === 'object') {
+    return String(x.name || x.label || x.description || JSON.stringify(x));
+  }
+  return String(x);
+}
+
+function listHtml(v, empty) {
+  const arr = toArr(v);
+  if (!arr.length) return '<div class="hint">' + esc(empty) + '</div>';
+  return '<ul class="caps">' + arr.map(x => '<li>' + esc(itemText(x)) + '</li>').join('') + '</ul>';
+}
+
+function countVal(v) {
+  if (typeof v === 'number' && isFinite(v)) return v;
+  if (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v);
+  return null;
+}
+
+function tokensVal(v) {
+  if (v == null) return null;
+  const direct = countVal(v);
+  if (direct != null) return direct;
+  if (typeof v === 'object') {
+    const total = countVal(v.total != null ? v.total : v.total_tokens);
+    if (total != null) return total;
+    const a = countVal(v.input != null ? v.input
+      : (v.in != null ? v.in : (v.prompt != null ? v.prompt : v.prompt_tokens)));
+    const b = countVal(v.output != null ? v.output
+      : (v.out != null ? v.out : (v.completion != null ? v.completion : v.completion_tokens)));
+    if (a != null || b != null) return (a || 0) + (b || 0);
+  }
+  return null;
+}
+
+function normalizeFiles(v) {
+  let arr = [];
+  if (Array.isArray(v)) {
+    arr = v;
+  } else if (typeof v === 'string') {
+    arr = [v];
+  } else if (v && typeof v === 'object') {
+    arr = Object.keys(v).map(k => {
+      const x = v[k];
+      if (x && typeof x === 'object') {
+        return {name: String(x.name || x.filename || k), size: x.size};
+      }
+      return {name: String(x || k)};
+    });
+  }
+  return arr.map(x => {
+    if (typeof x === 'string') return {name: x};
+    if (x && typeof x === 'object') {
+      return {name: String(x.name || x.filename || ''), size: x.size};
+    }
+    return null;
+  }).filter(x => x && x.name);
+}
+
+function logText(t) {
+  let log = t.log != null ? t.log : t.logs;
+  let lines = [];
+  if (Array.isArray(log)) {
+    lines = log.map(x => {
+      if (x == null) return '';
+      if (typeof x === 'string') return x;
+      if (typeof x === 'object') return String(x.line || x.msg || x.message || JSON.stringify(x));
+      return String(x);
+    });
+  } else if (typeof log === 'string') {
+    lines = log.split(/\r?\n/);
+  } else if (log && typeof log === 'object') {
+    lines = [JSON.stringify(log)];
+  }
+  lines = lines.filter(x => x !== '');
+  if (!lines.length) return '暂无日志';
+  return lines.slice(-300).join('\n');
+}
+
+function b64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(String(r.result).split(',')[1] || '');
+    r.onerror = () => rej(new Error('读取文件失败：' + file.name));
+    r.readAsDataURL(file);
+  });
+}
+
+/* ------------------------------------------------------------------ 启动 */
+
+async function boot() {
+  hideBootErr();
+  try {
+    const j = await fetchJson('/api/me');
+    ME = j.user || '';
+    KINDS = (Array.isArray(j.kinds) ? j.kinds : []).map(normalizeKind).filter(Boolean);
+    document.getElementById('who').textContent =
+      (j.user || '') + (j.role === 'admin' ? '（管理员）' : '');
+    if (j.role === 'admin') document.getElementById('adminLink').style.display = '';
+
+    const si = KINDS.findIndex(k => k.id === 'skill');
+    if (si > 0) KINDS.unshift(KINDS.splice(si, 1)[0]);
+    if (!KINDS.length) throw new Error('当前账号未启用任何功能');
+
+    renderKinds();
+    if (KINDS.some(k => k.id === 'skill')) ensureSkills();
+    pick(KINDS.some(k => k.id === 'skill') ? 'skill' : KINDS[0].id);
+    await load();
+  } catch (e) {
+    showBootErr('页面加载失败：' + (e.message || '未知错误'));
+  }
+}
+
+function renderKinds() {
+  document.getElementById('kinds').innerHTML = KINDS.map(k => (
+    '<div class="kind" data-k="' + esc(k.id) + '" role="button" tabindex="0">' +
+      '<b>' + esc(k.label) + '</b><span>' + esc(k.desc || '') + '</span>' +
+    '</div>'
+  )).join('');
+}
+
+function pick(k) {
+  if (!KINDS.some(x => x.id === k)) return;
+  CUR = k;
+  document.querySelectorAll('.kind').forEach(el => {
+    el.classList.toggle('on', el.getAttribute('data-k') === k);
+  });
+  document.getElementById('err').textContent = '';
+  const hint = document.getElementById('hint');
+
+  if (k === 'skill') {
+    renderSkillForm();
+    hint.textContent = '请选择技能并描述需求；平台只读取上传副本，不修改源文件。';
+    ensureSkills();
+  } else {
+    const tpl = has(KIND_FORM, k) ? KIND_FORM[k] : '';
+    document.getElementById('form').innerHTML = tpl ||
+      '<div class="empty">该功能暂未提供表单</div>';
+    const kind = KINDS.find(x => x.id === k);
+    hint.textContent = kind && kind.heavy
+      ? '该功能占用重任务槽位，前面任务较多时需要等待' : '';
+  }
+}
+
+/* ------------------------------------------------------------------ 通用技能 */
+
+function renderSkillForm() {
+  document.getElementById('form').innerHTML = `
+    <div class="skill-pick">
+      <div class="skill-left">
+        <div class="fld">
+          <label for="sk-search">搜索并选择技能</label>
+          <input type="text" id="sk-search" value="${esc(SKILL_Q)}"
+                 placeholder="搜索名称、用途、能力…" autocomplete="off">
+        </div>
+        <div class="skill-list" id="sk-list"></div>
+        <div class="hint" id="sk-count"></div>
+      </div>
+      <div class="skill-detail" id="sk-detail"></div>
+    </div>
+    <div class="fld" style="flex:0 1 240px;max-width:240px">
+      <label>案号（可选）</label>
+      <input type="text" id="f-case" maxlength="60" placeholder="如 232766-SNS">
+    </div>
+    <div class="fld" style="flex:1 1 100%">
+      <label>请求内容 <span class="hint">（最多 12000 字）</span></label>
+      <textarea id="f-request" maxlength="12000"
+        placeholder="请说明要完成的工作、输入材料、期望输出与注意事项…"></textarea>
+      <div class="hint"><span id="req-count">0</span> / 12000</div>
+    </div>
+    <div class="fld" style="flex:1 1 100%">
+      <label>附件（可选，最多 8 个）</label>
+      <input type="file" id="f-files" multiple accept=".txt,.md,.json,.csv,.docx,.pdf">
+      <div class="hint">支持 txt / md / json / csv / docx / pdf；单个不超过 20 MiB，总计不超过 25 MiB。</div>
+      <div class="filelist" id="sk-files"></div>
+      <div class="err" id="file-err"></div>
+    </div>
+    <div class="notice">安全提示：平台只读取你上传的文件副本，不会修改源文件；需要调用本机外部程序的能力尚未接入，不会执行。请勿上传与任务无关的敏感信息。</div>
+  `;
+
+  const search = document.getElementById('sk-search');
+  if (search) {
+    search.addEventListener('input', () => {
+      SKILL_Q = search.value;
+      renderSkillList();
+    });
+  }
+
+  const list = document.getElementById('sk-list');
+  if (list) {
+    list.addEventListener('click', e => {
+      const retry = e.target.closest('[data-sk-retry]');
+      if (retry) { loadSkills(true); return; }
+      const item = e.target.closest('[data-sid]');
+      if (item) selectSkill(item.getAttribute('data-sid'));
+    });
+  }
+
+  const req = document.getElementById('f-request');
+  if (req) req.addEventListener('input', updateReqCount);
+
+  const fi = document.getElementById('f-files');
+  if (fi) {
+    fi.addEventListener('change', () => {
+      const picked = fi.files;
+      addFiles(picked);
+      fi.value = '';
+    });
+  }
+
+  const fl = document.getElementById('sk-files');
+  if (fl) {
+    fl.addEventListener('click', e => {
+      const b = e.target.closest('[data-rm]');
+      if (!b) return;
+      const i = Number(b.getAttribute('data-rm'));
+      if (i >= 0 && i < SKILL_FILES.length) {
+        SKILL_FILES.splice(i, 1);
+        renderSkillFiles();
+        updateFileErr('');
+      }
+    });
+  }
+
+  renderSkillList();
+  renderSkillDetail();
+  renderSkillFiles();
+  updateReqCount();
+}
+
+function ensureSkills() {
+  if (!SKILLS_LOADED && !SKILL_LOADING && !SKILL_ERR) {
+    loadSkills(false);
+  } else {
+    renderSkillList();
+    renderSkillDetail();
+  }
+}
+
+async function loadSkills(force) {
+  if (SKILL_LOADING) return;
+  if (SKILLS_LOADED && !force) {
+    if (CUR === 'skill') { renderSkillList(); renderSkillDetail(); }
+    return;
+  }
+  SKILL_LOADING = true;
+  SKILL_ERR = '';
+  if (CUR === 'skill') { renderSkillList(); renderSkillDetail(); }
+  try {
+    const j = await fetchJson('/api/skills');
+    const arr = Array.isArray(j.skills) ? j.skills : [];
+    SKILLS = arr.map(s => {
+      if (!s || !s.id) return null;
+      return {
+        id: String(s.id),
+        name: String(s.name || s.id),
+        description: String(s.description || ''),
+        version: s.version == null ? '' : String(s.version),
+        capabilities: s.capabilities,
+        limitations: s.limitations
+      };
+    }).filter(Boolean);
+    SKILLS_LOADED = true;
+    if (SKILL_SEL && !SKILLS.some(s => s.id === SKILL_SEL)) SKILL_SEL = '';
+  } catch (e) {
+    SKILL_ERR = e.message || '技能列表加载失败';
+    SKILLS_LOADED = false;
+  } finally {
+    SKILL_LOADING = false;
+    if (CUR === 'skill') { renderSkillList(); renderSkillDetail(); }
+  }
+}
+
+function renderSkillList() {
+  const box = document.getElementById('sk-list');
+  if (!box) return;
+  const count = document.getElementById('sk-count');
+
+  let prefix = '';
+  if (SKILL_ERR) {
+    prefix = '<div class="alert" style="margin:0 0 8px"><span>' + esc(SKILL_ERR) +
+      '</span><button type="button" class="linkbtn" data-sk-retry="1">重试</button></div>';
+  }
+
+  if (!SKILLS.length) {
+    const msg = SKILL_LOADING ? '技能加载中…'
+      : (SKILL_ERR ? '暂时无法获取技能列表' : '暂无已启用的技能');
+    box.innerHTML = prefix + '<div class="empty">' + esc(msg) + '</div>';
+    if (count) count.textContent = '';
+    return;
+  }
+
+  const q = SKILL_Q.trim().toLowerCase();
+  const list = SKILLS.filter(s => !q || [s.id, s.name, s.description, s.capabilities, s.limitations]
+    .some(v => textOf(v).toLowerCase().includes(q)));
+
+  if (count) {
+    count.textContent = q
+      ? '匹配 ' + list.length + ' / ' + SKILLS.length + ' 个技能'
+      : '共 ' + SKILLS.length + ' 个可用技能';
+  }
+
+  if (!list.length) {
+    box.innerHTML = prefix + '<div class="empty">没有匹配的技能</div>';
+    return;
+  }
+
+  box.innerHTML = prefix + list.map(s => (
+    '<button type="button" class="sk-item' + (s.id === SKILL_SEL ? ' on' : '') +
+      '" data-sid="' + esc(s.id) + '" aria-pressed="' +
+      (s.id === SKILL_SEL ? 'true' : 'false') + '">' +
+      '<b>' + esc(s.name || s.id) + '</b>' +
+      '<span>' + esc(short(s.description || '暂无描述', 72)) + '</span>' +
+    '</button>'
+  )).join('');
+}
+
+function renderSkillDetail() {
+  const box = document.getElementById('sk-detail');
+  if (!box) return;
+
+  if (SKILL_LOADING && !SKILLS.length) {
+    box.innerHTML = '<div class="empty">技能加载中…</div>';
+    return;
+  }
+
+  if (!SKILL_SEL) {
+    box.innerHTML = '<div class="empty">请选择左侧技能，查看能力与限制</div>';
+    return;
+  }
+
+  const s = SKILLS.find(x => x.id === SKILL_SEL);
+  if (!s) {
+    box.innerHTML = '<div class="empty">所选技能不可用，请重新选择</div>';
+    return;
+  }
+
+  box.innerHTML =
+    '<div class="sk-head"><b>' + esc(s.name || s.id) + '</b>' +
+      (s.version ? '<span class="ver">v' + esc(s.version) + '</span>' : '') +
+    '</div>' +
+    '<div class="sk-desc">' + esc(s.description || '暂无描述') + '</div>' +
+    '<div class="sk-block"><div class="sk-label">能力</div>' +
+      listHtml(s.capabilities, '暂无说明') + '</div>' +
+    '<div class="sk-block"><div class="sk-label">限制</div>' +
+      listHtml(s.limitations, '暂无说明') + '</div>';
+}
+
+function selectSkill(id) {
+  SKILL_SEL = String(id || '');
+  document.getElementById('err').textContent = '';
+  renderSkillList();
+  renderSkillDetail();
+}
+
+function renderSkillFiles() {
+  const box = document.getElementById('sk-files');
+  if (!box) return;
+  const total = SKILL_FILES.reduce((n, f) => n + (Number(f.size) || 0), 0);
+  const head = '<div class="hint" style="margin-bottom:4px">已添加 ' + SKILL_FILES.length +
+    ' / ' + MAX_FILES + '，合计 ' + esc(fmtSize(total)) + ' / 25 MiB</div>';
+  if (!SKILL_FILES.length) {
+    box.innerHTML = head + '<div class="hint">尚未添加附件</div>';
+    return;
+  }
+  box.innerHTML = head + SKILL_FILES.map((f, i) => (
+    '<div class="file-row">' +
+      '<span class="file-name" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' +
+      '<span class="hint">' + esc(fmtSize(f.size)) + '</span>' +
+      '<button type="button" class="ghost mini" data-rm="' + i + '">移除</button>' +
+    '</div>'
+  )).join('');
+}
+
+function updateFileErr(msg) {
+  const el = document.getElementById('file-err');
+  if (el) el.textContent = msg || '';
+}
+
+function addFiles(fileList) {
+  const errs = [];
+  let total = SKILL_FILES.reduce((n, f) => n + (Number(f.size) || 0), 0);
+
+  Array.from(fileList || []).forEach(f => {
+    const name = String(f.name || '');
+    const ext = (name.split('.').pop() || '').toLowerCase();
+    if (!name || !ALLOWED_EXT.includes(ext)) {
+      errs.push('不支持「' + (name || '未命名') + '」的格式');
+      return;
+    }
+    if (f.size > MAX_FILE) {
+      errs.push('「' + name + '」超过 20 MiB');
+      return;
+    }
+    if (SKILL_FILES.length >= MAX_FILES) {
+      errs.push('附件最多 8 个');
+      return;
+    }
+    if (total + f.size > MAX_TOTAL) {
+      errs.push('附件总大小超过 25 MiB');
+      return;
+    }
+    SKILL_FILES.push(f);
+    total += f.size;
+  });
+
+  renderSkillFiles();
+  updateFileErr([...new Set(errs)].join('；'));
+}
+
+function updateReqCount() {
+  const ta = document.getElementById('f-request');
+  const c = document.getElementById('req-count');
+  if (ta && c) c.textContent = String(ta.value.length);
+}
+
+async function collectSkill() {
+  if (!SKILL_SEL) throw new Error('请选择技能');
+  if (!SKILLS.some(s => s.id === SKILL_SEL)) throw new Error('所选技能不可用，请重新选择');
+
+  const reqEl = document.getElementById('f-request');
+  const request = (reqEl ? reqEl.value : '').trim();
+  if (!request) throw new Error('请填写请求内容');
+  if (request.length > MAX_REQ) throw new Error('请求内容不能超过 12000 字');
+
+  if (SKILL_FILES.length > MAX_FILES) throw new Error('附件最多 8 个');
+  const files = {};
+  let total = 0;
+
+  for (let i = 0; i < SKILL_FILES.length; i++) {
+    const f = SKILL_FILES[i];
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (!ALLOWED_EXT.includes(ext)) throw new Error('不支持「' + f.name + '」的格式');
+    if (f.size > MAX_FILE) throw new Error('「' + f.name + '」超过 20 MiB');
+    total += f.size;
+    if (total > MAX_TOTAL) throw new Error('附件总大小超过 25 MiB');
+    files['file' + (i + 1)] = {name: f.name, b64: await b64(f)};
+  }
+
+  return {
+    kind: 'skill',
+    skill_id: SKILL_SEL,
+    request: request,
+    case_no: ((document.getElementById('f-case') || {}).value || '').trim(),
+    files: files
+  };
+}
+
+/* ------------------------------------------------------------------ 原有三个功能 */
+
+async function collect() {
+  if (CUR === 'skill') return collectSkill();
+
+  const files = {};
+  const grab = async (id, slot) => {
+    const el = document.getElementById(id);
+    if (el && el.files && el.files[0]) {
+      files[slot] = {name: el.files[0].name, b64: await b64(el.files[0])};
+    }
+  };
+  const body = {kind: CUR, case_no: (document.getElementById('f-case') || {}).value || ''};
+
+  if (CUR === 'proofread') {
+    await grab('f-src', 'src');
+    await grab('f-trans', 'trans');
+    await grab('f-term', 'term');
+    if (!files.src || !files.trans) throw new Error('请选择原文与译文');
+  } else if (CUR === 'family') {
+    body.country = document.getElementById('f-country').value;
+    body.number = document.getElementById('f-number').value.trim();
+    if (!body.number) throw new Error('请填写公开号或申请号');
+  } else if (CUR === 'oa') {
+    await grab('f-oa', 'oa');
+    await grab('f-claims', 'claims');
+    if (!files.oa || !files.claims) throw new Error('请选择 OA 通知书与权利要求');
+  }
+
+  body.files = files;
+  return body;
+}
+
+document.getElementById('submit').onclick = async () => {
+  const btn = document.getElementById('submit');
+  const err = document.getElementById('err');
+  const kind = CUR;
+  if (!kind) return;
+
+  err.textContent = '';
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '提交中…';
+
+  try {
+    const body = await collect();
+    await postJson('/api/tasks', body);
+
+    if (kind === 'skill' && CUR === 'skill') {
+      SKILL_FILES = [];
+      const ta = document.getElementById('f-request');
+      if (ta) ta.value = '';
+      updateReqCount();
+      renderSkillFiles();
+      updateFileErr('');
+    } else if (CUR === kind) {
+      document.getElementById('form').innerHTML = has(KIND_FORM, kind) ? KIND_FORM[kind] : '';
+    }
+
+    showToast('任务已提交');
+    await load();
+  } catch (e) {
+    err.textContent = e.message || '提交失败';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+};
+
+/* ------------------------------------------------------------------ 任务列表 */
+
+async function load() {
+  if (LOADING) { LOAD_PENDING = true; return; }
+  LOADING = true;
+  const empty = document.getElementById('empty');
+  const rowsEl = document.getElementById('rows');
+  if (empty && !rowsEl.children.length) empty.textContent = '加载中…';
+
+  try {
+    const j = await fetchJson('/api/tasks');
+    const rows = Array.isArray(j.tasks) ? j.tasks : [];
+    hideListErr();
+    renderRows(rows);
+
+    const active = rows.some(t => isActive(t.status));
+    if (active && !TIMER) TIMER = setInterval(load, 3000);
+    if (!active && TIMER) { clearInterval(TIMER); TIMER = null; }
+
+    if (DETAIL_ID && (!DETAIL_TASK || isActive(DETAIL_TASK.status))) {
+      loadDetail(DETAIL_ID, true);
+    }
+  } catch (e) {
+    showListErr('任务列表加载失败：' + (e.message || '未知错误'));
+    if (empty && !rowsEl.children.length) {
+      empty.textContent = '任务列表加载失败';
+      empty.style.display = '';
+    }
+  } finally {
+    LOADING = false;
+    if (LOAD_PENDING) {
+      LOAD_PENDING = false;
+      setTimeout(load, 0);
+    }
+  }
+}
+
+function taskTitle(t) {
+  const s = t.title || (t.kind === 'skill' ? skillName(t.skill_id) : '');
+  return String(s || '未命名');
+}
+
+function skillName(id) {
+  if (!id) return '';
+  const s = SKILLS.find(x => x.id === String(id));
+  return s ? (s.name || s.id) : String(id);
+}
+
+function renderRows(rows) {
+  const empty = document.getElementById('empty');
+  const rowsEl = document.getElementById('rows');
+
+  if (empty) {
+    empty.textContent = rows.length ? '' : '暂无任务';
+    empty.style.display = rows.length ? 'none' : '';
+  }
+
+  rowsEl.innerHTML = rows.map(t => {
+    const st = statusClass(t.status);
+    const title = taskTitle(t);
+    const sk = t.kind === 'skill' ? skillName(t.skill_id) : '';
+    const kindSub = sk && sk !== title ? '<div class="sub">' + esc(sk) + '</div>' : '';
+    const err = t.error
+      ? '<div class="sub row-err" title="' + esc(String(t.error)) + '">' +
+        esc(short(String(t.error), 60)) + '</div>'
+      : '';
+    const pending = t.status === 'paused'
+      ? '<div class="sub">待回答</div>'
+      : (t.status === 'queued' && t.queue_pos
+        ? '<div class="sub">前 ' + esc(t.queue_pos) + ' 单</div>' : '');
+    const blockedTip = t.status === 'blocked'
+      ? '平台缺少该技能所需能力，任务未完成' : '';
+    const actions =
+      '<button type="button" class="ghost mini" data-act="detail" data-id="' +
+        esc(t.id) + '">详情</button>' +
+      (has(CANCELABLE, t.status)
+        ? '<button type="button" class="danger-ghost mini" data-act="cancel" data-id="' +
+          esc(t.id) + '">取消</button>' : '');
+
+    return '<tr>' +
+      '<td>' + esc(kindLabel(t)) + kindSub + '</td>' +
+      '<td><div class="name-cell" title="' + esc(title) + '">' + esc(title) + '</div>' + err + '</td>' +
+      '<td><span class="chip s-' + st + '" title="' + esc(blockedTip) + '">' +
+        esc(statusText(t.status)) + '</span>' + pending + '</td>' +
+      '<td class="mono">' + esc(fmtTime(t.created)) + '</td>' +
+      '<td class="ops">' + actions + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+function showListErr(msg) {
+  const el = document.getElementById('listErr');
+  const m = document.getElementById('listErrMsg');
+  if (m) m.textContent = msg;
+  if (el) el.style.display = '';
+}
+
+function hideListErr() {
+  const el = document.getElementById('listErr');
+  if (el) el.style.display = 'none';
+}
+
+function showBootErr(msg) {
+  const el = document.getElementById('bootErr');
+  const m = document.getElementById('bootErrMsg');
+  if (m) m.textContent = msg;
+  if (el) el.style.display = '';
+}
+
+function hideBootErr() {
+  const el = document.getElementById('bootErr');
+  if (el) el.style.display = 'none';
+}
+
+/* ------------------------------------------------------------------ 详情弹窗 */
+
+function openDetail(id) {
+  if (!id) return;
+  DETAIL_ID = String(id);
+  DETAIL_TASK = null;
+  resetDetail();
+
+  const dlg = document.getElementById('dlg');
+  if (!dlg.open) {
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+    else dlg.setAttribute('open', '');
+  }
+  loadDetail(DETAIL_ID, false);
+}
+
+function resetDetail() {
+  DETAIL_TASK = null;
+  document.getElementById('d-title').textContent = '任务详情';
+  document.getElementById('d-sub').textContent = '';
+
+  const st = document.getElementById('d-state');
+  st.style.display = 'none';
+  st.className = 'chip';
+  st.textContent = '';
+  st.title = '';
+
+  hideDAlert();
+  document.getElementById('d-meta').textContent = '加载中…';
+  document.getElementById('d-progress-sec').style.display = 'none';
+  document.getElementById('d-progress').innerHTML = '';
+  document.getElementById('d-error-sec').style.display = 'none';
+  document.getElementById('d-error').textContent = '';
+  document.getElementById('d-pending-sec').style.display = 'none';
+  document.getElementById('d-question').textContent = '';
+  document.getElementById('d-question').dataset.q = '';
+  document.getElementById('d-answer').value = '';
+  document.getElementById('d-resume').disabled = false;
+  document.getElementById('d-resume').title = '';
+  document.getElementById('d-resume-err').textContent = '';
+  document.getElementById('d-files').textContent = '加载中…';
+  document.getElementById('d-log').textContent = '加载中…';
+  document.getElementById('d-cancel').style.display = 'none';
+  document.getElementById('d-foot-hint').textContent = '';
+  document.getElementById('d-toast').style.display = 'none';
+}
+
+async function loadDetail(id, silent) {
+  if (!id) return;
+  const sid = String(id);
+  const seq = ++DETAIL_SEQ;
+
+  if (!silent) {
+    hideDAlert();
+    document.getElementById('d-meta').textContent = '加载中…';
+    document.getElementById('d-progress-sec').style.display = 'none';
+    document.getElementById('d-progress').innerHTML = '';
+    document.getElementById('d-error-sec').style.display = 'none';
+    document.getElementById('d-pending-sec').style.display = 'none';
+    document.getElementById('d-files').textContent = '加载中…';
+    document.getElementById('d-log').textContent = '加载中…';
+    document.getElementById('d-cancel').style.display = 'none';
+    document.getElementById('d-state').style.display = 'none';
+    document.getElementById('d-foot-hint').textContent = '';
+  }
+
+  try {
+    const j = await fetchJson('/api/tasks/' + encodeURIComponent(sid));
+    if (DETAIL_ID !== sid || seq !== DETAIL_SEQ) return;
+    const t = j.task || j;
+    if (!t || !t.id) throw new Error('任务详情格式异常');
+    DETAIL_TASK = t;
+    renderDetail(t);
+  } catch (e) {
+    if (DETAIL_ID !== sid || seq !== DETAIL_SEQ) return;
+    if (silent) {
+      showDAlert('详情刷新失败：' + (e.message || '未知错误'), true);
+    } else {
+      showDetailError('详情加载失败：' + (e.message || '未知错误'));
+    }
+  }
+}
+
+function showDetailError(msg) {
+  showDAlert(msg, true);
+  document.getElementById('d-meta').textContent = '';
+  document.getElementById('d-progress-sec').style.display = 'none';
+  document.getElementById('d-progress').innerHTML = '';
+  document.getElementById('d-error-sec').style.display = 'none';
+  document.getElementById('d-pending-sec').style.display = 'none';
+  document.getElementById('d-files').textContent = '—';
+  document.getElementById('d-log').textContent = '—';
+  document.getElementById('d-cancel').style.display = 'none';
+  document.getElementById('d-foot-hint').textContent = '';
+  document.getElementById('d-state').style.display = 'none';
+}
+
+function renderDetail(t) {
+  hideDAlert();
+
+  const st = statusClass(t.status);
+  const stateEl = document.getElementById('d-state');
+  stateEl.style.display = '';
+  stateEl.className = 'chip s-' + st;
+  stateEl.textContent = statusText(t.status);
+  stateEl.title = t.status === 'blocked' ? '平台缺少所需能力，任务未完成' : '';
+
+  document.getElementById('d-title').textContent = taskTitle(t);
+  const subBits = [kindLabel(t)];
+  if (t.kind === 'skill') {
+    const sn = skillName(t.skill_id);
+    if (sn) subBits.push(sn);
+  }
+  document.getElementById('d-sub').textContent = subBits.join(' · ');
+
+  const meta = [
+    ['功能', kindLabel(t)],
+    ['提交时间', t.created || '—'],
+    ['完成时间', t.finished || '—'],
+    ['任务号', t.id || '—']
+  ];
+  if (t.kind === 'skill') meta.splice(1, 0, ['技能', skillName(t.skill_id) || '—']);
+  document.getElementById('d-meta').innerHTML = meta.map(([k, v]) => (
+    '<div class="meta-item"><span>' + esc(k) + '</span><b>' + esc(v) + '</b></div>'
+  )).join('');
+
+  document.getElementById('d-progress-sec').style.display = '';
+
+  const p = t.progress || {};
+  const tokenVal = tokensVal(p.tokens != null ? p.tokens : t.tokens);
+  const stats = [
+    ['模型调用', countVal(p.model_calls)],
+    ['Token', tokenVal],
+    ['能力调用', countVal(p.tool_calls)]
+  ];
+  document.getElementById('d-progress').innerHTML = stats.map(([k, v]) => (
+    '<div class="stat"><b>' + (v == null ? '—' : esc(fmtNum(v))) +
+      '</b><span>' + esc(k) + '</span></div>'
+  )).join('');
+
+  const errSec = document.getElementById('d-error-sec');
+  const errBox = document.getElementById('d-error');
+  if (t.error) {
+    errSec.style.display = '';
+    errBox.textContent = String(t.error);
+  } else {
+    errSec.style.display = 'none';
+    errBox.textContent = '';
+  }
+
+  const pendSec = document.getElementById('d-pending-sec');
+  if (t.status === 'paused') {
+    pendSec.style.display = '';
+    const pnd = t.pending || {};
+    const q = pnd.question ? String(pnd.question) : '任务已暂停，等待你的补充信息。';
+    const qEl = document.getElementById('d-question');
+    const ansEl = document.getElementById('d-answer');
+    if (qEl.dataset.q !== q) {
+      qEl.dataset.q = q;
+      ansEl.value = '';
+    }
+    qEl.textContent = q;
+
+    const resumeBtn = document.getElementById('d-resume');
+    const re = document.getElementById('d-resume-err');
+    const hasDigest = pnd.digest != null && pnd.digest !== '';
+    resumeBtn.disabled = !hasDigest;
+    resumeBtn.title = hasDigest ? '' : '缺少继续凭证';
+    if (!hasDigest) {
+      re.textContent = '缺少继续凭证，暂时无法继续，请刷新页面重试。';
+    } else if (re.textContent.indexOf('缺少继续凭证') === 0) {
+      re.textContent = '';
+    }
+  } else {
+    pendSec.style.display = 'none';
+    document.getElementById('d-answer').value = '';
+    document.getElementById('d-resume-err').textContent = '';
+  }
+
+  const files = normalizeFiles(t.files);
+  const filesEl = document.getElementById('d-files');
+  if (!files.length) {
+    const msg = t.status === 'done' ? '本次任务没有产物文件。'
+      : (isActive(t.status) ? '任务尚未产出文件，完成后可在此下载。' : '暂无产物文件。');
+    filesEl.innerHTML = '<div class="hint">' + esc(msg) + '</div>';
+  } else {
+    filesEl.innerHTML = files.map(f => {
+      const href = '/api/tasks/' + encodeURIComponent(t.id) + '/file/' +
+        encodeURIComponent(f.name);
+      const size = f.size != null ? '<span class="hint">' + esc(fmtSize(f.size)) + '</span>' : '';
+      return '<div class="file-row"><a class="link file-name" href="' + esc(href) +
+        '" title="' + esc(f.name) + '">' + esc(f.name) + '</a>' + size + '</div>';
+    }).join('');
+  }
+
+  const logEl = document.getElementById('d-log');
+  const logNow = logText(t);
+  if (logEl.textContent !== logNow) logEl.textContent = logNow;
+
+  document.getElementById('d-cancel').style.display =
+    has(CANCELABLE, t.status) ? '' : 'none';
+
+  const hints = {
+    queued: '任务排队中。',
+    running: '任务正在处理。',
+    paused: '等待你的回答后可继续。',
+    done: '任务已完成。',
+    failed: '任务失败，请查看错误信息。',
+    canceled: '任务已取消。',
+    blocked: '平台缺少所需能力，任务未完成。'
+  };
+  document.getElementById('d-foot-hint').textContent =
+    has(hints, t.status) ? hints[t.status] : '';
+
+  if (t.status === 'blocked') {
+    showDAlert('该任务因平台当前缺少所需能力而受阻，并非已完成。可调整请求后重新提交，或联系管理员。',
+      false, 'warn');
+  }
+}
+
+function closeDialog() {
+  const dlg = document.getElementById('dlg');
+  if (typeof dlg.close === 'function' && dlg.open) {
+    dlg.close();
+  } else {
+    dlg.removeAttribute('open');
+    DETAIL_SEQ++;
+    DETAIL_ID = null;
+    DETAIL_TASK = null;
+  }
+}
+
+function showDAlert(msg, canRetry, kind) {
+  const el = document.getElementById('d-alert');
+  const m = document.getElementById('d-alert-msg');
+  const r = document.getElementById('d-retry');
+  if (!el || !m) return;
+  m.textContent = msg;
+  el.className = 'alert' + (kind === 'warn' ? ' warn' : '') + (kind === 'info' ? ' info' : '');
+  el.style.display = '';
+  if (r) r.style.display = canRetry ? '' : 'none';
+}
+
+function hideDAlert() {
+  const el = document.getElementById('d-alert');
+  if (el) el.style.display = 'none';
+}
+
+function showToast(msg, isErr) {
+  const dlg = document.getElementById('dlg');
+  const inDlg = !!(dlg && dlg.open && document.getElementById('d-toast'));
+  const el = document.getElementById(inDlg ? 'd-toast' : 'toast');
+  const other = document.getElementById(inDlg ? 'toast' : 'd-toast');
+  if (!el) return;
+  if (other) other.style.display = 'none';
+  el.textContent = msg;
+  el.className = (inDlg ? 'd-toast' : 'toast') + (isErr ? ' err' : '');
+  el.style.display = '';
+  if (TOAST_T) clearTimeout(TOAST_T);
+  TOAST_T = setTimeout(() => { el.style.display = 'none'; }, 3600);
+}
+
+async function cancelTask(id) {
+  if (!id) return;
+  if (!confirm('确定取消该任务吗？取消后不可恢复。')) return;
+  try {
+    await postJson('/api/tasks/' + encodeURIComponent(id) + '/cancel', {});
+    showToast('任务已取消');
+    if (DETAIL_ID === id) await loadDetail(id, true);
+    await load();
+  } catch (e) {
+    const msg = '取消失败：' + (e.message || '未知错误');
+    if (DETAIL_ID === id) showDAlert(msg, true);
+    showToast(msg, true);
+  }
+}
+
+async function resumeTask() {
+  const t = DETAIL_TASK;
+  const errEl = document.getElementById('d-resume-err');
+  errEl.textContent = '';
+  if (!t || !t.pending) {
+    errEl.textContent = '当前没有待回答的问题';
+    return;
+  }
+
+  const ansEl = document.getElementById('d-answer');
+  const answer = (ansEl.value || '').trim();
+  if (!answer) { errEl.textContent = '请输入回答'; return; }
+  if (answer.length > 12000) { errEl.textContent = '回答不能超过 12000 字'; return; }
+
+  const digest = t.pending.digest;
+  if (digest == null || digest === '') {
+    errEl.textContent = '缺少继续凭证，无法继续';
+    return;
+  }
+
+  const btn = document.getElementById('d-resume');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '提交中…';
+
+  try {
+    await postJson('/api/tasks/' + encodeURIComponent(t.id) + '/resume',
+      {digest: digest, response: answer});
+    ansEl.value = '';
+    showToast('回答已提交，任务继续运行');
+    await loadDetail(t.id, true);
+    await load();
+  } catch (e) {
+    errEl.textContent = e.message || '继续失败';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+
+/* ------------------------------------------------------------------ 事件 */
+
+document.getElementById('kinds').addEventListener('click', e => {
+  const el = e.target.closest('.kind');
+  if (el) pick(el.getAttribute('data-k'));
+});
+
+document.getElementById('kinds').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const el = e.target.closest('.kind');
+  if (!el) return;
+  e.preventDefault();
+  pick(el.getAttribute('data-k'));
+});
+
+document.getElementById('rows').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) return;
+  const id = b.getAttribute('data-id');
+  const act = b.getAttribute('data-act');
+  if (act === 'detail') openDetail(id);
+  else if (act === 'cancel') cancelTask(id);
+});
+
+document.getElementById('d-close').onclick = closeDialog;
+document.getElementById('d-cancel').onclick = () => {
+  if (DETAIL_ID) cancelTask(DETAIL_ID);
+};
+document.getElementById('d-resume').onclick = resumeTask;
+document.getElementById('d-retry').onclick = () => {
+  if (DETAIL_ID) loadDetail(DETAIL_ID, false);
+};
+
+const DLG = document.getElementById('dlg');
+DLG.addEventListener('click', e => {
+  if (e.target === DLG) closeDialog();
+});
+DLG.addEventListener('close', () => {
+  DETAIL_SEQ++;
+  DETAIL_ID = null;
+  DETAIL_TASK = null;
+});
+
+document.getElementById('retryList').onclick = load;
+document.getElementById('bootRetry').onclick = boot;
+
+document.getElementById('out').onclick = async () => {
+  try {
+    await fetch('/api/logout', {method: 'POST', headers: csrf(), body: '{}'});
+  } catch (e) {
+    /* 忽略网络错误，仍然回到登录页 */
+  }
+  location.href = '/login';
+};
+
+boot();
+</script>
+</body>
+</html>

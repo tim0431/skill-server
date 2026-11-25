@@ -1,0 +1,52 @@
+button.portal-rail-toggle,button.portal-rail-close{flex:none;display:inline-grid;place-items:center;padding:0;width:36px;min-width:36px;height:36px;border:1px solid var(--pt-line,#dce4f2);border-radius:8px;background:var(--pt-panel,#fff);color:var(--pt-muted,#465b7d);box-shadow:none}
+button.portal-rail-toggle:hover,button.portal-rail-close:hover{background:var(--pt-soft,#eef2ff);color:var(--pt-strong,#344ec9)}
+button.portal-rail-toggle:focus-visible,button.portal-rail-close:focus-visible{outline:2px solid var(--pt-main,#4059df);outline-offset:2px}
+button.portal-rail-close,.portal-rail-backdrop{display:none}
+html[data-portal-rail-desktop="closed"]{--rail:0px}
+html[data-portal-rail-desktop="closed"] body>.rail{display:none}
+html[data-portal-rail-desktop="closed"] body>header,html[data-portal-rail-desktop="closed"] body>main{margin-left:0}
+@media(max-width:650px){
+ .portal-rail-toggle{width:32px;min-width:32px;height:34px}
+ .portal-rail-backdrop{position:fixed;z-index:99;inset:0;background:#18243a66;border:0;padding:0;width:100%;height:100%;border-radius:0}
+ html[data-portal-rail-mobile="open"] body>.rail{display:flex;z-index:100;width:min(260px,80vw);padding:20px 14px;overflow-y:auto;box-shadow:12px 0 30px #1c2c4722}
+ html[data-portal-rail-mobile="open"] .portal-rail-backdrop:not([hidden]){display:block}
+ html[data-portal-rail-mobile="open"] .portal-rail-close{display:inline-grid;align-self:flex-end;margin-bottom:8px}
+ html[data-portal-rail-mobile="open"] body>.rail .brand>div:last-child,html[data-portal-rail-mobile="open"] body>.rail .rail-section,html[data-portal-rail-mobile="open"] body>.rail .rail-link span{display:block}
+ html[data-portal-rail-mobile="open"] body>.rail .rail-link{justify-content:flex-start;padding:12px 14px}
+}
+
+/* 我的任务：所有带左侧栏的页面统一常驻（与工作台首页同一套观感） */
+.rail .rail-tasks{margin-top:16px;padding-top:13px;border-top:1px solid var(--pt-line,#e0e7f4);display:flex;flex-direction:column;max-height:calc(100vh - 330px);min-height:0}
+.rail .rail-tasks[hidden]{display:none!important}
+.rail .rail-tasks-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 10px 8px;color:#93a0b6;font-size:10px;letter-spacing:.4px}
+.rail .rail-tasks-head b{font-size:10px;font-weight:600;color:#73809a;letter-spacing:.6px}
+.rail .rail-task-list{overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:3px}
+.rail .rail-task{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:11px;color:#5b6a83;text-align:left;cursor:pointer}
+.rail .rail-task:hover{background:#f3f6fd}
+.rail .rail-task.on{background:#eef2ff;color:var(--pt-main,#4059df);font-weight:600}
+.rail .rail-task .rt-dot{width:5px;height:5px;border-radius:50%;flex:none;background:#9aa5b7}
+.rail .rail-task[data-status=running] .rt-dot,.rail .rail-task[data-status=queued] .rt-dot{background:#6981c2}
+.rail .rail-task[data-status=done] .rt-dot{background:#4f9175}
+.rail .rail-task[data-status=paused] .rt-dot{background:#be9b62}
+.rail .rail-task[data-status=failed] .rt-dot{background:#c0747c}
+.rail .rail-task[data-status=blocked] .rt-dot{background:#b49a6f}
+.rail .rail-task .rt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rail .rail-task .rt-time{flex:none;font-size:9px;color:#a4aec1;font-variant-numeric:tabular-nums}
+.rail .rail-task-empty{margin:2px 10px;color:#a4aec1;font-size:10px;line-height:1.7}
+@media(max-width:900px){.rail .rail-tasks{display:none!important}}
+
+/* 侧栏尺寸与标签统一到工作台首页那一套（窄屏沿用各页原有响应式规则） */
+@media(min-width:851px){
+ .rail{padding:30px 19px 22px}
+ .rail .brand{margin:0 8px 46px;gap:10px}
+ .rail .brand-icon{width:34px;height:34px;border-radius:10px;background:var(--primary,#4059df);color:#fff;display:grid;place-items:center;box-shadow:0 4px 10px #4361ee20}
+ .rail .brand-icon svg{width:20px;height:20px;stroke:currentColor}
+ .rail .brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px;color:var(--ink,#18243a)}
+ .rail .rail-nav{display:flex;flex-direction:column;gap:7px}
+ .rail .rail-link{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:10px;font-size:12px;color:#7b88a0}
+ .rail .rail-link.on{background:#eef2ff;color:var(--primary,#4059df);font-weight:600}
+ .rail .rail-link:hover{background:#f5f7fb}
+ .rail .rail-link.on:hover{background:#e9eeff}
+ .rail .rail-link svg{width:17px;height:17px;flex:none}
+ .rail .rail-section{display:none}
+}
