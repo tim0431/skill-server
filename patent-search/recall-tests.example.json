@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {
+      "case_id": "示例-查新-髋膝导航（请替换为真实已办结案件）",
+      "seed_pn": "JP5989172B2",
+      "strategies": [
+        {"id": "kw_zh", "query": "(TACD:(髋关节 OR 股骨 OR 髋部)) AND (TACD:(定位 OR 对准 OR 配准))"},
+        {"id": "kw_ja", "query": "(TACD:(股関節 OR 大腿骨)) AND (TACD:(位置決め OR 位置合わせ))"},
+        {"id": "cls_ipc", "query": "IPC:A61B34/20 AND TACD:导航"},
+        {"id": "asn", "query": "AN:(Stryker OR Zimmer)"}
+      ]
+    },
+    {
+      "case_id": "示例-无效-半导体（请替换为真实已办结案件）",
+      "seed_pn": "JP2023045254A",
+      "strategies": [
+        {"id": "kw_en", "query": "TACD:(semiconductor AND laser)"},
+        {"id": "cls_cpc", "query": "CPC:H01S5/00"}
+      ]
+    }
+  ]
+}

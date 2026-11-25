@@ -1,0 +1,17 @@
+[
+  {
+    "id": 1,
+    "prompt": "帮我把这个 PDF 转成 Markdown：/Users/work/Desktop/test-report.pdf",
+    "expected": "自动检测PDF是电子版还是扫描版，选对应引擎转换，输出Markdown内容"
+  },
+  {
+    "id": 2,
+    "prompt": "我有一批 .docx 文件在 ~/Desktop/reports/ 目录下，全部转成 Markdown 并对比它们的关键词",
+    "expected": "批量转换所有docx，逐份提取摘要和关键词，输出对比表"
+  },
+  {
+    "id": 3,
+    "prompt": "这个扫描版日语PDF识别不出来，markitdown返回空文本：/Users/work/Desktop/jp-scanned.pdf",
+    "expected": "自动检测为扫描件→切换到paddleocr(日文)→回退失败则用pytesseract"
+  }
+]
