@@ -699,7 +699,12 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
     <div class="oa-task-cited-state" id="oa-task-cited-state" hidden></div>
     <div class="oa-task-cols">
       <section class="oa-task-card"><h3>运行进度</h3><div class="oa-task-stats" id="oa-task-progress"></div><div id="oa-task-error" class="oa-task-error" hidden></div></section>
-      <section class="oa-task-card"><h3>产物下载</h3><div class="oa-task-files" id="oa-task-files"></div></section>
+      <section class="oa-task-card"><h3>产物下载</h3><div class="oa-task-files" id="oa-task-files"></div>
+        <div id="oa-fb" hidden style="margin-top:14px;border-top:1px dashed #e2e8f1;padding-top:12px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="cited-add" for="oa-fb-file" style="cursor:pointer">＋ 上传修改稿</label><span class="hint" style="font-size:11px">改完产物后传回，自动比对并把术语、写法偏好记进记忆 · docx/doc/md/txt ≤20 MB</span></div>
+          <input type="file" id="oa-fb-file" accept=".docx,.doc,.md,.txt" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+          <div id="oa-fb-box" style="margin-top:8px"></div>
+        </div></section>
       <section class="oa-task-card" id="oa-task-preview" hidden>
         <h3>报告预览 <a class="link" id="oa-preview-open" href="#" target="_blank" rel="noopener">新窗口打开</a></h3>
         <iframe class="oa-preview-frame" id="oa-preview-frame" title="任务产物预览" sandbox="allow-scripts" loading="lazy"></iframe>
@@ -720,6 +725,16 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
         <div><b>上传记忆文件</b><span>点击或拖拽文件到这里 · MD / TXT / CSV / JSON · 最多 3 个 · 单个 ≤2 兆字节 · 内容逐行追加</span></div>
         <input type="file" id="memoryFile" accept=".md,.txt,.csv,.json" multiple aria-label="上传记忆文件">
       </label>
+      <div style="margin-top:20px">
+        <h3 style="font-size:13px;color:#435a7d;margin:0 0 6px">术语对照 <span class="hint" id="memTermCount" style="font-weight:400"></span></h3>
+        <div id="memTerms" class="hint" style="font-size:12px;line-height:1.9;white-space:pre-wrap"></div>
+      </div>
+      <div style="margin-top:20px">
+        <h3 style="font-size:13px;color:#435a7d;margin:0 0 6px">上传修改稿</h3>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><label class="cited-add" for="memFbFile" style="cursor:pointer">＋ 选择修改稿</label><span class="hint" style="font-size:11px">自动匹配 7 天内任务的门户产物，比对后把术语、写法偏好记进记忆 · docx/doc/md/txt ≤20 MB</span></div>
+        <input type="file" id="memFbFile" accept=".docx,.doc,.md,.txt" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
+        <div id="memFb" style="margin-top:8px"></div>
+      </div>
     </div>
   </div>
   <div class="list" id="task-list" hidden>
@@ -2540,6 +2555,7 @@ function renderDetail(t) {
     }).join('');
   }
 
+  renderFeedbackEntry(t, files);
   renderInlinePreview(t, files);
   renderOaChat(t);
   document.getElementById('oa-task-log-text').textContent = logText(t);
@@ -3006,6 +3022,11 @@ async function loadMemory() {
     ta.value = j.text || '';
     document.getElementById('memoryCount').textContent = (j.count || 0) + ' 条';
     msg.textContent = j.count ? '' : '（还没有记忆，可手写或上传文件）';
+    const terms = Array.isArray(j.terms) ? j.terms : [];
+    document.getElementById('memTermCount').textContent = terms.length ? terms.length + ' 条' : '';
+    document.getElementById('memTerms').textContent = terms.length
+      ? terms.map(x => x.source + ' → ' + x.target).join('\n')
+      : '（暂无。上传修改稿后，代理人统一替换的用词会记在这里）';
   } catch (e) {
     msg.textContent = '读取失败：' + (e.message || '');
   }
@@ -3047,6 +3068,107 @@ async function uploadMemory(files) {
     msg.textContent = '上传失败：' + (e.message || '');
   }
 }
+/* ---- 修改稿反馈：上传改过的产物 → 匹配原产物 → 比对总结 → 自动写入记忆（可撤销）---- */
+const FB_EXTS = ['.docx', '.doc', '.md', '.txt'];
+const FB_SRC = ['.docx', '.md', '.txt', '.html', '.htm'];
+function fbExt(n) { const s = String(n || ''); const i = s.lastIndexOf('.'); return i < 0 ? '' : s.slice(i).toLowerCase(); }
+function fbErr(msg) { return '<div style="color:#a33b3b;font-size:12px">' + esc(msg) + '</div>'; }
+function fbRender(box, fb) {
+  if (!fb) { box.innerHTML = ''; box.dataset.fid = ''; return; }
+  let h = '';
+  if (fb.status === 'running') {
+    h = '<div class="hint">正在比对「' + esc(fb.edited_name) + '」与原产物「' + esc(fb.output_name) + '」并总结修改…（通常 10–60 秒）</div>';
+  } else if (fb.status === 'failed') {
+    h = fbErr('修改稿反馈未完成：' + (fb.error || '未知原因'));
+  } else if (fb.status === 'need_choice') {
+    h = '<div class="hint">「' + esc(fb.edited_name) + '」对应哪个门户产物？请选择：</div>' + (fb.candidates || []).map((c, i) => (
+      '<div class="file-row" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="ghost mini" data-fb-choose="' + i + '">选这个</button>' +
+      '<span>' + esc(c.title || c.task_id) + ' · ' + esc(c.name) + '</span><span class="hint">相似度 ' + Math.round((c.score || 0) * 100) + '% · ' + esc(c.finished || '') + '</span></div>'
+    )).join('');
+  } else if (fb.status === 'done') {
+    const st = fb.stats || {};
+    const mem = fb.memory_written || [];
+    h = '<div class="hint">修改稿「' + esc(fb.edited_name) + '」↔ 原产物「' + esc(fb.output_name) + '」· 修改 ' + (st.modified || 0) +
+        ' 段 · 新增 ' + (st.inserted || 0) + ' 段 · 删除 ' + (st.deleted || 0) + ' 段' + (fb.revised ? ' · 已按接受修订后的文字比对' : '') + '</div>' +
+      '<div class="oa-question" style="margin:8px 0">' + esc(fb.summary || '') + '</div>' +
+      '<div class="hint">' + (fb.undone ? '本次写入的记忆已撤销' : (mem.length ? '已写入记忆：' : '没有需要沉淀到记忆的修改')) + '</div>' +
+      (fb.undone || !mem.length ? '' : '<ul style="margin:4px 0 8px 18px;font-size:12px;line-height:1.8">' + mem.map(m => '<li>' + esc(m.label) + '</li>').join('') + '</ul>') +
+      '<div class="oa-task-actions">' + (fb.has_report ? '<a class="link" target="_blank" rel="noopener" href="/api/feedback/' + encodeURIComponent(fb.id) + '/report">查看逐段差异</a>' : '') +
+      (mem.length && !fb.undone ? '<button type="button" class="ghost mini" data-fb-undo="1">撤销写入的记忆</button>' : '') + '</div>';
+  }
+  box.innerHTML = h;
+  box.dataset.fid = fb.id || '';
+  box.querySelectorAll('[data-fb-choose]').forEach(b => { b.onclick = async () => {
+    const c = (fb.candidates || [])[+b.dataset.fbChoose];
+    if (!c) return;
+    try { const j = await postJson('/api/feedback/' + encodeURIComponent(fb.id) + '/choose', {task_id: c.task_id, output: c.name}); fbTrack(box, j.feedback); }
+    catch (e) { box.insertAdjacentHTML('beforeend', fbErr(e.message || '选择失败')); }
+  }; });
+  const undoBtn = box.querySelector('[data-fb-undo]');
+  if (undoBtn) undoBtn.onclick = async () => {
+    if (!confirm('撤销这次修改稿写入的记忆？')) return;
+    try { const j = await postJson('/api/feedback/' + encodeURIComponent(fb.id) + '/undo', {}); fbRender(box, j.feedback); if (box.id === 'memFb') loadMemory(); }
+    catch (e) { box.insertAdjacentHTML('beforeend', fbErr(e.message || '撤销失败')); }
+  };
+}
+function fbTrack(box, fb) {
+  fbRender(box, fb);
+  if (!fb || fb.status !== 'running') return;
+  setTimeout(async () => {
+    if (box.dataset.fid !== fb.id) return;
+    try {
+      const j = await fetchJson('/api/feedback/' + encodeURIComponent(fb.id));
+      if (box.dataset.fid !== fb.id) return;
+      fbTrack(box, j.feedback);
+      if (j.feedback.status === 'done' && box.id === 'memFb') loadMemory();
+    } catch (e) { setTimeout(() => fbTrack(box, fb), 3000); }
+  }, 3000);
+}
+async function fbUpload(file, box, taskId) {
+  if (!file) return;
+  if (!FB_EXTS.includes(fbExt(file.name))) { box.innerHTML = fbErr('修改稿仅支持 docx、doc、md、txt'); return; }
+  if (file.size > 20 * 1024 * 1024) { box.innerHTML = fbErr('修改稿不得超过 20 MB'); return; }
+  box.dataset.fid = '';
+  box.innerHTML = '<div class="hint">正在上传并匹配原产物…</div>';
+  try {
+    const b64 = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1] || '');
+      r.onerror = () => rej(new Error('读取失败：' + file.name));
+      r.readAsDataURL(file);
+    });
+    const body = {name: file.name, b64: b64};
+    if (taskId) body.task_id = taskId;
+    const j = await postJson('/api/feedback', body);
+    fbTrack(box, j.feedback);
+  } catch (e) { box.innerHTML = fbErr(e.message || '上传失败'); }
+}
+function renderFeedbackEntry(t, files) {
+  const wrap = document.getElementById('oa-fb');
+  const box = document.getElementById('oa-fb-box');
+  if (!wrap || !box) return;
+  const ok = t.status === 'done' && (files || []).some(f => FB_SRC.includes(fbExt(f.name)));
+  wrap.hidden = !ok;
+  if (wrap.dataset.task === String(t.id)) return;
+  wrap.dataset.task = String(t.id);
+  fbRender(box, null);
+  if (!ok) return;
+  fetchJson('/api/feedback?task=' + encodeURIComponent(t.id)).then(async j => {
+    const last = (j.feedbacks || [])[0];
+    if (!last || wrap.dataset.task !== String(t.id)) return;
+    const d = await fetchJson('/api/feedback/' + encodeURIComponent(last.id));
+    if (wrap.dataset.task === String(t.id)) fbTrack(box, d.feedback);
+  }).catch(() => {});
+}
+document.getElementById('oa-fb-file').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (f && DETAIL_ID) fbUpload(f, document.getElementById('oa-fb-box'), DETAIL_ID);
+});
+document.getElementById('memFbFile').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (f) fbUpload(f, document.getElementById('memFb'), null);
+});
+
 document.getElementById('memoryNav').addEventListener('click', e => { e.preventDefault(); showMemoryView(); });
 document.addEventListener('click', e => {
   const card = e.target.closest('[data-memory-entry]');

@@ -27,9 +27,11 @@ import db        # noqa: E402
 import jobs      # noqa: E402
 import pipes     # noqa: E402
 import skill_runtime
+import feedback  # noqa: E402
 sys.dont_write_bytecode = True
 
 CFG = {}
+FB_ENV = None
 STATIC = HERE / "static"
 JOBS = None
 _TID_RE = re.compile(r"^[0-9a-f]{16}$")
@@ -327,8 +329,43 @@ class Handler(BaseHTTPRequestHandler):
                 except OSError:
                     _txt = ""
                 _entries = [ln for ln in _txt.splitlines() if ln.strip().startswith("- [")]
+                _terms = [{"source": t["source"], "target": t["target"], "updated": t.get("updated", "")}
+                          for t in feedback.load_terms(_mdir / "terms.json")]
                 return self._json({"ok": True, "username": _u["username"], "text": _txt,
-                                   "entries": _entries[-200:], "count": len(_entries)})
+                                   "entries": _entries[-200:], "count": len(_entries), "terms": _terms})
+
+            if p == "/api/feedback":
+                _u = self._session_user()
+                if not _u:
+                    return self._err(401, "未登录")
+                _t = (self._query().get("task") or [""])[0]
+                if _t and not _TID_RE.fullmatch(_t):
+                    return self._err(400, "任务号无效")
+                if _t:
+                    rows = db.q("SELECT * FROM feedbacks WHERE username=? AND task_id=? ORDER BY created DESC LIMIT 10",
+                                (_u["username"], _t))
+                else:
+                    rows = db.q("SELECT * FROM feedbacks WHERE username=? ORDER BY created DESC LIMIT 20",
+                                (_u["username"],))
+                return self._json({"ok": True, "feedbacks": [feedback.view(r, include_result=False) for r in rows]})
+
+            m = re.match(r"^/api/feedback/([0-9a-f]{16})(/report)?$", p)
+            if m:
+                _u = self._session_user()
+                if not _u:
+                    return self._err(401, "未登录")
+                row = feedback.get(m.group(1))
+                if not row or (row["username"] != _u["username"] and _u["role"] != "admin"):
+                    return self._err(404, "反馈不存在")
+                if not m.group(2):
+                    return self._json({"ok": True, "feedback": feedback.view(row)})
+                rp = FB_ENV.feedback_root / row["id"] / "report.html"
+                if row["status"] != "done" or not rp.is_file():
+                    return self._err(404, "差异报告尚未生成")
+                return self._send(200, rp.read_bytes(), ctype="text/html; charset=utf-8", extra=[
+                    ("Content-Disposition", "inline"), ("Cache-Control", "no-store, private"),
+                    ("X-Robots-Tag", "noindex, nofollow"),
+                    ("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'")])
 
             if p == "/api/me":
                 u = self._session_user()
@@ -608,6 +645,12 @@ class Handler(BaseHTTPRequestHandler):
                 JOBS.submit(row['id'], row['kind'])
                 return self._json({'ok': True, 'id': row['id']})
 
+            if p == "/api/feedback":
+                return self._feedback_create(u)
+            m = re.match(r"^/api/feedback/([0-9a-f]{16})/(choose|undo)$", p)
+            if m:
+                return self._feedback_action(u, m.group(1), m.group(2))
+
             if p == "/api/memory":
                 _b = self._read_json(4 * 1024 * 1024)
                 if not isinstance(_b, dict):
@@ -659,6 +702,9 @@ class Handler(BaseHTTPRequestHandler):
                         os.chmod(_mp, 0o644)
                     except OSError:
                         pass
+                    # 技能工作进程以 nobody 运行，须仍能用 remember(scope='user') 追加
+                    feedback._own(_mdir)
+                    feedback._own(_mp)
                     _txt = _mp.read_text(encoding="utf-8")
                     _entries = [ln for ln in _txt.splitlines() if ln.strip().startswith("- [")]
                     return self._json({"ok": True, "added": _added, "count": len(_entries),
@@ -1004,6 +1050,88 @@ class Handler(BaseHTTPRequestHandler):
         _qp = db.task_queue_pos(tid, 'skill')
         return self._json({'ok':True,'id':tid,'queue_pos':_qp,
                            'eta_minutes': self._eta_minutes('skill', _qp)})
+
+    # ---------------------------------------------------------- 修改稿反馈
+    def _feedback_sources(self, u, task_id=None):
+        """该账号本人已完成任务里可比对的交付件（与详情页下载列表同一口径）。"""
+        if task_id:
+            rows = db.q("SELECT * FROM tasks WHERE id=? AND username=? AND status='done'", (task_id, u["username"]))
+        else:
+            rows = db.q("SELECT * FROM tasks WHERE username=? AND status='done' AND kind IN ('skill','oa','proofread') "
+                        "ORDER BY created DESC LIMIT 60", (u["username"],))
+        out = []
+        for r in rows:
+            try:
+                res = json.loads(r["result"] or "{}")
+                params = json.loads(r["params"] or "{}")
+            except ValueError:
+                continue
+            base = (Path(CFG["work_root"]) / r["id"] / "out").resolve()
+            for f in _product_files(res.get("files") or [], r["kind"], params.get("skill_id") or ""):
+                name = str(f.get("name") or "")
+                if Path(name).suffix.lower() not in feedback.SOURCE_EXTS or not _SAFE_NAME.fullmatch(name):
+                    continue
+                path = (base / name)
+                if path.is_symlink() or not path.is_file() or path.resolve().parent != base:
+                    continue
+                if path.stat().st_size > 30 * 1024 * 1024:
+                    continue
+                out.append({"task_id": r["id"], "name": name, "path": str(path), "title": r["title"] or "",
+                            "skill_id": params.get("skill_id") or r["kind"], "case_no": params.get("case_no") or "",
+                            "finished": r["finished"] or ""})
+        return out[:150]
+
+    def _feedback_create(self, u):
+        body = self._read_json()
+        if not isinstance(body, dict):
+            return self._err(400, "请求无效或文件超过上限")
+        name = body.get("name")
+        task_id = body.get("task_id") or None
+        output = body.get("output") or None
+        if (not isinstance(name, str) or not _SAFE_NAME.fullmatch(name) or name in (".", "..")
+                or any(ord(c) < 32 or ord(c) == 127 for c in name)):
+            return self._err(400, "文件名非法")
+        if task_id is not None and (not isinstance(task_id, str) or not _TID_RE.fullmatch(task_id)):
+            return self._err(400, "任务号无效")
+        if output is not None and (not isinstance(output, str) or not task_id or not _SAFE_NAME.fullmatch(output)):
+            return self._err(400, "产物名无效")
+        if task_id:
+            row = db.task_get(task_id)
+            if not row or row["username"] != u["username"]:
+                return self._err(404, "任务不存在（只能对自己的任务提交修改稿）")
+            if row["status"] != "done":
+                return self._err(409, "任务完成后才能上传修改稿")
+        try:
+            raw = base64_decode(body.get("b64") or "")
+        except Exception:
+            return self._err(400, "文件编码无效")
+        try:
+            row = feedback.create(FB_ENV, u["username"], name, raw, lambda t: self._feedback_sources(u, t),
+                                  task_id=task_id, output_name=output)
+        except ValueError as e:
+            return self._err(400, str(e))
+        log_line("FEEDBACK-NEW user=%s id=%s task=%s status=%s" % (u["username"], row["id"], row["task_id"], row["status"]))
+        return self._json({"ok": True, "feedback": feedback.view(row)})
+
+    def _feedback_action(self, u, fid, action):
+        row = feedback.get(fid)
+        if not row or row["username"] != u["username"]:
+            return self._err(404, "反馈不存在")
+        body = self._read_json(64 * 1024) if int(self.headers.get("Content-Length") or 0) > 0 else {}
+        if not isinstance(body, dict):
+            return self._err(400, "参数无效")
+        try:
+            if action == "choose":
+                tid, out = body.get("task_id"), body.get("output")
+                if not isinstance(tid, str) or not _TID_RE.fullmatch(tid) or not isinstance(out, str):
+                    return self._err(400, "请选择候选产物")
+                row = feedback.choose(FB_ENV, row, tid, out, lambda t: self._feedback_sources(u, t))
+                return self._json({"ok": True, "feedback": feedback.view(row)})
+            removed = feedback.undo(FB_ENV, row)
+            log_line("FEEDBACK-UNDO user=%s id=%s removed=%d" % (u["username"], fid, removed))
+            return self._json({"ok": True, "removed": removed, "feedback": feedback.view(feedback.get(fid))})
+        except ValueError as e:
+            return self._err(400, str(e))
 
     # ---------------------------------------------------------- 任务视图
     def _family_detail(self,row,view):
@@ -1409,6 +1537,12 @@ class Handler(BaseHTTPRequestHandler):
         if rows:
             db.task_purge_before(cutoff)
             log_line("PURGE %d tasks" % len(rows))
+        try:
+            n = feedback.purge(FB_ENV, int(CFG.get("feedback_retention_days", 90)))
+            if n:
+                log_line("PURGE %d feedbacks" % n)
+        except Exception as e:                                   # noqa: BLE001
+            log_line("PURGE-FEEDBACK-EXC %s" % type(e).__name__)
 
 
 OA_DOCUMENT_EXTS = ('.docx', '.pdf', '.txt', '.md')
@@ -1747,6 +1881,14 @@ def decode_chat_files(files, label):
     return out
 
 
+def _feedback_chat(messages):
+    root = "/opt/skill-server"
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import llm
+    return llm.chat(messages, json_mode=True, max_tokens=4096, temperature=0.1, timeout=180)
+
+
 def quote_name(name):
     from urllib.parse import quote
     return quote(name, safe="")
@@ -1785,6 +1927,10 @@ def main():
     db.init(str(HERE / "agentweb.db"))
     db.sess_purge()
     bootstrap_admin()
+    feedback.init_db()
+    global FB_ENV
+    FB_ENV = feedback.Env(Path(cfg["work_root"]).parent, price=cfg.get("price") or {},
+                          chat=_feedback_chat, convert_doc=_convert_doc_to_docx)
 
     global JOBS
     JOBS = jobs.Jobs(cfg)
