@@ -138,7 +138,10 @@ def pending_digest(value,work):
     hashes={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (work/'out').iterdir() if p.is_file() and not p.is_symlink()}
     return hashlib.sha256(json.dumps({'interrupt':value,'outputs':hashes},ensure_ascii=False,sort_keys=True).encode()).hexdigest()
 
-def resume_params(row,body,cfg):
+class AttachRejected(ValueError):pass
+
+def resume_params(row,body,cfg,attached=None):
+    """attached：暂停回复附带的文件 [(in/ 下文件名, 原文件名)]，由 server 校验后写入。"""
     work=pathlib.Path(cfg['work_root'])/row['id']
     status=json.loads((work/'state/outcome.json').read_text())
     pending=status.get('pending') if isinstance(status,dict) else None
@@ -149,6 +152,8 @@ def resume_params(row,body,cfg):
         body['digest']!=pending['digest'] or pending['digest']!=pending_digest({'interrupt_id':pending['interrupt_id'],'question':pending['question']},work)):raise ValueError('确认已过期、产物变化或不属于当前任务')
     if not isinstance(body['response'],str) or not body['response'].strip() or len(body['response'])>12000:raise ValueError('回复须为1至12000字')
     params=json.loads(row['params'])
+    if attached and (params.get('workflow')=='cited_download' or 'api_request' in pending or 'api_requests' in pending):
+        raise AttachRejected('这类确认只接受文字回复，不支持附件')
     if params.get('workflow')=='cited_download':
         import cited_runtime
         try:cited_runtime.confirmed(body['response'])
@@ -157,11 +162,16 @@ def resume_params(row,body,cfg):
     if 'api_request' in pending or 'api_requests' in pending:
         import patsnap_broker
         params['_patsnap_approval']=patsnap_broker.validate_resume(row,pending,body['response'])
-    params['resume']={'response':body['response'],'digest':body['digest'],'interrupt_id':pending['interrupt_id']}
+    response=shown=body['response']
+    if attached:
+        response+=('\n\n（本次回复附带了文件，已在 /in/ 下：'+'、'.join('%s（原文件名 %s）'%(s,o) for s,o in attached)+
+                   '。需要时用 read_file 读取；引用其中内容须给出文件名与原文片段，不得凭印象引用。）')
+        shown+='\n[附件] '+'、'.join(o for _,o in attached)
+    params['resume']={'response':response,'digest':body['digest'],'interrupt_id':pending['interrupt_id']}
     # Display-only OA replies persist atomically with the accepted state change.
     # They do not enter the model request or alter any other skill's params.
     if row['kind'] in ('oa', 'skill'):
-        params['_oa_chat_replies'] = list(params.get('_oa_chat_replies', [])) + [{'interrupt_id':pending['interrupt_id'],'question':pending['question'],'response':body['response']}]
+        params['_oa_chat_replies'] = list(params.get('_oa_chat_replies', [])) + [{'interrupt_id':pending['interrupt_id'],'question':pending['question'],'response':shown}]
     return params
 
 def progress(work):

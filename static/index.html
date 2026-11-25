@@ -662,7 +662,7 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
         <div id="oa-chat-files-box" hidden style="margin:0 0 10px">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <label class="cited-add" for="oa-chat-file" style="cursor:pointer">＋ 添加附件</label>
-            <span class="hint" style="font-size:11px">最多 5 份 · 单份 ≤20 MB · 仅追问时可用（暂停待回复时不支持）</span>
+            <span class="hint" style="font-size:11px">最多 5 份 · 单份 ≤20 MB · 合计 ≤28 MB · 回复或追问时一并提交</span>
           </div>
           <input type="file" id="oa-chat-file" multiple accept=".docx,.doc,.pdf,.txt,.md,.csv,.xlsx,.xls,.png,.jpg,.jpeg" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
           <div class="file-list" id="oa-chat-file-list" style="margin-top:8px"></div>
@@ -2486,10 +2486,10 @@ function renderDetail(t) {
     resumeBtn.disabled = (!paused && !canFollow) || (paused && !pnd.digest) || RESUMING_ID === String(t.id);
     resumeBtn.textContent = paused ? '提交回复并继续' : '发送并继续';
     answerEl.placeholder = paused ? '有待回复的问题时，在此输入后继续任务…' : '继续追问或补充要求，发送后接着这个任务往下跑…';
-    // 附件区只在「追问」状态显示：暂停待回复走 resume，暂不支持附件
+    // 附件区：暂停待回复（resume）与任务结束后追问（message）都可带文件；对比文件清单确认除外
     const filesBox = document.getElementById('oa-chat-files-box');
     if (filesBox) {
-      const canAttach = !paused && canFollow;
+      const canAttach = (paused && !!pnd.digest && !isCitedTask(t)) || canFollow;
       filesBox.hidden = !canAttach;
       if (!canAttach && CHAT_FILES.length) { CHAT_FILES = []; renderChatFiles(); }
     }
@@ -2828,7 +2828,7 @@ async function submitCited() {
   }
 }
 
-let CHAT_FILES = [];                 // 追问附带的文件（仅 done/failed/blocked 时可用）
+let CHAT_FILES = [];                 // 回复 / 追问附带的文件（paused 或 done/failed/blocked 时可用）
 const CHAT_EXTS = ['docx','doc','pdf','txt','md','csv','xlsx','xls','png','jpg','jpeg'];
 function renderChatFiles() {
   const box = document.getElementById('oa-chat-file-list');
@@ -2848,6 +2848,9 @@ function addChatFiles(list) {
     if (f.size > 20 * 1024 * 1024) return showToast('单份不得超过 20 MB：' + f.name);
   }
   if (CHAT_FILES.length + incoming.length > 5) return showToast('附件最多 5 份');
+  // 请求体上限 40 MB（base64 膨胀约 4/3），原始文件合计须 ≤28 MB
+  const total = CHAT_FILES.concat(incoming).reduce((s, f) => s + f.size, 0);
+  if (total > 28 * 1024 * 1024) return showToast('附件合计不得超过 28 MB');
   CHAT_FILES.push(...incoming);
   renderChatFiles();
 }
@@ -2883,7 +2886,7 @@ async function resumeTask() {
 
   const ansEl = document.getElementById('oa-task-answer');
   const answer = (ansEl.value || '').trim();
-  if (!answer) { errEl.textContent = '请输入回答'; return; }
+  if (!answer && !CHAT_FILES.length) { errEl.textContent = '请输入回答或添加附件'; return; }
   if (answer.length > 12000) { errEl.textContent = '回答不能超过 12000 字'; return; }
 
   const following = t.status !== 'paused';
@@ -2906,13 +2909,11 @@ async function resumeTask() {
       if (CHAT_FILES.length) payload.files = await chatFilesPayload();
       await postJson('/api/tasks/' + encodeURIComponent(t.id) + '/message', payload);
       CHAT_FILES = []; renderChatFiles();
-    } else if (CHAT_FILES.length) {
-      errEl.textContent = '暂停待回复时不支持附件；请先回复继续，任务结束后在追问中补充文件。';
-      RESUMING_ID = null; btn.disabled = false; ansEl.disabled = false; btn.textContent = old;
-      return;
     } else {
-      await postJson('/api/tasks/' + encodeURIComponent(t.id) + '/resume',
-        {digest: digest, response: answer});
+      const payload = {digest: digest, response: answer};
+      if (CHAT_FILES.length) payload.files = await chatFilesPayload();
+      await postJson('/api/tasks/' + encodeURIComponent(t.id) + '/resume', payload);
+      CHAT_FILES = []; renderChatFiles();
     }
     ansEl.value = '';
     showToast(following ? '已发送，任务继续运行' : '回答已提交，任务继续运行');

@@ -536,9 +536,32 @@ class Handler(BaseHTTPRequestHandler):
                 row=db.task_get(m.group(1))
                 if not row or (row['username']!=u['username'] and u['role']!='admin'):return self._err(404,'任务不存在')
                 if row['kind'] not in ('skill','oa','family'):return self._err(400,'任务不支持继续')
-                try:params=skill_runtime.resume_params(row,self._read_json(64*1024),CFG)
+                # 2026-11-25：暂停待回复时也可附带文件（与追问同一套校验），落到 in/reply{n}_*。
+                body=self._read_json()
+                if not isinstance(body,dict):return self._err(400,'请求无效或附件合计超过上限')
+                files=body.pop('files',None)
+                try:decoded=decode_chat_files(files,'回复')
+                except ValueError as e:return self._err(400,str(e))
+                if decoded and row['kind']=='family':return self._err(400,'该任务的确认不支持附件')
+                _wd=Path(CFG['work_root'])/row['id']/'in'
+                _n=1
+                while decoded and any(_wd.glob('reply%d_*'%_n)):_n+=1
+                names=[('reply%d_%s%s'%(_n,s,suf),name) for s,name,suf,_ in decoded]
+                if decoded and isinstance(body.get('response'),str) and not body['response'].strip():body['response']='（见本次补充的附件）'
+                try:params=skill_runtime.resume_params(row,body,CFG,attached=names)
+                except skill_runtime.AttachRejected as e:return self._err(400,str(e))
                 except (ValueError,OSError):return self._err(400,'当前确认无效或任务不在等待确认')
-                if not db.task_transition(row['id'],'paused','queued',params=json.dumps(params,ensure_ascii=False),error=''):return self._err(409,'任务状态已变化')
+                written=[]
+                try:
+                    if decoded:_wd.mkdir(parents=True,exist_ok=True)
+                    for (dest,_),(_s,_name,_suf,raw) in zip(names,decoded):
+                        (_wd/dest).write_bytes(raw);written.append(_wd/dest)
+                except OSError:
+                    for f in written:f.unlink(missing_ok=True)
+                    return self._err(500,'附件保存失败')
+                if not db.task_transition(row['id'],'paused','queued',params=json.dumps(params,ensure_ascii=False),error=''):
+                    for f in written:f.unlink(missing_ok=True)
+                    return self._err(409,'任务状态已变化')
                 JOBS.submit(row['id'],row['kind']);return self._json({'ok':True,'id':row['id']})
 
             m2 = re.match(r"^/api/tasks/([0-9a-f]{16})/message$", p)
@@ -551,40 +574,27 @@ class Handler(BaseHTTPRequestHandler):
                 if row['status'] not in ('done', 'failed', 'blocked'):
                     return self._err(409, '任务仍在进行，请等待完成后再继续对话')
                 # 2026-11-25：追问支持附带文件（原先只收 64 KB 的纯文本）。
-                # 上限：单份 20 MB、最多 5 份，合计不超过 max_body_mb。
-                body = self._read_json(12 * 1024 * 1024)
+                # 上限：单份 20 MB、最多 5 份，合计不超过 max_body_mb（前端按原始大小 28 MB 预检）。
+                body = self._read_json()
+                if not isinstance(body, dict):
+                    return self._err(400, '请求无效或附件合计超过上限')
                 text = (body or {}).get('text') if isinstance(body, dict) else None
                 files = (body or {}).get('files') if isinstance(body, dict) else None
-                if files is None:
-                    files = {}
-                if not isinstance(files, dict) or len(files) > 5:
-                    return self._err(400, '追问附件最多 5 份')
+                try:
+                    decoded = decode_chat_files(files, '追问')
+                except ValueError as e:
+                    return self._err(400, str(e))
                 if not isinstance(text, str):
                     text = ''
-                if not text.strip() and not files:
+                if not text.strip() and not decoded:
                     return self._err(400, '请填写内容或添加附件')
                 if len(text) > 12000:
                     return self._err(400, '内容须为 1 至 12000 字')
                 _wd = Path(CFG['work_root']) / row['id'] / 'in'
                 _wd.mkdir(parents=True, exist_ok=True)
                 _saved = []
-                for _slot, _f in files.items():
-                    if not isinstance(_f, dict):
-                        return self._err(400, '附件格式错误')
-                    _name = str(_f.get('name') or '')
-                    if (not _SAFE_NAME.fullmatch(_name) or _name in ('.', '..')
-                            or any(ord(c) < 32 or ord(c) == 127 for c in _name)):
-                        return self._err(400, '文件名非法')
-                    _suffix = Path(_name).suffix.lower()
-                    if _suffix not in FOLLOW_EXTS:
-                        return self._err(400, '追问附件仅支持 docx、doc、pdf、txt、md、csv、xlsx、图片')
-                    try:
-                        _raw = base64_decode(_f.get('b64') or '')
-                    except Exception:
-                        return self._err(400, '附件编码无效')
-                    if len(_raw) > 20 * 1024 * 1024:
-                        return self._err(400, '单个附件不得超过 20 兆字节')
-                    _dest = _wd / ('follow_%s%s' % (re.sub(r'[^0-9A-Za-z]', '', str(_slot)) or 'f', _suffix))
+                for _slot, _name, _suffix, _raw in decoded:
+                    _dest = _wd / ('follow_%s%s' % (_slot, _suffix))
                     _dest.write_bytes(_raw)
                     _saved.append(_dest.name)
                 params = json.loads(row['params'])
@@ -1708,6 +1718,33 @@ def validate_proofread_upload(body):
 def base64_decode(s):
     import base64
     return base64.b64decode(s, validate=True)
+
+
+def decode_chat_files(files, label):
+    """追问 / 暂停回复的附件：全部校验、解码后再落盘。返回 [(slot, 原文件名, 后缀, 字节)]，不合法抛 ValueError。"""
+    if files is None:
+        files = {}
+    if not isinstance(files, dict) or len(files) > 5:
+        raise ValueError(label + '附件最多 5 份')
+    out = []
+    for slot, f in files.items():
+        if not isinstance(f, dict):
+            raise ValueError('附件格式错误')
+        name = str(f.get('name') or '')
+        if (not _SAFE_NAME.fullmatch(name) or name in ('.', '..')
+                or any(ord(c) < 32 or ord(c) == 127 for c in name)):
+            raise ValueError('文件名非法')
+        suffix = Path(name).suffix.lower()
+        if suffix not in FOLLOW_EXTS:
+            raise ValueError(label + '附件仅支持 docx、doc、pdf、txt、md、csv、xlsx、图片')
+        try:
+            raw = base64_decode(f.get('b64') or '')
+        except Exception:
+            raise ValueError('附件编码无效')
+        if len(raw) > 20 * 1024 * 1024:
+            raise ValueError('单个附件不得超过 20 兆字节')
+        out.append((re.sub(r'[^0-9A-Za-z]', '', str(slot)) or 'f', name, suffix, raw))
+    return out
 
 
 def quote_name(name):
