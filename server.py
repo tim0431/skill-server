@@ -28,10 +28,12 @@ import jobs      # noqa: E402
 import pipes     # noqa: E402
 import skill_runtime
 import feedback  # noqa: E402
+import memory_dream  # noqa: E402
 sys.dont_write_bytecode = True
 
 CFG = {}
 FB_ENV = None
+DREAM = None
 STATIC = HERE / "static"
 JOBS = None
 _TID_RE = re.compile(r"^[0-9a-f]{16}$")
@@ -332,7 +334,14 @@ class Handler(BaseHTTPRequestHandler):
                 _terms = [{"source": t["source"], "target": t["target"], "updated": t.get("updated", "")}
                           for t in feedback.load_terms(_mdir / "terms.json")]
                 return self._json({"ok": True, "username": _u["username"], "text": _txt,
-                                   "entries": _entries[-200:], "count": len(_entries), "terms": _terms})
+                                   "entries": _entries[-200:], "count": len(_entries), "terms": _terms,
+                                   "digest": DREAM.status("user", _u["username"]) if DREAM else None})
+
+            if p == "/api/admin/proofread-stats":
+                u = self._require_admin()
+                if not u:
+                    return None
+                return self._json(dict(feedback.proofread_stats(FB_ENV), ok=True))
 
             if p == "/api/feedback":
                 _u = self._session_user()
@@ -656,6 +665,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(_b, dict):
                     return self._err(400, "参数无效")
                 _act = str(_b.get("action") or "append").strip()
+                if _act == "dream":
+                    # 立即整理个人记忆（后台执行，前端轮询 GET /api/memory 的 digest.busy）
+                    if not DREAM:
+                        return self._err(503, "记忆整理未启用")
+                    DREAM.schedule("user", u["username"], bill_user=u["username"], delay=0, force=True)
+                    return self._json({"ok": True, "started": True})
                 _mdir = Path(CFG.get("mem_root") or (Path(CFG["work_root"]).parent / "users")) / re.sub(r"[^0-9A-Za-z_-]", "", u["username"])[:40]
                 _mp = _mdir / "memory.md"
                 _added = 0
@@ -705,6 +720,8 @@ class Handler(BaseHTTPRequestHandler):
                     # 技能工作进程以 nobody 运行，须仍能用 remember(scope='user') 追加
                     feedback._own(_mdir)
                     feedback._own(_mp)
+                    if DREAM:
+                        DREAM.schedule("user", u["username"], bill_user=u["username"])
                     _txt = _mp.read_text(encoding="utf-8")
                     _entries = [ln for ln in _txt.splitlines() if ln.strip().startswith("- [")]
                     return self._json({"ok": True, "added": _added, "count": len(_entries),
@@ -1975,6 +1992,12 @@ def main():
     global FB_ENV
     FB_ENV = feedback.Env(Path(cfg["work_root"]).parent, price=cfg.get("price") or {},
                           chat=_feedback_chat, convert_doc=_convert_doc_to_docx)
+    global DREAM
+    if cfg.get("memory_dream", True):
+        DREAM = memory_dream.Dreamer(Path(cfg["work_root"]).parent, chat=_feedback_chat,
+                                     price=cfg.get("price") or {}, log=log_line)
+        FB_ENV.on_change = DREAM.touch
+        DREAM.start()
 
     global JOBS
     JOBS = jobs.Jobs(cfg)

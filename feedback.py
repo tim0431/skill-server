@@ -822,7 +822,7 @@ def undo_memory(written, roots, fid):
 
 class Env:
     """路径与外部依赖（模型、价格、doc 转换），由 server 注入；测试可替换。"""
-    def __init__(self, base, price=None, chat=None, convert_doc=None):
+    def __init__(self, base, price=None, chat=None, convert_doc=None, on_change=None):
         base = Path(base)
         self.feedback_root = base / 'feedback'
         self.case_root = base / 'cases'
@@ -830,6 +830,14 @@ class Env:
         self.price = price or {}
         self.chat = chat
         self.convert_doc = convert_doc
+        self.on_change = on_change          # (username, case_no) → 记忆有变化，安排后台整理
+
+    def changed(self, username, case_no):
+        if self.on_change:
+            try:
+                self.on_change(username, case_no)
+            except Exception:                # noqa: BLE001  整理调度失败不影响反馈本身
+                pass
 
     def roots(self, username, case_no):
         ck = re.sub(r'[^0-9A-Za-z_-]', '', case_no or '')[:40]
@@ -979,6 +987,7 @@ def run(env, fid, src):
         issues = classify_issues(review_issues(d / 'proofread-report.html'), '\n'.join(orig), '\n'.join(edited), changes)
         if issues:
             stats['outside'] = mark_outside(changes, issues)
+            _save_review(d, issues)
     meta = {'task_id': row['task_id'], 'case_no': row['case_no'], 'skill_id': row['skill_id'],
             'output_name': row['output_name'], 'edited_name': row['edited_name']}
     usage = {}
@@ -1017,6 +1026,7 @@ def run(env, fid, src):
               'tokens_in': ti, 'tokens_out': to, 'cost': cost}
     db.x("UPDATE feedbacks SET status='done',result=?,finished=? WHERE id=? AND status='running'",
          (json.dumps(result, ensure_ascii=False), db.now(), fid))
+    env.changed(row['username'], row['case_no'])
 
 
 def undo(env, row):
@@ -1028,7 +1038,107 @@ def undo(env, row):
     removed = undo_memory(res.get('memory_written') or [], env.roots(row['username'], row['case_no']), row['id'])
     res['undone'] = True
     db.x("UPDATE feedbacks SET result=? WHERE id=?", (json.dumps(res, ensure_ascii=False), row['id']))
+    env.changed(row['username'], row['case_no'])
     return removed
+
+
+# ------------------------------------------------------------------ 校对建议采纳率（跨案件汇总）
+
+_REVIEW_KEYS = ('tier', 'type', 'status', 'reason', 'suggestion', 'old')
+_CATS = (('错译/漏译', ('错译', '漏译', '误译', '添加', '擅自', '数值', '倍数', '基准', '限定')),
+         ('术语', ('术语', '用字', '译法', '商标')),
+         ('句式欧化', ('欧化',)),
+         ('中文语体', ('语体', '搭配', '表述', '通顺', '量词')),
+         ('指代/结构', ('指代', '结构', '修饰', '平行', '句式')),
+         ('格式/标点/编号', ('格式', '标点', '编号', '符号', '全半角', '笔误')))
+_STATUSES = ('adopted', 'not_adopted', 'changed', 'unknown')
+
+
+def issue_category(t):
+    t = str(t or '')
+    for cat, keys in _CATS:
+        if any(k in t for k in keys):
+            return cat
+    return '其他'
+
+
+def _save_review(d, issues):
+    data = [{k: (str(i.get(k) or '')[:200]) for k in _REVIEW_KEYS} for i in issues]
+    try:
+        (Path(d) / 'review.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+    except OSError:
+        pass
+    return data
+
+
+def _review_rows(env, row):
+    """该反馈的逐条建议判定。早期反馈没存 review.json 时，用留档的原产物/定稿/报告重算一次并缓存（不调模型）。"""
+    d = env.feedback_root / row['id']
+    try:
+        data = json.loads((d / 'review.json').read_text(encoding='utf-8'))
+        if isinstance(data, list):
+            return data
+    except (OSError, ValueError):
+        pass
+    rep = d / 'proofread-report.html'
+    orig = next(iter(sorted(d.glob('original.*'))), None)
+    edited = d / (row['edited_file'] or '')
+    if not rep.is_file() or not orig or not edited.is_file():
+        return None
+    try:
+        o, _ = extract(orig)
+        e, _ = extract(edited)
+    except ValueError:
+        return None
+    changes, _ = diff(o, e)
+    issues = classify_issues(review_issues(rep), '\n'.join(o), '\n'.join(e), changes)
+    return _save_review(d, issues) if issues else None
+
+
+def proofread_stats(env, limit=500):
+    """已完成的校对定稿反馈里，各类校对建议的采纳情况。用于调整校对技能的建议分级。"""
+    rows = db.q("SELECT * FROM feedbacks WHERE status='done' ORDER BY finished DESC LIMIT ?", (limit,))
+    tables = {'category': {}, 'tier': {}, 'user': {}}
+    recent, total = [], 0
+    for r in rows:
+        try:
+            res = json.loads(r['result'] or '{}')
+        except ValueError:
+            continue
+        if not res.get('review'):
+            continue
+        data = _review_rows(env, r)
+        if not data:
+            continue
+        cnt = collections.Counter(i.get('status') for i in data)
+        recent.append({'id': r['id'], 'username': r['username'], 'case_no': r['case_no'], 'skill_id': r['skill_id'],
+                       'finished': r['finished'], 'counts': {k: cnt[k] for k in _STATUSES},
+                       'outside': (res.get('stats') or {}).get('outside', 0)})
+        for i in data:
+            st = i.get('status') if i.get('status') in _STATUSES else 'unknown'
+            cat = issue_category(i.get('type'))
+            total += 1
+            for name, k in (('category', cat), ('tier', i.get('tier') or '—'), ('user', r['username'])):
+                b = tables[name].setdefault(k, dict({s: 0 for s in _STATUSES}, n=0, samples=[], types=collections.Counter()))
+                b['n'] += 1
+                b[st] += 1
+                if name == 'category':
+                    b['types'][str(i.get('type') or '')[:20]] += 1
+                    if st == 'not_adopted' and len(b['samples']) < 3 and i.get('suggestion'):
+                        b['samples'].append(str(i['suggestion'])[:80])
+
+    def fin(table):
+        out = []
+        for k, b in table.items():
+            judged = b['n'] - b['unknown']
+            out.append({'key': k, 'n': b['n'], **{s: b[s] for s in _STATUSES},
+                        'adopt_rate': round(b['adopted'] / judged, 3) if judged else None,
+                        'touch_rate': round((b['adopted'] + b['changed']) / judged, 3) if judged else None,
+                        'types': [t for t, _ in b['types'].most_common(5)] if b['types'] else [],
+                        'samples': b['samples']})
+        return sorted(out, key=lambda x: -x['n'])
+    return {'feedbacks': len(recent), 'issues': total, 'by_category': fin(tables['category']),
+            'by_tier': fin(tables['tier']), 'by_user': fin(tables['user']), 'recent': recent[:20]}
 
 
 def purge(env, days=90):

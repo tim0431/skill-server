@@ -529,6 +529,22 @@ def tools(work,budget,skill,mem_path=None,case='',user_mem=None):
                            'file':str(target)},ensure_ascii=False)
 
     @tool
+    def recall(query:str,scope:str='case')->str:
+        """Search the FULL memory by keywords. The system prompt only shows a curated digest of memory; use this when you need older or more detailed notes. query: keywords separated by spaces (any match; empty = latest notes). scope='case' (this case) or 'user' (this user)."""
+        budget.check()
+        target=user_mem if str(scope).strip().lower()=='user' else mem_path
+        if not target:
+            return json.dumps({'ok':False,'error':('no user' if str(scope).strip().lower()=='user' else 'no case id')},ensure_ascii=False)
+        import memory_dream
+        res=memory_dream.recall_lines(target,str(query or '')[:200])
+        try:tt=json.loads((target.parent/'terms.json').read_text(encoding='utf-8')).get('terms') or []
+        except (OSError,ValueError,AttributeError):tt=[]
+        words=[w for w in re.split(r'\s+',str(query or '').strip()) if w][:8]
+        terms=['%s → %s'%(t.get('source'),t.get('target')) for t in tt if isinstance(t,dict) and t.get('source')
+               and (not words or any(w in str(t.get('source'))+str(t.get('target')) for w in words))][:30]
+        return json.dumps({'ok':True,'total':res['total'],'lines':res['lines'],'terms':terms},ensure_ascii=False)
+
+    @tool
     def review_pairs(scope:str='spec',concurrency:int=4)->str:
         """Deterministic A1 fan-out. Reads _pair_batch_index_<scope>.json and the ready-made batch prompts in _pair_batches/<batch>.md, runs EVERY batch concurrently in its own sub-agent, merges the per-pair verdicts and writes out/agentA1_<scope>_issues.json. Parallelism is enforced here, not by the model: call this once instead of dispatching batches one by one. scope: spec | claims."""
         import concurrent.futures as cf
@@ -1540,7 +1556,7 @@ def tools(work,budget,skill,mem_path=None,case='',user_mem=None):
                            'elapsed':elapsed},ensure_ascii=False)
 
     available=[parse_document,run_checked_script,request_input,platform_capabilities,report_unavailable,
-               run_shell,web_fetch,web_search,ocr_image,parallel_subagents,remember,review_pairs,review_paths,
+               run_shell,web_fetch,web_search,ocr_image,parallel_subagents,remember,recall,review_pairs,review_paths,
                task_state]
     if getattr(budget,'patsnap_fd',None) is not None:
         from patsnap_broker import SUPPORTED
@@ -1772,12 +1788,15 @@ def main():
     user_key=re.sub(r'[^0-9A-Za-z_-]','',str(data.get('user') or ''))[:40]
     mem_path=(CASE_ROOT/case_key/'memory.md') if case_key else None
     user_mem=(USER_ROOT/user_key/'memory.md') if user_key else None
+    # 2026-11-26：有后台整理的摘要（digest.json）时注入摘要 + 整理后新增条目；否则退回取文件末尾（本案 2500 / 个人 3000 字）
     case_memory='';user_memory=''
+    try:import memory_dream as _md
+    except Exception:_md=None
     if mem_path and mem_path.is_file():
-        try:case_memory=mem_path.read_text(encoding='utf-8')[-2500:]
+        try:case_memory=_md.inject_text(mem_path,2500) if _md else mem_path.read_text(encoding='utf-8')[-2500:]
         except Exception:case_memory=''
     if user_mem and user_mem.is_file():
-        try:user_memory=user_mem.read_text(encoding='utf-8')[-3000:]
+        try:user_memory=_md.inject_text(user_mem,3000) if _md else user_mem.read_text(encoding='utf-8')[-3000:]
         except Exception:user_memory=''
     # 定稿反馈沉淀的术语表（feedback.py 写入）：单独注入，不占记忆额度；本案优先于个人。
     term_memory=''
@@ -1839,7 +1858,7 @@ def main():
         with SqliteSaver.from_conn_string(str(work/'state/checkpoints.sqlite')) as saver:
             saver.setup();agent=create_deep_agent(model=model,tools=tools(work,budget,skill,mem_path,str(data.get('case') or ''),user_mem),backend=backend,skills=['/skills/'],system_prompt=system,middleware=[fs,budget],subagents=[],checkpointer=saver,name='portal-skill-worker')
             toolnames=set(agent.nodes['tools'].bound.tools_by_name)
-            if not toolnames<= {'ls','read_file','write_file','parse_document','run_checked_script','request_input','platform_capabilities','report_unavailable','map_terms','extract_drawing_text','patsnap_call','write_todos','run_shell','web_fetch','web_search','ocr_image','task','parallel_subagents','remember','review_pairs','review_paths','term_semantic_audit','task_state','wait_for','review_b','review_c'} or 'execute' in toolnames:raise ValueError('unexpected tool surface')
+            if not toolnames<= {'ls','read_file','write_file','parse_document','run_checked_script','request_input','platform_capabilities','report_unavailable','map_terms','extract_drawing_text','patsnap_call','write_todos','run_shell','web_fetch','web_search','ocr_image','task','parallel_subagents','remember','recall','review_pairs','review_paths','term_semantic_audit','task_state','wait_for','review_b','review_c'} or 'execute' in toolnames:raise ValueError('unexpected tool surface')
             cfg={'configurable':{'thread_id':work.name},'recursion_limit':1500,'max_concurrency':6,'callbacks':[SubagentUsage(budget)]}
             # v4.6.9：多阶段模式每个阶段一个 thread；追问/续跑必须落在最后一段上
             _staged_on=(str(os.environ.get('SKILL_STAGED','')).strip().lower() in ('1','true','yes')

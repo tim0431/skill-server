@@ -725,6 +725,7 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
       <button id="memorySave" type="button" class="ghost mini">保存</button>
       <button id="memoryReload" type="button" class="ghost mini">刷新</button></div>
     <div style="padding:0 26px 30px">
+      <div id="memDigest"></div>
       <textarea id="memoryText" spellcheck="false" style="width:100%;min-height:340px;border:1px solid #dfe6f0;border-radius:10px;padding:14px 16px;font:13px/1.9 ui-monospace,Menlo,Consolas,monospace;background:#fcfdff;resize:vertical" placeholder="- [2026-11-25] 该客户要求术语一律用「…」&#10;- [2026-11-25] 校对结论先给表格，再给说明"></textarea>
       <div class="hint" id="memoryMsg" style="font-size:11px;margin-top:8px"></div>
       <label class="mem-upload" for="memoryFile">
@@ -3060,9 +3061,58 @@ async function loadMemory() {
     document.getElementById('memTerms').textContent = terms.length
       ? terms.map(x => x.source + ' → ' + x.target).join('\n')
       : '（暂无。上传定稿后，代理人统一替换的用词会记在这里）';
+    renderDigest(j.digest);
   } catch (e) {
     msg.textContent = '读取失败：' + (e.message || '');
   }
+}
+/* ---- 记忆整理（后台 dreaming）：注入摘要；完整记忆保留在下方，任务中可检索 ---- */
+let memDreamTimer = null;
+function renderDigest(dg) {
+  const box = document.getElementById('memDigest');
+  if (!box) return;
+  clearTimeout(memDreamTimer);
+  if (!dg || (!dg.has_memory && !dg.built)) { box.innerHTML = ''; return; }
+  const busy = !!dg.busy;
+  const state = busy ? '整理中…' : (dg.built ? '整理于 ' + esc(dg.built) + (dg.uptodate ? '' : ' · 之后有新记录，稍后自动更新') : '尚未整理');
+  let h = '<div style="display:flex;align-items:center;gap:10px;margin:0 0 4px">' +
+    '<h3 style="font-size:13px;color:#435a7d;margin:0">新近记忆的整理摘要（后台自动）</h3>' +
+    '<span class="hint" style="font-size:11px">' + state + '</span>' +
+    '<button type="button" class="ghost mini" id="memDream"' + (busy ? ' disabled' : '') + '>立即整理</button></div>' +
+    '<div class="hint" style="font-size:11px;margin-bottom:6px">' + (dg.legacy ? '原有的 ' + dg.legacy + ' 条记忆照旧原样注入，不做整理。' : '') +
+    '之后新写入的 ' + (dg.new || 0) + ' 条由后台整理成下面的摘要再注入；原文仍保留在下方，任务需要时可检索。</div>';
+  const items = Array.isArray(dg.items) ? dg.items : [];
+  if (items.length) {
+    h += '<ul style="margin:0 0 6px;padding-left:18px;font-size:12px;line-height:1.9">' + items.map(i =>
+      '<li>' + esc(i.text) + ' <span style="font-size:11px;color:' + (i.status === 'confirmed' ? '#3B6D11' : '#a07a2c') + '">' +
+      (i.status === 'confirmed' ? '已证实' : '待证实') + '</span></li>').join('') + '</ul>';
+  } else if (dg.built) {
+    h += '<div class="hint" style="font-size:12px">（整理后没有需要注入的条目）</div>';
+  }
+  const drop = Array.isArray(dg.drop) ? dg.drop : [];
+  if (drop.length) {
+    h += '<details style="font-size:12px"><summary class="hint" style="cursor:pointer">未注入的条目 ' + drop.length + ' 条</summary>' +
+      '<ul style="margin:4px 0;padding-left:18px;line-height:1.8">' + drop.map(d =>
+        '<li>' + esc(d.text) + ' <span class="hint">— ' + esc(d.reason) + '</span></li>').join('') + '</ul></details>';
+  }
+  box.innerHTML = '<div style="border:1px solid #e3eaf3;border-radius:10px;padding:12px 16px;margin-bottom:14px;background:#f8fbff">' + h + '</div>';
+  const b = document.getElementById('memDream');
+  if (b) b.onclick = dreamMemory;
+  const mv = document.getElementById('memory-view');
+  if (busy && mv && !mv.hidden) memDreamTimer = setTimeout(refreshDigest, 5000);
+}
+async function refreshDigest() {
+  try { const j = await fetchJson('/api/memory'); renderDigest(j.digest); } catch (e) { /* 下次刷新再试 */ }
+}
+async function dreamMemory() {
+  const msg = document.getElementById('memoryMsg');
+  try {
+    await postJson('/api/memory', { action: 'dream' });
+    msg.textContent = '已开始整理，通常 10–60 秒';
+  } catch (e) {
+    msg.textContent = '整理失败：' + (e.message || '');
+  }
+  refreshDigest();
 }
 async function saveMemory() {
   const ta = document.getElementById('memoryText');

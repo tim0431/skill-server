@@ -515,6 +515,27 @@ function uiText(value){
     </div>
   </section>
 
+  <section class="panel" id="proofread-panel">
+    <div class="panel-head">
+      <div><h2>校对建议采纳率（来自定稿反馈）</h2><span class="hint" id="pfSum"></span></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>建议类别</th><th style="width:56px">条数</th><th style="width:64px">已采纳</th><th style="width:96px">部分/改法不同</th>
+        <th style="width:64px">未采纳</th><th style="width:72px">无法判断</th><th style="width:100px">采纳率</th><th>未采纳示例</th></tr></thead>
+        <tbody id="pfCat"><tr><td colspan="8" class="hint">加载中…</td></tr></tbody>
+      </table>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>级别</th><th style="width:56px">条数</th><th style="width:64px">已采纳</th><th style="width:96px">部分/改法不同</th>
+        <th style="width:64px">未采纳</th><th style="width:72px">无法判断</th><th style="width:100px">采纳率</th><th></th></tr></thead>
+        <tbody id="pfTier"></tbody>
+      </table>
+    </div>
+    <div class="hint" style="padding:10px 18px 14px">采纳率 = 已采纳 ÷（条数 − 无法判断），括号内含「部分/改法不同」。判定靠文字比对，个别条目可能判错；样本少时仅供参考。</div>
+  </section>
+
   <details class="audit" id="audit-box">
     <summary>安全审计 · 管理员操作记录</summary>
     <div class="audit-body">
@@ -1326,7 +1347,30 @@ async function boot() {
   loadUsers(true);
   overview();
   adminSkills();
+  proofreadStats();
   setInterval(overview, 15000);
+}
+
+/* ------------------------------------------------------------ 校对建议采纳率 */
+const pct = v => v == null ? '—' : Math.round(v * 100) + '%';
+function pfRows(list, withSamples) {
+  return (list || []).map(r => `<tr><td>${esc(r.key)}${withSamples && r.types && r.types.length ? '<div class="hint">' + esc(r.types.join('、')) + '</div>' : ''}</td>
+    <td>${r.n}</td><td>${r.adopted}</td><td>${r.changed}</td><td>${r.not_adopted}</td><td>${r.unknown}</td>
+    <td>${pct(r.adopt_rate)}（${pct(r.touch_rate)}）</td>
+    <td class="hint">${withSamples ? (r.samples || []).map(esc).join('<br>') : ''}</td></tr>`).join('');
+}
+async function proofreadStats() {
+  try {
+    const r = await fetch('/api/admin/proofread-stats');
+    if (!r.ok) throw new Error('状态码 ' + r.status);
+    const j = await r.json();
+    document.getElementById('pfSum').textContent = j.feedbacks ? `${j.feedbacks} 份定稿 · ${j.issues} 条建议` : '';
+    document.getElementById('pfCat').innerHTML = pfRows(j.by_category, true)
+      || '<tr><td colspan="8" class="hint">还没有校对任务的定稿反馈</td></tr>';
+    document.getElementById('pfTier').innerHTML = pfRows(j.by_tier, false);
+  } catch (e) {
+    document.getElementById('pfCat').innerHTML = '<tr><td colspan="8" class="hint">加载失败：' + esc(e.message || '') + '</td></tr>';
+  }
 }
 
 const SKILL_NAMES = {
