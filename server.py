@@ -1067,6 +1067,13 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 continue
             base = (Path(CFG["work_root"]) / r["id"] / "out").resolve()
+            meta = {"task_id": r["id"], "title": r["title"] or "", "skill_id": params.get("skill_id") or r["kind"],
+                    "case_no": params.get("case_no") or "", "finished": r["finished"] or ""}
+            # 校对任务：定稿应与「校对前的译文」比，并对照校对报告判断哪些建议被采纳
+            if r["kind"] == "proofread" or params.get("skill_id") == "patent-proofreading":
+                src = self._proofread_baseline(r, params, res, base)
+                if src:
+                    out.append(dict(meta, **src))
             for f in _product_files(res.get("files") or [], r["kind"], params.get("skill_id") or ""):
                 name = str(f.get("name") or "")
                 if Path(name).suffix.lower() not in feedback.SOURCE_EXTS or not _SAFE_NAME.fullmatch(name):
@@ -1076,10 +1083,40 @@ class Handler(BaseHTTPRequestHandler):
                     continue
                 if path.stat().st_size > 30 * 1024 * 1024:
                     continue
-                out.append({"task_id": r["id"], "name": name, "path": str(path), "title": r["title"] or "",
-                            "skill_id": params.get("skill_id") or r["kind"], "case_no": params.get("case_no") or "",
-                            "finished": r["finished"] or ""})
+                out.append(dict(meta, name=name, path=str(path)))
         return out[:150]
+
+    def _proofread_baseline(self, r, params, res, outdir):
+        """校对任务的输入译文（旧流程 trans_file；技能流程 file2.*）与带 REVIEW_DATA 的校对报告。"""
+        indir = (Path(CFG["work_root"]) / r["id"] / "in").resolve()
+        fname, shown = None, None
+        if r["kind"] == "proofread":
+            fname = params.get("trans_file")
+        else:
+            att = next((a for a in params.get("attachments") or [] if isinstance(a, dict)
+                        and str(a.get("file") or "").startswith("file2.")), None)
+            if att:
+                fname, shown = att.get("file"), att.get("name")
+        if not isinstance(fname, str) or Path(fname).suffix.lower() not in feedback.SOURCE_EXTS:
+            return None
+        path = indir / fname
+        if path.is_symlink() or not path.is_file() or path.resolve().parent != indir:
+            return None
+        report = None
+        for f in res.get("files") or []:
+            n = str((f or {}).get("name") or "")
+            rp = outdir / n
+            if n.lower().endswith(".html") and _SAFE_NAME.fullmatch(n) and rp.is_file() and not rp.is_symlink():
+                try:
+                    with rp.open("rb") as fh:
+                        head = fh.read(8 * 1024 * 1024)
+                except OSError:
+                    continue
+                if b"REVIEW_DATA" in head:
+                    report = str(rp)
+                    break
+        name = "校对前译文·" + re.sub(r"[/\\\x00-\x1f]", "_", str(shown or fname))[:120]
+        return {"name": name, "path": str(path), "report": report}
 
     def _feedback_create(self, u):
         body = self._read_json()
@@ -1250,8 +1287,15 @@ class Handler(BaseHTTPRequestHandler):
                 out['fallback_source']='patsnap'
         if r["status"] == "queued":
             out["queue_pos"] = db.task_queue_pos(r["id"], r["kind"])
-            if r["status"] == "queued":
-                out["eta_minutes"] = self._eta_minutes(r["kind"], out["queue_pos"])
+            out["eta_minutes"] = self._eta_minutes(r["kind"], out["queue_pos"])
+        # v4.6.17：交付一致性标记，与状态无关（done 的任务才需要提示）
+        try:
+            _res2 = json.loads(r["result"] or "{}")
+            if isinstance(_res2, dict) and _res2.get("degraded"):
+                out["degraded"] = str(_res2.get("degraded"))
+                out["degraded_note"] = str(_res2.get("degraded_note") or "")
+        except (ValueError, TypeError):
+            pass
         return out
 
     def _tail(self, tid, n=40):
@@ -1886,7 +1930,7 @@ def _feedback_chat(messages):
     if root not in sys.path:
         sys.path.insert(0, root)
     import llm
-    return llm.chat(messages, json_mode=True, max_tokens=4096, temperature=0.1, timeout=180)
+    return llm.chat(messages, json_mode=True, max_tokens=16000, temperature=0.1, timeout=300)
 
 
 def quote_name(name):

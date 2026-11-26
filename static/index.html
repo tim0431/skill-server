@@ -659,6 +659,7 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
       <h3 id="oa-conversation-title">与任务对话 · 确认与补充</h3>
       <p class="oa-task-idle" id="oa-conversation-status">任务状态正在加载…</p>
       <div class="oa-chat-error" id="oa-chat-error" role="status" hidden></div>
+      <div class="oa-chat-error" id="oa-degraded" role="status" hidden style="border-color:#f0e2cd;background:#fffaf3;color:#8a6224"></div>
       <div class="oa-chat-history" id="oa-chat-history" role="log" aria-label="本次任务聊天记录" aria-live="polite" aria-relevant="additions text" hidden></div>
       <div class="oa-question" id="oa-task-question">正在读取任务问题…</div>
       <div id="oa-task-reply">
@@ -1870,6 +1871,9 @@ function renderRows(rows) {
           (etaText(t.eta_minutes) ? ' · ' + esc(etaText(t.eta_minutes)) : '') + '</div>' : ''));
     const blockedTip = t.status === 'blocked'
       ? '平台缺少该技能所需能力，任务未完成' : '';
+    // v4.6.17：交付一致性标记（有 HTML 但缺 _ranking.json → 报告未走规范管线）
+    const degradedTip = t.degraded
+      ? '<div class="sub row-err" title="' + esc(t.degraded_note || '') + '">报告未走规范管线</div>' : '';
     const actions =
       '<button type="button" class="ghost mini" data-act="detail" data-id="' +
         esc(t.id) + '">详情</button>' +
@@ -1881,7 +1885,7 @@ function renderRows(rows) {
       '<td>' + esc(kindLabel(t)) + kindSub + '</td>' +
       '<td><div class="name-cell" title="' + esc(title) + '">' + esc(title) + '</div>' + err + '</td>' +
       '<td><span class="chip s-' + st + '" title="' + esc(blockedTip) + '">' +
-        esc(statusText(t.status)) + '</span>' + pending + '</td>' +
+        esc(statusText(t.status)) + '</span>' + pending + degradedTip + '</td>' +
       '<td class="mono">' + esc(fmtTime(t.created)) + '</td>' +
       '<td class="ops">' + actions + '</td>' +
     '</tr>';
@@ -2158,6 +2162,14 @@ function resetOaChat() {
   const box = document.getElementById('oa-chat-history');
   box.hidden = true; box.innerHTML = ''; box.dataset.task = ''; box.dataset.content = '';
   document.getElementById('oa-chat-error').hidden = true;
+  // v4.6.17：交付一致性提示（报告未走规范管线）
+  (function(){
+    const dg = document.getElementById('oa-degraded');
+    if (!dg) return;
+    const t = DETAIL_TASK;
+    if (t && t.degraded) { dg.hidden = false; dg.textContent = '⚠ ' + (t.degraded_note || '报告未走规范管线'); }
+    else { dg.hidden = true; dg.textContent = ''; }
+  })();
   document.getElementById('oa-chat-error').textContent = '';
   document.getElementById('oa-conversation-title').textContent = '与任务对话 · 确认与补充';
 }
@@ -3111,6 +3123,8 @@ function fbRender(box, fb) {
     const mem = fb.memory_written || [];
     h = '<div class="hint">定稿「' + esc(fb.edited_name) + '」↔ 原产物「' + esc(fb.output_name) + '」· 修改 ' + (st.modified || 0) +
         ' 段 · 新增 ' + (st.inserted || 0) + ' 段 · 删除 ' + (st.deleted || 0) + ' 段' + (fb.revised ? ' · 已按接受修订后的文字比对' : '') + '</div>' +
+      (fb.review ? '<div class="hint" style="margin-top:4px">校对建议：已采纳 ' + (fb.review.adopted || 0) + ' · 未采纳 ' + (fb.review.not_adopted || 0) +
+        ' · 部分采纳/改法不同 ' + (fb.review.changed || 0) + (fb.review.unknown ? ' · 无法判断 ' + fb.review.unknown : '') + ' · 报告以外的修改 ' + (st.outside || 0) + ' 处</div>' : '') +
       '<div class="oa-question" style="margin:8px 0">' + esc(fb.summary || '') + '</div>' +
       '<div class="hint">' + (fb.undone ? '本次写入的记忆已撤销' : (mem.length ? '已写入记忆：' : '没有需要沉淀到记忆的修改')) + '</div>' +
       (fb.undone || !mem.length ? '' : '<ul style="margin:4px 0 8px 18px;font-size:12px;line-height:1.8">' + mem.map(m => '<li>' + esc(m.label) + '</li>').join('') + '</ul>') +

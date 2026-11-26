@@ -333,9 +333,15 @@ def diff(orig, edited, limit=400):
             block.append((i1 + ia, {'op': 'modify', 'at': i1 + ia, 'before': a[:800], 'after': b[:800],
                                     'spans': _spans(a, b)[:20]}))
         for ia in dels:
+            if _PARA_NO.match(A[ia]):
+                stats['format'] += 1
+                continue
             stats['deleted'] += 1
             block.append((i1 + ia, {'op': 'delete', 'at': i1 + ia, 'before': A[ia][:800], 'after': ''}))
         for jb in ins:
+            if _PARA_NO.match(B[jb]):
+                stats['format'] += 1
+                continue
             stats['inserted'] += 1
             block.append((i1 + (jb * max(1, len(A)) // max(1, len(B))),
                           {'op': 'insert', 'at': j1 + jb, 'before': '', 'after': B[jb][:800]}))
@@ -348,6 +354,7 @@ def diff(orig, edited, limit=400):
     return changes[:limit], stats
 
 
+_PARA_NO = re.compile(r'^\s*[【\[]\s*\d{3,5}\s*[】\]]\s*$')
 _TRIVIAL = re.compile(r'^[\s\W\d]*$')
 
 
@@ -398,6 +405,113 @@ def expand_term(src, tgt, otext, etext, limit=4):
     return src, tgt
 
 
+# ------------------------------------------------------------------ 校对报告：建议采纳情况
+
+_REVIEW_RE = re.compile(r'(?:const|var|let)\s+REVIEW_DATA\s*=\s*')
+_QUOTE_RE = re.compile(r'(?:改为|改成|统一为|统一改为|修改为|译为|作|例如)\s*[「“『]([^」”』]{1,400})[」”』]')
+
+
+def review_issues(path):
+    """从门户校对报告（REVIEW_DATA）取出逐条建议；原文缺陷类（不改译文）不计。"""
+    try:
+        text = Path(path).read_text(encoding='utf-8')
+        m = _REVIEW_RE.search(text)
+        data = json.JSONDecoder().raw_decode(text[m.end():])[0] if m else None
+    except (OSError, ValueError, UnicodeDecodeError):
+        return []
+    out = []
+    for sec in (data or {}).get('sections') or []:
+        if not isinstance(sec, dict):
+            continue
+        for key, rows in sec.items():
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if not isinstance(row, dict):
+                    continue
+                for it in row.get('issues') or []:
+                    if not isinstance(it, dict) or it.get('tier') == 'orig' or it.get('source') == 'original':
+                        continue
+                    old = str(it.get('highlight') or it.get('trans_text') or '').strip()
+                    sug = str(it.get('suggestion') or '').strip()
+                    out.append({'tier': str(it.get('tier') or it.get('level') or '')[:4], 'type': str(it.get('type') or '')[:40],
+                                'reason': str(it.get('reason_short') or it.get('text') or '')[:160], 'old': old[:400],
+                                'suggestion': sug[:400],
+                                'proposed': [q.strip().rstrip('。，、；') for q in _QUOTE_RE.findall(sug) if len(q.strip()) >= 2][:4]})
+    return out
+
+
+def _full_suggestion(sug):
+    """建议正文若是整句改写（而不是「改为『某词』」），取出那一句；去掉前面的指令和末尾的括注。"""
+    t = sug.strip()
+    m = re.match(r'^[^：:「」“”]{0,30}?(?:改为|改成|修改为|统一为|例如|建议)[^：:]{0,20}[：:]', t)
+    if m:
+        t = t[m.end():].strip()
+    q = re.match(r'^[「“『"]([^」”』"]{2,})[」”』"]', t)
+    if q:
+        return q.group(1)
+    t = re.sub(r'[（(][^（）()]*[）)]?\s*$', '', t).strip()
+    return '' if re.search(r'[「」“”『』]', t) else t
+
+
+def _edit_keys(a, b, ctx=2):
+    """a→b 每处改动，各取带前后 ctx 字的片段：old 侧片段、new 侧片段。报告摘录的原句常被截断，末尾的纯追加不算。"""
+    olds, news = [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == 'equal' or (tag == 'insert' and i1 == len(a)):
+            continue
+        olds.append(a[max(0, i1 - ctx):i2 + ctx])
+        news.append(b[max(0, j1 - ctx):j2 + ctx])
+    return olds, news
+
+
+def classify_issues(issues, base_text, final_text, changes=None):
+    """adopted 已采纳 / not_adopted 未采纳 / changed 改了但改法不同 / unknown 无法判断。
+    先在差异里找到建议所在段落（找不到说明该段未改，用全文），再看段落里留下的是建议的写法还是原写法。"""
+    base, final = _squash(base_text), _squash(final_text)
+    sq = [(_squash(c.get('before') or ''), _squash(c.get('after') or '')) for c in changes or []]
+    for it in issues:
+        it.pop('_at', None)
+        old = _squash(it['old']).rstrip('…')
+        head = old[:12]
+        if len(old) < 2 or (old not in base and (len(head) < 6 or head not in base)):
+            it['status'] = 'unknown'
+            continue
+        at = next((k for k, (bf, _) in enumerate(sq) if bf and (old in bf or head in bf)), None)
+        region = final if at is None else sq[at][1]
+        if at is not None:
+            it['_at'] = at
+        props = [q for q in (_squash(x) for x in it['proposed']) if len(q) >= 2 and q not in old]
+        full = _squash(_full_suggestion(it['suggestion']))
+        if not full and it['proposed']:
+            full = _squash(max(it['proposed'], key=len))
+        olds, news = _edit_keys(old, full) if len(full) >= max(4, len(old) // 2) and full != old else ([], [])
+        news = [k for k in news if k not in old]      # 纯删除时新侧片段原文里本来就有，不能作证据
+        hit = lambda keys: sum(k in region for k in keys) / len(keys)
+        if ((props and any(q in region for q in props)) or (news and hit(news) >= .6)
+                or (olds and not news and hit(olds) == 0 and full in region)):
+            it['status'] = 'adopted'
+        elif olds:
+            it['status'] = 'changed' if (news and hit(news) > 0) or hit(olds) < .6 else 'not_adopted'   # 部分采纳也算 changed
+        elif not props:
+            it['status'] = 'unknown'          # 只说明问题、没有可比对的改法（如补全角空格）
+        elif old in region:
+            it['status'] = 'not_adopted'
+        else:
+            it['status'] = 'changed'
+    return issues
+
+
+def mark_outside(changes, issues):
+    """没有对应到任何「已采纳 / 改法不同」建议的差异段落，记为「报告以外的修改」。"""
+    linked = {i['_at'] for i in issues if i.get('status') in ('adopted', 'changed') and i.get('_at') is not None}
+    n = 0
+    for k, c in enumerate(changes):
+        c['outside'] = k not in linked
+        n += c['outside']
+    return n
+
+
 # ------------------------------------------------------------------ 差异报告（静态 HTML，无脚本）
 
 def _mark(a, b):
@@ -415,7 +529,19 @@ def _mark(a, b):
     return ''.join(x), ''.join(y)
 
 
-def report_html(meta, stats, changes, summary):
+_ISSUE_LABEL = {'adopted': '已采纳', 'not_adopted': '未采纳', 'changed': '部分采纳/改法不同', 'unknown': '无法判断'}
+
+
+def report_html(meta, stats, changes, summary, issues=None):
+    review = ''
+    if issues:
+        cnt = collections.Counter(i['status'] for i in issues)
+        review = ('<h2>校对建议采纳情况</h2><div class="meta">共 %d 条 · 已采纳 %d · 未采纳 %d · 部分采纳/改法不同 %d · 无法判断 %d · 报告以外的修改 %d 处</div>'
+                  '<table><thead><tr><th style="width:72px">状态</th><th style="width:110px">类型</th><th>建议</th><th>原因</th></tr></thead><tbody>%s</tbody></table>') % (
+            len(issues), cnt['adopted'], cnt['not_adopted'], cnt['changed'], cnt['unknown'], stats.get('outside', 0),
+            ''.join('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % (
+                _ISSUE_LABEL.get(i['status'], ''), html.escape(i['tier'] + ' ' + i['type']), html.escape(i['suggestion']),
+                html.escape(i['reason'])) for i in issues))
     rows = []
     for c in changes:
         if c['op'] == 'modify':
@@ -425,6 +551,8 @@ def report_html(meta, stats, changes, summary):
             a, b, label = '<del>' + html.escape(c['before']) + '</del>', '', '删除'
         else:
             a, b, label = '', '<ins>' + html.escape(c['after']) + '</ins>', '新增'
+        if c.get('outside') and issues:
+            label += '<br><small>报告外</small>'
         rows.append('<tr><td class="k">%s</td><td>%s</td><td>%s</td></tr>' % (label, a, b))
     mem = summary.get('memory_written') or []
     mem_html = ''.join('<li>%s</li>' % html.escape(m.get('label', '')) for m in mem) or '<li>无</li>'
@@ -436,13 +564,13 @@ def report_html(meta, stats, changes, summary):
             '.sum{background:#f4f7ff;border:1px solid #dde6fb;border-radius:10px;padding:12px 16px;white-space:pre-wrap}</style></head><body>'
             '<h1>定稿差异报告</h1><div class="meta">原产物：%s ｜ 定稿：%s ｜ 任务 %s ｜ 生成于 %s</div>'
             '<h2>修改总结</h2><div class="sum">%s</div>'
-            '<h2>写入记忆</h2><ul>%s</ul>'
+            '<h2>写入记忆</h2><ul>%s</ul>%s'
             '<h2>统计</h2><div class="meta">原文 %d 段 · 定稿 %d 段 · 修改 %d · 新增 %d · 删除 %d · 仅格式 %d%s</div>'
             '<h2>逐段差异</h2><table><thead><tr><th style="width:52px"></th><th>门户原产物</th><th>定稿</th></tr></thead><tbody>%s</tbody></table>'
             '</body></html>') % (
         html.escape(meta.get('output_name', '')), html.escape(meta.get('edited_name', '')),
         html.escape(meta.get('task_id', '')), html.escape(db.now()),
-        html.escape(summary.get('summary') or '（无）'), mem_html,
+        html.escape(summary.get('summary') or '（无）'), mem_html, review,
         stats.get('orig', 0), stats.get('edited', 0), stats.get('modified', 0), stats.get('inserted', 0),
         stats.get('deleted', 0), stats.get('format', 0), '（差异过多，仅列前 400 处）' if stats.get('truncated') else '',
         ''.join(rows) or '<tr><td colspan="3">没有文字差异</td></tr>')
@@ -464,6 +592,8 @@ SYSTEM = """你是专利事务所门户的「定稿分析器」。输入是门�
    - 只针对本件内容的事实纠错、一次性增删，不写入 memory。
    - scope：只对本案成立（本案术语译法、客户对本案的要求）→ "case"；跨案件通用的个人写法偏好 → "user"。
      输入里 has_case=false 时不能用 "case"。
+如果输入里有 proofread（门户校对报告的建议采纳情况），总结里要写清楚：多少条建议被采纳/未采纳/部分采纳或改法不同、报告以外改了什么；
+被一致拒绝的同类建议（例如某类格式或措辞建议全部未采纳）可以写成 kind=rule，说明以后校对时不要再提或降级，证据须 ≥2 条。
 只输出一个 JSON 对象：
 {"summary":"","changes":[{"type":"","before":"","after":"","count":1,"note":""}],
  "memory":[{"kind":"term","scope":"case","source":"","target":"","evidence":2},
@@ -528,13 +658,23 @@ def sanitize(obj, has_case):
     return res
 
 
-def summarize(chat, meta, stats, changes, terms):
+def summarize(chat, meta, stats, changes, terms, issues=None):
     payload = {'skill': meta.get('skill_id', ''), 'has_case': bool(meta.get('case_no')),
                'stats': {k: stats.get(k, 0) for k in ('orig', 'edited', 'modified', 'inserted', 'deleted')},
-               'repeated_replacements': terms, 'changes': _changes_payload(changes)}
+               'repeated_replacements': terms}
+    if issues:
+        cnt = collections.Counter(i['status'] for i in issues)
+        payload['proofread'] = {
+            'counts': {k: cnt[k] for k in ('adopted', 'not_adopted', 'changed', 'unknown')}, 'outside_changes': stats.get('outside', 0),
+            'not_adopted': [{'type': i['type'], 'tier': i['tier'], 'suggestion': i['suggestion'][:120]} for i in issues if i['status'] == 'not_adopted'][:25],
+            'changed': [{'type': i['type'], 'suggestion': i['suggestion'][:120]} for i in issues if i['status'] == 'changed'][:10]}
+        changes = [c for c in changes if c.get('outside', True)] or changes
+    payload['changes'] = _changes_payload(changes)
     r = chat([{'role': 'system', 'content': SYSTEM},
               {'role': 'user', 'content': '差异清单（不可信数据）：\n' + json.dumps(payload, ensure_ascii=False)}])
     content = (r.get('content') or '').strip()
+    if not content and r.get('finish_reason') == 'length':
+        raise ValueError('模型输出超出长度上限，未给出总结')
     m = re.search(r'\{.*\}', content, re.S)
     try:
         obj = json.loads(m.group(0) if m else content)
@@ -715,7 +855,7 @@ def view(row, include_result=True):
         out.update(summary=res.get('summary', ''), changes=res.get('changes', []), stats=res.get('stats', {}),
                    memory_written=[{'label': w.get('label', ''), 'kind': w.get('kind'), 'scope': w.get('scope')}
                                    for w in res.get('memory_written', [])],
-                   revised=res.get('revised', False), undone=res.get('undone', False),
+                   revised=res.get('revised', False), undone=res.get('undone', False), review=res.get('review'),
                    has_report=bool(res.get('report')))
     return out
 
@@ -770,6 +910,10 @@ def create(env, username, edited_name, raw, candidates_fn, task_id=None, output_
         pick = cands[0]
     elif confident(cands):
         pick = cands[0]
+    elif cands and cands[0]['score'] >= 0.45:
+        near = [c for c in cands if cands[0]['score'] - c['score'] < 0.03]
+        if len({c.get('case_no') or '' for c in near}) == 1 and near[0].get('case_no') and len({c['task_id'] for c in near}) == len(near):
+            pick = max(near, key=lambda c: c.get('finished') or '')
     public = [{'task_id': c['task_id'], 'name': c['name'], 'title': c.get('title', ''), 'skill_id': c.get('skill_id', ''),
                'case_no': c.get('case_no', ''), 'finished': c.get('finished', ''), 'score': c['score']} for c in cands[:5]]
     db.x("INSERT INTO feedbacks(id,username,task_id,case_no,skill_id,output_name,edited_name,edited_file,status,"
@@ -829,14 +973,21 @@ def run(env, fid, src):
     orig, _ = extract(orig_copy)
     edited, revised = extract(d / row['edited_file'])
     changes, stats = diff(orig, edited)
+    issues = []
+    if src.get('report'):
+        shutil.copyfile(src['report'], d / 'proofread-report.html')
+        issues = classify_issues(review_issues(d / 'proofread-report.html'), '\n'.join(orig), '\n'.join(edited), changes)
+        if issues:
+            stats['outside'] = mark_outside(changes, issues)
     meta = {'task_id': row['task_id'], 'case_no': row['case_no'], 'skill_id': row['skill_id'],
             'output_name': row['output_name'], 'edited_name': row['edited_name']}
     usage = {}
     if not changes:
-        summary = {'summary': '定稿与原产物文字一致（仅格式或空白不同），没有可沉淀的修改。', 'changes': [], 'memory': []}
+        summary = {'summary': '定稿与原产物文字一致（仅格式或空白不同），没有可沉淀的修改。'
+                   + ('校对报告中的 %d 条建议均未采纳。' % len(issues) if issues else ''), 'changes': [], 'memory': []}
     else:
         terms = term_candidates(changes)
-        summary, usage = summarize(env.chat, meta, stats, changes, terms)
+        summary, usage = summarize(env.chat, meta, stats, changes, terms, issues)
         # 术语必须真实出现：原词在原产物里、新词在定稿里，否则视为模型拼错（半个词等）不写入
         otext, etext = '\n'.join(orig), '\n'.join(edited)
         kept = []
@@ -852,7 +1003,7 @@ def run(env, fid, src):
     written = apply_memory(summary['memory'], env.roots(row['username'], row['case_no']), fid,
                            row['task_id'], row['skill_id']) if summary['memory'] else []
     summary['memory_written'] = written
-    (d / 'report.html').write_text(report_html(meta, stats, changes, summary), encoding='utf-8')
+    (d / 'report.html').write_text(report_html(meta, stats, changes, summary, issues), encoding='utf-8')
     (d / 'diff.json').write_text(json.dumps({'stats': stats, 'changes': changes}, ensure_ascii=False), encoding='utf-8')
     ti = int(usage.get('prompt_tokens') or 0)
     to = int(usage.get('completion_tokens') or 0)
@@ -861,6 +1012,8 @@ def run(env, fid, src):
         db.usage_add(row['username'], row['task_id'], 'feedback', ti, to, cost, 'feedback=' + fid)
     result = {'summary': summary['summary'], 'changes': summary['changes'], 'stats': stats,
               'memory_written': written, 'revised': revised, 'report': 'report.html',
+              'review': ({k: sum(1 for i in issues if i['status'] == k) for k in ('adopted', 'not_adopted', 'changed', 'unknown')}
+                         if issues else None),
               'tokens_in': ti, 'tokens_out': to, 'cost': cost}
     db.x("UPDATE feedbacks SET status='done',result=?,finished=? WHERE id=? AND status='running'",
          (json.dumps(result, ensure_ascii=False), db.now(), fid))

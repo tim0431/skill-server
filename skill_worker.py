@@ -1896,6 +1896,23 @@ def main():
                 result_body=render_markdown_tables(content)
                 (work/'out/result.html').write_text('<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>技能运行结果</title><style>body{background:#f5f7fb;color:#26354a;max-width:1000px;margin:30px auto;padding:24px;font:15px/1.7 system-ui}.content{white-space:pre-wrap;overflow-wrap:anywhere;background:white;border:1px solid #dae2ee;border-radius:12px;padding:24px;margin:12px 0}.table-wrap{overflow:auto;margin:16px 0;background:#fff;border:1px solid #dce4ef;border-radius:10px}table.result-table{width:100%;border-collapse:collapse;min-width:600px}table.result-table th,table.result-table td{border-bottom:1px solid #e7edf4;padding:10px 12px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}table.result-table th{background:#f0f4ff;color:#344b75;font-weight:600}table.result-table tr:last-child td{border-bottom:0}h1{font-size:24px}</style><h1>技能运行结果</h1>'+result_body+'</html>')
                 outcome={'status':'blocked' if getattr(budget,'blocked',None) else 'done','files':files(work,settle=True),'error':getattr(budget,'blocked','')}
+                # v4.6.17：交付一致性机械检查。实证 216528（2026-11-26）：模型跳过 rank_issues
+                # 与 generate_html_report，手写 44 KB HTML，交付件退回已废止的 A/B/C 分级、六栏全缺。
+                # 这里只做标记、不改状态——让界面能提示「报告未走规范管线」，而不是静默交付。
+                try:
+                    _o = work/'out'
+                    _html = sorted(_o.glob('*-revisions.html'))
+                    _rank = (_o/'_ranking.json').is_file()
+                    _rd = (_o/'_review_data.json').is_file()
+                    if _html and not _rank:
+                        outcome['degraded'] = 'report-without-ranking'
+                        outcome['degraded_note'] = ('交付 HTML 存在但缺少 _ranking.json：'
+                                                    '报告可能未按 SKILL.md Step 5 生成，六栏/三色/口径断言均不可信。')
+                    elif _html and not _rd:
+                        outcome['degraded'] = 'report-without-review-data'
+                        outcome['degraded_note'] = '交付 HTML 存在但缺少 _review_data.json：可能为手写报告。'
+                except OSError:
+                    pass
                 try:
                     _m=json.loads((work/'state/meta.json').read_text())
                     outcome.update(skill_version=_m.get('version'),skill_sha256=_m.get('sha256'),model=_m.get('model'))
