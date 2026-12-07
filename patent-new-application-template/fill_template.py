@@ -731,6 +731,13 @@ def fill_template(inv_title, sections, claims, abstract, preamble, img_map, tpl,
                 if color is not None and color.get(qn('w:val')) == 'FF0000':
                     rPr.remove(color)
 
+    # 最后一个分节符（摘要→附图）用「下一页」，附图另起一页
+    final_sect = body.find(qn('w:sectPr'))
+    if final_sect is not None:
+        sect_type = final_sect.find(qn('w:type'))
+        if sect_type is not None:
+            sect_type.set(qn('w:val'), 'nextPage')
+
     doc.save(out)
     return out
 
