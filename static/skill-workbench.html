@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>技能专属操作页 · 专利工作门户</title>
+<title>技能专属操作页 · 专利工作台</title>
 <style>
 :root{--bg:#f5f7fb;--ink:#18243a;--muted:#68758d;--primary:#4059df;--line:#e5eaf2;--soft:#eef2ff;--rail:212px}
 *{box-sizing:border-box}
@@ -20,30 +20,30 @@ svg{vertical-align:middle;flex-shrink:0}
 .rail{width:var(--rail);position:fixed;inset:0 auto 0 0;background:#fff;border-right:1px solid var(--line);padding:28px 19px;display:flex;flex-direction:column}
 .brand{display:flex;align-items:center;gap:10px;margin:0 8px 40px;color:var(--ink);min-width:0}
 .brand-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(155deg,#5974f3,#4059df);color:#fff;box-shadow:0 4px 12px #4059df24}
-.brand-word{font-size:16px;font-weight:650;line-height:1.3;white-space:nowrap}
-.brand-sub{font-size:9px;color:var(--muted)}
-.rail-section{font-size:10px;color:#73809a;margin:0 12px 12px}
+.brand-word{font-size:15px;font-weight:650;line-height:1.3;white-space:nowrap}
+.brand-sub{font-size:11px;color:var(--muted)}
+.rail-section{font-size:11px;color:#73809a;margin:0 12px 12px}
 .rail-link{display:flex;align-items:center;gap:12px;border-radius:10px;padding:13px 14px;color:#606f87;font-size:13px;min-width:0}
 .rail-link.on{background:var(--soft);color:var(--primary);font-weight:600}
 .rail-link:hover{background:#f1f4fb}
 .rail-note{margin-top:auto;padding:14px 13px;background:#f8faff;border:1px solid var(--line);border-radius:12px;font-size:11px;color:#72819a;overflow-wrap:anywhere}
-.rail-note b{display:block;color:#4b5a74;margin-bottom:4px;font-size:12px}
-.rail-foot{margin:18px 12px 0;font-size:10px;color:#7d8ba1}
+.rail-note b{display:block;color:#4b5a74;margin-bottom:4px;font-size:13px}
+.rail-foot{margin:18px 12px 0;font-size:11px;color:#7d8ba1}
 header{margin-left:var(--rail);height:68px;padding:0 34px;background:#ffffffed;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;backdrop-filter:blur(14px)}
-.breadcrumb{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted);min-width:0}
+.breadcrumb{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted);min-width:0}
 .breadcrumb strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .grow{flex:1;min-width:0}
-.who{font-size:12px;color:#586880;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{font-size:13px;color:#586880;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .avatar{width:30px;height:30px;display:grid;place-items:center;background:var(--soft);color:var(--primary);border-radius:8px;font-size:11px;font-weight:600}
-.header-link{font-size:12px;color:#586880}
-.logout{border:0;background:transparent;color:#586880;padding:4px 0;font-size:12px;border-radius:4px}
+.header-link{font-size:13px;color:#586880}
+.logout{border:0;background:transparent;color:#586880;padding:4px 0;font-size:13px;border-radius:4px}
 main{margin-left:var(--rail);padding:30px clamp(18px,3vw,48px) 28px}
 main>*{max-width:1000px}
 .hero{margin-bottom:20px;min-width:0}
-.eyebrow{color:#617496;font-size:10px}
-.hero h1{font-size:28px;line-height:1.4;letter-spacing:-.6px;margin:7px 0 8px;font-weight:650;overflow-wrap:anywhere}
+.eyebrow{color:#617496;font-size:11px}
+.hero h1{font-size:26px;line-height:1.4;letter-spacing:-.6px;margin:7px 0 8px;font-weight:650;overflow-wrap:anywhere}
 .hero p{font-size:13px;color:#64758d;margin:0;overflow-wrap:anywhere}
-.load-status{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 17px;margin-bottom:18px;font-size:12px;color:var(--muted);min-width:0}
+.load-status{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 17px;margin-bottom:18px;font-size:13px;color:var(--muted);min-width:0}
 .load-status.error{background:#fff8f7;border-color:#f2d8d5;color:#a45149}
 .load-status span{min-width:0;overflow-wrap:anywhere}
 .load-status button{margin-left:auto;padding:6px 12px;flex-shrink:0}
@@ -57,36 +57,36 @@ fieldset{min-width:0;padding:0;margin:0;border:0}
 .step-section{padding:23px 24px;border-bottom:1px solid var(--line);min-width:0}
 .section-title{display:flex;align-items:center;gap:10px;margin-bottom:16px;min-width:0}
 .step-num{display:grid;place-items:center;width:25px;height:25px;background:#f1f4ff;color:var(--primary);border:1px solid #e0e7fd;border-radius:8px;font-size:11px;flex-shrink:0}
-.section-title h3{font-size:14px;margin:0;font-weight:600}
+.section-title h3{font-size:15px;margin:0;font-weight:600}
 .section-title small{font-size:11px;color:#75849b;margin-left:auto;min-width:0;overflow-wrap:anywhere;text-align:right}
 .mat{margin-bottom:19px;min-width:0}
 .mat:last-child{margin-bottom:0}
 .field{min-width:0}
-.field-label,.field>label{display:block;font-size:12px;color:#53657f;margin-bottom:8px;overflow-wrap:anywhere}
-.required{color:#b1655f;font-size:10px;margin-left:5px}
-.optional{font-size:10px;color:#7b8ba3;margin-left:5px}
+.field-label,.field>label{display:block;font-size:13px;color:#53657f;margin-bottom:8px;overflow-wrap:anywhere}
+.required{color:#b1655f;font-size:11px;margin-left:5px}
+.optional{font-size:11px;color:#7b8ba3;margin-left:5px}
 .hint{font-size:11px;line-height:1.75;color:var(--muted);overflow-wrap:anywhere}
 .upload{position:relative;display:flex;align-items:center;justify-content:center;gap:14px;padding:22px 16px;border:1px dashed #c8d3ef;border-radius:11px;background:#fafbff;cursor:pointer;min-height:104px;min-width:0;transition:border-color .15s,background .15s}
 .upload:hover,.upload:focus-within{background:#f2f5ff;border-color:#8f9fe7}
 .upload svg{width:28px;height:32px;color:#7890c3}
 .upload>div{min-width:0}
-.upload b{font-size:12px;font-weight:500;color:#51678b;display:block;overflow-wrap:anywhere}
-.upload p{font-size:10px;color:#7b8ca5;line-height:1.8;margin:5px 0 0;overflow-wrap:anywhere}
+.upload b{font-size:13px;font-weight:500;color:#51678b;display:block;overflow-wrap:anywhere}
+.upload p{font-size:11px;color:#7b8ca5;line-height:1.8;margin:5px 0 0;overflow-wrap:anywhere}
 .file-input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .file-list:empty{display:none}
 .file-row{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;background:#f8faff;border:1px solid #e8edf7;border-radius:9px;min-width:0}
-.file-name{flex:1;min-width:0;font-size:12px;overflow-wrap:anywhere}
+.file-name{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
 .file-name b{display:block;font-weight:500;color:#3f5375;overflow-wrap:anywhere}
-.file-name small{display:block;font-size:10px;color:#8492a8;margin-top:2px}
+.file-name small{display:block;font-size:11px;color:#8492a8;margin-top:2px}
 .remove{background:#fff;color:#a05a55;border:1px solid #f0d9d6;padding:6px 11px;font-size:11px;border-radius:7px;flex-shrink:0}
 textarea{width:100%;max-width:100%;min-height:118px;background:#fcfdff;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:11px 12px;font-size:13px;line-height:1.75;resize:vertical}
 textarea:focus{border-color:#8b9cf4}
-textarea::placeholder{color:#8a97ab;opacity:1;font-size:12px}
+textarea::placeholder{color:#8a97ab;opacity:1;font-size:13px}
 input[type=text]{width:100%;max-width:100%;height:42px;background:#fcfdff;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:10px 12px;font-size:13px}
 input[type=text]:focus{border-color:#8b9cf4}
-input::placeholder{color:#78869c;opacity:1;font-size:12px}
+input::placeholder{color:#78869c;opacity:1;font-size:13px}
 .choice{display:flex;gap:9px;flex-wrap:wrap;min-width:0}
-.opt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fcfdff;border-radius:9px;padding:9px 15px;font-size:12px;color:#53657f;cursor:pointer;min-width:0}
+.opt{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fcfdff;border-radius:9px;padding:9px 15px;font-size:13px;color:#53657f;cursor:pointer;min-width:0}
 .opt input{accent-color:var(--primary);margin:0}
 .opt.on{border-color:#b9c6f7;background:var(--soft);color:var(--primary);font-weight:600}
 .file-summary{margin-top:13px;font-size:11px;color:#7686a1;overflow-wrap:anywhere}
@@ -96,13 +96,13 @@ input::placeholder{color:#78869c;opacity:1;font-size:12px}
 .action-area{padding:19px 24px}
 .action-row{display:flex;justify-content:space-between;align-items:center;gap:18px;min-width:0}
 .action-row .hint{min-width:0}
-.submit{display:inline-flex;align-items:center;gap:18px;padding:12px 22px;font-size:12px;font-weight:500;white-space:nowrap;box-shadow:0 4px 10px #4059df20;flex-shrink:0}
-.message{margin:0 24px 19px;border:1px solid #f0d7d3;background:#fff7f6;color:#a0524a;border-radius:9px;padding:12px 14px;font-size:12px;overflow-wrap:anywhere}
-.page-foot{display:flex;justify-content:space-between;gap:12px;margin-top:24px;color:#7c89a1;font-size:9px;flex-wrap:wrap}
+.submit{display:inline-flex;align-items:center;gap:18px;padding:12px 22px;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 4px 10px #4059df20;flex-shrink:0}
+.message{margin:0 24px 19px;border:1px solid #f0d7d3;background:#fff7f6;color:#a0524a;border-radius:9px;padding:12px 14px;font-size:13px;overflow-wrap:anywhere}
+.page-foot{display:flex;justify-content:space-between;gap:12px;margin-top:24px;color:#7c89a1;font-size:11px;flex-wrap:wrap}
 @media(max-width:1150px){:root{--rail:178px}.rail{padding:25px 12px}header{padding:0 24px}main{padding:27px 22px}.panel-head,.step-section,.action-area{padding-left:20px;padding-right:20px}.message{margin-left:20px;margin-right:20px}}
-@media(max-width:950px){:root{--rail:72px}.rail{padding:24px 13px}.rail .brand{margin:0 6px 32px}.rail .brand>div:last-child,.rail-section,.rail-link span,.rail-note,.rail-foot{display:none}.rail-link{justify-content:center;padding:14px 10px}.hero h1{font-size:25px}}
-@media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 16px;gap:8px}.breadcrumb{font-size:10px;max-width:calc(100% - 96px)}.who{max-width:80px;font-size:10px}.avatar,.header-link{display:none}.logout{font-size:10px}main{padding:22px 16px}.hero h1{font-size:23px;margin-top:8px}.hero p{font-size:12px}.panel-head{padding:16px 16px}.panel-head h2{font-size:14px}.mode-badge{font-size:9px;padding:4px 7px}.step-section{padding:19px 16px}.section-title small{display:none}.upload{padding:20px 12px;gap:10px;min-height:96px}.upload p{font-size:9px}.action-area{padding:16px}.action-row{flex-direction:column;align-items:stretch;gap:13px}.submit{width:100%;justify-content:center}.message{margin:0 16px 16px}.page-foot{font-size:8px}.load-status{align-items:flex-start}}
-@media(max-width:420px){main{padding:18px 12px}.panel-head,.step-section,.action-area{padding-left:13px;padding-right:13px}.message{margin-left:13px;margin-right:13px}.hero h1{font-size:21px}.choice{gap:7px}.opt{padding:8px 12px;font-size:11px}.upload{padding:16px 10px;gap:9px}.upload svg{width:24px;height:28px}}
+@media(max-width:950px){:root{--rail:72px}.rail{padding:24px 13px}.rail .brand{margin:0 6px 32px}.rail .brand>div:last-child,.rail-section,.rail-link span,.rail-note,.rail-foot{display:none}.rail-link{justify-content:center;padding:14px 10px}.hero h1{font-size:26px}}
+@media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 16px;gap:8px}.breadcrumb{font-size:11px;max-width:calc(100% - 96px)}.who{max-width:80px;font-size:11px}.avatar,.header-link{display:none}.logout{font-size:11px}main{padding:22px 16px}.hero h1{font-size:20px;margin-top:8px}.hero p{font-size:13px}.panel-head{padding:16px 16px}.panel-head h2{font-size:15px}.mode-badge{font-size:11px;padding:4px 7px}.step-section{padding:19px 16px}.section-title small{display:none}.upload{padding:20px 12px;gap:10px;min-height:96px}.upload p{font-size:11px}.action-area{padding:16px}.action-row{flex-direction:column;align-items:stretch;gap:13px}.submit{width:100%;justify-content:center}.message{margin:0 16px 16px}.page-foot{font-size:11px}.load-status{align-items:flex-start}}
+@media(max-width:420px){main{padding:18px 12px}.panel-head,.step-section,.action-area{padding-left:13px;padding-right:13px}.message{margin-left:13px;margin-right:13px}.hero h1{font-size:20px}.choice{gap:7px}.opt{padding:8px 12px;font-size:11px}.upload{padding:16px 10px;gap:9px}.upload svg{width:24px;height:28px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 <style id="file-drop-style">
@@ -113,8 +113,8 @@ label.reference-upload.file-drop-target{flex-wrap:wrap;gap:4px 8px}
 label.reference-upload .file-drop-hint{flex-basis:100%;margin-top:0}
 .upload-zone .file-drop-hint{position:relative;pointer-events:none}
 .fld.file-drop-target{padding:10px 12px;background:#f8faff;border:1px dashed #ccd6ea;border-radius:10px}
-.file-drop-selected{display:block;color:#435779;font-size:12px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}
-.file-drop-target .file-format-hint{display:block;color:#7b8da9;font-size:12px;font-weight:400;line-height:1.7;margin:5px 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.file-drop-selected{display:block;color:#435779;font-size:13px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}
+.file-drop-target .file-format-hint{display:block;color:#7b8da9;font-size:13px;font-weight:400;line-height:1.7;margin:5px 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 label.reference-upload.file-drop-target{max-width:100%;min-width:0;flex-shrink:1}
 label.reference-upload .file-format-hint{flex-basis:100%;max-width:320px;margin:2px 0 0;text-align:left}
 fieldset[disabled] .file-drop-hint,fieldset[disabled] .file-format-hint{color:#94a0b4}
@@ -131,7 +131,7 @@ fieldset[disabled] .file-drop-hint,fieldset[disabled] .file-format-hint{color:#9
 /* 布局间距与上传高度向 proofread.html 看齐。 */
 main{padding:30px clamp(24px,3vw,48px) 28px}
 .hero{margin-bottom:23px}
-.hero h1{font-size:29px;letter-spacing:-.8px;margin:7px 0 10px}
+.hero h1{font-size:26px;letter-spacing:-.8px;margin:7px 0 10px}
 .load-status{margin-bottom:19px}
 .panel-head{padding:19px 25px}
 .step-section{padding:24px 25px}
@@ -141,16 +141,24 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
 .action-row{gap:22px}
 @media(max-width:1150px){main{padding:27px 24px}.panel-head,.step-section,.action-area{padding-left:21px;padding-right:21px}.message{margin-left:21px;margin-right:21px}}
 @media(max-width:950px){.hero h1{font-size:26px}}
-@media(max-width:650px){main{padding:24px 16px}.hero h1{font-size:24px;margin-top:8px}.hero p{font-size:11px}.step-section{padding:20px 17px}.upload{padding:22px 12px;gap:11px;min-height:100px}.action-area{padding:17px}.action-row{gap:14px}.message{margin:0 17px 17px}}
-@media(max-width:420px){main{padding:18px 12px}.step-section,.action-area{padding-left:13px;padding-right:13px}.message{margin-left:13px;margin-right:13px}.hero h1{font-size:21px}.choice{gap:7px}.opt{padding:8px 12px;font-size:11px}.upload{padding:16px 10px;gap:9px}.upload svg{width:24px;height:28px}}
+@media(max-width:650px){main{padding:24px 16px}.hero h1{font-size:26px;margin-top:8px}.hero p{font-size:11px}.step-section{padding:20px 17px}.upload{padding:22px 12px;gap:11px;min-height:100px}.action-area{padding:17px}.action-row{gap:14px}.message{margin:0 17px 17px}}
+@media(max-width:420px){main{padding:18px 12px}.step-section,.action-area{padding-left:13px;padding-right:13px}.message{margin-left:13px;margin-right:13px}.hero h1{font-size:20px}.choice{gap:7px}.opt{padding:8px 12px;font-size:11px}.upload{padding:16px 10px;gap:9px}.upload svg{width:24px;height:28px}}
+/* 2026-11-27：与首页侧栏统一 —— 专属页原先缺 .rail-nav 的 gap，导航项紧贴，
+   行间距与首页不一致；padding 也差 2px。 */
+.rail{padding:28px 19px 22px !important}
+.rail-nav{display:flex;flex-direction:column;gap:7px}
+.rail-link{font-size:13px;line-height:1.42;color:#7b88a0;padding:13px 14px}
+.rail-link.on{color:var(--primary);background:#eef2ff;font-weight:600}
+.rail-link:hover{background:#f5f7fb}
+.rail-link.on:hover{background:#e9eeff}
 </style>
-<link rel="stylesheet" href="/static/portal-theme.css?v=1">
-<script src="/static/portal-theme.js?v=1"></script>
+<link rel="stylesheet" href="/static/portal-theme.css?v=2">
+<script src="/static/portal-theme.js?v=2"></script>
 </head>
 <body>
 <aside class="rail" aria-label="工作台导航">
   <a class="brand" href="/" aria-label="专利工作台"><span class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6" stroke-linejoin="round"/></svg></span><div><div class="brand-word">专利工作台</div></div></a>
-  <nav class="rail-nav"><a class="rail-link on" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>全部技能</span></a><a class="rail-link" href="/?view=tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>我的任务</span></a></nav>
+  <nav class="rail-nav"><a class="rail-link on" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>全部技能</span></a><a class="rail-link" href="/?view=tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>我的任务</span></a><a class="rail-link" href="/#memory" data-mem-link="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3a5 5 0 0 0-5 5v2a3 3 0 0 0 0 6v3a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3a3 3 0 0 0 0-6V8a5 5 0 0 0-5-5Z"/><path d="M12 8v8"/></svg><span>我的记忆</span></a></nav>
 </aside>
 <header>
   <nav class="breadcrumb" aria-label="面包屑"><a href="/">技能工作台</a><span>/</span><strong id="crumb-name">专属操作页</strong></nav>
@@ -173,6 +181,7 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
             <fieldset class="spec" id="spec-patent-writing" hidden></fieldset>
             <fieldset class="spec" id="spec-patent-oa-translation" hidden></fieldset>
             <fieldset class="spec" id="spec-patent-search" hidden></fieldset>
+            <fieldset class="spec" id="spec-patent-oa-transfer-fill" hidden></fieldset>
           </div>
           <div class="file-summary" id="file-summary">附件合计 0 份 · 0 字节 / 25 兆字节</div>
           <div class="result-note" id="skill-note"></div>
@@ -217,9 +226,9 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
     "materialHint": "三件：附图 PDF + 日文说明书 + 中文译文",
     "note": "附图有文字层最快；图片型/文字转曲也能做，会自动走本地 OCR（耗时明显更长，识别质量取决于分辨率）。中文译文缺失时只能降级硬译，不做附图·正文差异核校。",
     "intent": "请提取附图 PDF 中的日文标签，翻译为中文，按图号顺序输出「附图标记 / 外文原文 / 中文译文」三列对照表；并与说明书日文原文、中文译文核校附图文字与正文用词是否一致，列出不一致项。",
-    "role": "角色与路径：以专利附图翻译身份工作，读取附图 PDF（有文字层优先，无文字层走本地 OCR）、说明书日文原文、说明书中文译文；交付 Word 对照表与差异清单。",
+    "role": "角色与路径：以专利附图翻译身份工作，读取附图 PDF（有文字层优先，无文字层走本地 OCR）、说明书日文原文、说明书中文译文；交付 Word 文档只含各图对照表（不写说明、备考、差异核校、附录），差异清单在回复中给出。",
     "fields": [
-      {"kind": "file", "id": "drw-pdf", "slot": "file1", "label": "附图 PDF", "required": false, "exts": ["pdf"], "hint": "必需：附图（图1~图N）"},
+      {"kind": "file", "id": "drw-pdf", "slot": "file1", "label": "附图 PDF", "required": false, "exts": ["pdf", "png", "jpg", "jpeg", "tif", "tiff"], "hint": "必需：附图（图1~图N）"},
       {"kind": "file", "id": "drw-src", "slot": "file2", "label": "说明书日文原文", "required": false, "exts": ["docx", "pdf"], "hint": "必需：建立术语基准、核对附图与正文"},
       {"kind": "file", "id": "drw-trans", "slot": "file3", "label": "说明书中文译文", "required": false, "exts": ["docx"], "hint": "建议：核对附图译名是否与正文一致"},
       {"kind": "text", "id": "drw-paste", "label": "粘贴标签文字（无 PDF 文字层时）", "required": false, "hint": "每行一条，可用「图1：…」标注位置"}
@@ -292,6 +301,7 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
     ],
     "anyOf": [["oa-file", "oa-paste"]]
   },
+  {"sid": "patent-oa-transfer-fill", "name": "Comment模版", "eyebrow": "Comment模版 · 专属操作页", "intro": "上传 OA 审查意见通知书和案件信息列表，生成「ＯＡに対する弊社のコメント」docx。", "submit": "提交", "materialHint": "OA 通知书 + 案件信息列表（均必填）", "note": "暂不支持富士胶片案件。落款默认按登录账号；要用其他代理人落款时填写「指名代理人」。非日文引例只写文件号，不补日文同族。正文为 AI 归纳，发给客户前请人工核对。", "intent": "请按 /skills/patent-oa-transfer-fill/SKILL.md 把 OA 审查意见通知书（file1）的内容填入「转OA意见」模板，结合案件信息列表（file2）的案号等信息，生成「ＯＡに対する弊社のコメント」docx。", "role": "角色与路径：只处理上传的材料；落款按【当前门户账号】，填写了指名代理人的按指名；引例不补日文同族；字段齐全时直接生成 docx，不逐项确认，仅在材料明显不符（如通知书与案件信息不是同一案）时暂停确认。", "fields": [{"kind": "file", "id": "cm-oa", "slot": "file1", "label": "OA 审查意见通知书", "required": true, "exts": ["pdf", "docx"], "hint": "必需"}, {"kind": "file", "id": "cm-case", "slot": "file2", "label": "案件信息列表", "required": true, "exts": ["pdf", "docx", "xlsx"], "hint": "必需：页眉案号来源"}, {"kind": "text", "id": "cm-agent", "label": "指名代理人", "required": false, "hint": "选填：姓名或拼音；留空按登录账号落款"}], "anyOf": []},
   {
     "sid": "patent-search",
     "name": "现有技术检索",
@@ -299,9 +309,9 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
     "intro": "填写检索主题，整理检索式与已有文献。",
     "submit": "提交",
     "materialHint": "检索主题必填，已有文献选填",
-    "note": "智慧芽检索须逐次确认，命中结果需人工核验。",
-    "intent": "请围绕主题拆解技术特征，整理表达式或语义检索请求，使用门户受控智慧芽工具发起逐次确认。未确认或没有核验过的返回时，仅交付检索式及已有文献分析，不得声称已完成检索。",
-    "role": "角色与路径：只有门户受控智慧芽检索可以访问外部专利库，必须逐次暂停等用户确认，不得使用浏览器或其他接口。" ,
+    "note": "智慧芽检索由门户直接执行，命中结果需人工核验。",
+    "intent": "请围绕主题拆解技术特征，整理表达式或语义检索请求，使用门户受控智慧芽工具直接执行检索、IPC 校准、同族反查、后向引文和全文精读，无需逐次确认。没有核验过的返回不得作为结论，不得声称已完成未执行的步骤。",
+    "role": "角色与路径：只有门户受控智慧芽检索可以访问外部专利库，门户任务内直接调用、无需逐次确认，不得使用浏览器或其他接口。" ,
     "fields": [
       {"kind": "text", "id": "ps-topic", "label": "检索主题", "required": true, "max": 2000, "hint": "必填：技术主题、关键特征与排除项"},
       {"kind": "file", "id": "ps-files", "slot": "file1", "multi": 4, "label": "相关文献", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "选填，最多 4 个"}
@@ -319,7 +329,7 @@ function uiText(value){
   replacements.forEach(([pattern,label])=>{text=text.replace(pattern,label);});
   return text;
 }
-const SIDS=['patent-family-claim-translation','patent-drawing-translate','terminology-upload','patent-formal-review','patent-writing','patent-oa-translation','patent-search'];
+const SIDS=['patent-family-claim-translation','patent-drawing-translate','terminology-upload','patent-formal-review','patent-writing','patent-oa-translation','patent-search','patent-oa-transfer-fill'];
 const MAX_FILE=20*1024*1024,MAX_TOTAL=25*1024*1024,MAX_COUNT=8,MAX_REQUEST=12000;
 const DOC_EXT=['txt','md','json','csv','docx','pdf'];
 const $=id=>document.getElementById(id);
@@ -453,7 +463,7 @@ async function availability(){
   const skill=data.skills.filter(s=>s && s.id===SID && !s.disabled)[0];
   if(!skill){READY=false;throw new Error('该技能已被关闭或不可用，暂不能新建任务。历史任务仍可在「我的任务」查看。');}
   const name=(typeof skill.name==='string' && skill.name.trim())?skill.name.trim():SPEC.name;
-  $('skill-title').textContent=uiText(name);$('crumb-name').textContent=uiText(name);document.title=uiText(name)+' · 专利工作门户';
+  $('skill-title').textContent=uiText(name);$('crumb-name').textContent=uiText(name);document.title=uiText(name)+' · 工作台';
   READY=true;return skill;
 }
 async function recheck(){
@@ -780,7 +790,7 @@ render();updateSummary();boot();
   new MutationObserver(decorate).observe(document.body, {childList: true, subtree: true});
 })();
 </script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=3">
-<script src="/static/portal-rail.js?v=3" defer></script>
+<link rel="stylesheet" href="/static/portal-rail.css?v=5">
+<script src="/static/portal-rail.js?v=5" defer></script>
 </body>
 </html>
