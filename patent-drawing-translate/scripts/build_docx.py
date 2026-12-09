@@ -5,9 +5,17 @@
 单元格文字中的上下标用标记写：上标 ^{…}、下标 _{…}，如 λ(α^{0})の評価回路、e_{p-1}、(α^{i})^{5}；
 本脚本把标记转为 Word 上标/下标格式，标记本身不会出现在文档里。
 
+生成前做译法一致性检查（不通过则不生成文档，退出码 3）：
+  1. 同一日文原文（整格相同）在所有图中只能有一种中文译文；
+  2. terms 中登记的每个术语，以及整格出现过且译法唯一的日文名词术语（不含助词/标点的格），凡在其他单元格的日文里出现，
+     对应中文里必须含同一译法（如「最大の静電容量」→「最大静电电容」，不能有的格写「最大的静电电容」）。
+  确属语境不同、必须用不同译法的日文，写进 variants_ok 并在回复中说明理由。
+
 figtable.json 格式：
 {"title": "附图文字中文翻译对照表",
  "header": ["附图标记", "外语原文（日文）", "中文译文"],
+ "terms": {"静電容量": "静电电容", "最大の静電容量": "最大静电电容"},
+ "variants_ok": [],
  "figures": [{"no": "图1", "rows": [["1", "情報処理システム", "信息处理系统"], ...]}, ...]}
 
 用法：python build_docx.py figtable.json 输出.docx
@@ -16,6 +24,7 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
@@ -24,6 +33,8 @@ from docx.oxml.ns import qn
 from docx.shared import Pt
 
 SCRIPT = re.compile(r"(\^\{[^{}]*\}|_\{[^{}]*\})")
+JA_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+SENTENCE = re.compile(r"[をがはにでへと、。，．？！]")
 LATIN = "Times New Roman"
 CN_FONT = "SimSun"
 JA_FONT = "MS Mincho"
@@ -57,8 +68,41 @@ def leftover_marks(text):
     return "^{" in rest or "_{" in rest
 
 
+def norm(text):
+    text = SCRIPT.sub(lambda m: m.group(0)[2:-1], str(text))
+    return re.sub(r"\s+", "", unicodedata.normalize("NFKC", text))
+
+
+def check_terms(figures, terms, variants_ok):
+    """返回译法不一致的问题清单。"""
+    skip = {norm(v) for v in variants_ok}
+    cells = [(f["no"], norm(r[1]), norm(r[2])) for f in figures for r in f["rows"]
+             if len(r) >= 3 and norm(r[1]) and norm(r[1]) not in skip]
+    problems = []
+
+    by_ja = {}
+    for no, ja, cn in cells:
+        by_ja.setdefault(ja, {}).setdefault(cn, []).append(no)
+    for ja, cns in by_ja.items():
+        if len(cns) > 1:
+            alts = "；".join(f"「{cn}」({'、'.join(dict.fromkeys(nos))})" for cn, nos in cns.items())
+            problems.append(f"同一日文「{ja}」有 {len(cns)} 种译法：{alts}")
+
+    glossary = {norm(k): norm(v) for k, v in terms.items() if norm(k) and norm(k) not in skip}
+    for ja, cns in by_ja.items():
+        if len(cns) == 1 and len(ja) >= 3 and JA_CHAR.search(ja) and not SENTENCE.search(ja) and ja not in glossary:
+            glossary[ja] = next(iter(cns))
+    for term, tr in sorted(glossary.items(), key=lambda kv: -len(kv[0])):
+        if not tr:
+            continue
+        for no, ja, cn in cells:
+            if term in ja and tr not in cn:
+                problems.append(f"{no}「{ja}」→「{cn}」：其中「{term}」应译作「{tr}」")
+    return list(dict.fromkeys(problems))
+
+
 def main():
-    ap = argparse.ArgumentParser(description="附图翻译对照表 docx 生成（支持上下标）")
+    ap = argparse.ArgumentParser(description="附图翻译对照表 docx 生成（支持上下标、检查译法一致）")
     ap.add_argument("figtable")
     ap.add_argument("out")
     args = ap.parse_args()
@@ -67,6 +111,12 @@ def main():
     title = data.get("title") or "附图文字中文翻译对照表"
     header = data.get("header") or ["附图标记", "外语原文（日文）", "中文译文"]
     figures = [f for f in data.get("figures", []) if f.get("rows")]
+
+    problems = check_terms(figures, data.get("terms") or {}, data.get("variants_ok") or [])
+    if problems:
+        print("译法不一致，未生成文档。请按中文说明书的译法统一后重跑"
+              "（确属语境不同的日文写进 variants_ok，并在回复中说明）：", *problems, sep="\n  ")
+        sys.exit(3)
 
     doc = Document()
     p = doc.add_paragraph()
@@ -100,7 +150,7 @@ def main():
                     bad.append(f"{fig['no']}: {val}")
 
     doc.save(args.out)
-    print(f"完成：{len(figures)} 张图，{sum(len(f['rows']) for f in figures)} 行，上下标 {n_script} 处 -> {args.out}")
+    print(f"完成：{len(figures)} 张图，{sum(len(f['rows']) for f in figures)} 行，上下标 {n_script} 处，译法一致性检查通过 -> {args.out}")
     if bad:
         print("警告：以下单元格的上下标标记未能解析（检查括号是否成对、是否嵌套）：", *bad, sep="\n  ")
         sys.exit(2)
