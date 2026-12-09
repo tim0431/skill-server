@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>专利工作门户</title>
+<title>专利工作台</title>
 <style>
   * { box-sizing:border-box; }
   body { margin:0; background:#F4F4F1; color:#2C2C2A;
-         font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif; font-size:14px; }
+         font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif; font-size:15px; }
   header { height:52px; background:#fff; border-bottom:1px solid #E3E3DE;
            display:flex; align-items:center; padding:0 20px; gap:12px; }
   header h1 { margin:0; font-size:15px; font-weight:500; }
   .grow { flex:1; }
-  .who { font-size:12px; color:#8A8A82; max-width:180px; overflow:hidden;
+  .who { font-size:13px; color:#8A8A82; max-width:180px; overflow:hidden;
          text-overflow:ellipsis; white-space:nowrap; }
-  .link { font-size:12px; color:#185FA5; text-decoration:none; cursor:pointer; }
+  .link { font-size:13px; color:#185FA5; text-decoration:none; cursor:pointer; }
   .link:hover { text-decoration:underline; }
   main { max-width:980px; margin:0 auto; padding:20px; }
   .kinds { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
@@ -24,25 +24,25 @@
   .kind:hover { border-color:#B5D4F4; }
   .kind.on { border-color:#185FA5; background:#F3F8FD; }
   .kind:focus-visible { outline:2px solid #185FA5; outline-offset:2px; }
-  .kind b { display:block; font-size:14px; font-weight:500; margin-bottom:4px; }
-  .kind span { font-size:12px; color:#8A8A82; line-height:1.5; }
+  .kind b { display:block; font-size:15px; font-weight:500; margin-bottom:4px; }
+  .kind span { font-size:13px; color:#8A8A82; line-height:1.5; }
   .panel { background:#fff; border:1px solid #E3E3DE; border-radius:12px; padding:18px 20px; margin-bottom:20px; }
   .row { display:flex; gap:14px; flex-wrap:wrap; }
   .fld { flex:1; min-width:180px; margin-bottom:12px; }
-  .fld label { display:block; font-size:12px; color:#5F5E5A; margin-bottom:6px; }
+  .fld label { display:block; font-size:13px; color:#5F5E5A; margin-bottom:6px; }
   input[type=text], select, textarea { width:100%; font-size:13px; color:#2C2C2A;
           border:1px solid #D8D8D2; border-radius:8px; background:#fff; outline:none; }
   input[type=text], select { height:36px; padding:0 10px; }
   textarea { min-height:104px; padding:10px 12px; line-height:1.7; resize:vertical;
              font-family:inherit; }
   input[type=text]:focus, select:focus, textarea:focus { border-color:#185FA5; }
-  input[type=file] { width:100%; font-size:12px; color:#5F5E5A; }
+  input[type=file] { width:100%; font-size:13px; color:#5F5E5A; }
   .actions { display:flex; align-items:center; gap:12px; margin-top:4px; flex-wrap:wrap; }
   button { height:36px; padding:0 18px; font-size:13px; color:#fff; background:#185FA5;
            border:0; border-radius:8px; cursor:pointer; font-family:inherit; }
   button:hover { background:#134B84; }
   button:disabled { background:#B5D4F4; cursor:default; }
-  button.mini { height:28px; padding:0 10px; font-size:12px; border-radius:6px; }
+  button.mini { height:28px; padding:0 10px; font-size:13px; border-radius:6px; }
   button.ghost { background:#fff; color:#2C2C2A; border:1px solid #D8D8D2; }
   button.ghost:hover { background:#F7F7F3; }
   button.danger { background:#A32D2D; }
@@ -50,25 +50,25 @@
   button.danger-ghost { background:#fff; color:#A32D2D; border:1px solid #E8C4C4; }
   button.danger-ghost:hover { background:#FCEBEB; }
   button.linkbtn { height:auto; padding:0; margin-left:6px; background:none; border:0;
-                   border-radius:0; color:#185FA5; font-size:12px; }
+                   border-radius:0; color:#185FA5; font-size:13px; }
   button.linkbtn:hover { background:none; text-decoration:underline; }
-  .hint { font-size:12px; color:#8A8A82; line-height:1.6; }
-  .err { font-size:12px; color:#A32D2D; }
+  .hint { font-size:13px; color:#8A8A82; line-height:1.6; }
+  .err { font-size:13px; color:#A32D2D; }
   .alert { background:#FCEBEB; border:1px solid #F5C6C6; color:#A32D2D;
-           padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.6;
+           padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.6;
            margin-bottom:12px; }
   .alert.warn { background:#FDF5E6; border-color:#EFD9A8; color:#8A5A00; }
   .alert.info { background:#EAF3FB; border-color:#C9E0F5; color:#185FA5; }
   .alert .mini { height:24px; margin-left:8px; }
   .notice { flex:1 1 100%; background:#F7F9FB; border:1px solid #DCE7F2; color:#3D5A75;
-            padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.7; }
+            padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.7; }
   table { width:100%; border-collapse:collapse; background:#fff; table-layout:fixed; }
   .list { background:#fff; border:1px solid #E3E3DE; border-radius:12px; overflow:hidden; }
   .list h2 { margin:0; padding:14px 18px; font-size:13px; font-weight:500; border-bottom:1px solid #EFEFEA; }
   .list .alert { margin:12px 14px 0; }
   .table-wrap { overflow-x:auto; }
   th, td { text-align:left; padding:10px 14px; border-bottom:1px solid #F1F1EC; font-size:13px; }
-  th { font-size:12px; color:#8A8A82; font-weight:400; background:#FAFAF7; }
+  th { font-size:13px; color:#8A8A82; font-weight:400; background:#FAFAF7; }
   tr:last-child td { border-bottom:0; }
   .chip { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px;
           white-space:nowrap; }
@@ -79,8 +79,8 @@
   .s-failed { background:#FCEBEB; color:#A32D2D; }
   .s-canceled { background:#F1EFE8; color:#8A8A82; }
   .s-blocked { background:#FDF0DC; color:#8A5A00; }
-  .empty { padding:22px 18px; font-size:12px; color:#8A8A82; }
-  .mono { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:#5F5E5A; }
+  .empty { padding:22px 18px; font-size:13px; color:#8A8A82; }
+  .mono { font-family:ui-monospace,Menlo,monospace; font-size:13px; color:#5F5E5A; }
   .sub { font-size:11px; color:#8A8A82; margin-top:3px; line-height:1.4;
          overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .row-err { color:#A32D2D; }
@@ -106,19 +106,19 @@
                   min-width:0; }
   .skill-detail .empty { padding:16px 0; }
   .sk-head { display:flex; align-items:center; gap:6px; margin-bottom:8px; }
-  .sk-head b { font-size:14px; font-weight:500; word-break:break-word; }
+  .sk-head b { font-size:15px; font-weight:500; word-break:break-word; }
   .ver { display:inline-block; padding:1px 6px; border-radius:8px; background:#F1EFE8;
          color:#5F5E5A; font-size:11px; white-space:nowrap; }
-  .sk-desc { font-size:12px; color:#5F5E5A; line-height:1.7; margin:0 0 10px;
+  .sk-desc { font-size:13px; color:#5F5E5A; line-height:1.7; margin:0 0 10px;
              white-space:pre-wrap; word-break:break-word; }
   .sk-block { margin-top:10px; }
   .sk-label { font-size:11px; color:#8A8A82; margin-bottom:4px; }
-  .caps { margin:0; padding-left:18px; font-size:12px; line-height:1.7; color:#2C2C2A; }
+  .caps { margin:0; padding-left:18px; font-size:13px; line-height:1.7; color:#2C2C2A; }
   .caps li { margin:2px 0; word-break:break-word; }
 
   .filelist { margin-top:8px; }
   .file-row { display:flex; align-items:center; gap:10px; padding:6px 0;
-              border-bottom:1px solid #F1F1EC; font-size:12px; }
+              border-bottom:1px solid #F1F1EC; font-size:13px; }
   .file-row:last-child { border-bottom:0; }
   .file-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis;
                white-space:nowrap; }
@@ -133,33 +133,33 @@
   .dlg-head { display:flex; align-items:center; gap:10px; padding:14px 18px;
               border-bottom:1px solid #EFEFEA; }
   .dlg-head-main { flex:1; min-width:0; }
-  .dlg-head-main b { display:block; font-size:14px; font-weight:500;
+  .dlg-head-main b { display:block; font-size:15px; font-weight:500;
                      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .dlg-body { padding:16px 18px; overflow:auto; flex:1; min-height:0; }
   .dlg-foot { display:flex; align-items:center; gap:10px; padding:12px 18px;
               border-top:1px solid #EFEFEA; }
-  .meta { display:grid; grid-template-columns:1fr 1fr; gap:8px 18px; font-size:12px; }
+  .meta { display:grid; grid-template-columns:1fr 1fr; gap:8px 18px; font-size:13px; }
   .meta-item { display:flex; gap:8px; min-width:0; }
   .meta-item span { width:64px; flex:none; color:#8A8A82; }
   .meta-item b { font-weight:400; min-width:0; overflow:hidden; text-overflow:ellipsis;
                  white-space:nowrap; }
   .sec { margin-top:18px; }
-  .sec h3 { margin:0 0 8px; font-size:12px; font-weight:500; color:#5F5E5A; }
+  .sec h3 { margin:0 0 8px; font-size:13px; font-weight:500; color:#5F5E5A; }
   .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .stat { background:#FAFAF7; border:1px solid #EFEFEA; border-radius:8px; padding:10px 12px; }
-  .stat b { display:block; font-size:16px; font-weight:500; }
+  .stat b { display:block; font-size:15px; font-weight:500; }
   .stat span { display:block; margin-top:2px; font-size:11px; color:#8A8A82; }
   .errbox { background:#FCEBEB; border:1px solid #F5C6C6; color:#A32D2D;
-            padding:10px 12px; border-radius:8px; font-size:12px; line-height:1.7;
+            padding:10px 12px; border-radius:8px; font-size:13px; line-height:1.7;
             white-space:pre-wrap; word-break:break-word; }
   .qbox { background:#F3F8FD; border:1px solid #DCE7F2; border-radius:8px;
           padding:10px 12px; font-size:13px; line-height:1.7; white-space:pre-wrap;
           word-break:break-word; margin-bottom:8px; }
   .log { margin:0; background:#FAFAF7; border:1px solid #E3E3DE; border-radius:8px;
-         padding:10px 12px; max-height:220px; overflow:auto; font-size:12px;
+         padding:10px 12px; max-height:220px; overflow:auto; font-size:13px;
          line-height:1.6; color:#5F5E5A; white-space:pre-wrap; word-break:break-word;
          font-family:ui-monospace,Menlo,monospace; }
-  .files .file-row { font-size:12px; }
+  .files .file-row { font-size:13px; }
 
   .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%);
            background:#2C2C2A; color:#fff; padding:10px 16px; border-radius:8px;
@@ -168,7 +168,7 @@
   .toast.err { background:#A32D2D; }
   .d-toast { position:absolute; left:50%; bottom:64px; transform:translateX(-50%);
              background:#2C2C2A; color:#fff; padding:9px 14px; border-radius:8px;
-             font-size:12px; line-height:1.5; box-shadow:0 8px 24px rgba(0,0,0,.18);
+             font-size:13px; line-height:1.5; box-shadow:0 8px 24px rgba(0,0,0,.18);
              max-width:80%; z-index:3; }
   .d-toast.err { background:#A32D2D; }
 
@@ -192,50 +192,50 @@
 .mem-upload{display:flex;align-items:center;gap:14px;margin-top:12px;padding:18px 20px;border:1px dashed #c8d3ef;border-radius:11px;background:#fafbff;cursor:pointer;transition:border-color .15s,background .15s;position:relative}
 .mem-upload:hover,.mem-upload:focus-within{background:#f2f5ff;border-color:#8f9fe7}
 .mem-upload svg{flex:0 0 auto;color:#7890c3}
-.mem-upload b{display:block;font-size:12px;font-weight:500;color:#51678b}
+.mem-upload b{display:block;font-size:13px;font-weight:500;color:#51678b}
 .mem-upload span{font-size:11px;color:#7b8ca5;line-height:1.7}
 .mem-upload input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .fb-drop{margin-top:0;padding:24px 22px;gap:16px}
-.fb-drop b{font-size:14px;font-weight:600;margin-bottom:2px}
-.fb-drop span{font-size:12px}
+.fb-drop b{font-size:15px;font-weight:600;margin-bottom:2px}
+.fb-drop span{font-size:13px}
 </style>
 <style id="ui-v2-theme">/* NTD UI v2 — light, precise, quiet technology */
 :root{--bg:#f5f7fb;--surface:#fff;--ink:#18243a;--muted:#78849a;--primary:#4361ee;--line:#e6eaf2;--soft:#eef2ff;--rail:212px}
-*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:92px}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}button,input,select,textarea{font-family:inherit}button,a,input,textarea{ -webkit-tap-highlight-color:transparent}a{color:var(--primary)}svg{vertical-align:middle;flex-shrink:0}button{transition:background .16s,border-color .16s,box-shadow .16s}button:focus-visible,a:focus-visible{outline:3px solid #b6c4ff;outline-offset:3px}button:hover{background:#3652dc}button:disabled{background:#a7b4ee}input[type=text],select,textarea{border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fbfcfe;font-size:13px;transition:box-shadow .15s}input[type=text],select{height:42px;padding:0 12px}textarea{padding:14px 16px;line-height:1.8;min-height:155px}input[type=text]:focus,textarea:focus,select:focus{background:#fff;border-color:#8b9cf4;box-shadow:0 0 0 3px #4361ee0d}input::placeholder,textarea::placeholder{color:#a1abba}button{background:var(--primary);border-radius:10px;font-weight:500;height:40px;padding:0 19px}button.ghost{color:#61708b;border-color:var(--line);background:#fff}button.ghost:hover{background:#f3f5fa;border-color:#cad2e1}button.mini{height:29px;padding:0 10px;font-size:11px;border-radius:7px}button.linkbtn{color:var(--primary)}button.danger{background:#c24d5a}button.danger-ghost{color:#b9505d;border-color:#f0dfe3;background:#fff}.hint{color:var(--muted);font-size:11px;line-height:1.7}.mono{color:#7e89a0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}.err,.row-err{color:#bd4a58}.grow{flex:1}.eyebrow{font-size:10px;color:#8b97af;letter-spacing:2px;font-weight:600;line-height:1.5}.brand{display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--ink)}.brand-icon{width:34px;height:34px;border-radius:10px;background:var(--primary);display:grid;place-items:center;box-shadow:0 4px 10px #4361ee20}.brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px}.brand-sub{display:block;font-size:8px;font-weight:500;letter-spacing:1.6px;color:#909bb1;margin-top:2px}
-.rail{width:var(--rail);position:fixed;inset:0 auto 0 0;background:#fff;border-right:1px solid var(--line);z-index:15;padding:30px 19px 22px;display:flex;flex-direction:column}.rail .brand{margin:0 8px 46px}.rail-section{font-size:9px;letter-spacing:1.6px;color:#a0aabe;margin:0 12px 13px}.rail-nav{display:flex;flex-direction:column;gap:7px}.rail-link{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:10px;color:#7b88a0;text-decoration:none;font-size:12px;cursor:pointer}.rail-link.on{color:var(--primary);background:#eef2ff;font-weight:600}.rail-link:hover{background:#f5f7fb}.rail-link.on:hover{background:#e9eeff}.rail-note{margin-top:auto;border:1px solid var(--line);border-radius:12px;padding:15px 13px;background:linear-gradient(140deg,#f9faff,#fff)}.rail-note b{font-size:11px;font-weight:600;display:block;margin:0 0 7px}.rail-note p{font-size:10px;line-height:1.8;color:#94a0b4;margin:0}.rail-note .dot{width:5px;height:5px;background:#98a8d0;margin-right:5px}.rail-foot{font-size:9px;color:#adb6c6;letter-spacing:1px;margin:20px 12px 0}
-header{margin-left:var(--rail);height:72px;position:sticky;top:0;z-index:10;padding:0 34px;background:#ffffffeb;backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}.breadcrumb{font-size:11px;color:#99a3b5;display:flex;gap:12px;align-items:center}.breadcrumb strong{color:#4b5872;font-weight:500}.header-tag{font-size:9px;letter-spacing:1px;border:1px solid var(--line);padding:5px 9px;border-radius:6px;color:#8995aa}.who{font-size:11px;color:#6e7b92;max-width:210px}.avatar{width:27px;height:27px;border-radius:8px;background:#edf1ff;color:#5268c3;display:grid;place-items:center;font-size:10px;font-weight:700}.header-divider{height:18px;width:1px;background:var(--line);margin:0 4px}.link{color:#7a879f;font-size:11px;cursor:pointer;text-decoration:none}.link:hover{color:var(--primary)}
-main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 35px}.page-hero{display:flex;align-items:center;justify-content:space-between;margin-bottom:27px;gap:18px}.page-hero h1{font-size:28px;letter-spacing:-1px;font-weight:650;margin:8px 0 9px;line-height:1.35}.page-hero p{color:#8a96ac;font-size:12px;line-height:1.8;margin:0}.hero-meta{text-align:right;color:#8795b1;font-size:10px;letter-spacing:.5px;display:flex;gap:15px;align-items:center}.mini-orbit{width:66px;height:66px}.kinds{display:flex;gap:6px;grid-template-columns:none;margin:0 0 22px;padding:4px;background:#eaf0f7;border-radius:11px;max-width:568px}.kind{border:0;border-radius:8px;flex:1;padding:11px 12px;background:transparent;text-align:center;min-width:0}.kind b{font-size:12px;font-weight:500;display:inline;margin:0}.kind span{display:none}.kind:hover{background:#f5f7fc}.kind.on{color:var(--primary);background:#fff;box-shadow:0 2px 5px #16295907;border:0}.kind.on b{font-weight:600}
-.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;box-shadow:0 3px 10px #25335702;margin-bottom:27px;overflow:hidden}.panel-bar{display:flex;align-items:center;gap:10px;padding:20px 24px;border-bottom:1px solid var(--line)}.panel-bar h2{font-size:14px;font-weight:600;margin:0}.panel-bar .eyebrow{font-size:8px;color:#b0b9c9;margin-left:3px}.steps{display:flex;gap:16px;margin-left:auto;font-size:10px;color:#9aa6b9;align-items:center}.step{display:flex;gap:6px;align-items:center}.step i{font-style:normal;font-size:8px;border:1px solid var(--line);border-radius:50%;width:17px;height:17px;display:grid;place-items:center}.step:first-child{color:#7180a2}.step:first-child i{border-color:#becbff;background:#f3f6ff;color:var(--primary)}#form{padding:24px;gap:18px;display:flex}.row.skill-mode{display:grid!important;grid-template-columns:284px minmax(0,1fr);column-gap:28px!important;row-gap:18px!important}.skill-mode .skill-pick{display:contents}.skill-mode .skill-left{grid-column:1;grid-row:1 / span 4;padding-right:24px;border-right:1px solid var(--line);min-width:0;align-self:stretch}.skill-mode .skill-detail{grid-column:2;grid-row:1}.skill-mode>.fld{grid-column:2;margin:0;min-width:0}.skill-mode>.case-field{grid-row:2}.skill-mode>.request-field{grid-row:3}.skill-mode>.attachment-field{grid-row:4}.skill-mode>.notice{grid-column:1 / -1}.fld{margin-bottom:0;min-width:160px}.fld label{font-size:11px;color:#63718c;margin-bottom:8px;font-weight:500}.field-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}.field-heading b{font-size:12px;font-weight:600}.field-heading span{font-size:9px;border:1px solid var(--line);padding:3px 6px;border-radius:5px;color:#96a1b6}.skill-left .fld label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.skill-left #sk-search{padding-left:36px;background:#f8fafe;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2392a0b9' stroke-width='1.5'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='m10 10 4 4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}.skill-list{max-height:370px;padding:13px 1px 0 0;scrollbar-width:thin;scrollbar-color:#dce2f0 transparent}.sk-item{margin:0 0 5px;padding:12px 11px;border:1px solid transparent;border-radius:10px;display:flex;align-items:center;gap:11px;line-height:1.4;box-shadow:none}.sk-item:hover{background:#f8faff;border-color:#e9eef8}.sk-item.on{background:#f1f4ff;border-color:#dce4ff}.sk-icon{width:32px;height:32px;border:1px solid #e8edf7;border-radius:9px;background:#f8faff;color:#7e8bab;display:grid;place-items:center;font-family:ui-monospace,monospace;font-size:10px;font-weight:500;flex-shrink:0}.sk-item.on .sk-icon{background:#fff;border-color:#dce4ff;color:var(--primary)}.sk-text{min-width:0;flex:1}.sk-item .sk-text b{font-size:12px;font-weight:500;color:#53627b;margin:0 0 5px}.sk-item.on .sk-text b{color:var(--primary);font-weight:600}.sk-item .sk-text span{font-size:9px;color:#a0abbc;max-width:100%;font-family:ui-monospace,monospace}.sk-item .sk-icon{display:grid;overflow:visible;place-items:center;color:#7e8bab;font-size:10px;line-height:1}.sk-item.on .sk-icon{color:var(--primary)}.sk-item .sk-check{color:var(--primary);font-size:12px;width:12px;flex-shrink:0;display:block}.table-wrap td.mono{white-space:nowrap;font-size:10px}.sk-item:not(.on) .sk-check{visibility:hidden}#sk-count{font-size:9px;color:#9ca7bb;padding:8px 0 0}.skill-detail{border:1px solid #e7edfb;background:linear-gradient(135deg,#f8faff,#fcfdff);border-radius:12px;padding:17px 19px;max-height:none;min-height:88px;overflow:visible}.skill-detail .empty{padding:4px 0;color:#97a3b9;font-size:11px}.sk-head{margin-bottom:5px;gap:8px}.sk-head b{font-size:13px;font-weight:600;color:#3d4f73}.ver{background:#eef2ff;color:#8998ba;font-size:8px;border-radius:5px;padding:2px 5px}.sk-desc{font-size:11px;line-height:1.7;margin:0;color:#8a97ac}.sk-desc.full-description{margin:12px 0 8px;white-space:pre-wrap}.skill-detail details{margin-top:10px}.skill-detail summary{font-size:10px;color:#8293b1;cursor:pointer;width:fit-content;outline-offset:3px}.sk-block{margin-top:13px}.sk-label{font-size:10px;color:#71829f}.caps{font-size:10px;color:#8795ac;padding-left:17px}.caps li{margin:3px 0}.case-field{max-width:none!important;width:100%;display:flex;align-items:center;gap:14px}.case-field label{margin:0;flex-shrink:0}.case-field input{max-width:240px;height:35px;font-size:11px;background:#fff}.request-field label{display:flex;justify-content:space-between;align-items:center}.req-counter{font-size:9px;color:#a0abbd;font-weight:400}.upload-zone{position:relative;display:flex;align-items:center;gap:14px;min-height:79px;border:1px dashed #cfdaec;border-radius:11px;padding:16px 19px;background:#fcfdff;cursor:pointer;color:#7588ad}.upload-zone:hover,.upload-zone.dragging{background:#f4f7ff;border-color:#8b9fed}.upload-zone svg{color:#8fa2c6}.upload-zone b{display:block;font-size:11px;font-weight:500;color:#697a97;margin-bottom:4px}.upload-zone span{display:block;font-size:9px;color:#a2aec1}.upload-zone input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.filelist{margin-top:5px}.filelist>.hint{display:none}.filelist:has(.file-row)>.hint{display:block;padding-top:5px}.filelist:not(:has(.file-row)){display:none}.file-row{padding:8px 0;font-size:11px;gap:10px}.notice{padding:0;border:0;background:transparent;font-size:10px;color:#9eabbe;line-height:1.7;display:flex;gap:7px;align-items:center;margin-top:1px}.panel>.actions{padding:17px 24px;border-top:1px solid var(--line);background:#fdfdff;gap:16px;display:flex;align-items:center;margin:0}.panel>.actions #hint{font-size:10px;max-width:66%;line-height:1.6}#submit{margin-left:auto;order:3;min-width:136px;height:41px;box-shadow:0 4px 9px #4361ee15;font-size:12px}#err{order:2;font-size:10px}.actions{flex-wrap:wrap}.panel>.actions #hint{order:1}
-.list{border-color:var(--line);border-radius:16px;box-shadow:0 3px 10px #25335702}.list-head{display:flex;gap:16px;align-items:center;padding:21px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}.list h2{padding:0;border:0;font-size:14px;font-weight:600;margin:0}.list-sub{font-size:10px;color:#a0acbf;margin-left:4px}.task-filters{display:flex;gap:5px;margin-left:auto}.task-filter{background:transparent;color:#8b98ae;height:27px;padding:0 10px;border:1px solid transparent;border-radius:6px;font-size:10px}.task-filter.on{background:#f1f4ff;color:var(--primary)}.task-filter:hover{background:#f5f7fc}#refreshTasks{padding:0;display:grid;place-items:center;width:28px;height:28px;background:#fff;border:1px solid var(--line);color:#98a5bd;border-radius:7px}.table-wrap th{background:#fcfdff;color:#9aa7bc;font-size:10px;padding:12px 24px}.table-wrap td{padding:15px 24px;font-size:11px;color:#677791;border-bottom-color:#f0f3f8}.table-wrap tbody tr:hover{background:#fcfdff}.chip{font-size:9px;border-radius:6px;padding:4px 8px;line-height:1.5}.chip::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;vertical-align:middle;margin:0 5px 1px 0}.s-done{background:#edf7f2;color:#4f9175}.s-running{background:#eef3ff;color:#6981c2}.s-paused{background:#fff6e9;color:#be9b62}.s-failed{background:#fff0f0;color:#c0747c}.s-blocked{background:#fff6e9;color:#b49a6f}.s-queued,.s-canceled{background:#f1f4f8;color:#9aa5b7}.sub{font-size:9px;color:#a1adbf;margin-top:5px}.name-cell{font-weight:500;color:#53627b}.ops button+button{margin-left:6px}.empty{padding:48px 24px;text-align:center;color:#a0adbf;font-size:11px}.empty-icon{margin:0 auto 10px;display:block;color:#bac5d8}.list-footer{padding:13px 24px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#a4aec1;letter-spacing:.3px}.page-foot{display:flex;justify-content:space-between;font-size:9px;color:#b0bacb;letter-spacing:.5px;margin-top:25px}.guide{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin:0 0 22px;color:#8a98af;font-size:11px;line-height:1.8}.guide b{color:#697b97}.guide p{margin:7px 0 0}.alert{border-radius:10px;font-size:11px;border-color:#f0dce1;background:#fff5f6;color:#b77380}.alert.info{background:#f3f6ff;border-color:#e0e7fb;color:#7789b1}.alert.warn{background:#fff9ef;border-color:#f1e3cc;color:#b0956c}
- dialog.dlg{width:min(820px,94vw);max-height:88vh;border-color:var(--line);border-radius:17px;box-shadow:0 20px 90px #233d6229;background:#fff;color:var(--ink)}dialog.dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}.dlg-head,.dlg-foot{flex-shrink:0;border-color:var(--line);padding:19px 24px}.dlg-head-main b{font-size:14px;font-weight:600}.dlg-body{padding:24px;overflow:auto;min-height:0;scroll-padding:18px}.dlg-foot{background:#fcfdff}.meta{font-size:11px;gap:12px 18px}.meta-item span{color:#a0adbf}.meta-item b{color:#657590}.stat{background:#f8faff;border-color:#e9eff8;border-radius:10px;padding:15px 17px}.stat b{font-size:22px;font-weight:500;color:#6b80aa}.stat span{font-size:9px;color:#98a7bd}.sec{margin-top:23px}.sec h3{font-size:10px;color:#899bb5;letter-spacing:.3px}.qbox{background:#f5f7ff;border-color:#e1e8fa;border-radius:11px;padding:14px 17px;font-size:12px;color:#7487aa}.log{background:#f8faff;border-color:#e7edf6;color:#8190a9;font-size:10px;border-radius:10px}.toast,.d-toast{background:#eff3ff;color:#536998;box-shadow:0 5px 22px #24356817;border:1px solid #dce5ff;border-radius:10px;font-size:11px}.toast.err,.d-toast.err{background:#fff2f3;color:#b87481}.errbox{font-size:11px;color:#b57b85;background:#fff5f6;border-color:#efdee3}.dlg-body textarea{min-height:110px}.dlg-body .actions{margin-top:11px}
-@media(min-width:1600px){main{max-width:1570px}.row.skill-mode{grid-template-columns:320px minmax(0,1fr)}}@media(max-width:1100px){:root{--rail:178px}.rail{padding:26px 12px}.rail .brand{margin:0 8px 36px}.brand-word{font-size:17px}.brand-sub{font-size:7px}main{padding:28px 24px}.row.skill-mode{grid-template-columns:238px minmax(0,1fr);column-gap:20px!important}.skill-mode .skill-left{padding-right:18px}.table-wrap th,.table-wrap td{padding-left:16px;padding-right:16px}.steps{gap:10px}.hero-meta{display:none}}
-@media(max-width:850px){:root{--rail:72px}.rail{padding:24px 13px}.rail .brand{margin:0 6px 35px}.rail .brand>div:last-child,.rail-section,.rail-link span,.rail-note,.rail-foot{display:none}.rail-link{justify-content:center;padding:14px 10px}.brand-icon{width:33px;height:33px}.row.skill-mode{grid-template-columns:218px minmax(0,1fr)}header{padding:0 25px}.header-tag{display:none}.page-hero h1{font-size:25px}.steps .step{font-size:0;gap:0}.step i{font-size:8px}.case-field{flex-wrap:wrap;gap:8px}.case-field input{max-width:none}.task-filters{margin-left:auto}.list-sub{display:none}#form{padding:20px}.panel-bar{padding:18px 20px}.panel>.actions{padding:15px 20px}}
-@media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 20px}.breadcrumb{font-size:10px}.breadcrumb span:first-child{display:none}.who{max-width:112px;font-size:10px}.header-divider{margin:0}.avatar{width:24px;height:24px}main{padding:24px 16px}.page-hero{margin-bottom:22px}.page-hero h1{font-size:24px;margin-top:6px}.page-hero p{font-size:11px}.kinds{gap:2px}.kind{padding:10px 5px}.kind b{font-size:10px}.panel{border-radius:13px}.panel-bar{padding:17px}.steps{display:none}#form{padding:17px}.row.skill-mode{display:flex!important;flex-direction:column;gap:16px!important}.skill-mode .skill-pick{display:block}.skill-mode .skill-left{border:0;padding:0}.skill-list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;max-height:180px;padding-top:10px}.skill-mode>*{min-width:0;max-width:100%;width:100%}.skill-mode .skill-left{width:100%;max-width:100%}.sk-item{padding:9px 8px;margin:0;gap:8px;min-width:0}.sk-icon{width:26px;height:26px;font-size:8px;border-radius:7px}.sk-item .sk-text b{font-size:10px}.sk-item .sk-text span{font-size:7px}.sk-check{display:none}.skill-detail{margin-top:13px;padding:14px 15px}.request-field textarea{min-height:140px}.case-field{flex-wrap:nowrap}.case-field input{min-width:0}.notice{font-size:9px;align-items:flex-start}.panel>.actions{padding:15px 17px;gap:12px}.panel>.actions #hint{max-width:100%;flex:1 1 100%}#submit{width:100%;margin:0}.list-head{padding:18px 17px;gap:10px}.list h2{font-size:13px}.task-filters{order:3;width:100%;margin:1px 0 0;gap:10px}.task-filter{padding:0 8px}#refreshTasks{margin-left:auto}.table-wrap table{min-width:690px}.empty{padding:35px 18px}.list-footer{padding:12px 17px}.page-foot{font-size:8px;gap:12px}.upload-zone{padding:13px 14px}.dlg-body{padding:18px}.dlg-head,.dlg-foot{padding:16px 18px}dialog.dlg{max-height:90vh;width:95vw}.stats{grid-template-columns:repeat(3,1fr);gap:7px}.stat{padding:11px}.stat b{font-size:18px}.meta{grid-template-columns:1fr}.dlg-body .actions button{width:100%}}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:92px}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}button,input,select,textarea{font-family:inherit}button,a,input,textarea{ -webkit-tap-highlight-color:transparent}a{color:var(--primary)}svg{vertical-align:middle;flex-shrink:0}button{transition:background .16s,border-color .16s,box-shadow .16s}button:focus-visible,a:focus-visible{outline:3px solid #b6c4ff;outline-offset:3px}button:hover{background:#3652dc}button:disabled{background:#a7b4ee}input[type=text],select,textarea{border:1px solid var(--line);border-radius:10px;color:var(--ink);background:#fbfcfe;font-size:13px;transition:box-shadow .15s}input[type=text],select{height:42px;padding:0 12px}textarea{padding:14px 16px;line-height:1.8;min-height:155px}input[type=text]:focus,textarea:focus,select:focus{background:#fff;border-color:#8b9cf4;box-shadow:0 0 0 3px #4361ee0d}input::placeholder,textarea::placeholder{color:#a1abba}button{background:var(--primary);border-radius:10px;font-weight:500;height:40px;padding:0 19px}button.ghost{color:#61708b;border-color:var(--line);background:#fff}button.ghost:hover{background:#f3f5fa;border-color:#cad2e1}button.mini{height:29px;padding:0 10px;font-size:11px;border-radius:7px}button.linkbtn{color:var(--primary)}button.danger{background:#c24d5a}button.danger-ghost{color:#b9505d;border-color:#f0dfe3;background:#fff}.hint{color:var(--muted);font-size:11px;line-height:1.7}.mono{color:#7e89a0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}.err,.row-err{color:#bd4a58}.grow{flex:1}.eyebrow{font-size:11px;color:#8b97af;letter-spacing:2px;font-weight:600;line-height:1.5}.brand{display:flex;gap:10px;align-items:center;text-decoration:none;color:var(--ink)}.brand-icon{width:34px;height:34px;border-radius:10px;background:var(--primary);display:grid;place-items:center;box-shadow:0 4px 10px #4361ee20}.brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px}.brand-sub{display:block;font-size:11px;font-weight:500;letter-spacing:1.6px;color:#909bb1;margin-top:2px}
+.rail{width:var(--rail);position:fixed;inset:0 auto 0 0;background:#fff;border-right:1px solid var(--line);z-index:15;padding:30px 19px 22px;display:flex;flex-direction:column}.rail .brand{margin:0 8px 46px}.rail-section{font-size:11px;letter-spacing:1.6px;color:#a0aabe;margin:0 12px 13px}.rail-nav{display:flex;flex-direction:column;gap:7px}.rail-link{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:10px;color:#7b88a0;text-decoration:none;font-size:13px;cursor:pointer}.rail-link.on{color:var(--primary);background:#eef2ff;font-weight:600}.rail-link:hover{background:#f5f7fb}.rail-link.on:hover{background:#e9eeff}.rail-note{margin-top:auto;border:1px solid var(--line);border-radius:12px;padding:15px 13px;background:linear-gradient(140deg,#f9faff,#fff)}.rail-note b{font-size:11px;font-weight:600;display:block;margin:0 0 7px}.rail-note p{font-size:11px;line-height:1.8;color:#94a0b4;margin:0}.rail-note .dot{width:5px;height:5px;background:#98a8d0;margin-right:5px}.rail-foot{font-size:11px;color:#adb6c6;letter-spacing:1px;margin:20px 12px 0}
+header{margin-left:var(--rail);height:72px;position:sticky;top:0;z-index:10;padding:0 34px;background:#ffffffeb;backdrop-filter:blur(14px);border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}.breadcrumb{font-size:11px;color:#99a3b5;display:flex;gap:12px;align-items:center}.breadcrumb strong{color:#4b5872;font-weight:500}.header-tag{font-size:11px;letter-spacing:1px;border:1px solid var(--line);padding:5px 9px;border-radius:6px;color:#8995aa}.who{font-size:11px;color:#6e7b92;max-width:210px}.avatar{width:27px;height:27px;border-radius:8px;background:#edf1ff;color:#5268c3;display:grid;place-items:center;font-size:11px;font-weight:700}.header-divider{height:18px;width:1px;background:var(--line);margin:0 4px}.link{color:#7a879f;font-size:11px;cursor:pointer;text-decoration:none}.link:hover{color:var(--primary)}
+main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 35px}.page-hero{display:flex;align-items:center;justify-content:space-between;margin-bottom:27px;gap:18px}.page-hero h1{font-size:26px;letter-spacing:-1px;font-weight:650;margin:8px 0 9px;line-height:1.35}.page-hero p{color:#8a96ac;font-size:13px;line-height:1.8;margin:0}.hero-meta{text-align:right;color:#8795b1;font-size:11px;letter-spacing:.5px;display:flex;gap:15px;align-items:center}.mini-orbit{width:66px;height:66px}.kinds{display:flex;gap:6px;grid-template-columns:none;margin:0 0 22px;padding:4px;background:#eaf0f7;border-radius:11px;max-width:568px}.kind{border:0;border-radius:8px;flex:1;padding:11px 12px;background:transparent;text-align:center;min-width:0}.kind b{font-size:13px;font-weight:500;display:inline;margin:0}.kind span{display:none}.kind:hover{background:#f5f7fc}.kind.on{color:var(--primary);background:#fff;box-shadow:0 2px 5px #16295907;border:0}.kind.on b{font-weight:600}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:0;box-shadow:0 3px 10px #25335702;margin-bottom:27px;overflow:hidden}.panel-bar{display:flex;align-items:center;gap:10px;padding:20px 24px;border-bottom:1px solid var(--line)}.panel-bar h2{font-size:15px;font-weight:600;margin:0}.panel-bar .eyebrow{font-size:11px;color:#b0b9c9;margin-left:3px}.steps{display:flex;gap:16px;margin-left:auto;font-size:11px;color:#9aa6b9;align-items:center}.step{display:flex;gap:6px;align-items:center}.step i{font-style:normal;font-size:11px;border:1px solid var(--line);border-radius:50%;width:17px;height:17px;display:grid;place-items:center}.step:first-child{color:#7180a2}.step:first-child i{border-color:#becbff;background:#f3f6ff;color:var(--primary)}#form{padding:24px;gap:18px;display:flex}.row.skill-mode{display:grid!important;grid-template-columns:284px minmax(0,1fr);column-gap:28px!important;row-gap:18px!important}.skill-mode .skill-pick{display:contents}.skill-mode .skill-left{grid-column:1;grid-row:1 / span 4;padding-right:24px;border-right:1px solid var(--line);min-width:0;align-self:stretch}.skill-mode .skill-detail{grid-column:2;grid-row:1}.skill-mode>.fld{grid-column:2;margin:0;min-width:0}.skill-mode>.case-field{grid-row:2}.skill-mode>.request-field{grid-row:3}.skill-mode>.attachment-field{grid-row:4}.skill-mode>.notice{grid-column:1 / -1}.fld{margin-bottom:0;min-width:160px}.fld label{font-size:11px;color:#63718c;margin-bottom:8px;font-weight:500}.field-heading{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}.field-heading b{font-size:13px;font-weight:600}.field-heading span{font-size:11px;border:1px solid var(--line);padding:3px 6px;border-radius:5px;color:#96a1b6}.skill-left .fld label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.skill-left #sk-search{padding-left:36px;background:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2392a0b9' stroke-width='1.5'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='m10 10 4 4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}.skill-list{max-height:370px;padding:13px 1px 0 0;scrollbar-width:thin;scrollbar-color:#dce2f0 transparent}.sk-item{margin:0 0 5px;padding:12px 11px;border:1px solid transparent;border-radius:10px;display:flex;align-items:center;gap:11px;line-height:1.4;box-shadow:none}.sk-item:hover{background:#f8faff;border-color:#e9eef8}.sk-item.on{background:#f1f4ff;border-color:#dce4ff}.sk-icon{width:32px;height:32px;border:1px solid #e8edf7;border-radius:9px;background:#f8faff;color:#7e8bab;display:grid;place-items:center;font-family:ui-monospace,monospace;font-size:11px;font-weight:500;flex-shrink:0}.sk-item.on .sk-icon{background:#fff;border-color:#dce4ff;color:var(--primary)}.sk-text{min-width:0;flex:1}.sk-item .sk-text b{font-size:13px;font-weight:500;color:#53627b;margin:0 0 5px}.sk-item.on .sk-text b{color:var(--primary);font-weight:600}.sk-item .sk-text span{font-size:11px;color:#a0abbc;max-width:100%;font-family:ui-monospace,monospace}.sk-item .sk-icon{display:grid;overflow:visible;place-items:center;color:#7e8bab;font-size:11px;line-height:1}.sk-item.on .sk-icon{color:var(--primary)}.sk-item .sk-check{color:var(--primary);font-size:13px;width:12px;flex-shrink:0;display:block}.table-wrap td.mono{white-space:nowrap;font-size:11px}.sk-item:not(.on) .sk-check{visibility:hidden}#sk-count{font-size:11px;color:#9ca7bb;padding:8px 0 0}.skill-detail{border:1px solid #e7edfb;background:linear-gradient(135deg,#f8faff,#fcfdff);border-radius:12px;padding:17px 19px;max-height:none;min-height:88px;overflow:visible}.skill-detail .empty{padding:4px 0;color:#97a3b9;font-size:11px}.sk-head{margin-bottom:5px;gap:8px}.sk-head b{font-size:13px;font-weight:600;color:#3d4f73}.ver{background:#eef2ff;color:#8998ba;font-size:11px;border-radius:5px;padding:2px 5px}.sk-desc{font-size:11px;line-height:1.7;margin:0;color:#8a97ac}.sk-desc.full-description{margin:12px 0 8px;white-space:pre-wrap}.skill-detail details{margin-top:10px}.skill-detail summary{font-size:11px;color:#8293b1;cursor:pointer;width:fit-content;outline-offset:3px}.sk-block{margin-top:13px}.sk-label{font-size:11px;color:#71829f}.caps{font-size:11px;color:#8795ac;padding-left:17px}.caps li{margin:3px 0}.case-field{max-width:none!important;width:100%;display:flex;align-items:center;gap:14px}.case-field label{margin:0;flex-shrink:0}.case-field input{max-width:240px;height:35px;font-size:11px;background:#fff}.request-field label{display:flex;justify-content:space-between;align-items:center}.req-counter{font-size:11px;color:#a0abbd;font-weight:400}.upload-zone{position:relative;display:flex;align-items:center;gap:14px;min-height:79px;border:1px dashed #cfdaec;border-radius:11px;padding:16px 19px;background:#fcfdff;cursor:pointer;color:#7588ad}.upload-zone:hover,.upload-zone.dragging{background:#f4f7ff;border-color:#8b9fed}.upload-zone svg{color:#8fa2c6}.upload-zone b{display:block;font-size:11px;font-weight:500;color:#697a97;margin-bottom:4px}.upload-zone span{display:block;font-size:11px;color:#a2aec1}.upload-zone input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.filelist{margin-top:5px}.filelist>.hint{display:none}.filelist:has(.file-row)>.hint{display:block;padding-top:5px}.filelist:not(:has(.file-row)){display:none}.file-row{padding:8px 0;font-size:11px;gap:10px}.notice{padding:0;border:0;background:transparent;font-size:11px;color:#9eabbe;line-height:1.7;display:flex;gap:7px;align-items:center;margin-top:1px}.panel>.actions{padding:17px 24px;border-top:1px solid var(--line);background:#fdfdff;gap:16px;display:flex;align-items:center;margin:0}.panel>.actions #hint{font-size:11px;max-width:66%;line-height:1.6}#submit{margin-left:auto;order:3;min-width:136px;height:41px;box-shadow:0 4px 9px #4361ee15;font-size:13px}#err{order:2;font-size:11px}.actions{flex-wrap:wrap}.panel>.actions #hint{order:1}
+.list{border-color:var(--line);border-radius:16px;box-shadow:0 3px 10px #25335702}.list-head{display:flex;gap:16px;align-items:center;padding:21px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}.list h2{padding:0;border:0;font-size:15px;font-weight:600;margin:0}.list-sub{font-size:11px;color:#a0acbf;margin-left:4px}.task-filters{display:flex;gap:5px;margin-left:auto}.task-filter{background:transparent;color:#8b98ae;height:27px;padding:0 10px;border:1px solid transparent;border-radius:6px;font-size:11px}.task-filter.on{background:#f1f4ff;color:var(--primary)}.task-filter:hover{background:#f5f7fc}#refreshTasks{padding:0;display:grid;place-items:center;width:28px;height:28px;background:#fff;border:1px solid var(--line);color:#98a5bd;border-radius:7px}.table-wrap th{background:#fcfdff;color:#9aa7bc;font-size:11px;padding:12px 24px}.table-wrap td{padding:15px 24px;font-size:11px;color:#677791;border-bottom-color:#f0f3f8}.table-wrap tbody tr:hover{background:#fcfdff}.chip{font-size:11px;border-radius:6px;padding:4px 8px;line-height:1.5}.chip::before{content:"";display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;vertical-align:middle;margin:0 5px 1px 0}.s-done{background:#edf7f2;color:#4f9175}.s-running{background:#eef3ff;color:#6981c2}.s-paused{background:#fff6e9;color:#be9b62}.s-failed{background:#fff0f0;color:#c0747c}.s-blocked{background:#fff6e9;color:#b49a6f}.s-queued,.s-canceled{background:#f1f4f8;color:#9aa5b7}.sub{font-size:11px;color:#a1adbf;margin-top:5px}.name-cell{font-weight:500;color:#53627b}.ops button+button{margin-left:6px}.empty{padding:48px 24px;text-align:center;color:#a0adbf;font-size:11px}.empty-icon{margin:0 auto 10px;display:block;color:#bac5d8}.list-footer{padding:13px 24px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#a4aec1;letter-spacing:.3px}.page-foot{display:flex;justify-content:space-between;font-size:11px;color:#b0bacb;letter-spacing:.5px;margin-top:25px}.guide{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin:0 0 22px;color:#8a98af;font-size:11px;line-height:1.8}.guide b{color:#697b97}.guide p{margin:7px 0 0}.alert{border-radius:10px;font-size:11px;border-color:#f0dce1;background:#fff5f6;color:#b77380}.alert.info{background:#f3f6ff;border-color:#e0e7fb;color:#7789b1}.alert.warn{background:#fff9ef;border-color:#f1e3cc;color:#b0956c}
+ dialog.dlg{width:min(820px,94vw);max-height:88vh;border-color:var(--line);border-radius:17px;box-shadow:0 20px 90px #233d6229;background:#fff;color:var(--ink)}dialog.dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}.dlg-head,.dlg-foot{flex-shrink:0;border-color:var(--line);padding:19px 24px}.dlg-head-main b{font-size:15px;font-weight:600}.dlg-body{padding:24px;overflow:auto;min-height:0;scroll-padding:18px}.dlg-foot{background:#fcfdff}.meta{font-size:11px;gap:12px 18px}.meta-item span{color:#a0adbf}.meta-item b{color:#657590}.stat{background:#f8faff;border-color:#e9eff8;border-radius:10px;padding:15px 17px}.stat b{font-size:20px;font-weight:500;color:#6b80aa}.stat span{font-size:11px;color:#98a7bd}.sec{margin-top:23px}.sec h3{font-size:11px;color:#899bb5;letter-spacing:.3px}.qbox{background:#f5f7ff;border-color:#e1e8fa;border-radius:11px;padding:14px 17px;font-size:13px;color:#7487aa}.log{background:#f8faff;border-color:#e7edf6;color:#8190a9;font-size:11px;border-radius:10px}.toast,.d-toast{background:#eff3ff;color:#536998;box-shadow:0 5px 22px #24356817;border:1px solid #dce5ff;border-radius:10px;font-size:11px}.toast.err,.d-toast.err{background:#fff2f3;color:#b87481}.errbox{font-size:11px;color:#b57b85;background:#fff5f6;border-color:#efdee3}.dlg-body textarea{min-height:110px}.dlg-body .actions{margin-top:11px}
+@media(min-width:1600px){main{max-width:1570px}.row.skill-mode{grid-template-columns:320px minmax(0,1fr)}}@media(max-width:1100px){:root{--rail:178px}.rail{padding:26px 12px}.rail .brand{margin:0 8px 36px}.brand-word{font-size:15px}.brand-sub{font-size:11px}main{padding:28px 24px}.row.skill-mode{grid-template-columns:238px minmax(0,1fr);column-gap:20px!important}.skill-mode .skill-left{padding-right:18px}.table-wrap th,.table-wrap td{padding-left:16px;padding-right:16px}.steps{gap:10px}.hero-meta{display:none}}
+@media(max-width:850px){:root{--rail:72px}.rail{padding:24px 13px}.rail .brand{margin:0 6px 35px}.rail .brand>div:last-child,.rail-section,.rail-link span,.rail-note,.rail-foot{display:none}.rail-link{justify-content:center;padding:14px 10px}.brand-icon{width:33px;height:33px}.row.skill-mode{grid-template-columns:218px minmax(0,1fr)}header{padding:0 25px}.header-tag{display:none}.page-hero h1{font-size:26px}.steps .step{font-size:0;gap:0}.step i{font-size:11px}.case-field{flex-wrap:wrap;gap:8px}.case-field input{max-width:none}.task-filters{margin-left:auto}.list-sub{display:none}#form{padding:20px}.panel-bar{padding:18px 20px}.panel>.actions{padding:15px 20px}}
+@media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 20px}.breadcrumb{font-size:11px}.breadcrumb span:first-child{display:none}.who{max-width:112px;font-size:11px}.header-divider{margin:0}.avatar{width:24px;height:24px}main{padding:24px 16px}.page-hero{margin-bottom:22px}.page-hero h1{font-size:26px;margin-top:6px}.page-hero p{font-size:11px}.kinds{gap:2px}.kind{padding:10px 5px}.kind b{font-size:11px}.panel{border-radius:13px}.panel-bar{padding:17px}.steps{display:none}#form{padding:17px}.row.skill-mode{display:flex!important;flex-direction:column;gap:16px!important}.skill-mode .skill-pick{display:block}.skill-mode .skill-left{border:0;padding:0}.skill-list{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;max-height:180px;padding-top:10px}.skill-mode>*{min-width:0;max-width:100%;width:100%}.skill-mode .skill-left{width:100%;max-width:100%}.sk-item{padding:9px 8px;margin:0;gap:8px;min-width:0}.sk-icon{width:26px;height:26px;font-size:11px;border-radius:7px}.sk-item .sk-text b{font-size:11px}.sk-item .sk-text span{font-size:11px}.sk-check{display:none}.skill-detail{margin-top:13px;padding:14px 15px}.request-field textarea{min-height:140px}.case-field{flex-wrap:nowrap}.case-field input{min-width:0}.notice{font-size:11px;align-items:flex-start}.panel>.actions{padding:15px 17px;gap:12px}.panel>.actions #hint{max-width:100%;flex:1 1 100%}#submit{width:100%;margin:0}.list-head{padding:18px 17px;gap:10px}.list h2{font-size:13px}.task-filters{order:3;width:100%;margin:1px 0 0;gap:10px}.task-filter{padding:0 8px}#refreshTasks{margin-left:auto}.table-wrap table{min-width:690px}.empty{padding:35px 18px}.list-footer{padding:12px 17px}.page-foot{font-size:11px;gap:12px}.upload-zone{padding:13px 14px}.dlg-body{padding:18px}.dlg-head,.dlg-foot{padding:16px 18px}dialog.dlg{max-height:90vh;width:95vw}.stats{grid-template-columns:repeat(3,1fr);gap:7px}.stat{padding:11px}.stat b{font-size:20px}.meta{grid-template-columns:1fr}.dlg-body .actions button{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 </style>
 <style id="ui-v21-refinement">/* UI 2.1 — visual refinement, no changes to workflow */
 :root{--primary:#4059df;--muted:#68758d;--line:#e5eaf2}
-.workspace-page{font-size:14px;letter-spacing:.01em}
+.workspace-page{font-size:15px;letter-spacing:.01em}
 .workspace-page .rail{padding-top:28px}
 .workspace-page .brand-icon{background:linear-gradient(155deg,#5974f3,#4059df);box-shadow:0 4px 12px #4059df24}
 .workspace-page .brand-word{letter-spacing:-.35px}
 .workspace-page .brand-sub{color:#6c7891;letter-spacing:1.4px}
-.workspace-page .rail-section{color:#73809a;font-size:10px}
+.workspace-page .rail-section{color:#73809a;font-size:11px}
 .workspace-page .rail-link{font-size:13px;color:#606f87}
 .workspace-page .rail-link.on{color:#4059df}
 .workspace-page .rail-note{background:#f8faff;border-color:#e4eaf6}
-.workspace-page .rail-note b{font-size:12px;color:#4b5a74}
+.workspace-page .rail-note b{font-size:13px;color:#4b5a74}
 .workspace-page .rail-note p{font-size:11px;color:#72819a}
-.workspace-page .rail-foot{color:#748099;font-size:9px}
+.workspace-page .rail-foot{color:#748099;font-size:11px}
 .workspace-page header{height:68px}
-.workspace-page .breadcrumb{color:#6b7890;font-size:12px}
+.workspace-page .breadcrumb{color:#6b7890;font-size:13px}
 .workspace-page .header-tag{color:#63728c;background:#fbfcff}
-.workspace-page .who,.workspace-page .link{font-size:12px;color:#586880}
+.workspace-page .who,.workspace-page .link{font-size:13px;color:#586880}
 .workspace-page .avatar{width:30px;height:30px;font-size:11px}
 .workspace-page main{padding-top:30px}
 .workspace-page .page-hero{margin-bottom:24px}
-.workspace-page .eyebrow{color:#617496;font-size:10px;letter-spacing:1.8px}
-.workspace-page .page-hero h1{font-size:29px;letter-spacing:-.8px;font-weight:650;margin:7px 0 10px;color:#1e2b43}
+.workspace-page .eyebrow{color:#617496;font-size:11px;letter-spacing:1.8px}
+.workspace-page .page-hero h1{font-size:26px;letter-spacing:-.8px;font-weight:650;margin:7px 0 10px;color:#1e2b43}
 .workspace-page .page-hero p{font-size:13px;color:#64758d}
 .workspace-page .hero-meta{color:#6b7e9e;font-size:11px}
 .workspace-page .kinds{padding:5px;gap:5px;background:#eaf0f8;max-width:592px}
@@ -246,39 +246,39 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 .workspace-page .panel,.workspace-page .list{box-shadow:0 5px 16px #1d315104;border-color:#e2e8f1}
 .workspace-page .panel-bar{padding:20px 25px}
 .workspace-page .panel-bar h2,.workspace-page .list h2{font-size:15px;letter-spacing:.1px}
-.workspace-page .panel-bar .eyebrow{font-size:9px;color:#7486a4;letter-spacing:1.3px}
+.workspace-page .panel-bar .eyebrow{font-size:11px;color:#7486a4;letter-spacing:1.3px}
 .workspace-page .steps{color:#6f7f98;font-size:11px;gap:14px}
-.workspace-page .step i{font-size:9px;width:19px;height:19px}
+.workspace-page .step i{font-size:11px;width:19px;height:19px}
 .workspace-page .field-heading b{font-size:13px;color:#3c4e6a}
-.workspace-page .field-heading span{font-size:9px;color:#6b7d9d}
-.workspace-page .fld label{font-size:12px;color:#53657f}
-.workspace-page input[type=text],.workspace-page select,.workspace-page textarea{font-size:14px;background:#fcfdff}
+.workspace-page .field-heading span{font-size:11px;color:#6b7d9d}
+.workspace-page .fld label{font-size:13px;color:#53657f}
+.workspace-page input[type=text],.workspace-page select,.workspace-page textarea{font-size:15px;background:#fcfdff}
 .workspace-page input::placeholder,.workspace-page textarea::placeholder{color:#73819a;opacity:1;font-size:13px}
-.workspace-page .skill-left #sk-search{font-size:12px;background-color:#f7f9fd;color:#52667f}
+.workspace-page .skill-left #sk-search{font-size:13px;background-color:#fff;color:#52667f}
 .workspace-page .skill-list{max-height:388px;scrollbar-width:thin}
 .workspace-page .sk-item{padding:12px 10px;gap:11px;border-radius:10px}
 .workspace-page .sk-item .sk-text b{font-size:13px;color:#53617b;font-weight:500;margin-bottom:5px}
-.workspace-page .sk-item .sk-text span{font-size:9px;color:#6f7b91;line-height:1.4;letter-spacing:-.15px}
+.workspace-page .sk-item .sk-text span{font-size:11px;color:#6f7b91;line-height:1.4;letter-spacing:-.15px}
 .workspace-page .sk-item.on{background:#eef2ff;border-color:#d8e1ff;box-shadow:inset 2px 0 0 #7185ef}
 .workspace-page .sk-item.on .sk-text b{color:#4059df}
 .workspace-page .sk-icon{width:34px;height:34px;border-radius:9px;background:#f5f8ff;border-color:#e2e8f6}
 .workspace-page .sk-icon svg{width:18px;height:18px;color:#7a8baa}
 .workspace-page .sk-item.on .sk-icon svg{color:#4963dc}
 .workspace-page .sk-check{color:#4059df}
-.workspace-page #sk-count{font-size:10px;color:#657791;line-height:1.7}
+.workspace-page #sk-count{font-size:11px;color:#657791;line-height:1.7}
 .workspace-page .skill-detail{background:linear-gradient(115deg,#f6f8ff,#fcfdff);border:1px solid #dfe6f9;padding:18px 20px}
-.workspace-page .sk-head b{font-size:14px;color:#3a4d71}
-.workspace-page .sk-desc{font-size:12px;color:#667891;line-height:1.8}
+.workspace-page .sk-head b{font-size:15px;color:#3a4d71}
+.workspace-page .sk-desc{font-size:13px;color:#667891;line-height:1.8}
 .workspace-page .skill-detail summary{font-size:11px;color:#647aaa;line-height:1.6}
-.workspace-page .ver{font-size:9px;color:#5971a4;background:#e9efff}
+.workspace-page .ver{font-size:11px;color:#5971a4;background:#e9efff}
 .workspace-page .sk-label{color:#4e6385;font-size:11px}
-.workspace-page .caps{color:#647791;font-size:12px;line-height:1.85}
-.workspace-page .case-field input{font-size:12px}
-.workspace-page .req-counter{font-size:10px;color:#687b98}
+.workspace-page .caps{color:#647791;font-size:13px;line-height:1.85}
+.workspace-page .case-field input{font-size:13px}
+.workspace-page .req-counter{font-size:11px;color:#687b98}
 .workspace-page .request-field textarea{min-height:162px;line-height:1.9;padding:15px 17px;background:#fcfdff}
 .workspace-page .upload-zone{border-color:#cbd5e8;padding:17px 20px;min-height:88px;background:#fafcff}
-.workspace-page .upload-zone b{font-size:12px;color:#546b8f;letter-spacing:.1px}
-.workspace-page .upload-zone span{font-size:10px;color:#6e819f;line-height:1.7}
+.workspace-page .upload-zone b{font-size:13px;color:#546b8f;letter-spacing:.1px}
+.workspace-page .upload-zone span{font-size:11px;color:#6e819f;line-height:1.7}
 .workspace-page .upload-zone svg{width:26px;height:26px;color:#7593c6}
 .workspace-page .notice{font-size:11px;color:#677b97;line-height:1.8}
 .workspace-page .notice svg{margin-top:2px;color:#7891b6}
@@ -292,11 +292,11 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 .workspace-page .task-filter.on{color:#4059df;background:#eef2ff}
 .workspace-page #refreshTasks{width:30px;height:30px;color:#647d9e}
 .workspace-page .table-wrap th{font-size:11px;color:#6e809c;padding-top:13px;padding-bottom:13px;background:#f9fbfe;font-weight:500}
-.workspace-page .table-wrap td{font-size:12px;color:#536780;padding-top:17px;padding-bottom:17px}
+.workspace-page .table-wrap td{font-size:13px;color:#536780;padding-top:17px;padding-bottom:17px}
 .workspace-page .table-wrap td.mono{font-size:11px;color:#6f819d}
 .workspace-page .name-cell{color:#3d5272;font-weight:500}
-.workspace-page .sub{font-size:10px;color:#6c7f9b}
-.workspace-page .chip{font-size:10px;line-height:1.5;padding:4px 8px;font-weight:500}
+.workspace-page .sub{font-size:11px;color:#6c7f9b}
+.workspace-page .chip{font-size:11px;line-height:1.5;padding:4px 8px;font-weight:500}
 .workspace-page .s-done{color:#327453;background:#edf7f1}
 .workspace-page .s-running{color:#4267b1;background:#edf3ff}
 .workspace-page .s-paused,.workspace-page .s-blocked{color:#986d25;background:#fff6e7}
@@ -304,21 +304,21 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 .workspace-page .s-queued,.workspace-page .s-canceled{color:#62748f;background:#f0f3f8}
 .workspace-page .ops button{font-size:11px;height:29px;color:#5d7394;border-color:#dde5f2}
 .workspace-page .ops button.danger-ghost{color:#a25767;border-color:#eddae0}
-.workspace-page .list-footer{font-size:10px;color:#72829b}
-.workspace-page .page-foot{color:#78869e;font-size:9px}
-.workspace-page .empty{color:#6c7f9b;font-size:12px}
-.workspace-page .meta{font-size:12px}
+.workspace-page .list-footer{font-size:11px;color:#72829b}
+.workspace-page .page-foot{color:#78869e;font-size:11px}
+.workspace-page .empty{color:#6c7f9b;font-size:13px}
+.workspace-page .meta{font-size:13px}
 .workspace-page .meta-item span{color:#6b7d99}
 .workspace-page .meta-item b{color:#4a6082}
 .workspace-page .stat span{color:#667d9f;font-size:11px}
 .workspace-page .stat b{color:#48608c;font-variant-numeric:tabular-nums}
 .workspace-page .qbox{font-size:13px;color:#5b739b}
-.workspace-page .sec h3{color:#5f7699;font-size:12px}
+.workspace-page .sec h3{color:#5f7699;font-size:13px}
 .workspace-page .log{color:#5e7494;font-size:11px}
-.login-page .eyebrow{color:#6b7b95;font-size:10px}
+.login-page .eyebrow{color:#6b7b95;font-size:11px}
 .login-page .wordmark span{color:#6b7b95}
 .login-page .sub,.login-page .lede{color:#65738c}
-.login-page .points span{color:#65758e;font-size:12px;line-height:1.85}
+.login-page .points span{color:#65758e;font-size:13px;line-height:1.85}
 .login-page .points b{color:#34465f;font-size:13px}
 .login-page .brand-foot{color:#73829b;letter-spacing:1.2px}
 .login-page .note{color:#64748c;font-size:11px;line-height:1.9;border:1px solid #e6ebf5;background:#f8faff}
@@ -330,24 +330,24 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 .login-page .pw-btn{color:#6c7d98;font-size:11px}
 .admin-page .eyebrow{color:#6a7d9b}
 .admin-page .lead,.admin-page .page-head p,.admin-page .page-head .intro{color:#667891}
-.admin-page .card .k{color:#657997;font-size:12px}
+.admin-page .card .k{color:#657997;font-size:13px}
 .admin-page .card .s{color:#6d7f9b;font-size:11px}
-.admin-page .card b{color:#304561;font-variant-numeric:tabular-nums;font-size:28px}
+.admin-page .card b{color:#304561;font-variant-numeric:tabular-nums;font-size:26px}
 .admin-page .panel-head h2{font-size:15px;color:#344a67}
 .admin-page th{font-size:11px;color:#657a98;background:#fafcff}
-.admin-page td{font-size:12px;color:#4a607e}
+.admin-page td{font-size:13px;color:#4a607e}
 .admin-page td.mono{font-size:11px;color:#677b99}
 .admin-page input:not([type=checkbox]){background:#fcfdff;border-color:#dee6f2;font-size:13px}
 .admin-page input::placeholder{color:#73829a}
-.admin-page .foot-hint,.admin-page .foot{font-size:10px;color:#72829b;line-height:1.9}
-@media(max-width:1100px){.workspace-page .steps{font-size:10px}.workspace-page .sk-item .sk-text b{font-size:12px}.workspace-page .sk-item .sk-text span{font-size:8px}}
+.admin-page .foot-hint,.admin-page .foot{font-size:11px;color:#72829b;line-height:1.9}
+@media(max-width:1100px){.workspace-page .steps{font-size:11px}.workspace-page .sk-item .sk-text b{font-size:13px}.workspace-page .sk-item .sk-text span{font-size:11px}}
 @media(max-width:850px){.workspace-page .steps{display:none}.workspace-page .page-hero h1{font-size:26px}}
 @media(max-width:650px){
  .workspace-page header{height:60px;padding:0 17px;gap:9px}
- .workspace-page .who,.workspace-page .link{font-size:10px}
- .workspace-page .breadcrumb{font-size:10px;gap:8px}
- .workspace-page .page-hero h1{font-size:24px}
- .workspace-page .page-hero p{font-size:12px;line-height:1.9}
+ .workspace-page .who,.workspace-page .link{font-size:11px}
+ .workspace-page .breadcrumb{font-size:11px;gap:8px}
+ .workspace-page .page-hero h1{font-size:26px}
+ .workspace-page .page-hero p{font-size:13px;line-height:1.9}
  .workspace-page .kind{padding:10px 7px}.workspace-page .kind b{font-size:11px}
  .workspace-page .skill-list{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-height:213px}
  .workspace-page .sk-item{padding:10px 8px;gap:8px}
@@ -358,23 +358,23 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
  .workspace-page .sk-check{display:none}
  .workspace-page .skill-detail{padding:15px 16px}.workspace-page .sk-head b{font-size:13px}
  .workspace-page .panel-bar{padding:17px}.workspace-page .panel>.actions{padding:16px 17px}
- .workspace-page .panel>.actions #hint{font-size:10px}.workspace-page .notice{font-size:10px}
- .workspace-page .upload-zone{padding:14px 16px}.workspace-page .upload-zone span{font-size:9px}
- .workspace-page #submit{width:100%;height:44px}.workspace-page .page-foot{font-size:8px}
- .workspace-page .task-filter{padding:0 8px}.workspace-page .stat span{font-size:9px}
+ .workspace-page .panel>.actions #hint{font-size:11px}.workspace-page .notice{font-size:11px}
+ .workspace-page .upload-zone{padding:14px 16px}.workspace-page .upload-zone span{font-size:11px}
+ .workspace-page #submit{width:100%;height:44px}.workspace-page .page-foot{font-size:11px}
+ .workspace-page .task-filter{padding:0 8px}.workspace-page .stat span{font-size:11px}
  .workspace-page .request-field textarea{min-height:147px}
 }
 </style>
 <style id="skill-home-theme">/* Skill gallery home: all enabled skills, no nested scrolling or pagination. */
 .workspace-page [hidden]{display:none!important}
 .workspace-page .page-hero .hero-meta{display:none}
-.workspace-page .page-hero h1{font-size:28px;letter-spacing:-.7px}
+.workspace-page .page-hero h1{font-size:26px;letter-spacing:-.7px}
 .workspace-page .gallery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:4px 0 21px}
 .workspace-page .gallery-heading{display:flex;align-items:center;gap:12px;min-width:0}
-.workspace-page .gallery-heading h2{font-size:16px;font-weight:600;color:#263750;margin:0}
+.workspace-page .gallery-heading h2{font-size:15px;font-weight:600;color:#263750;margin:0}
 .workspace-page .gallery-count{font-size:11px;color:#6d7d94;background:#eaf0f9;border:1px solid #dfe7f4;padding:3px 8px;border-radius:6px;white-space:nowrap}
 .workspace-page .gallery-search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #dfe6f1;border-radius:10px;padding:0 13px;width:300px;max-width:100%;color:#8492ab}
-.workspace-page .gallery-search input{border:0;box-shadow:none;background:transparent;padding:0;height:41px;font-size:12px;min-width:0;flex:1;width:100%;outline:none}
+.workspace-page .gallery-search input{border:0;box-shadow:none;background:transparent;padding:0;height:41px;font-size:13px;min-width:0;flex:1;width:100%;outline:none}
 .workspace-page .gallery-search:focus-within{border-color:#8296ee;box-shadow:0 0 0 3px #4059df0d}
 .workspace-page .skill-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;overflow:visible;max-height:none;padding:0 0 26px}
 .workspace-page .skill-card{height:auto;min-height:205px;min-width:0;display:flex;flex-direction:column;text-align:left;align-items:stretch;gap:0;padding:21px 20px 17px;background:#fff;border:1px solid #e0e7f1;border-radius:15px;color:#263750;font-family:inherit;font-weight:400;box-shadow:0 3px 13px #23385c03;cursor:pointer;transition:border-color .18s,box-shadow .18s,transform .18s}
@@ -383,13 +383,13 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 .workspace-page .card-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
 .workspace-page .card-icon{display:grid;place-items:center;width:39px;height:39px;background:#f0f4ff;border:1px solid #e3eaff;color:#647fde;border-radius:11px}
 .workspace-page .card-icon svg{width:21px;height:21px}
-.workspace-page .card-version{font-size:9px;color:#78869b;letter-spacing:.2px}
-.workspace-page .card-title{font-size:14px;line-height:1.45;font-weight:600;color:#2b3c58;margin:0 0 8px;overflow-wrap:anywhere}
+.workspace-page .card-version{font-size:11px;color:#78869b;letter-spacing:.2px}
+.workspace-page .card-title{font-size:15px;line-height:1.45;font-weight:600;color:#2b3c58;margin:0 0 8px;overflow-wrap:anywhere}
 .workspace-page .card-desc{font-size:11px;line-height:1.8;color:#6d7e96;margin:0 0 17px;flex:1;overflow-wrap:anywhere}
-.workspace-page .card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid #eef2f7;color:#526cba;font-size:10px}
+.workspace-page .card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:12px;border-top:1px solid #eef2f7;color:#526cba;font-size:11px}
 .workspace-page .card-bottom .local-limit{color:#987632}
 .workspace-page .gallery-empty{grid-column:1 / -1;padding:55px 24px;border:1px dashed #d4deed;border-radius:14px;background:#fafcff;text-align:center;color:#75839a;font-size:13px}
-.workspace-page .gallery-loading{margin:0 0 18px;color:#7685a0;font-size:12px}
+.workspace-page .gallery-loading{margin:0 0 18px;color:#7685a0;font-size:13px}
 .workspace-page .quick-heading{font-size:11px;color:#6e809a;letter-spacing:.3px;margin:7px 0 10px}
 .workspace-page .workspace-back{background:#fff;color:#627baf;border:1px solid #dbe3f2;border-radius:8px;height:30px;font-size:11px;padding:0 11px;white-space:nowrap}
 .workspace-page .workspace-back:hover{background:#f4f7ff;color:#4059df}
@@ -397,21 +397,21 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 @media(max-width:1200px){.workspace-page .skill-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:850px){.workspace-page .skill-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.workspace-page .skill-card{padding:18px 15px 15px}.workspace-page .gallery-search{width:260px}}
 @media(max-width:650px){
- .workspace-page .page-hero h1{font-size:23px}
+ .workspace-page .page-hero h1{font-size:20px}
  .workspace-page .gallery-toolbar{align-items:stretch;flex-direction:column;gap:14px;margin-bottom:16px}
  .workspace-page .gallery-search{width:100%}
  .workspace-page .gallery-heading h2{font-size:15px}
  .workspace-page .skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
  .workspace-page .skill-card{padding:16px 13px 14px;min-height:210px;border-radius:12px}
- .workspace-page .card-title{font-size:12px;line-height:1.5}
- .workspace-page .card-desc{font-size:10px;line-height:1.85;margin-bottom:12px}
+ .workspace-page .card-title{font-size:13px;line-height:1.5}
+ .workspace-page .card-desc{font-size:11px;line-height:1.85;margin-bottom:12px}
  .workspace-page .card-icon{width:32px;height:32px;border-radius:9px}
  .workspace-page .card-icon svg{width:18px;height:18px}
  .workspace-page .card-top{margin-bottom:12px}
- .workspace-page .card-version{font-size:8px}
- .workspace-page .card-bottom{font-size:9px;padding-top:10px}
+ .workspace-page .card-version{font-size:11px}
+ .workspace-page .card-bottom{font-size:11px;padding-top:10px}
  .workspace-page .panel-bar .eyebrow{display:none}
- .workspace-page .workspace-back{font-size:10px}
+ .workspace-page .workspace-back{font-size:11px}
  .workspace-page .mobile-nav{display:flex;gap:6px;margin:0 0 21px}
  .workspace-page .mobile-nav button{height:31px;padding:0 11px;color:#6c7d96;background:transparent;border:1px solid transparent;font-size:11px}
  .workspace-page .mobile-nav button.on{background:#fff;border-color:#dee6f4;color:#4059df}
@@ -425,31 +425,45 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 .workspace-page .skill-stage:last-child{margin-bottom:0}
 .workspace-page .skill-stage .stage-grid{padding:0}
 .workspace-page .stage-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
-.workspace-page .stage-heading h3{display:flex;align-items:center;gap:10px;margin:0;color:#263750;font-size:16px;font-weight:600;line-height:1.5}
+.workspace-page .stage-heading h3{display:flex;align-items:center;gap:10px;margin:0;color:#263750;font-size:15px;font-weight:600;line-height:1.5}
 .workspace-page .stage-number{display:grid;place-items:center;width:27px;height:27px;background:#eef2ff;color:#536cbe;border:1px solid #dfe6f7;border-radius:8px;font-size:11px;font-weight:500;font-variant-numeric:tabular-nums}
-.workspace-page .stage-count{color:#7887a0;font-size:11px;white-space:nowrap}
+.workspace-page .stage-count{display:none}
+#galleryCount{display:none}
+.workspace-page .gallery-toolbar{margin:0}
+html .workspace-page .gallery-search input{background:transparent!important}
+@media(max-width:650px){.workspace-page .page-hero{flex-wrap:wrap}}
 @media(max-width:650px){.workspace-page .skill-stage{margin-bottom:23px}.workspace-page .stage-heading h3{font-size:15px}.workspace-page .stage-heading{margin-bottom:11px}}
 </style>
 <style id="oa-inline-task-style">
-.oa-task-view{max-width:1060px;margin:4px auto 26px}.oa-task-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:17px}.oa-task-top-main{min-width:0;flex:1}.oa-task-top h2{margin:8px 0 3px;font-size:21px;color:#2b3e5c;overflow-wrap:anywhere}.oa-task-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:#6a7d98;font-size:11px}.oa-task-meta span{overflow-wrap:anywhere}.oa-task-card{background:#fff;border:1px solid #e2e8f1;border-radius:14px;padding:20px 22px;margin:0 0 16px;box-shadow:0 4px 14px #23385c04}.oa-task-card h3{margin:0 0 12px;color:#435a7d;font-size:13px;font-weight:650}.oa-conversation{border-color:#d8e3fb;background:linear-gradient(180deg,#f9fbff,#fff)}.oa-question{background:#f0f5ff;border:1px solid #e0e9fb;border-radius:10px;padding:13px 15px;color:#344b71;font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}.oa-answer{width:100%;min-height:104px;border:1px solid #dfe6f0;border-radius:9px;padding:11px 13px;font:inherit;font-size:13px;line-height:1.7;resize:vertical;background:#fff}.oa-answer:disabled{background:#f7f9fc;color:#8290a5}.oa-task-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:11px}.oa-task-actions .err{font-size:12px;color:#a33b3b}.oa-task-idle{color:#75849a;font-size:12px;margin:0 0 12px}.oa-task-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:16px}.oa-task-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.oa-task-stats .stat{background:#f7f9fc;border:1px solid #edf1f6;border-radius:9px;padding:11px}.oa-task-error{color:#9f3838;background:#fff6f5;border:1px solid #f3ddda;padding:12px 14px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}.oa-task-files .file-row{padding:9px 0}#oa-task-preview{grid-column:1/-1}
-#oa-task-preview h3{display:flex;align-items:center;justify-content:space-between;gap:12px}#oa-task-preview h3 .link{font-size:11px;font-weight:400}.oa-preview-frame{width:100%;height:clamp(560px,80vh,980px);border:1px solid #e2e8f1;border-radius:10px;background:#fff}.oa-task-log{background:#fff;border:1px solid #e2e8f1;border-radius:12px;margin:0 0 18px;overflow:hidden}.oa-task-log summary{cursor:pointer;padding:13px 17px;color:#667a99;font-size:12px;font-weight:600;list-style:none}.oa-task-log summary::-webkit-details-marker{display:none}.oa-task-log summary:after{content:'展开';float:right;color:#536eb6;font-weight:500}.oa-task-log[open] summary:after{content:'收起'}.oa-task-log pre{margin:0;padding:14px 17px;max-height:270px;overflow:auto;border-top:1px solid #edf1f6;background:#fafbfd;color:#52647e;font:11px/1.7 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.oa-task-back{height:34px;padding:0 12px;background:#fff;color:#546d9b;border:1px solid #dfe6f1;border-radius:8px;font-size:11px}.oa-task-back:hover{background:#f6f8fc}
-@media(max-width:700px){.oa-task-view{margin:0 0 22px}.oa-task-card{padding:17px 15px}.oa-task-top h2{font-size:18px}.oa-task-cols{grid-template-columns:1fr}.oa-task-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.oa-task-stats .stat{padding:9px 7px}.oa-task-stats .stat b{font-size:16px}}
+.oa-task-view{max-width:1060px;margin:4px auto 26px}.oa-task-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:17px}.oa-task-top-main{min-width:0;flex:1}.oa-task-top h2{margin:8px 0 3px;font-size:20px;color:#2b3e5c;overflow-wrap:anywhere}.oa-task-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:#6a7d98;font-size:11px}.oa-task-meta span{overflow-wrap:anywhere}.oa-task-card{background:#fff;border:1px solid #e2e8f1;border-radius:14px;padding:20px 22px;margin:0 0 16px;box-shadow:0 4px 14px #23385c04}.oa-task-card h3{margin:0 0 12px;color:#435a7d;font-size:13px;font-weight:650}.oa-conversation{border-color:#d8e3fb;background:linear-gradient(180deg,#f9fbff,#fff)}.oa-question{background:#f0f5ff;border:1px solid #e0e9fb;border-radius:10px;padding:13px 15px;color:#344b71;font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}.oa-answer{width:100%;min-height:104px;border:1px solid #dfe6f0;border-radius:9px;padding:11px 13px;font:inherit;font-size:13px;line-height:1.7;resize:vertical;background:#fff}.oa-answer:disabled{background:#f7f9fc;color:#8290a5}.oa-task-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:11px}.oa-task-actions .err{font-size:13px;color:#a33b3b}.oa-task-idle{color:#75849a;font-size:13px;margin:0 0 12px}.oa-task-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:16px}.oa-task-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.oa-task-stats .stat{background:#f7f9fc;border:1px solid #edf1f6;border-radius:9px;padding:11px}.oa-task-error{color:#9f3838;background:#fff6f5;border:1px solid #f3ddda;padding:12px 14px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}.oa-task-files .file-row{padding:9px 0}#oa-task-preview{grid-column:1/-1}
+#oa-task-preview h3{display:flex;align-items:center;justify-content:space-between;gap:12px}#oa-task-preview h3 .link{font-size:11px;font-weight:400}.oa-preview-frame{width:100%;height:clamp(560px,80vh,980px);border:1px solid #e2e8f1;border-radius:10px;background:#fff}.oa-task-log{background:#fff;border:1px solid #e2e8f1;border-radius:12px;margin:0 0 18px;overflow:hidden}.oa-task-log summary{cursor:pointer;padding:13px 17px;color:#667a99;font-size:13px;font-weight:600;list-style:none}.oa-task-log summary::-webkit-details-marker{display:none}.oa-task-log summary:after{content:'展开';float:right;color:#536eb6;font-weight:500}.oa-task-log[open] summary:after{content:'收起'}.oa-task-log pre{margin:0;padding:14px 17px;max-height:270px;overflow:auto;border-top:1px solid #edf1f6;background:#fafbfd;color:#52647e;font:11px/1.7 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.oa-task-back{height:34px;padding:0 12px;background:#fff;color:#546d9b;border:1px solid #dfe6f1;border-radius:8px;font-size:11px}.oa-task-back:hover{background:#f6f8fc}
+@media(max-width:700px){.oa-task-view{margin:0 0 22px}.oa-task-card{padding:17px 15px}.oa-task-top h2{font-size:20px}.oa-task-cols{grid-template-columns:1fr}.oa-task-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.oa-task-stats .stat{padding:9px 7px}.oa-task-stats .stat b{font-size:15px}}
 </style>
 <style id="cited-confirm-style">
 #d-cited-sec{border:1px solid #dbe4fb;background:#fbfcff;border-radius:12px;padding:15px 16px}
 #d-cited-sec.oa-task-card{margin:0 0 16px}
-.oa-task-cited-state{margin:0 0 16px;padding:13px 16px;border:1px solid #e2e8f1;border-radius:12px;background:#f7f9fc;color:#5c6f8c;font-size:12px;line-height:1.7}
+.oa-task-cited-state{margin:0 0 16px;padding:13px 16px;border:1px solid #e2e8f1;border-radius:12px;background:#f7f9fc;color:#5c6f8c;font-size:13px;line-height:1.7}
 .oa-task-cited-state[hidden]{display:none}
 #oa-task-reply[hidden]{display:none}
-#d-cited-sec h3{margin:0 0 8px;color:#435a7d;font-size:12px;font-weight:600}
+#d-cited-sec h3{margin:0 0 8px;color:#435a7d;font-size:13px;font-weight:600}
 .cited-note{font-size:11px;line-height:1.8;color:#6f7f98;margin:0 0 12px}
+#d-cited-list{border:1px solid #dbe4fb;background:#fbfcff;border-radius:12px;padding:15px 16px;margin:0 0 16px}
+#d-cited-list h3{margin:0 0 8px;color:#435a7d;font-size:13px;font-weight:600}
+.cited-list-table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+.cited-list-table th,.cited-list-table td{border:1px solid #e3e9f3;padding:7px 9px;text-align:left;vertical-align:top}
+.cited-list-table th{background:#f2f5fb;color:#56688a;font-weight:600}
+.cited-list-table td.files a{color:#2f5bd3;word-break:break-all}
+.cited-list-table .bad{color:#c0392b}
+.cited-dl{border:1px solid #2f5bd3;background:#2f5bd3;color:#fff;border-radius:6px;padding:4px 12px;font-size:13px;cursor:pointer}
+.cited-dl:disabled{opacity:.5;cursor:default}
+#d-cited-list-err{color:#c0392b;font-size:13px;margin-top:8px}
 .cited-note b{color:#4b5f83;font-weight:600}
 .cited-table{border:1px solid #e3e9f5;border-radius:9px;overflow:hidden;background:#fff}
 .cited-head,.cited-row{display:grid;grid-template-columns:84px minmax(0,1fr) 58px;gap:9px;align-items:center;padding:8px 10px}
-.cited-head{background:#f6f8fd;border-bottom:1px solid #e8edf7;font-size:10px;color:#8d9bb1}
+.cited-head{background:#f6f8fd;border-bottom:1px solid #e8edf7;font-size:11px;color:#8d9bb1}
 .cited-row{border-bottom:1px solid #f0f3f9}
 .cited-row:last-child{border-bottom:0}
-.cited-row input{width:100%;height:34px;border:1px solid #dfe6f0;border-radius:7px;background:#fcfdff;padding:0 9px;font-size:12px;color:#33465f}
+.cited-row input{width:100%;height:34px;border:1px solid #dfe6f0;border-radius:7px;background:#fcfdff;padding:0 9px;font-size:13px;color:#33465f}
 .cited-row input:focus{border-color:#8b9cf4;outline:none;box-shadow:0 0 0 3px #4361ee0d}
 .cited-row input.cited-label{text-align:center;font-family:ui-monospace,Menlo,monospace;text-transform:uppercase}
 .cited-row input.cited-pn{font-family:ui-monospace,Menlo,monospace;text-transform:uppercase}
@@ -461,14 +475,14 @@ main{margin:0 0 0 var(--rail);max-width:none;padding:34px clamp(24px,3vw,48px) 3
 .cited-add:hover{background:#f3f6ff}
 .cited-case{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
 .cited-case label{font-size:11px;color:#63718c;white-space:nowrap}
-.cited-case input{width:120px;height:34px;border:1px solid #dfe6f0;border-radius:7px;background:#fff;padding:0 9px;font-size:12px;letter-spacing:1px;font-family:ui-monospace,Menlo,monospace}
+.cited-case input{width:120px;height:34px;border:1px solid #dfe6f0;border-radius:7px;background:#fff;padding:0 9px;font-size:13px;letter-spacing:1px;font-family:ui-monospace,Menlo,monospace}
 .cited-case input:focus{border-color:#8b9cf4;outline:none}
-.cited-case .hint{font-size:10px}
+.cited-case .hint{font-size:11px}
 .cited-nonpatent{margin-top:13px;background:#fffaf3;border:1px solid #f0e2cd;border-radius:8px;padding:9px 11px}
-.cited-nonpatent b{display:block;font-size:10px;color:#8a6a3d;font-weight:600;margin-bottom:4px}
-.cited-nonpatent ul{margin:0;padding-left:16px;font-size:10px;line-height:1.8;color:#8a7554;word-break:break-word}
-.cited-nonpatent .tag{display:inline-block;margin-left:5px;padding:0 5px;border:1px solid #ecd9bd;border-radius:5px;font-size:9px;color:#a3855c}
-.cited-submit{height:36px;padding:0 16px;font-size:12px;border-radius:9px;white-space:nowrap}
+.cited-nonpatent b{display:block;font-size:11px;color:#8a6a3d;font-weight:600;margin-bottom:4px}
+.cited-nonpatent ul{margin:0;padding-left:16px;font-size:11px;line-height:1.8;color:#8a7554;word-break:break-word}
+.cited-nonpatent .tag{display:inline-block;margin-left:5px;padding:0 5px;border:1px solid #ecd9bd;border-radius:5px;font-size:11px;color:#a3855c}
+.cited-submit{height:36px;padding:0 16px;font-size:13px;border-radius:9px;white-space:nowrap}
 .cited-actions{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-top:14px}
 .cited-actions .err{font-size:11px;color:#a33b3b;line-height:1.6}
 @media(max-width:650px){.cited-head,.cited-row{grid-template-columns:64px minmax(0,1fr) 48px;gap:6px;padding:7px 8px}.cited-row input{height:32px;font-size:11px}.cited-submit{width:100%}}
@@ -481,8 +495,8 @@ label.reference-upload.file-drop-target{flex-wrap:wrap;gap:4px 8px}
 label.reference-upload .file-drop-hint{flex-basis:100%;margin-top:0}
 .upload-zone .file-drop-hint{position:relative;pointer-events:none}
 .fld.file-drop-target{padding:10px 12px;background:#f8faff;border:1px dashed #ccd6ea;border-radius:10px}
-.file-drop-selected{display:block;color:#435779;font-size:12px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}
-.file-drop-target .file-format-hint{display:block;color:#7b8da9;font-size:12px;font-weight:400;line-height:1.7;margin:5px 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.file-drop-selected{display:block;color:#435779;font-size:13px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}
+.file-drop-target .file-format-hint{display:block;color:#7b8da9;font-size:13px;font-weight:400;line-height:1.7;margin:5px 0 0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
 label.reference-upload.file-drop-target{max-width:100%;min-width:0;flex-shrink:1}
 label.reference-upload .file-format-hint{flex-basis:100%;max-width:320px;margin:2px 0 0;text-align:left}
 fieldset[disabled] .file-drop-hint,fieldset[disabled] .file-format-hint{color:#94a0b4}
@@ -517,73 +531,158 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
 <style id="rail-tasks-style">
 .rail-tasks{margin-top:16px;padding-top:13px;border-top:1px solid var(--line);display:flex;flex-direction:column;max-height:calc(100vh - 330px);min-height:0}
 .rail-tasks[hidden]{display:none!important}
-.rail-tasks-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 10px 8px;color:#93a0b6;font-size:10px;letter-spacing:.4px}
-.rail-tasks-head b{font-size:10px;font-weight:600;color:#73809a;letter-spacing:.6px}
+.rail-tasks-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 10px 8px;color:#93a0b6;font-size:11px;letter-spacing:.4px}
+.rail-tasks-head b{font-size:11px;font-weight:600;color:#73809a;letter-spacing:.6px}
 .rail-task-list{overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:3px}
 .rail-task{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:11px;color:#5b6a83;text-align:left;cursor:pointer}
 .rail-task:hover{background:#f3f6fd}
 .rail-task.on{background:#eef2ff;color:var(--primary);font-weight:600}
-.rail-task .rt-dot{width:5px;height:5px;border-radius:50%;flex:none;background:#9aa5b7}
-.rail-task[data-status=running] .rt-dot,.rail-task[data-status=queued] .rt-dot{background:#6981c2}
-.rail-task[data-status=done] .rt-dot{background:#4f9175}
-.rail-task[data-status=paused] .rt-dot{background:#be9b62}
-.rail-task[data-status=failed] .rt-dot{background:#c0747c}
-.rail-task[data-status=blocked] .rt-dot{background:#b49a6f}
+.rail-task .rt-dot{width:5px;height:5px;border-radius:50%;flex:none;background:#8792a8}
+.rail-task[data-status=running] .rt-dot,.rail-task[data-status=queued] .rt-dot{background:#3366e0}
+.rail-task[data-status=done] .rt-dot{background:#1f9d63}
+.rail-task[data-status=paused] .rt-dot{background:#e8a317}
+.rail-task[data-status=failed] .rt-dot{background:#dc3d47}
+.rail-task[data-status=blocked] .rt-dot{background:#9b59d0}
 .rail-task .rt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rail-task .rt-time{flex:none;font-size:9px;color:#a4aec1;font-variant-numeric:tabular-nums}
-.rail-task-empty{margin:2px 10px;color:#a4aec1;font-size:10px;line-height:1.7}
+.rail-task .rt-time{flex:none;font-size:11px;color:#a4aec1;font-variant-numeric:tabular-nums}
+.rail-task-empty{margin:2px 10px;color:#a4aec1;font-size:11px;line-height:1.7}
 @media(max-width:900px){.rail-tasks{display:none!important}}
 </style>
 <style id="oa-chat-display">
 #oa-task-view.oa-chat-mode #oa-conversation{padding:0;overflow:hidden;border:1px solid #dce4f3;border-radius:18px;background:#fff;box-shadow:0 8px 28px #263b6408}
 .oa-chat-history[hidden],.oa-chat-error[hidden]{display:none!important}
 #oa-task-view.oa-chat-mode #oa-conversation-title{margin:0;padding:17px 24px;border-bottom:1px solid #edf0f6;font-size:15px;color:#334766}
-#oa-task-view.oa-chat-mode #oa-conversation-status{padding:9px 24px;margin:0;border-bottom:1px solid #edf0f6;font-size:12px;color:#657994}
+#oa-task-view.oa-chat-mode #oa-conversation-status{padding:9px 24px;margin:0;border-bottom:1px solid #edf0f6;font-size:13px;color:#657994}
 #oa-task-view.oa-chat-mode #oa-task-question{display:none!important}
 .oa-chat-history{height:clamp(420px,62vh,760px);min-height:420px;overflow:auto;overscroll-behavior:contain;padding:24px clamp(16px,3vw,48px);background:#fafbfe;scrollbar-gutter:stable}
 .oa-chat-message{display:flex;flex-direction:column;align-items:flex-start;margin:0 0 24px;min-width:0}
 .oa-chat-message.user{align-items:flex-end}
 .oa-chat-label{margin:0 4px 6px;color:#6a7d98;font-size:11px}
-.oa-chat-bubble{max-width:90%;padding:15px 19px;border:1px solid #e3e9f4;border-radius:4px 15px 15px 15px;color:#304460;background:#fff;font-size:14px;line-height:1.9;overflow-wrap:anywhere;min-width:0}
+.oa-chat-bubble{max-width:90%;padding:15px 19px;border:1px solid #e3e9f4;border-radius:4px 15px 15px 15px;color:#304460;background:#fff;font-size:15px;line-height:1.9;overflow-wrap:anywhere;min-width:0}
 .user .oa-chat-bubble{background:#eef2ff;border-color:#e0e6ff;border-radius:15px 4px 15px 15px;color:#354c83}
 .oa-chat-text{white-space:pre-wrap;-webkit-user-select:text;user-select:text}
 .oa-chat-message,.oa-chat-bubble,.oa-chat-history,.oa-question{-webkit-user-select:text;user-select:text}
-.oa-chat-copy{margin-left:8px;border:0;background:none;color:#7b8cab;font:inherit;font-size:10px;cursor:pointer;padding:1px 5px;border-radius:5px}
+.oa-chat-copy{margin-left:8px;border:0;background:none;color:#7b8cab;font:inherit;font-size:11px;cursor:pointer;padding:1px 5px;border-radius:5px}
 .oa-chat-copy:hover{background:#eef2ff;color:#4059df}
-.oa-chat-copy:focus-visible{outline:2px solid #b6c4ff;outline-offset:1px}.oa-chat-attachments{border-top:1px solid #dbe3f4;margin-top:12px;padding-top:9px;font-size:12px;white-space:pre-wrap}
-.oa-chat-table-wrap{overflow:auto;max-width:100%;margin:12px 0}.oa-chat-table{width:100%;border-collapse:collapse;min-width:460px;font-size:12px}.oa-chat-table th,.oa-chat-table td{padding:9px 11px;border:1px solid #dfe6f1;text-align:left;white-space:pre-wrap}.oa-chat-table th{background:#eef3fc;color:#3e5579}
+.oa-chat-copy:focus-visible{outline:2px solid #b6c4ff;outline-offset:1px}.oa-chat-attachments{border-top:1px solid #dbe3f4;margin-top:12px;padding-top:9px;font-size:13px;white-space:pre-wrap}
+.oa-chat-table-wrap{overflow:auto;max-width:100%;margin:12px 0}.oa-chat-table{width:100%;border-collapse:collapse;min-width:460px;font-size:13px}.oa-chat-table th,.oa-chat-table td{padding:9px 11px;border:1px solid #dfe6f1;text-align:left;white-space:pre-wrap}.oa-chat-table th{background:#eef3fc;color:#3e5579}
 .oa-chat-empty{color:#7687a0;font-size:13px;text-align:center;padding:70px 20px}
-.oa-chat-error{padding:10px 24px;color:#a15a3f;font-size:12px;background:#fff6ed;border-bottom:1px solid #f0dfca}
+.oa-chat-error{padding:10px 24px;color:#a15a3f;font-size:13px;background:#fff6ed;border-bottom:1px solid #f0dfca}
 #oa-task-view.oa-chat-mode #oa-task-reply{padding:17px 24px 20px;border-top:1px solid #e7ecf6;background:#fff}
 /* 同族技能任务：小结 + 地区下载（与既有卡片同色系，不引入新风格） */
 #family-summary .fam-note{font-size:13px;color:#334766;line-height:1.9;margin:0 0 12px;white-space:pre-wrap}
 #family-summary .fam-note[data-kind=summary]{background:#f7f9fc;border:1px solid #e6ecf5;border-radius:10px;padding:12px 14px;font-family:inherit}
 #family-summary .fam-note[data-kind=missing]{color:#a4713a;background:#fffaf3;border:1px solid #f0e2cd;border-radius:10px;padding:11px 13px}
 #family-summary .fam-table-wrap{overflow:auto;border:1px solid #e6ecf5;border-radius:10px;margin-bottom:14px}
-#family-summary table{width:100%;border-collapse:collapse;font-size:12px}
+#family-summary table{width:100%;border-collapse:collapse;font-size:13px}
 #family-summary th,#family-summary td{padding:8px 11px;border-bottom:1px solid #eef1f7;text-align:left;white-space:nowrap}
 #family-summary th{background:#f7f9fc;color:#53657f;font-weight:600;position:sticky;top:0}
 #family-summary tr:last-child td{border-bottom:0}
 #family-summary .fam-regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;margin:0 0 12px}
-#family-summary .fam-region{display:flex;align-items:center;gap:9px;border:1px solid #e2e8f1;border-radius:10px;padding:10px 12px;font-size:12px;color:#44597a;background:#fff;cursor:pointer}
+#family-summary .fam-region{display:flex;align-items:center;gap:9px;border:1px solid #e2e8f1;border-radius:10px;padding:10px 12px;font-size:13px;color:#44597a;background:#fff;cursor:pointer}
 #family-summary .fam-region:has(input:checked){border-color:#8b9cf4;background:#f3f6ff}
 #family-summary .fam-region:has(input:disabled){opacity:.5;cursor:not-allowed}
 #family-summary .fam-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#family-summary .fam-opt{display:flex;align-items:center;gap:8px;font-size:12px;color:#44597a;margin:2px 0 10px}
-#family-summary .fam-err{color:#a33b3b;font-size:12px}
-#family-summary .fam-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#fdf1e0;color:#8a5a1c;font-size:10px;vertical-align:1px}
+#family-summary .fam-opt{display:flex;align-items:center;gap:8px;font-size:13px;color:#44597a;margin:2px 0 10px}
+#family-summary .fam-err{color:#a33b3b;font-size:13px}
+#family-summary .fam-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:#fdf1e0;color:#8a5a1c;font-size:11px;vertical-align:1px}
 #family-summary .fam-foot{margin:8px 0 0;font-size:11px;color:#7c89a1;line-height:1.7}
 
 #oa-task-view.oa-chat-mode #oa-task-answer{min-height:105px;max-height:240px;margin:0;border:1px solid #dce4f2;border-radius:11px;background:#fcfdff}
 #oa-task-view.oa-chat-mode .oa-task-actions{margin-top:12px;justify-content:flex-end}
 #oa-task-view.oa-chat-mode .oa-task-cols{grid-template-columns:1fr}
-#oa-task-view.oa-chat-mode .oa-task-cols>.oa-task-card:first-child{padding:13px 20px}
-#oa-task-view.oa-chat-mode .oa-task-cols>.oa-task-card:first-child h3{display:none}
 #oa-task-view.oa-chat-mode .oa-task-stats{max-width:500px}
-@media(max-width:700px){#oa-task-view.oa-chat-mode #oa-conversation-title,#oa-task-view.oa-chat-mode #oa-conversation-status{padding-left:16px;padding-right:16px}.oa-chat-history{height:55vh;min-height:350px;padding:19px 12px}.oa-chat-bubble{max-width:96%;padding:12px 14px;font-size:13px}#oa-task-view.oa-chat-mode #oa-task-reply{padding:15px}.oa-chat-label{font-size:10px}}
+@media(max-width:700px){#oa-task-view.oa-chat-mode #oa-conversation-title,#oa-task-view.oa-chat-mode #oa-conversation-status{padding-left:16px;padding-right:16px}.oa-chat-history{height:55vh;min-height:350px;padding:19px 12px}.oa-chat-bubble{max-width:96%;padding:12px 14px;font-size:13px}#oa-task-view.oa-chat-mode #oa-task-reply{padding:15px}.oa-chat-label{font-size:11px}}
 </style>
-<link rel="stylesheet" href="/static/portal-theme.css?v=1">
-<script src="/static/portal-theme.js?v=1"></script>
+<style id="td2-style">
+/* 2026-12-01 任务详情改版：同一张卡片，左栏任务信息+统计，右栏产物下载+上传定稿；窄屏上下排列 */
+#oa-task-view .oa-task-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto auto 1fr;grid-template-areas:"main files" "stats files" "err files";align-items:start;gap:0 8px;background:#fff;border:1px solid #e2e8f1;border-radius:14px;padding:12px 18px 14px;margin-bottom:14px;box-shadow:0 3px 12px #23385c05}
+#oa-task-view>.oa-task-back{display:inline-flex;align-items:center;height:26px;padding:0 8px 0 4px;margin:0 0 6px -4px;border:0;background:transparent;color:#44609e;font-size:11px;border-radius:6px}
+#oa-task-view>.oa-task-back:hover{background:#f2f5fb}
+main:has(>#oa-task-view:not([hidden])) .page-hero{margin-bottom:4px}
+main:has(>#oa-task-view:not([hidden])) .page-hero h1{margin-top:0;margin-bottom:0}
+#oa-task-view{margin-top:0}
+#oa-task-view>.oa-task-back{margin-bottom:4px}
+#oa-task-view #oa-task-state{font-size:11px;padding:2px 10px;border-radius:999px;font-weight:550}
+#oa-task-view #oa-task-cancel{margin-left:auto}
+#oa-task-view .oa-task-top-main{grid-area:main;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:0}
+#oa-task-view .oa-task-top-main .eyebrow{display:none}
+#oa-task-view .oa-task-top h2{margin:1px 0;font-size:20px;font-weight:650;color:#2f4363;overflow-wrap:anywhere}
+#oa-task-view #oa-task-rename{margin-top:0!important;padding:1px 8px!important;font-size:11px!important;color:#44609e}
+#oa-task-view .oa-task-meta{flex:1 0 100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:7px 16px;margin-top:9px;padding-top:9px;border-top:1px solid #eef1f6;font-size:13px;color:#2f4363}
+#oa-task-view .oa-task-meta span{display:flex;flex-direction:column;gap:1px;min-width:0;overflow-wrap:anywhere}
+#oa-task-view .oa-task-meta span b{font-size:11px;font-weight:400;color:#8e9bb0}
+#oa-task-view .td-stats{grid-area:stats;display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-width:none}
+#oa-task-view .td-stats:empty{display:none}
+@media(min-width:901px) and (max-width:1180px){#oa-task-view .oa-task-top{grid-template-rows:auto auto auto;grid-template-areas:"main files" "stats stats" "err err"}}
+#oa-task-view .td-stats{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:4px}#oa-task-view .td-stats .stat{flex:none;white-space:nowrap;padding:3px 8px;gap:4px}
+#oa-task-view .td-stats .stat{display:flex;align-items:baseline;gap:6px;padding:3px 10px;background:#f6f8fc;border:1px solid #edf1f7;border-radius:999px}
+#oa-task-view .td-stats .stat span{margin:0;font-size:11px;color:#8e9bb0}
+#oa-task-view .td-stats .stat b{font-size:13px;font-weight:600;color:#2f4363;font-variant-numeric:tabular-nums}
+#oa-task-view .oa-task-top>.oa-task-error{grid-area:err;margin-top:10px;padding:9px 12px;font-size:13px}
+#oa-task-view .td-files-sec{grid-area:files;margin-left:10px;padding-left:18px;border-left:1px solid #eef1f6;min-width:0;align-self:stretch}
+@media(min-width:901px){#oa-task-view .td-files-sec{display:flex;flex-direction:column}#oa-task-view .td-files-sec>#oa-fb{margin-top:auto!important;padding-top:14px}#oa-task-view .td-files-sec>#oa-fb>label.fb-drop{height:27px;min-height:0;box-sizing:border-box;padding:0 3px 0 10px}#oa-task-view .td-files-sec>#oa-fb>label.fb-drop>svg{width:15px;height:15px}#oa-task-view .td-files-sec>#oa-fb .td-fb-btn{padding:1px 9px}#oa-task-view #oa-fb-box:empty{display:none}}
+#oa-task-view .td-files-sec h3{margin:2px 0 6px;font-size:13px;font-weight:650;color:#2f4363}
+#oa-task-view .oa-task-files{display:flex;flex-direction:column;gap:6px}
+#oa-task-view .oa-task-files>.hint{font-size:11px;color:#8e9bb0;margin:-2px 0 2px}
+#oa-task-view .td-file{display:flex;align-items:center;gap:9px;padding:6px 8px 6px 7px;border:1px solid #e8edf5;border-radius:9px;background:#fbfcfe;transition:border-color .15s,background .15s}
+#oa-task-view .td-file:hover{border-color:#c9d5ee;background:#f5f8ff}
+#oa-task-view .td-file:last-child{border-bottom:1px solid #e8edf5}
+#oa-task-view .td-file-main{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px}
+#oa-task-view .td-file-main .file-name{flex:0 1 auto;min-width:0;font-size:13px;color:#2f4363;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+#oa-task-view .td-file-main .file-name:hover{text-decoration:underline}
+#oa-task-view .td-file-main .hint{flex:0 0 auto;font-size:11px;color:#8e9bb0}
+#oa-task-view .td-ext{flex:0 0 auto;width:40px;height:24px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;letter-spacing:.2px;background:#eef2f8;color:#5f7190}
+#oa-task-view .td-ext-doc{background:#e8f0ff;color:#2f5fc4}
+#oa-task-view .td-ext-web{background:#fff1e6;color:#c0631b}
+#oa-task-view .td-ext-pdf{background:#fdecec;color:#c23a3a}
+#oa-task-view .td-ext-zip{background:#f1ecfb;color:#6b4bb5}
+#oa-task-view .td-ext-xls{background:#e8f6ee;color:#2a7c4d}
+#oa-task-view .td-dl{flex:0 0 auto;padding:3px 10px;border-radius:7px;background:#fff;border:1px solid #d9e2f2;color:#44609e;font-size:11px;text-decoration:none}
+#oa-task-view .td-dl:hover{background:#3f63b8;border-color:#3f63b8;color:#fff}
+#oa-task-view #oa-fb{margin-top:8px!important}
+#oa-task-view .fb-drop{padding:7px 8px 7px 10px;gap:9px;border-radius:9px;align-items:center}
+#oa-task-view .fb-drop svg{width:18px;height:18px}
+#oa-task-view .fb-drop>div{flex:1;min-width:0}
+#oa-task-view .fb-drop b{display:inline;font-size:13px;margin:0 6px 0 0}
+#oa-task-view .fb-drop span{font-size:11px;line-height:1.5}
+#oa-task-view .td-fb-btn{flex:0 0 auto;padding:3px 10px;border-radius:7px;background:#fff;border:1px solid #d3ddf3;color:#44609e!important;font-size:11px!important;line-height:1.4!important}
+#oa-task-view .oa-task-cols{grid-template-columns:1fr}
+#oa-task-view .oa-task-card{border-radius:14px}
+#oa-task-view .oa-task-log{border-radius:12px}
+#oa-task-view .oa-task-log summary{padding:10px 16px}
+@media(max-width:900px){#oa-task-view .oa-task-top{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"main" "stats" "err" "files"}#oa-task-view .td-files-sec{margin:12px 0 0;padding:10px 0 0;border-left:0;border-top:1px solid #eef1f6}}
+@media(max-width:700px){#oa-task-view .oa-task-top{padding:12px 14px}#oa-task-view .oa-task-top h2{font-size:20px}#oa-task-view .td-fb-btn{display:none}}
+</style>
+<link rel="stylesheet" href="/static/portal-theme.css?v=2">
+<script src="/static/portal-theme.js?v=2"></script>
+<style id="task-report-style">
+#oa-task-view #oa-task-report{margin-left:auto;padding:2px 10px;font-size:11px;border-radius:7px;color:#44609e;background:#fff;border:1px solid #d9e2f2;cursor:pointer}
+#oa-task-view #oa-task-report:hover{border-color:#4059df;color:#4059df}
+#oa-task-view #oa-task-report:not([hidden])~#oa-task-cancel{margin-left:8px}
+dialog.rep-dlg{width:min(520px,calc(100vw - 32px));padding:0;border:1px solid #e5eaf2;border-radius:16px;background:#fff;color:#18243a;box-shadow:0 20px 70px #233d6229}
+dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
+.rep-dlg .rep-body{padding:22px 22px 18px}
+.rep-dlg h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.rep-dlg .rep-sub{display:none;margin:0 0 14px;font-size:12px;color:#68758d;overflow-wrap:anywhere}
+.rep-dlg textarea{width:100%;min-height:130px;box-sizing:border-box;padding:10px 12px;border:1px solid #dce4f2;border-radius:10px;font:inherit;font-size:13px;line-height:1.7;resize:vertical}
+.rep-dlg textarea:focus{outline:none;border-color:#4059df;box-shadow:0 0 0 3px #4059df1a}
+.rep-dlg .rep-count{display:none;font-size:11px;color:#9aa6b9;text-align:right;margin-top:4px}
+.rep-dlg .rep-msg{min-height:18px;margin:6px 0 0;font-size:12px;color:#aa4858}
+.rep-dlg .rep-msg.ok{color:#327453}
+.rep-dlg .rep-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.rep-dlg .rep-actions button{height:34px;padding:0 16px;border-radius:9px;font-size:13px;cursor:pointer}
+.rep-dlg .rep-cancel{background:#fff;border:1px solid #dce4f2;color:#536998}
+.rep-dlg .rep-ok{background:#4059df;border:1px solid #4059df;color:#fff}
+.rep-dlg .rep-ok:disabled{opacity:.6;cursor:default}
+.rep-dlg .rep-list{margin-top:16px;border-top:1px solid #eef1f6;padding-top:12px;max-height:200px;overflow:auto}
+.rep-dlg .rep-list:empty{display:none}
+.rep-dlg .rep-list h4{margin:0 0 8px;font-size:12px;font-weight:600;color:#68758d}
+.rep-dlg .rep-item{padding:8px 10px;border:1px solid #edf1f7;border-radius:9px;background:#fbfcfe;margin-bottom:6px;font-size:12px}
+.rep-dlg .rep-item p{margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere;color:#2f4363}
+.rep-dlg .rep-item span{font-size:11px;color:#8e9bb0}
+.rep-dlg .rep-item .rep-done{color:#327453}
+</style>
 </head>
 <body class="workspace-page">
 <aside class="rail" aria-label="工作台导航">
@@ -609,7 +708,7 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
 
   <nav class="mobile-nav" aria-label="工作空间页面"><button type="button" class="on" data-view="home">全部技能</button><button type="button" data-view="tasks">我的任务</button></nav>
   <section id="skill-home" aria-labelledby="galleryTitle">
-    <div class="gallery-toolbar"><div class="gallery-heading"><h2 id="galleryTitle">全部技能</h2><span class="gallery-count" id="galleryCount">加载中</span></div><label class="gallery-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="gallery-search" type="text" aria-label="搜索首页技能" placeholder="搜索技能名称或用途…" autocomplete="off"></label></div>
+    <div class="gallery-toolbar"><div class="gallery-heading"><h2 id="galleryTitle" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">全部技能</h2><span class="gallery-count" id="galleryCount">加载中</span></div><label class="gallery-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="gallery-search" type="text" aria-label="搜索首页技能" placeholder="搜索技能名称或用途…" autocomplete="off"></label></div>
     <div class="gallery-loading" id="galleryError" role="status" hidden></div>
     <div class="skill-grid skill-groups" id="skill-grid"><div class="gallery-empty">正在加载技能…</div></div>
   </section>
@@ -627,11 +726,21 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
   </div>
 
   <section class="oa-task-view" id="oa-task-view" hidden aria-live="polite">
+    <button class="oa-task-back" id="oa-task-back" type="button">← 任务列表</button>
     <div class="oa-task-top">
-      <button class="oa-task-back" id="oa-task-back" type="button">← 返回任务列表</button>
-      <div class="oa-task-top-main"><div class="eyebrow" id="oa-task-eyebrow">任务详情</div><h2 id="oa-task-title">任务详情</h2><div class="oa-task-meta" id="oa-task-meta"></div></div>
-      <span class="chip" id="oa-task-state"></span>
-      <button class="danger mini" id="oa-task-cancel" type="button" style="display:none">取消任务</button>
+      <div class="oa-task-top-main"><div class="eyebrow" id="oa-task-eyebrow">任务详情</div><h2 id="oa-task-title">任务详情</h2><span class="chip" id="oa-task-state"></span><button type="button" class="ghost" id="oa-task-rename" hidden style="margin-top:6px;padding:3px 10px;font-size:13px;border-radius:6px;cursor:pointer">修改名称</button><button type="button" id="oa-task-report" hidden>反馈问题</button><button class="danger mini" id="oa-task-cancel" type="button" style="display:none">结束任务</button><div class="oa-task-meta" id="oa-task-meta"></div></div>
+      <div class="oa-task-stats td-stats" id="oa-task-progress"></div>
+      <div id="oa-task-error" class="oa-task-error" hidden></div>
+      <section class="td-files-sec" aria-label="产物下载"><h3>产物下载</h3><div class="oa-task-files" id="oa-task-files"></div>
+        <div id="oa-fb" hidden style="margin-top:18px">
+          <label class="mem-upload fb-drop" for="oa-fb-file" data-fb-box="oa-fb-box">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+            <div><b>上传定稿</b><span>DOCX/DOC/MD/TXT ≤20 MB</span></div>
+            <span class="td-fb-btn" aria-hidden="true">选择文件</span>
+            <input type="file" id="oa-fb-file" accept=".docx,.doc,.md,.txt" aria-label="上传定稿">
+          </label>
+          <div id="oa-fb-box" style="margin-top:8px"></div>
+        </div></section>
     </div>
     <div class="alert" id="oa-task-alert" style="display:none"></div>
     <div class="task-embed" id="oa-task-embed" hidden><iframe id="oa-task-frame" title="同族分析" src="about:blank"></iframe></div>
@@ -660,6 +769,10 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
       <p class="oa-task-idle" id="oa-conversation-status">任务状态正在加载…</p>
       <div class="oa-chat-error" id="oa-chat-error" role="status" hidden></div>
       <div class="oa-chat-error" id="oa-degraded" role="status" hidden style="border-color:#f0e2cd;background:#fffaf3;color:#8a6224"></div>
+      <details id="oa-process" hidden style="margin:10px 24px 0;padding:10px 14px;border:1px solid #e2e8f1;border-radius:10px;background:#fafbfe">
+        <summary id="oa-process-sum" style="cursor:pointer;font-size:13px;color:#53657f"></summary>
+        <div id="oa-process-body" style="margin-top:8px;font-size:13px;line-height:1.9;color:#5b6c85"></div>
+      </details>
       <div class="oa-chat-history" id="oa-chat-history" role="log" aria-label="本次任务聊天记录" aria-live="polite" aria-relevant="additions text" hidden></div>
       <div class="oa-question" id="oa-task-question">正在读取任务问题…</div>
       <div id="oa-task-reply">
@@ -700,21 +813,18 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
         <span class="err" id="d-cited-err" role="alert"></span>
       </div>
     </section>
+    <section class="oa-task-card" id="d-cited-list" hidden aria-labelledby="d-cited-list-title">
+      <h3 id="d-cited-list-title">对比文件清单</h3>
+      <p class="cited-note">点「下载」才会调用智慧芽（按量计费），只下载这一篇的本体及日文同族；没点的不下载、不计费。</p>
+      <table class="cited-list-table"><thead><tr><th>D 编号</th><th>公开号</th><th>国别</th><th>来源</th><th>文件</th><th>操作</th></tr></thead><tbody id="d-cited-list-rows"></tbody></table>
+      <div class="cited-nonpatent" id="d-cited-list-np" hidden><b>非专利文献 · 需人工获取</b><ul id="d-cited-list-np-ul"></ul></div>
+      <div id="d-cited-list-err" role="alert"></div>
+    </section>
     <div class="oa-task-cited-state" id="oa-task-cited-state" hidden></div>
     <div class="oa-task-cols">
-      <section class="oa-task-card"><h3>运行进度</h3><div class="oa-task-stats" id="oa-task-progress"></div><div id="oa-task-error" class="oa-task-error" hidden></div></section>
-      <section class="oa-task-card"><h3>产物下载</h3><div class="oa-task-files" id="oa-task-files"></div>
-        <div id="oa-fb" hidden style="margin-top:18px">
-          <label class="mem-upload fb-drop" for="oa-fb-file" data-fb-box="oa-fb-box">
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
-            <div><b>上传定稿</b><span>点击或拖拽定稿到这里 · 与本任务产物比对，把术语和写法偏好记进记忆 · DOCX / DOC / MD / TXT · ≤20 MB</span></div>
-            <input type="file" id="oa-fb-file" accept=".docx,.doc,.md,.txt" aria-label="上传定稿">
-          </label>
-          <div id="oa-fb-box" style="margin-top:8px"></div>
-        </div></section>
       <section class="oa-task-card" id="oa-task-preview" hidden>
         <h3>报告预览 <a class="link" id="oa-preview-open" href="#" target="_blank" rel="noopener">新窗口打开</a></h3>
-        <iframe class="oa-preview-frame" id="oa-preview-frame" title="任务产物预览" sandbox="allow-scripts" loading="lazy"></iframe>
+        <iframe class="oa-preview-frame" id="oa-preview-frame" title="任务产物预览" sandbox="allow-scripts allow-downloads" loading="lazy"></iframe>
       </section>
     </div>
     <details class="oa-task-log" id="oa-task-log"><summary>运行日志</summary><pre id="oa-task-log-text">暂无日志</pre></details>
@@ -730,12 +840,12 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
       <div class="hint" id="memoryMsg" style="font-size:11px;margin-top:8px"></div>
       <label class="mem-upload" for="memoryFile">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
-        <div><b>上传记忆文件</b><span>点击或拖拽文件到这里 · MD / TXT / CSV / JSON · 最多 3 个 · 单个 ≤2 兆字节 · 内容逐行追加</span></div>
+        <div><b>上传记忆文件</b><span>MD / TXT / CSV / JSON · 最多 3 个 · 单个 ≤2 兆字节 · 内容逐行追加</span></div>
         <input type="file" id="memoryFile" accept=".md,.txt,.csv,.json" multiple aria-label="上传记忆文件">
       </label>
       <div style="margin-top:20px">
         <h3 style="font-size:13px;color:#435a7d;margin:0 0 6px">术语对照 <span class="hint" id="memTermCount" style="font-weight:400"></span></h3>
-        <div id="memTerms" class="hint" style="font-size:12px;line-height:1.9;white-space:pre-wrap"></div>
+        <div id="memTerms" class="hint" style="font-size:13px;line-height:1.9;white-space:pre-wrap"></div>
       </div>
     </div>
   </div>
@@ -744,13 +854,13 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
     <div style="padding:0 26px 30px">
       <label class="mem-upload fb-drop" for="finalFile" data-fb-box="finalFb">
         <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
-        <div><b>上传定稿</b><span>点击或拖拽到这里 · 自动匹配 7 天内已完成任务的门户产物 · DOCX / DOC / MD / TXT · ≤20 MB</span></div>
+        <div><b>上传定稿</b><span>DOCX / DOC / MD / TXT · ≤20 MB</span></div>
         <input type="file" id="finalFile" accept=".docx,.doc,.md,.txt" aria-label="上传定稿">
       </label>
       <div id="finalFb" style="margin-top:12px"></div>
       <div style="margin-top:22px">
         <h3 style="font-size:13px;color:#435a7d;margin:0 0 6px">最近上传的定稿</h3>
-        <div id="finalList" class="hint" style="font-size:12px"></div>
+        <div id="finalList" class="hint" style="font-size:13px"></div>
       </div>
     </div>
   </div>
@@ -773,6 +883,20 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
   <footer class="page-foot" id="page-foot"></footer>
 </main>
 
+<dialog id="task-report-dlg" class="rep-dlg" aria-labelledby="task-report-title">
+  <div class="rep-body">
+    <h3 id="task-report-title">反馈问题</h3>
+    <p class="rep-sub" id="task-report-sub"></p>
+    <textarea id="task-report-text" maxlength="2000" placeholder="请简述遇到的问题或建议" aria-label="反馈内容"></textarea>
+    <div class="rep-count" id="task-report-count">0 / 2000</div>
+    <p class="rep-msg" id="task-report-msg" role="status" aria-live="polite"></p>
+    <div class="rep-actions">
+      <button type="button" class="rep-cancel" id="task-report-cancel">关闭</button>
+      <button type="button" class="rep-ok" id="task-report-ok">提交反馈</button>
+    </div>
+    <div class="rep-list" id="task-report-list"></div>
+  </div>
+</dialog>
 <dialog id="dlg" class="dlg" aria-labelledby="d-title">
   <div class="dlg-head">
     <div class="dlg-head-main">
@@ -822,7 +946,7 @@ body.task-embed-detail #oa-task-files,body.task-embed-detail #oa-task-log,body.t
   <div class="dlg-foot">
     <span class="hint" id="d-foot-hint"></span>
     <span class="grow"></span>
-    <button class="danger mini" id="d-cancel" type="button" style="display:none">取消任务</button>
+    <button class="danger mini" id="d-cancel" type="button" style="display:none">结束任务</button>
   </div>
   <div class="d-toast" id="d-toast" role="status" aria-live="polite" style="display:none"></div>
 </dialog>
@@ -835,8 +959,8 @@ const KIND_FORM = {
     <div class="fld"><label>案号</label><input type="text" id="f-case" placeholder="如 232766-SNS"></div>
     <div class="fld"><label for="f-review-mode">校对模式</label><select id="f-review-mode"><option value="full">完整模式</option><option value="fast">快速模式</option></select></div>
     <div class="fld"><label for="f-review-scope">校对范围</label><select id="f-review-scope"><option value="full">全文</option><option value="claim">权利要求</option></select></div>
-    <div class="fld"><label>原文</label><input type="file" id="f-src" accept=".docx,.doc,.pdf"></div>
-    <div class="fld"><label>译文</label><input type="file" id="f-trans" accept=".docx,.doc,.pdf"></div>
+    <div class="fld"><label>原文</label><input type="file" id="f-src" accept=".docx,.doc,.pdf,.xml"></div>
+    <div class="fld"><label>译文</label><input type="file" id="f-trans" accept=".docx,.doc,.pdf,.xml"></div>
     <div class="fld"><label>术语表（可选）</label><input type="file" id="f-term" accept=".csv,.xlsx,.docx,.json"></div>`,
   family: `
     <div class="fld" style="max-width:140px"><label>国家</label>
@@ -857,7 +981,10 @@ const SKILL_UI = {
   'patent-office-action':['OA 答复辅助','OA','OA辅助工具，分步式提供OA意见'],
   'patent-writing':['专利交底书撰写','PW','分段式撰写辅助工具，用户交互确认推进'],
   'patent-proofreading':['专利译文校对','QC','译文校对工具，支持中、日、英、德语相互校对'],
+  'aat-qa-denoise':['QA去噪','QA','消除Aipatent AAT QA噪声'],
   'patent-oa-translation':['审查意见翻译','TR','OA翻译工具，仅需输入OA通知书'],
+  'patent-oa-transfer-fill':['Comment模版','CM','转OA模板填写工具'],
+  'patent-wo-fulltext-export':['国际公开全文导出','WO','按 WO 号取回发明名称、摘要、权利要求、说明书，拼成 Word 文档'],
   'patent-family-claim-translation':['同族权利要求翻译','CL','针对同族/分案的翻译工具，确保与参考文档（同族/母案）的术语、表述一致性'],
   'patent-family-search':['同族资料分析','FM','同族审查经过调查、下载、分析工具，需输入CN公开号'],
   'patent-search':['现有技术检索','SE','支持检索式检索以及语义检索'],
@@ -878,6 +1005,9 @@ const SKILL_MATERIALS = {
   ],
   'patent-proofreading': [
     '① 原文（docx/doc/pdf）', '② 译文（docx/doc/pdf）', '③ 术语表（可选）'
+  ],
+  'aat-qa-denoise': [
+    '① AAT 导出的 QA 检查结果（json）'
   ]
 };
 function syncSkillMaterials(id) {
@@ -898,14 +1028,15 @@ function syncSkillMaterials(id) {
   if (hint) {
     hint.textContent = (list && list.length)
       ? '需上传：' + (MATERIAL_SHORT[sid] || '按下方清单准备材料')
-      : 'TXT / MD / JSON / CSV / DOCX / DOC / PDF · 最多 8 个';
+      : 'TXT / MD / JSON / CSV / DOCX / DOC / PDF / XML / 图片 · 扫描件自动OCR · 最多 8 个';
   }
 }
 
 // 上传框内的简短材料说明（一行说清，不长篇）
 const MATERIAL_SHORT = {
-  'patent-drawing-translate': '附图 PDF、说明书日文原文 docx、中文译文 docx · 最多 8 个',
-  'patent-proofreading': '原文 docx、译文 docx、术语表（可选）· 最多 8 个'
+  'patent-drawing-translate': '附图 PDF或图片、说明书日文原文 docx、中文译文 docx · 最多 8 个',
+  'patent-proofreading': '原文 docx/xml、译文 docx/xml、术语表（可选）· 最多 8 个',
+  'aat-qa-denoise': 'AAT 导出 QA JSON（必需）'
 };
 
 function skillUi(id) {
@@ -938,7 +1069,7 @@ const KIND_DESC = {
 const STATE = {queued: '排队中', running: '处理中', paused: '等待回答', done: '已完成',
                failed: '失败', canceled: '已取消', blocked: '能力不足'};
 const CANCELABLE = {queued: true, running: true, paused: true};
-const ALLOWED_EXT = ['txt', 'md', 'json', 'csv', 'docx', 'doc', 'pdf'];
+const ALLOWED_EXT = ['txt', 'md', 'json', 'csv', 'docx', 'doc', 'pdf', 'xml', 'png', 'jpg', 'jpeg', 'tif', 'tiff'];
 const MAX_FILES = 8;
 const MAX_FILE = 20 * 1024 * 1024;
 const MAX_TOTAL = 25 * 1024 * 1024;
@@ -953,10 +1084,13 @@ const SKILL_PAGES = Object.freeze({
   'patent-formal-review': '/skills/patent-formal-review',
   'patent-writing': '/skills/patent-writing',
   'patent-oa-translation': '/skills/patent-oa-translation',
+  'patent-wo-fulltext-export': '/skills/patent-wo-fulltext-export',
   'patent-family-claim-translation': '/skills/patent-family-claim-translation',
   'patent-drawing-translate': '/skills/patent-drawing-translate',
   'terminology-upload': '/skills/terminology-upload',
-  'patent-search': '/skills/patent-search'
+  'patent-search': '/skills/patent-search',
+  'patent-oa-transfer-fill': '/skills/patent-oa-transfer-fill',
+  'aat-qa-denoise': '/skills/aat-qa-denoise'
 });
 
 let ME = null, KINDS = [], CUR = null, TIMER = null, LOADING = false, LOAD_PENDING = false;
@@ -1293,14 +1427,16 @@ function showWorkspaceView(view, scroll = true) {
   document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (tasksView ? 'tasks' : 'home')));
   const hero = document.querySelector('.page-hero');
   hero.querySelector('h1').textContent = view === 'home' ? '全部技能' : view === 'oa-task' ? '任务详情' : view === 'tasks' ? '我的任务' : '新建任务';
+  const _gs = document.querySelector('.gallery-search');
+  if (_gs) { if (_gs.parentElement !== hero) hero.appendChild(_gs); _gs.style.display = view === 'home' ? '' : 'none'; }
   
   if (view === 'home') renderSkillHome();
   if (scroll) window.scrollTo({top:0, behavior:'instant'});
 }
 const HOME_STAGES = Object.freeze([
   {id:'writing',title:'撰写阶段',skills:['patent-search','patent-writing','patent-formal-review']},
-  {id:'application',title:'新申请阶段',skills:['patent-family-claim-translation','patent-drawing-translate','patent-proofreading','patent-new-application-template']},
-  {id:'oa',title:'审查意见阶段',skills:['patent-cited-docs-patsnap','patent-oa-translation','patent-family-search','patent-office-action']},
+  {id:'application',title:'新申请阶段',skills:['patent-family-claim-translation','patent-drawing-translate','patent-proofreading','aat-qa-denoise','patent-new-application-template']},
+  {id:'oa',title:'审查意见阶段',skills:['patent-cited-docs-patsnap','patent-oa-translation','patent-oa-transfer-fill','patent-family-search','patent-office-action']},
   {id:'other',title:'其他',skills:[]}
 ]);
 function homeStageId(id) {
@@ -1334,13 +1470,13 @@ function renderSkillHome() {
     return '<button type="button" class="skill-card" data-home-sid="' + esc(s.id) + '" aria-label="打开' + esc(ui[0]) + '">' +
       '<span class="card-top"><span class="card-icon">' + skillIcon(s.id) + '</span></span>' +
       '<span class="card-title">' + esc(ui[0]) + '</span><span class="card-desc">' + esc(SKILL_UI[s.id] ? ui[2] : uiText(s.description) || ui[2]) + '</span>' +
-      '<span class="card-bottom"><span class="' + (local ? 'local-limit' : '') + '">' + (local ? '本机执行端未接入' : has(SKILL_PAGES, s.id) ? '进入专属操作页' : '打开技能') + '</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
+      '<span class="card-bottom"><span class="' + (local ? 'local-limit' : '') + '">' + (local ? '本机执行端未接入' : '打开') + '</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
   };
   // 记忆入口卡片（纯卡片；由下方逻辑并入「其他」阶段，不再另起 section）
   const _memCard = '<button type="button" class="skill-card" data-memory-entry="1" aria-label="打开我的记忆">' +
     '<span class="card-top"><span class="card-icon">' + skillIcon('memory-upload') + '</span></span>' +
     '<span class="card-title">上传记忆</span><span class="card-desc">维护个人偏好记忆：查看、编辑或上传文件，任务开始时自动注入</span>' +
-    '<span class="card-bottom"><span>打开我的记忆</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
+    '<span class="card-bottom"><span>打开</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
   const _finalCard = '<button type="button" class="skill-card" data-final-entry="1" aria-label="上传定稿">' +
     '<span class="card-top"><span class="card-icon">' + skillIcon('memory-upload') + '</span></span>' +
     '<span class="card-title">上传定稿</span><span class="card-desc">传回改好的定稿，自动比对门户产物，把术语和写法偏好记进记忆</span>' +
@@ -1418,7 +1554,7 @@ function renderSkillForm() {
     <div class="fld attachment-field">
       <label for="f-files">添加材料<span class="hint"> · 可选</span></label>
       <div class="hint" id="skill-materials" hidden style="margin:0 0 8px;line-height:1.7"></div>
-      <div class="upload-zone" id="uploadZone"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><div><b>点击或拖拽文件到这里</b><span id="upload-hint">TXT / MD / JSON / CSV / DOCX / DOC / PDF · 最多 8 个</span><span>单个 ≤ 20 兆字节 · 合计 ≤ 25 兆字节</span></div><input type="file" id="f-files" aria-label="选择任务附件" multiple accept=".txt,.md,.json,.csv,.docx,.doc,.pdf"></div>
+      <div class="upload-zone" id="uploadZone"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><div><b>选择文件</b><span id="upload-hint">TXT / MD / JSON / CSV / DOCX / DOC / PDF / 图片 · 扫描件自动OCR · 最多 8 个</span><span>单个 ≤ 20 兆字节 · 合计 ≤ 25 兆字节</span></div><input type="file" id="f-files" aria-label="选择任务附件" multiple accept=".txt,.md,.json,.csv,.docx,.doc,.pdf,.xml,.png,.jpg,.jpeg,.tif,.tiff"></div>
       <div class="filelist" id="sk-files"></div><div class="err" id="file-err"></div>
     </div>
     <div class="notice"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/></svg>仅处理上传副本，不修改你的原文件。</div>
@@ -1816,12 +1952,24 @@ function renderRailTasks(rows) {
     const id = String(t.id);
     const on = DETAIL_ID === id ? ' on' : '';
     const state = statusClass(t.status);
+    const skill = railSkillLabel(t), caseNo = railCaseNo(t);
     return '<button type="button" class="rail-task' + on + '" data-rail-task="' + esc(id) +
-      '" data-status="' + esc(state) + '" title="' + esc(taskTitle(t) + ' · ' + statusText(t.status)) + '">' +
+      '" data-status="' + esc(state) + '" title="' + esc((caseNo ? caseNo + ' · ' : '') + skill + ' · ' + statusText(t.status)) + '">' +
       '<span class="rt-dot" aria-hidden="true"></span>' +
-      '<span class="rt-name">' + esc(taskTitle(t)) + '</span>' +
+      '<span class="rt-main"><span class="rt-name">' + esc(caseNo || '未填案号') + '</span>' +
+      '<span class="rt-case">' + esc(skill) + '</span></span>' +
       '<span class="rt-time">' + esc(fmtTime(t.created)) + '</span></button>';
   }).join('') || '<p class="rail-task-empty">还没有任务。</p>';
+}
+
+function railSkillLabel(t) {
+  if (t.skill_id) return skillName(t.skill_id) || String(t.skill_id);
+  return has(KIND_LABEL, t.kind) ? KIND_LABEL[t.kind] : (t.kind ? String(t.kind) : '未知技能');
+}
+function railCaseNo(t) {
+  const v = String(t.title || '').trim();
+  if (!v || v === '未命名' || v === String(t.skill_id || '') || v === String(t.kind || '')) return '';
+  return v;
 }
 
 function taskTitle(t) {
@@ -2043,14 +2191,14 @@ function renderFamilyEmbed(t) {
   document.body.classList.add('task-embed-detail');
   document.getElementById('oa-task-eyebrow').textContent = detailEyebrow(t);
   document.getElementById('oa-task-title').textContent = taskTitle(t);
+  renderRenameBtn(t);
+  if (typeof renderReportBtn === 'function') renderReportBtn(t);
   const meta = [
-    ['功能', kindLabel(t)],
-    ['提交时间', t.created || '—'],
-    ['完成时间', t.finished || '—'],
+    ['技能', kindLabel(t)],
     ['任务号', t.id || '—']
   ];
   document.getElementById('oa-task-meta').innerHTML = meta.map(([k, v]) => (
-    '<span><b>' + esc(k) + ':</b> ' + esc(v) + '</span>'
+    '<span><b>' + esc(k) + '</b>' + esc(v) + '</span>'
   )).join('');
   const stateEl = document.getElementById('oa-task-state');
   stateEl.style.display = '';
@@ -2064,6 +2212,13 @@ function renderFamilyEmbed(t) {
   frame.src = '/tasks/family/' + encodeURIComponent(t.id) + '?embed=1';
   box.hidden = false;
   renderRailTasks(TASK_ROWS);
+}
+
+function taskDuration(active) {
+  const n = Number(active);
+  if (active == null || !isFinite(n) || n < 0) return '';
+  const sec = Math.round(n), h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+  return h ? h + '小时' + m + '分' : m ? m + '分' + x + '秒' : x + '秒';
 }
 
 async function loadDetail(id, silent) {
@@ -2170,6 +2325,22 @@ function resetOaChat() {
     const t = DETAIL_TASK;
     if (t && t.degraded) { dg.hidden = false; dg.textContent = '⚠ ' + (t.degraded_note || '报告未走规范管线'); }
     else { dg.hidden = true; dg.textContent = ''; }
+    // v4.6.18：过程信号 —— 关键步骤到底跑了没有
+    const box = document.getElementById('oa-process');
+    const sum = document.getElementById('oa-process-sum');
+    const body = document.getElementById('oa-process-body');
+    if (!box || !sum || !body) return;
+    const pr = t && t.process;
+    if (!pr || !pr.steps || !pr.steps.length) { box.hidden = true; return; }
+    box.hidden = false;
+    sum.textContent = '过程信号 ' + pr.done + '/' + pr.total + ' 步完成' +
+      (pr.missing && pr.missing.length ? ' · 缺 ' + pr.missing.length + ' 步' : ' · 全部完成');
+    body.innerHTML = pr.steps.map(function (x) {
+      const mark = x.ok ? '✓' : (x.optional ? '·' : '✗');
+      const color = x.ok ? '#2f7d4f' : (x.optional ? '#9aa7bd' : '#b23b3b');
+      const ev = x.ok && x.evidence && x.evidence.length ? ' <span style="color:#93a0b6;font-size:11px">' + esc(x.evidence.join(' / ')) + '</span>' : '';
+      return '<div><span style="color:' + color + ';font-weight:600">' + mark + '</span> ' + esc(x.label) + ev + '</div>';
+    }).join('');
   })();
   document.getElementById('oa-chat-error').textContent = '';
   document.getElementById('oa-conversation-title').textContent = '与任务对话 · 确认与补充';
@@ -2184,13 +2355,30 @@ function parseFamilyQuestion(q) {
   const text = String(q || '');
   const rows = [];
   const lines = text.split('\n');
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith('|')) continue;
-    const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map(x => x.trim());
+  // 按表头定位列：新模板 5 列（国|申请号|申请日|公开号|授权号/状态），旧任务有 4 列（国|申请号|公开号|注册号）。
+  // 统一成 [国, 申请号, 申请日, 公开号, 授权号]；首列不是「国」的其他表格整张跳过；同一行只收一次。
+  const split = l => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(x => x.trim());
+  const isSep = l => /^\|?(\s*:?-+:?\s*\|)*\s*:?-+:?\s*\|?$/.test(String(l || '').trim());
+  let col = {app: 1, date: 2, pub: 3, reg: 4};
+  const seen = new Set();
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!trimmed.startsWith('|') || isSep(trimmed)) continue;
+    const cells = split(trimmed);
     if (cells.length < 3) continue;
-    if (cells[0] === '国' || /^-+$/.test(cells[0])) continue;
-    rows.push(cells);
+    if (cells[0] === '国' || isSep(lines[i + 1])) {
+      if (cells[0] !== '国') { col = null; continue; }
+      const find = re => cells.findIndex(c => re.test(c));
+      col = {app: find(/申请号|出願番号/), date: find(/申请日|出願日/), pub: find(/公开号|公開番号/), reg: find(/授权|注册|登録|状态/)};
+      continue;
+    }
+    if (!col) continue;
+    const pick = k => col[k] >= 0 ? (cells[col[k]] || '') : '';
+    const row = [cells[0], pick('app'), pick('date'), pick('pub'), pick('reg')];
+    const key = row.join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    rows.push(row);
   }
   const outcome = (text.match(/最终处分[^\n]*/) || [''])[0];
   // 规范小结：技能 SKILL.md 模板「本願の対応〜出願（…）は、…。」，原文照搬，不做二次总结
@@ -2223,23 +2411,28 @@ function familyTextFromTask(t) {
     if (m.text.indexOf('| JP |') >= 0 || m.text.indexOf('|JP|') >= 0) tableMsg = m.text;
     if (m.text.indexOf('本願の対応') >= 0) sumMsg = m.text;
   }
-  return [tableMsg, sumMsg].filter(Boolean).join('\n');
+  return [...new Set([tableMsg, sumMsg].filter(Boolean))].join('\n');
 }
 
 function renderFamilyPending(t) {
   const sec = document.getElementById('family-summary');
   if (!sec) return;
   const q = familyTextFromTask(t);
-  const active = isFamilySkillTask(t) && !!q;
+  // OPD 照会 0 件时也要显示卡片说明原因，不能整块消失
+  const opd0 = isFamilySkillTask(t) && !!t.family_opd && t.family_opd.total === 0;
+  const active = isFamilySkillTask(t) && (!!q || opd0);
   if (!active) { sec.hidden = true; return; }
   const data = parseFamilyQuestion(q);
-  if (!data.rows.length && !data.summary) { sec.hidden = true; return; }
+  if (!data.rows.length && !data.summary && !opd0) { sec.hidden = true; return; }
 
   sec.hidden = false;
   const noteEl = document.getElementById('fam-note');
   if (data.summary) {
     noteEl.textContent = data.summary;
     noteEl.dataset.kind = 'summary';
+  } else if (opd0) {
+    noteEl.textContent = 'J-PlatPat OPD 没有该号码的同族文书（照会 0 件），无法在此下载审查文件。';
+    noteEl.dataset.kind = 'missing';
   } else {
     // 技能未按模板输出时，宁可明说，也不能拿散文/表格摘要冒充「小结」
     noteEl.textContent = '技能本次未按模板输出同族状态小结（应为「本願の対応〜出願（…）は、…。」2~3 行）。';
@@ -2280,13 +2473,19 @@ function renderFamilyPending(t) {
   outEl.hidden = !data.outcome;
   outEl.textContent = data.outcome || '';
 
+  // 件数以服务端从 download_report.json 统计的为准（技能回复里的「候选文件数」行可能写错或缺失）
+  const opd = t && t.family_opd && typeof t.family_opd.counts === 'object' ? t.family_opd : null;
+  if (opd) for (const [cc, n] of Object.entries(opd.counts)) data.counts[cc] = n;
+  const opdEmpty = !!opd && !opd.total;
   const box = document.getElementById('fam-regions');
   const regions = ['JP', 'US', 'EP', 'KR'];
   const present = data.rows.length ? new Set(data.rows.map(r => r[0])) : new Set(['JP','US','EP','KR']);
   box.innerHTML = regions.map(cc => {
-    const has = present.has(cc);
     const n = data.counts[cc];
-    const label = FAM_REGION_LABEL[cc] + (n != null ? ' · ' + n + ' 件候选' : (has ? ' · 件数未统计' : ' · 同族中无此地区'));
+    const has = present.has(cc) && !opdEmpty && n !== 0;
+    const label = FAM_REGION_LABEL[cc] + (!present.has(cc) ? ' · 同族中无此地区'
+      : opdEmpty ? ' · OPD 无数据'
+      : n != null ? ' · ' + n + ' 件候选' : ' · 件数未统计');
     return '<label class="fam-region"><input type="checkbox" value="' + cc + '"' + (has ? '' : ' disabled') + '>' +
       '<span>' + esc(label) + '</span></label>';
   }).join('');
@@ -2407,11 +2606,66 @@ function fitPreviewFrame(frame) {
   }
 }
 
+// 2026-12-01：任务名称改为「点标题直接改」，去掉独立的「修改名称」按钮。
+async function saveTaskTitle(t, title, h2) {
+  try {
+    const r = await fetch('/api/tasks/' + encodeURIComponent(t.id) + '/title', {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRF': '1'}, body: JSON.stringify({title})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+    t.title = j.title;
+    if (h2) h2.textContent = taskTitle(t);
+    (TASK_ROWS || []).forEach(x => { if (x && x.id === t.id) x.title = j.title; });
+    renderRailTasks(TASK_ROWS);
+  } catch (e) { alert('修改失败：' + e.message); }
+}
+
+function startTitleEdit(h2, t) {
+  if (h2.dataset.editing === '1') return;
+  const old = taskTitle(t);
+  const restore = () => { h2.textContent = old; h2.dataset.editing = '0'; h2.contentEditable = 'false'; h2.style.outline = ''; h2.style.background = ''; };
+  h2.dataset.editing = '1';
+  h2.contentEditable = 'plaintext-only';
+  h2.style.outline = '2px solid #12263a';
+  h2.style.outlineOffset = '3px';
+  h2.style.borderRadius = '4px';
+  h2.focus();
+  const r = document.createRange(); r.selectNodeContents(h2);
+  const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  const finish = async (save) => {
+    if (h2.dataset.editing !== '1') return;
+    const title = (h2.textContent || '').replace(/\s+/g, ' ').trim();
+    h2.dataset.editing = '0';
+    h2.contentEditable = 'false';
+    h2.style.outline = ''; h2.style.background = '';
+    if (!save || !title || title === old) { restore(); return; }
+    if (title.length > 80) { alert('任务名称最多 80 字'); restore(); return; }
+    await saveTaskTitle(t, title, h2);
+  };
+  h2.onkeydown = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+  };
+  h2.onblur = () => finish(true);
+}
+
+function renderRenameBtn(t) {
+  const btn = document.getElementById('oa-task-rename');
+  if (btn) { btn.hidden = true; btn.onclick = null; }   // 按钮不再露出，改由标题承担
+  const h2 = document.getElementById('oa-task-title');
+  if (!h2) return;
+  const ok = ['done', 'failed', 'canceled', 'blocked'].includes(t.status);
+  h2.style.cursor = ok ? 'text' : '';
+  h2.title = ok ? '点击可修改名称' : '';
+  h2.onclick = ok ? () => startTitleEdit(h2, t) : null;
+}
+
 function renderInlinePreview(t, files) {
   const sec = document.getElementById('oa-task-preview');
   const frame = document.getElementById('oa-preview-frame');
   const open = document.getElementById('oa-preview-open');
-  const html = (files || []).find(f => f && /\.html?$/i.test(f.name || ''));
+  const html = (files || []).find(f => f && /\.html?$/i.test(f.name || ''))
+    || (t.skill_id === 'patent-formal-review' ? (files || []).find(f => f && /\.md$/i.test(f.name || '')) : null);
   if (!html) {
     sec.hidden = true;
     if (frame.dataset.src) { frame.removeAttribute('src'); delete frame.dataset.src; }
@@ -2422,8 +2676,8 @@ function renderInlinePreview(t, files) {
   open.href = href;
   if (frame.dataset.src !== href) {
     frame.dataset.src = href;
-    frame.style.height = '';
-    frame.onload = () => fitPreviewFrame(frame);
+    frame.style.height = t.skill_id === 'aat-qa-denoise' ? 'clamp(600px, calc(100vh - 180px), 960px)' : '';
+    frame.onload = () => { if (t.skill_id !== 'aat-qa-denoise') fitPreviewFrame(frame); };
     frame.src = href;
   }
 }
@@ -2449,22 +2703,21 @@ function renderDetail(t) {
   const pnd = t.pending || {};
 
   // 译文校对没有确认/补充环节，隐藏对话区与重复的未加密提示。
-  document.body.classList.toggle('proofread-detail', effKind(t) === 'proofread');
+  document.body.classList.toggle('proofread-detail', effKind(t) === 'proofread' || t.skill_id === 'aat-qa-denoise');
 
   document.getElementById('oa-task-eyebrow').textContent = detailEyebrow(t);
   document.getElementById('oa-task-title').textContent = taskTitle(t);
+  renderRenameBtn(t);
+  if (typeof renderReportBtn === 'function') renderReportBtn(t);
 
   const meta = [
-    ['功能', kindLabel(t)],
-    ['提交时间', t.created || '—'],
-    ['完成时间', t.finished || '—'],
+    ['技能', (t.skill_id && skillName(t.skill_id)) || kindLabel(t)],
     ['任务号', t.id || '—']
   ];
-  if (effKind(t) === 'skill') meta.splice(1, 0, ['技能', skillName(t.skill_id) || '—']);
-  if (t.skill_version || t.model) meta.splice(1, 0, ['版本', [t.skill_version ? 'v' + t.skill_version : '', t.model || ''].filter(Boolean).join(' · ') || '—']);
-  if (effKind(t) === 'proofread') meta.splice(1, 0, ['模式', t.mode === 'fast' ? '快速模式' : '完整模式'], ['范围', t.scope === 'claim' ? '权利要求' : '全文']);
+  if (t.model) meta.splice(1, 0, ['模型', t.model]);
+  if (effKind(t) === 'proofread') meta.splice(1, 0, ['模式', t.mode === 'fast' ? '快速模式' : '完整模式'], ['范围', t.scope === 'claim' ? '权利要求' : '全文'], ['运行倍数', (Number(t.repeat) || 1) + ' 倍']);
   document.getElementById('oa-task-meta').innerHTML = meta.map(([k, v]) => (
-    '<span><b>' + esc(k) + ':</b> ' + esc(v) + '</span>'
+    '<span><b>' + esc(k) + '</b>' + esc(v) + '</span>'
   )).join('');
 
   const stateEl = document.getElementById('oa-task-state');
@@ -2478,11 +2731,15 @@ function renderDetail(t) {
   const stats = [
     ['模型调用', countVal(p.model_calls)],
     ['词元', tokenVal],
-    ['能力调用', countVal(p.tool_calls)]
+    ['能力调用', countVal(p.tool_calls)],
+    ['任务用时', taskDuration(p.active_seconds)]
   ];
-  document.getElementById('oa-task-progress').innerHTML = stats.map(([k, v]) => (
-    '<div class="stat"><b>' + (v == null ? '—' : esc(fmtNum(v))) +
-      '</b><span>' + esc(k) + '</span></div>'
+  const _wan = v => v >= 10000 ? (v / 10000).toFixed(v >= 1e6 ? 0 : 1) + ' 万' : fmtNum(v);
+  document.getElementById('oa-task-progress').innerHTML = stats.map(([k, v]) => k === '任务用时' ? (
+    '<div class="stat" title="' + esc('只计实际运行时间，不含排队和暂停') + '"><span>' + esc(k) + '</span><b>' + esc(v || '—') + '</b></div>'
+  ) : (
+    '<div class="stat"' + (v == null ? '' : ' title="' + esc(fmtNum(v)) + '"') + '><span>' + esc(k) + '</span><b>' +
+      (v == null ? '—' : esc(k === '词元' ? _wan(v) : fmtNum(v))) + '</b></div>'
   )).join('');
 
   const oaError = document.getElementById('oa-task-error');
@@ -2530,9 +2787,11 @@ function renderDetail(t) {
       : t.status === 'blocked' ? '任务受阻，当前无需回复。'
       : '当前没有等待回复的问题；如技能需要你确认或补充材料，此处会显示。');
     // 2026-11-22：任务结束后仍可继续对话（同一 thread 追加用户消息），不再只读。
-    const canFollow = ['done', 'failed', 'blocked'].includes(t.status) && !isCitedTask(t);
+    // OA 跑完停在 paused（oa_finished）没有 digest，但可以当追问处理
+    const _finishPending = paused && pnd.kind === 'oa_finished';
+    const canFollow = (['done', 'failed', 'blocked'].includes(t.status) || _finishPending) && !isCitedTask(t);
     answerEl.disabled = (!paused && !canFollow) || RESUMING_ID === String(t.id);
-    resumeBtn.disabled = (!paused && !canFollow) || (paused && !pnd.digest) || RESUMING_ID === String(t.id);
+    resumeBtn.disabled = (!paused && !canFollow) || (paused && !pnd.digest && !canFollow) || RESUMING_ID === String(t.id);
     resumeBtn.textContent = paused ? '提交回复并继续' : '发送并继续';
     answerEl.placeholder = paused ? '有待回复的问题时，在此输入后继续任务…' : '继续追问或补充要求，发送后接着这个任务往下跑…';
     // 附件区：暂停待回复（resume）与任务结束后追问（message）都可带文件；对比文件清单确认除外
@@ -2542,11 +2801,11 @@ function renderDetail(t) {
       filesBox.hidden = !canAttach;
       if (!canAttach && CHAT_FILES.length) { CHAT_FILES = []; renderChatFiles(); }
     }
-    resumeBtn.title = paused && !pnd.digest ? '缺少继续凭证' : '';
+    resumeBtn.title = (paused && !pnd.digest && !canFollow) ? '缺少继续凭证' : '';
     if (!paused && !canFollow) {
       answerEl.value = '';
       resumeErr.textContent = '';
-    } else if (paused && !pnd.digest) {
+    } else if (paused && !pnd.digest && !canFollow) {
       resumeErr.textContent = '缺少继续凭证，暂时无法继续，请刷新页面重试。';
     } else if (resumeErr.textContent.indexOf('缺少继续凭证') === 0) {
       resumeErr.textContent = '';
@@ -2555,7 +2814,7 @@ function renderDetail(t) {
 
   document.getElementById('oa-conversation-status').textContent =
     cited && paused ? '任务已暂停，请核对下方对比文件清单并提交确认。'
-    : cited ? '当前任务状态：' + statusText(t.status) + '。识别后须明确确认清单才会下载。'
+    : cited ? '当前任务状态：' + statusText(t.status) + '。只有点击下载的对比文件才会调用智慧芽。'
     : paused ? '任务已暂停，等待你的回复。'
     : '当前任务状态：' + statusText(t.status) + '。确认/补充信息会始终显示在本页。';
 
@@ -2564,28 +2823,41 @@ function renderDetail(t) {
     renderCitedState(null, false);
   } else {
     hideCitedPending();
-    renderCitedState(t, cited);
+    if (cited && t.status === 'done') {
+      renderCitedState(null, false);
+      loadCitedList(t.id).then(ok => { if (!ok) renderCitedState(t, cited); });
+    } else {
+      hideCitedList();
+      renderCitedState(t, cited);
+    }
   }
 
   const files = normalizeFiles(t.files);
+  const dlFiles = t.skill_id === 'aat-qa-denoise' ? files.filter(f => f && /\.json$/i.test(f.name || '')) : files;
   const filesEl = document.getElementById('oa-task-files');
-  if (!files.length) {
-    const msg = t.status === 'done' ? '本次任务没有产物文件。'
-      : (isActive(t.status) ? '任务尚未产出文件，完成后可在此下载。' : '暂无产物文件。');
+  if (!dlFiles.length) {
+    const msg = (t.skill_id === 'aat-qa-denoise' && t.status === 'done')
+      ? '请在下方「QA噪声清单」中勾选确认需要忽略的条目（可逐条或全选），点击「确认并生成 JSON」下载可回导 AAT 的 JSON 文档（未确认不生成 JSON）。'
+      : (t.status === 'done' ? '本次任务没有产物文件。'
+        : (isActive(t.status) ? '任务尚未产出文件，完成后可在此下载。' : '暂无产物文件。'));
     filesEl.innerHTML = '<div class="hint">' + esc(msg) + '</div>';
   } else {
     // v4.6.16：列表前先给状态，避免「文件清单比任务状态晚几秒」被误读为缺失。
     // 实测 70ef3e3d：EP.zip/JP.zip 在任务完成后 3 秒才落盘，清单里没有，
     // 用户看到列表以为没打包，实际磁盘上有。
     const head = t.status === 'done'
-      ? '已完成 · 共 ' + files.length + ' 个文件（若应有产物未出现，请稍后刷新一次）'
-      : '任务' + (isActive(t.status) ? '进行中' : '未完成') + ' · 当前 ' + files.length + ' 个文件，后续可能继续增加';
-    filesEl.innerHTML = '<div class="hint">' + esc(head) + '</div>' + files.map(f => {
+      ? '共 ' + dlFiles.length + ' 个文件 · 若应有的产物没出现，请稍后刷新'
+      : '任务' + (isActive(t.status) ? '进行中' : '未完成') + ' · 当前 ' + dlFiles.length + ' 个文件，后续可能继续增加';
+    filesEl.innerHTML = '<div class="hint">' + esc(head) + '</div>' + dlFiles.map(f => {
       const href = '/api/tasks/' + encodeURIComponent(t.id) + '/file/' +
         encodeURIComponent(f.name);
       const size = f.size != null ? '<span class="hint">' + esc(fmtSize(f.size)) + '</span>' : '';
-      return '<div class="file-row"><a class="link file-name" href="' + esc(href) +
-        '" title="' + esc(f.name) + '">' + esc(f.name) + '</a>' + size + '</div>';
+      const ext = (String(f.name).match(/\.([A-Za-z0-9]{1,5})$/) || ['', '文件'])[1].toUpperCase();
+      const extCls = /^(DOCX?|RTF)$/.test(ext) ? 'doc' : /^(HTML?)$/.test(ext) ? 'web' : /^(PDF)$/.test(ext) ? 'pdf'
+        : /^(ZIP|7Z|RAR)$/.test(ext) ? 'zip' : /^(XLSX?|CSV)$/.test(ext) ? 'xls' : 'txt';
+      return '<div class="file-row td-file"><span class="td-ext td-ext-' + extCls + '">' + esc(ext) + '</span>' +
+        '<span class="td-file-main"><a class="link file-name" href="' + esc(href) + '" title="' + esc(f.name) + '">' + esc(f.name) + '</a>' + size + '</span>' +
+        '<a class="td-dl" href="' + esc(href) + '" download aria-label="下载 ' + esc(f.name) + '">下载</a></div>';
     }).join('');
   }
 
@@ -2639,21 +2911,105 @@ function showToast(msg, isErr) {
 
 async function cancelTask(id) {
   if (!id || CANCELING_ID === String(id)) return;
-  if (!confirm('确定取消该任务吗？取消后不可恢复。')) return;
+  // 2026-11-27：按钮改为「结束任务」。已出结果（paused）→ 直接收尾为完成；
+  // 仍在执行 → 中止。两种后果不同，提示按状态分开写。
+  const row = (TASK_ROWS || []).find(x => String(x.id) === String(id));
+  const st = row ? row.status : '';
+  const ask = st === 'paused'
+    ? '结束该任务？结果已生成，结束后仍可在列表里查看和下载。'
+    : '结束该任务？正在执行的内容会中止，已产出的部分保留。';
+  if (!confirm(ask)) return;
   CANCELING_ID = String(id);
   try {
-    await postJson('/api/tasks/' + encodeURIComponent(id) + '/cancel', {});
-    showToast('任务已取消');
+    const r = await postJson('/api/tasks/' + encodeURIComponent(id) + '/finish', {});
+    showToast(r && r.status === 'canceled' ? '任务已结束' : '任务已结束');
     if (DETAIL_ID === id) await loadDetail(id, true);
     await load();
   } catch (e) {
-    const msg = '取消失败：' + (e.message || '未知错误');
+    const msg = '结束失败：' + (e.message || '未知错误');
     if (DETAIL_ID === id) showDAlert(msg, true);
     showToast(msg, true);
   } finally {
     CANCELING_ID = null;
   }
 }
+
+let CITED_LIST_TID = '', CITED_LIST_TIMER = null, CITED_LIST_BUSY = '';
+const CITED_ITEM_STATUS = {pending: '未下载', success: '已下载', not_found: '智慧芽未检索到', download_failed: '本体下载失败', no_pdf: '智慧芽无 PDF', failed: '下载失败'};
+function hideCitedList() {
+  const s = document.getElementById('d-cited-list');
+  if (s) s.hidden = true;
+  CITED_LIST_TID = ''; CITED_LIST_BUSY = '';
+  if (CITED_LIST_TIMER) { clearTimeout(CITED_LIST_TIMER); CITED_LIST_TIMER = null; }
+}
+async function loadCitedList(tid) {
+  let r;
+  try {
+    r = await fetchJson('/api/tasks/' + encodeURIComponent(tid) + '/cited-items');
+  } catch (e) {
+    const err = document.getElementById('d-cited-list-err');
+    if (err && CITED_LIST_TID === String(tid)) err.textContent = e.message || '清单读取失败';
+    return CITED_LIST_TID === String(tid);
+  }
+  if (!DETAIL_TASK || String(DETAIL_TASK.id) !== String(tid)) return false;
+  if (!r || !r.list) { hideCitedList(); return false; }
+  renderCitedList(tid, r);
+  return true;
+}
+function renderCitedList(tid, r) {
+  const sec = document.getElementById('d-cited-list');
+  if (!sec) return;
+  const wasBusy = CITED_LIST_TID === String(tid) ? CITED_LIST_BUSY : '';
+  CITED_LIST_TID = String(tid);
+  CITED_LIST_BUSY = String(r.busy || '');
+  sec.hidden = false;
+  const link = (name, text) => '<a href="/api/tasks/' + encodeURIComponent(tid) + '/file/' + encodeURIComponent(name) + '" download>' + esc(text) + '</a>';
+  const rows = (Array.isArray(r.cited) ? r.cited : []).map(c => {
+    const st = String(c.status || 'pending');
+    const jp = Array.isArray(c.jp_family) ? c.jp_family : [];
+    let files = '';
+    if (CITED_LIST_BUSY === c.label) files = '<span class="hint">下载中…</span>';
+    else if (st === 'success') {
+      files = link(c.file, '本体 ' + c.pn) + jp.map(j => '<br>' + link(j.file, '日文同族 ' + j.pn)).join('');
+      if (!jp.length) files += '<br><span class="hint">' + esc(c.country === 'JP' ? '日本文献，无需日文同族' : (c.no_jp || '无另行下载的日文同族')) + '</span>';
+      if (c.error) files += '<br><span class="bad">' + esc(c.error) + '</span>';
+    } else if (st !== 'pending') files = '<span class="bad">' + esc(CITED_ITEM_STATUS[st] || st) + (c.error && c.error !== CITED_ITEM_STATUS[st] ? '：' + esc(c.error) : '') + '</span>';
+    else files = '<span class="hint">未下载</span>';
+    const btn = st === 'success' ? '<span class="hint">已下载</span>'
+      : '<button type="button" class="cited-dl" data-label="' + esc(c.label) + '"' + (CITED_LIST_BUSY ? ' disabled' : '') + '>' + (CITED_LIST_BUSY === c.label ? '下载中…' : st === 'pending' ? '下载' : '重试') + '</button>';
+    return '<tr><td>' + esc(c.label) + '</td><td>' + esc(c.pn) + '</td><td>' + esc(c.country) + '</td><td>' + esc(c.source === 'manual' ? '手动输入' : (c.source || '')) + '</td><td class="files">' + files + '</td><td>' + btn + '</td></tr>';
+  }).join('');
+  document.getElementById('d-cited-list-rows').innerHTML = rows || '<tr><td colspan="6" class="hint">未识别到专利对比文件。</td></tr>';
+  const refs = Array.isArray(r.non_patent_refs) ? r.non_patent_refs : [];
+  document.getElementById('d-cited-list-np-ul').innerHTML = refs.map(x => {
+    const label = x && typeof x === 'object' ? String(x.label || '') : '';
+    const desc = x && typeof x === 'object' ? String(x.desc || x.description || '') : String(x);
+    return '<li>' + esc(label ? label + ' · ' : '') + esc(desc) + '<span class="tag">不可下载</span></li>';
+  }).join('');
+  document.getElementById('d-cited-list-np').hidden = !refs.length;
+  if (CITED_LIST_TIMER) { clearTimeout(CITED_LIST_TIMER); CITED_LIST_TIMER = null; }
+  if (CITED_LIST_BUSY) CITED_LIST_TIMER = setTimeout(() => loadCitedList(tid), 2500);
+  else if (wasBusy) loadDetail(tid, true);
+}
+(function () {
+  const body = document.getElementById('d-cited-list-rows');
+  if (!body) return;
+  body.addEventListener('click', async e => {
+    const b = e.target.closest('.cited-dl');
+    if (!b || b.disabled || !CITED_LIST_TID) return;
+    const tid = CITED_LIST_TID;
+    const err = document.getElementById('d-cited-list-err');
+    err.textContent = '';
+    b.disabled = true; b.textContent = '下载中…';
+    try {
+      const r = await postJson('/api/tasks/' + encodeURIComponent(tid) + '/cited-item', {label: b.dataset.label});
+      if (r && r.list) renderCitedList(tid, r);
+    } catch (x) {
+      err.textContent = x.message || '下载请求失败，请重试';
+      b.disabled = false; b.textContent = '重试';
+    }
+  });
+})();
 
 function isCitedTask(t) {
   return !!(t && t.kind === 'skill' && String(t.skill_id || '') === CITED_SID);
@@ -2686,8 +3042,8 @@ function renderCitedState(t, show) {
     return;
   }
   const map = {
-    queued: '任务已进入队列；识别与下载阶段以任务日志为准，未确认清单不会下载。',
-    running: '任务正在处理；识别与下载阶段以任务日志为准，未确认清单不会下载。',
+    queued: '任务已进入队列；识别完成后会列出对比文件清单，点击哪篇才下载哪篇。',
+    running: '正在识别对比文件（不调用模型、不调用智慧芽）；完成后列出清单。',
     done: '对比文件清单已确认，下载任务已完成；产物见下方「产物下载」。',
     failed: '下载任务失败；请查看错误信息与运行日志。',
     canceled: '任务已取消，确认记录保留在任务详情中。',
@@ -2885,7 +3241,7 @@ function renderChatFiles() {
   if (!box) return;
   box.innerHTML = CHAT_FILES.map((f, i) =>
     '<div class="file-row" style="display:flex;gap:10px;align-items:center;padding:6px 10px;background:#f5f7fc;border:1px solid #e2e8f1;border-radius:8px;margin-top:6px">' +
-    '<span style="flex:1;overflow-wrap:anywhere;font-size:12px">' + esc(f.name) +
+    '<span style="flex:1;overflow-wrap:anywhere;font-size:13px">' + esc(f.name) +
     ' <span class="hint" style="font-size:11px">' + Math.round(f.size / 1024) + ' KB</span></span>' +
     '<button type="button" class="ghost mini" data-chat-file="' + i + '">移除</button></div>').join('');
 }
@@ -2939,7 +3295,9 @@ async function resumeTask() {
   if (!answer && !CHAT_FILES.length) { errEl.textContent = '请输入回答或添加附件'; return; }
   if (answer.length > 12000) { errEl.textContent = '回答不能超过 12000 字'; return; }
 
-  const following = t.status !== 'paused';
+  // OA 跑完停在 paused（oa_finished）属于「待收尾」，仍按追问处理；
+  // 只有真正等确认的 paused 才走 /resume（需要 digest）。
+  const following = t.status !== 'paused' || (t.pending && t.pending.kind === 'oa_finished');
   const digest = t.pending && t.pending.digest;
   if (!following && (digest == null || digest === '')) {
     errEl.textContent = '缺少继续凭证，无法继续';
@@ -3083,15 +3441,15 @@ function renderDigest(dg) {
     '之后新写入的 ' + (dg.new || 0) + ' 条由后台整理成下面的摘要再注入；原文仍保留在下方，任务需要时可检索。</div>';
   const items = Array.isArray(dg.items) ? dg.items : [];
   if (items.length) {
-    h += '<ul style="margin:0 0 6px;padding-left:18px;font-size:12px;line-height:1.9">' + items.map(i =>
+    h += '<ul style="margin:0 0 6px;padding-left:18px;font-size:13px;line-height:1.9">' + items.map(i =>
       '<li>' + esc(i.text) + ' <span style="font-size:11px;color:' + (i.status === 'confirmed' ? '#3B6D11' : '#a07a2c') + '">' +
       (i.status === 'confirmed' ? '已证实' : '待证实') + '</span></li>').join('') + '</ul>';
   } else if (dg.built) {
-    h += '<div class="hint" style="font-size:12px">（整理后没有需要注入的条目）</div>';
+    h += '<div class="hint" style="font-size:13px">（整理后没有需要注入的条目）</div>';
   }
   const drop = Array.isArray(dg.drop) ? dg.drop : [];
   if (drop.length) {
-    h += '<details style="font-size:12px"><summary class="hint" style="cursor:pointer">未注入的条目 ' + drop.length + ' 条</summary>' +
+    h += '<details style="font-size:13px"><summary class="hint" style="cursor:pointer">未注入的条目 ' + drop.length + ' 条</summary>' +
       '<ul style="margin:4px 0;padding-left:18px;line-height:1.8">' + drop.map(d =>
         '<li>' + esc(d.text) + ' <span class="hint">— ' + esc(d.reason) + '</span></li>').join('') + '</ul></details>';
   }
@@ -3155,7 +3513,7 @@ async function uploadMemory(files) {
 const FB_EXTS = ['.docx', '.doc', '.md', '.txt'];
 const FB_SRC = ['.docx', '.md', '.txt', '.html', '.htm'];
 function fbExt(n) { const s = String(n || ''); const i = s.lastIndexOf('.'); return i < 0 ? '' : s.slice(i).toLowerCase(); }
-function fbErr(msg) { return '<div style="color:#a33b3b;font-size:12px">' + esc(msg) + '</div>'; }
+function fbErr(msg) { return '<div style="color:#a33b3b;font-size:13px">' + esc(msg) + '</div>'; }
 function fbRender(box, fb) {
   if (!fb) { box.innerHTML = ''; box.dataset.fid = ''; return; }
   let h = '';
@@ -3177,7 +3535,7 @@ function fbRender(box, fb) {
         ' · 部分采纳/改法不同 ' + (fb.review.changed || 0) + (fb.review.unknown ? ' · 无法判断 ' + fb.review.unknown : '') + ' · 报告以外的修改 ' + (st.outside || 0) + ' 处</div>' : '') +
       '<div class="oa-question" style="margin:8px 0">' + esc(fb.summary || '') + '</div>' +
       '<div class="hint">' + (fb.undone ? '本次写入的记忆已撤销' : (mem.length ? '已写入记忆：' : '没有需要沉淀到记忆的修改')) + '</div>' +
-      (fb.undone || !mem.length ? '' : '<ul style="margin:4px 0 8px 18px;font-size:12px;line-height:1.8">' + mem.map(m => '<li>' + esc(m.label) + '</li>').join('') + '</ul>') +
+      (fb.undone || !mem.length ? '' : '<ul style="margin:4px 0 8px 18px;font-size:13px;line-height:1.8">' + mem.map(m => '<li>' + esc(m.label) + '</li>').join('') + '</ul>') +
       '<div class="oa-task-actions">' + (fb.has_report ? '<a class="link" target="_blank" rel="noopener" href="/api/feedback/' + encodeURIComponent(fb.id) + '/report">查看逐段差异</a>' : '') +
       (mem.length && !fb.undone ? '<button type="button" class="ghost mini" data-fb-undo="1">撤销写入的记忆</button>' : '') + '</div>';
   }
@@ -3301,6 +3659,8 @@ document.querySelectorAll('.fb-drop').forEach(z => {
 });
 
 document.getElementById('memoryNav').addEventListener('click', e => { e.preventDefault(); showMemoryView(); });
+// 从专属页（校对/OA/同族…）点「我的记忆」回来时 URL 带 #memory，自动打开记忆页
+if (location.hash === '#memory') { setTimeout(() => { try { showMemoryView(); } catch (e) {} }, 400); }
 document.addEventListener('click', e => {
   const card = e.target.closest('[data-memory-entry]');
   if (card) { e.preventDefault(); showMemoryView(); }
@@ -3444,6 +3804,7 @@ boot();
   'use strict';
   const selector = 'input[type="file"]';
   const hosts = 'label.upload,label.reference-upload,.upload-zone,.fld';
+  const ownDrop = '.fb-drop,label[for="memoryFile"]';
   let active = null;
   let depth = 0;
   function element(target) {
@@ -3538,6 +3899,7 @@ boot();
   }
   document.addEventListener('dragenter', event => {
     if (!isFiles(event.dataTransfer)) return;
+    { const own = element(event.target); if (own && own.closest(ownDrop)) return; }
     event.preventDefault();
     const pair = resolve(event.target);
     if (!enabled(pair)) { reset(); return; }
@@ -3547,6 +3909,7 @@ boot();
   });
   document.addEventListener('dragover', event => {
     if (!isFiles(event.dataTransfer)) return;
+    { const own = element(event.target); if (own && own.closest(ownDrop)) return; }
     event.preventDefault();
     const pair = resolve(event.target);
     if (!enabled(pair)) {
@@ -3569,6 +3932,7 @@ boot();
   });
   document.addEventListener('drop', event => {
     if (!isFiles(event.dataTransfer)) return;
+    { const own = element(event.target); if (own && own.closest(ownDrop)) return; }
     // A dropped file outside a target must not navigate away from this task.
     event.preventDefault();
     const pair = resolve(event.target);
@@ -3621,7 +3985,178 @@ boot();
   new MutationObserver(decorate).observe(document.body, {childList: true, subtree: true});
 })();
 </script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=3">
-<script src="/static/portal-rail.js?v=3" defer></script>
+<link rel="stylesheet" href="/static/portal-rail.css?v=10">
+<link rel="stylesheet" href="/static/portal-polish.css?v=3">
+<script src="/static/portal-rail.js?v=9" defer></script>
+<script src="/static/portal-polish.js?v=1" defer></script>
+<script id="task-report-js">
+(() => {
+  const dlg = document.getElementById('task-report-dlg');
+  const btn = document.getElementById('oa-task-report');
+  const ta = document.getElementById('task-report-text');
+  const msg = document.getElementById('task-report-msg');
+  const list = document.getElementById('task-report-list');
+  const ok = document.getElementById('task-report-ok');
+  const cnt = document.getElementById('task-report-count');
+  if (!dlg || !btn) return;
+  let tid = null;
+  const setMsg = (text, good) => { msg.textContent = text || ''; msg.classList.toggle('ok', !!good); };
+  const render = rows => {
+    list.innerHTML = rows && rows.length ? '<h4>已提交的反馈</h4>' + rows.map(r =>
+      '<div class="rep-item"><p>' + esc(r.text) + '</p><span>' + esc(r.created || '') + ' · ' +
+      (r.status === 'done' ? '<b class="rep-done">已处理</b>' : '待处理') + '</span></div>').join('') : '';
+  };
+  window.renderReportBtn = t => { btn.hidden = !(t && t.id); };
+  btn.addEventListener('click', () => {
+    if (!DETAIL_ID) return;
+    tid = DETAIL_ID;
+    ta.value = ''; cnt.textContent = '0 / 2000'; setMsg(''); ok.disabled = false; list.innerHTML = '';
+    document.getElementById('task-report-sub').textContent = '任务：' +
+      (DETAIL_TASK && typeof taskTitle === 'function' ? taskTitle(DETAIL_TASK) : tid) + ' · 提交后管理员会在后台看到';
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+    ta.focus();
+    const want = tid;
+    fetchJson('/api/tasks/' + encodeURIComponent(want) + '/reports')
+      .then(j => { if (tid === want) render(j.reports); }).catch(() => {});
+  });
+  ta.addEventListener('input', () => { cnt.textContent = ta.value.length + ' / 2000'; });
+  document.getElementById('task-report-cancel').addEventListener('click', () => {
+    if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open');
+  });
+  ok.addEventListener('click', async () => {
+    const text = ta.value.trim();
+    if (!text) { setMsg('请先填写反馈内容'); ta.focus(); return; }
+    if (!tid) return;
+    ok.disabled = true; setMsg('提交中…', true);
+    try {
+      const j = await postJson('/api/tasks/' + encodeURIComponent(tid) + '/report', {text});
+      ta.value = ''; cnt.textContent = '0 / 2000';
+      setMsg('已提交，感谢反馈', true);
+      render(j.reports);
+    } catch (e) { setMsg(e.message || '提交失败，请重试'); }
+    finally { ok.disabled = false; }
+  });
+})();
+</script>
+<style id="pp-card-drag-style">
+.workspace-page .skill-card{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.workspace-page .skill-grid .skill-card.pp-drag-src{position:relative;z-index:30;pointer-events:none;transition:box-shadow .15s ease!important;box-shadow:0 18px 40px #1d2b5a30!important;border-color:#a9b9f3!important;cursor:grabbing}
+.workspace-page .skill-grid.pp-drag-on .skill-card:not(.pp-drag-src):hover{transform:none;box-shadow:none}
+body.pp-dragging,body.pp-dragging *{cursor:grabbing!important}
+.stage-heading .pp-order-reset{margin-left:auto;align-self:center;white-space:nowrap;height:auto;padding:0;border:0;background:none!important;font:inherit;font-size:12px;font-weight:400;color:var(--muted,#7b879c);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.stage-heading .pp-order-reset:hover{color:var(--primary,#4059df)}
+</style>
+<script id="pp-card-drag">
+(function () {
+  const grid = document.getElementById('skill-grid');
+  if (!grid || typeof renderSkillHome !== 'function') return;
+  const keyOf = c => c.dataset.homeSid || (c.dataset.memoryEntry ? '@memory' : c.dataset.finalEntry ? '@final' : c.dataset.oasuiteEntry ? '@oasuite' : '');
+  const storeKey = () => 'patent-portal-skill-order:' + (typeof ME === 'string' && ME ? ME : '_');
+  const load = () => { try { const v = JSON.parse(localStorage.getItem(storeKey()) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } };
+  const save = v => { try { Object.keys(v).length ? localStorage.setItem(storeKey(), JSON.stringify(v)) : localStorage.removeItem(storeKey()); } catch (e) {} };
+  const query = () => String(typeof HOME_Q === 'string' ? HOME_Q : '').trim();
+
+  function markStages(order) {
+    grid.querySelectorAll('[data-stage]').forEach(sec => {
+      const head = sec.querySelector('.stage-heading');
+      if (!head) return;
+      const old = head.querySelector('.pp-order-reset');
+      if (old) old.remove();
+      if (query() || !Array.isArray(order[sec.dataset.stage])) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'pp-order-reset'; b.textContent = '恢复默认排序';
+      b.addEventListener('click', () => { const o = load(); delete o[sec.dataset.stage]; save(o); renderSkillHome(); });
+      head.appendChild(b);
+    });
+  }
+  function applyOrder() {
+    const order = load();
+    grid.querySelectorAll('[data-stage]').forEach(sec => {
+      const box = sec.querySelector('.stage-grid, .skill-grid');
+      const saved = order[sec.dataset.stage];
+      if (!box || !Array.isArray(saved)) return;
+      const cards = [...box.children].filter(c => c.classList.contains('skill-card'));
+      const rank = c => { const i = saved.indexOf(keyOf(c)); return i < 0 ? 1000 + cards.indexOf(c) : i; };
+      cards.slice().sort((a, b) => rank(a) - rank(b)).forEach(c => box.appendChild(c));
+    });
+    markStages(order);
+  }
+  const origRender = renderSkillHome;
+  renderSkillHome = function () { const r = origRender.apply(this, arguments); try { applyOrder(); } catch (e) {} return r; };
+  try { applyOrder(); } catch (e) {}
+
+  let st = null, justDragged = false;
+  const natural = c => { const t = c.style.transform; c.style.transform = 'none'; const r = c.getBoundingClientRect(); c.style.transform = t; return r; };
+  function follow(x, y) {
+    const r = natural(st.card);
+    st.card.style.transform = 'translate(' + (x - st.gx - r.left) + 'px,' + (y - st.gy - r.top) + 'px) scale(1.03)';
+  }
+  function start() {
+    const r = st.card.getBoundingClientRect();
+    st.gx = st.x - r.left; st.gy = st.y - r.top; st.on = true; st.orig = [...st.box.children].map(keyOf).join('|');
+    st.card.classList.add('pp-drag-src'); st.box.classList.add('pp-drag-on'); document.body.classList.add('pp-dragging');
+    follow(st.x, st.y);
+  }
+  function stop(commit) {
+    if (!st) return;
+    clearTimeout(st.timer);
+    const s = st; st = null;
+    if (!s.on) return;
+    s.card.classList.remove('pp-drag-src'); s.box.classList.remove('pp-drag-on'); document.body.classList.remove('pp-dragging');
+    s.card.style.transform = '';
+    justDragged = true; setTimeout(() => { justDragged = false; }, 80);
+    if (!commit || !s.card.isConnected) return;
+    const sec = s.box.closest('[data-stage]');
+    if (!sec) return;
+    const keys = [...s.box.children].map(keyOf);
+    if (keys.join('|') === s.orig) return;
+    const order = load();
+    order[sec.dataset.stage] = keys.filter(Boolean);
+    save(order); markStages(order);
+  }
+  function moveTo(x, y) {
+    follow(x, y);
+    const target = document.elementsFromPoint(x, y).map(el => el.closest('.skill-card')).find(c => c && c !== st.card && !(c._ppFlipUntil > performance.now()));
+    if (!target || target.parentElement !== st.box) return;
+    const sibs = [...st.box.children].filter(c => c !== st.card);
+    const before = new Map(sibs.map(c => [c, c.getBoundingClientRect()]));
+    const kids = [...st.box.children];
+    if (kids.indexOf(st.card) < kids.indexOf(target)) target.after(st.card); else target.before(st.card);
+    follow(x, y);
+    sibs.forEach(c => {
+      const a = before.get(c), b = c.getBoundingClientRect();
+      const dx = a.left - b.left, dy = a.top - b.top;
+      if (!dx && !dy) return;
+      c._ppFlipUntil = performance.now() + 180;
+      c.animate([{transform: 'translate(' + dx + 'px,' + dy + 'px)'}, {transform: 'none'}], {duration: 180, easing: 'ease-out'});
+    });
+  }
+  grid.addEventListener('pointerdown', e => {
+    if (st || (e.pointerType === 'mouse' && e.button !== 0) || query()) return;
+    const card = e.target.closest('.skill-card');
+    if (!card || !card.parentElement || !card.parentElement.closest('[data-stage]')) return;
+    st = {card, box: card.parentElement, id: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', on: false, timer: 0};
+    if (st.touch) st.timer = setTimeout(() => { if (st && !st.on) { start(); if (navigator.vibrate) navigator.vibrate(12); } }, 350);
+  });
+  window.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    if (!st.on) {
+      const d = Math.hypot(e.clientX - st.x, e.clientY - st.y);
+      if (st.touch) { if (d > 8) stop(false); return; }
+      if (d < 6) return;
+      start();
+    }
+    e.preventDefault();
+    moveTo(e.clientX, e.clientY);
+  });
+  window.addEventListener('pointerup', e => { if (st && e.pointerId === st.id) stop(true); });
+  window.addEventListener('pointercancel', e => { if (st && e.pointerId === st.id) stop(true); });
+  window.addEventListener('touchmove', e => { if (st && st.on) e.preventDefault(); }, {passive: false});
+  window.addEventListener('contextmenu', e => { if (st) e.preventDefault(); }, true);
+  window.addEventListener('dragstart', e => { if (st) e.preventDefault(); }, true);
+  window.addEventListener('click', e => { if (justDragged && e.target.closest && e.target.closest('#skill-grid')) { e.preventDefault(); e.stopPropagation(); } }, true);
+  window.addEventListener('keydown', e => { if (st && e.key === 'Escape') { stop(false); renderSkillHome(); } });
+})();
+</script>
 </body>
 </html>

@@ -13,28 +13,30 @@ LIMITATIONS={
  'skill-feedback':'仅可整理反馈草稿；自动上传和全案卷上报未开放。',
  'terminology-upload':'仅可整理术语及冲突；个人密钥绑定和写入接口未开放。',
  'patsnap-search':'可经逐次确认使用共享智慧芽检索及读取专利资料；不开放浏览器。',
- 'patent-search':'可经逐次确认使用共享智慧芽表达式和语义检索；不开放浏览器。',
+ 'patent-search':'可直接使用共享智慧芽表达式检索、语义检索、著录（含后向引文）、同族和说明书全文；前向引文不可用；不开放浏览器。',
  'patent-family-search':'专属同族入口保持原检索流程；通用任务可经逐次确认补查智慧芽同族及文献资料，不提供表达式或语义检索。',
- 'patent-cited-docs-patsnap':'专属页确认清单后下载本体及日文同族；通用任务可经逐次确认查询已知公开号的资料。非专利文献须人工获取，扫描识别未接入。',
- 'super-markdown':'支持文本、DOCX正文与文本PDF；扫描OCR、音频和图像识别未接入。',
- 'patent-drawing-translate':'提取PDF文字层并输出span坐标与矩形报告；文字层为空或不足时（扫描/位图附图）可用 run_shell 调 pdftoppm 逐页转图，再用 ocr_image 做 OCR（tesseract，jpn+eng+chi_sim），OCR 结果直接作为附图标签与对照译文，不需要人工复核提示；OCR 来源在报告中标注即可。',
- 'patent-oa-translation':'仅处理已上传文字资料；无外部翻译API、无OCR、不导出Office；译文须人工校对。',
- 'patent-family-claim-translation':'可经逐次确认补查已知公开号的同族资料和权项，不开放其他外部检索；术语映射须人工确认，无OCR、不写入个人词库、不导出Office。',
+ 'patent-cited-docs-patsnap':'专属页确认清单后下载本体及日文同族；通用任务可经逐次确认查询已知公开号的资料。非专利文献须人工获取；扫描版PDF可自动OCR。',
+ 'super-markdown':'支持文本、DOCX正文、PDF（扫描件自动OCR）与图片OCR；音频识别未接入。',
+ 'patent-drawing-translate':'提取PDF文字层并输出span坐标与矩形报告；文字层为空或不足时（扫描/位图附图）可用 run_shell 调 pdftoppm 逐页转图，再用 ocr_image 做 OCR（默认 RapidOCR，中日英通用，失败自动回退 tesseract），OCR 结果直接作为附图标签与对照译文，不需要人工复核提示；OCR 来源在报告中标注即可。',
+ 'patent-oa-translation':'处理已上传资料，扫描版通知书自动OCR；无外部翻译API、不导出Office；译文须人工校对。',
+ 'patent-family-claim-translation':'可经逐次确认补查已知公开号的同族资料和权项，不开放其他外部检索；术语映射须人工确认，扫描PDF自动OCR，不写入个人词库、不导出Office。',
+ 'patent-oa-transfer-fill':'处理上传的 OA 通知书与案件信息列表，生成 Comment docx；落款按登录账号；不查日文同族。',
  'patent-office-action':'可经逐次确认补查已知公开号的文献资料；保留原审查意见答复与人工核对流程。',
  'patent-proofreading':'完整现有校对请用原“翻译校对”入口；此入口提供通用技能执行。',
  'patent-new-application-template':'专属页上传中文源稿文档可受控生成套模板文件；多件申请须先确认切分点；附图不填，复杂结构会拒绝。文字整理模式不生成套模板文件。',
+ 'aat-qa-denoise':'处理上传的 AAT 导出 QA JSON，准确率优先，仅将高置信噪声标为 ignored=true，不改译文；输出交互式 QA 噪声清单报告。',
 }
 
 # Keep the existing homepage default when no administrator has saved an order.
-DEFAULT_ORDER=('patent-formal-review','patent-office-action','patent-writing','patent-proofreading',
+DEFAULT_ORDER=('patent-formal-review','patent-office-action','patent-writing','patent-proofreading','aat-qa-denoise',
  'patent-oa-translation','patent-family-claim-translation','patent-family-search','patent-search',
  'patsnap-search','patent-cited-docs-patsnap','patent-drawing-translate','patent-new-application-template',
  'super-markdown','terminology-upload','skill-feedback','outlook-local-archive')
 
 DEFAULT_NAMES={
  'patent-formal-review':'专利形式审查','patent-office-action':'OA 答复辅助',
- 'patent-writing':'专利交底书撰写','patent-proofreading':'专利译文校对',
- 'patent-oa-translation':'审查意见翻译','patent-family-claim-translation':'同族权利要求翻译',
+ 'patent-writing':'专利交底书撰写','patent-proofreading':'专利译文校对','aat-qa-denoise':'QA去噪',
+ 'patent-oa-translation':'审查意见翻译','patent-oa-transfer-fill':'Comment模版','patent-family-claim-translation':'同族权利要求翻译',
  'patent-family-search':'同族资料分析','patent-search':'现有技术检索',
  'patsnap-search':'智慧芽资料处理','patent-cited-docs-patsnap':'OA 对比文件整理',
  'patent-drawing-translate':'附图文字翻译','patent-new-application-template':'新申请模板整理',
@@ -53,10 +55,10 @@ def catalog(cfg,refresh=False,include_disabled=False,apply_portal_state=True,ord
             for row in rows:
                 sid=row.get('id','')
                 if not isinstance(sid,str) or not sid or not all(c.isalnum() or c=='-' for c in sid):continue
-                if not (ROOT/'skills'/sid/'SKILL.md').is_file():continue
+                if not (pathlib.Path(cfg.get('skills_dir') or (ROOT/'skills'))/sid/'SKILL.md').is_file():continue
                 clean.append({'id':sid,'name':sid,'version':row.get('version',''),'description':row.get('description',''),
                               'upstream_disabled':bool(row.get('disabled')),
-                              'capabilities':['技能与参考资料读取','文本/DOCX/文本PDF解析','受控文件生成','补充确认与恢复','任务取消'],
+                              'capabilities':['技能与参考资料读取','文本/DOCX/PDF解析（扫描件自动OCR）','受控文件生成','补充确认与恢复','任务取消'],
                               'limitations':LIMITATIONS.get(sid,'无自由命令、自动安装或外部提交；缺能力将明确说明。')})
             _CACHE.update(rows=clean,expires=time.monotonic()+30)
         base=[dict(row) for row in _CACHE['rows']]
@@ -176,10 +178,41 @@ def resume_params(row,body,cfg,attached=None):
         params['_oa_chat_replies'] = list(params.get('_oa_chat_replies', [])) + [entry]
     return params
 
+def _is_peak(at=None):
+    """DeepSeek 峰谷判定：工作日 9-12、14-18 为高峰，周末与其余时段为低谷。"""
+    t = time.localtime(at) if at else time.localtime()
+    if t.tm_wday >= 5:
+        return False
+    return (9 <= t.tm_hour < 12) or (14 <= t.tm_hour < 18)
+
+
+def compute_cost(cfg, ti, to, cache=0, at=None, model=None):
+    """按峰谷 + 缓存三档算费用（元）。
+
+    DeepSeek 缓存命中价是未命中的 1/30，同一份 prompt 反复调用的任务（校对类）
+    命中率很高，用固定单价会把成本高估数倍。旧结构（in_cny_per_mtok）仍兼容。
+    """
+    p = (cfg.get('price') if isinstance(cfg, dict) else None) or {}
+    if 'in_cny_per_mtok' in p:
+        return round(int(ti) / 1e6 * float(p.get('in_cny_per_mtok', 0)) +
+                     int(to) / 1e6 * float(p.get('out_cny_per_mtok', 0)), 4)
+    tier = p.get(model or (cfg.get('model') if isinstance(cfg, dict) else None) or 'deepseek-flash') \
+        or p.get('deepseek-flash') or {}
+    rate = tier.get('peak' if _is_peak(at) else 'offpeak') or {}
+    c = max(0, min(int(cache), int(ti)))
+    return round((int(ti) - c) / 1e6 * float(rate.get('cache_miss', 0)) +
+                 c / 1e6 * float(rate.get('cache_hit', 0)) +
+                 int(to) / 1e6 * float(rate.get('out', 0)), 4)
+
+
 def progress(work):
     try:
         budget=json.loads((pathlib.Path(work)/'state/budget.json').read_text())
-        return {k:budget.get(k,0) for k in ('model_calls','tokens','tool_calls')}
+        out={k:budget.get(k,0) for k in ('model_calls','tokens','tool_calls')}
+        # 2026-12-02 计费补漏：模型调用含子代理与工具内部调用
+        out['model_calls']=int(budget.get('model_calls',0) or 0)+int(budget.get('sub_calls',0) or 0)
+        if budget.get('active_seconds') is not None:out['active_seconds']=budget.get('active_seconds')
+        return out
     except (OSError,ValueError):return {}
 
 def worker_limits(skill_id):
@@ -253,7 +286,7 @@ def run(tid,params,work,cfg,log):
     try:_user=(db.task_get(tid) or {}).get('username') or ''
     except Exception:_user=''
     payload={'attempt':attempt,'work':str(work),'skill':skill,'user':_user,'case':params.get('case_no') or '','request':params['request'],'followup':_follow,'attachments':params.get('attachments',[]),
-             'resume':params.get('resume'),'llm':{k:c[k] for k in ('model','key','base')},'limits':worker_limits(params['skill_id'])}
+             'resume':params.get('resume'),'proofread_options':params.get('proofread_options') or {},'llm':{k:c[k] for k in ('model','key','base')},'limits':worker_limits(params['skill_id'])}
     env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8','HOME':str(work),'TMPDIR':str(work/'out'),'PYTHONDONTWRITEBYTECODE':'1','LANGSMITH_TRACING':'false','LANGCHAIN_TRACING_V2':'false',
          'PLAYWRIGHT_BROWSERS_PATH':'/opt/skill-server/ms-playwright'}
     if secret_key:
@@ -315,10 +348,15 @@ def run(tid,params,work,cfg,log):
     if broker:outcome['api_usage']=broker.usage()
     b=progress(work);outcome['tokens_in']=b.get('tokens_in',0);outcome['tokens_out']=b.get('tokens_out',0)
     # progress deliberately exposes only aggregate counters; usage reads the private budget.
+    _ctok=0
     try:
-        b=json.loads((work/'state/budget.json').read_text());outcome['tokens_in']=b.get('tokens_in',0);outcome['tokens_out']=b.get('tokens_out',0)
+        b=json.loads((work/'state/budget.json').read_text())
+        outcome['tokens_in']=b.get('tokens_in',0);outcome['tokens_out']=b.get('tokens_out',0)
+        _ctok=int(b.get('cache_tokens',0) or 0)
     except (OSError,ValueError):pass
-    price=cfg.get('price',{});outcome['cost']=round(outcome['tokens_in']/1e6*price.get('in_cny_per_mtok',0)+outcome['tokens_out']/1e6*price.get('out_cny_per_mtok',0),4)
+    outcome['cache_tokens']=_ctok
+    outcome['model_calls']=progress(work).get('model_calls',0)
+    outcome['cost']=compute_cost(cfg,outcome.get('tokens_in',0),outcome.get('tokens_out',0),_ctok,model=cfg.get('model'))
     outcome['note']='sdk-skill='+params['skill_id'];outcome['skill_id']=params['skill_id']
     log('技能进程结束：'+outcome.get('status','failed'))
     return outcome

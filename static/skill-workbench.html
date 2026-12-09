@@ -182,6 +182,7 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
             <fieldset class="spec" id="spec-patent-oa-translation" hidden></fieldset>
             <fieldset class="spec" id="spec-patent-search" hidden></fieldset>
             <fieldset class="spec" id="spec-patent-oa-transfer-fill" hidden></fieldset>
+            <fieldset class="spec" id="spec-aat-qa-denoise" hidden></fieldset>
           </div>
           <div class="file-summary" id="file-summary">附件合计 0 份 · 0 字节 / 25 兆字节</div>
           <div class="result-note" id="skill-note"></div>
@@ -199,125 +200,15 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
   
 </main>
 <script type="application/json" id="skill-config">[
-  {
-    "sid": "patent-family-claim-translation",
-    "name": "同族权利要求翻译",
-    "eyebrow": "同族翻译 · 专属操作页",
-    "intro": "上传母案中文说明书与外文权利要求，选择外文语种，生成中文译稿。",
-    "submit": "提交",
-    "materialHint": "说明书与权项必填，母案外文说明书选填",
-    "note": "母案中文说明书（file1）与外文权利要求（file2）必需，母案外文说明书（file3）选填；只做翻译与支持性核对，不改写技术方案，译稿需人工确认。",
-    "intent": "请把所选外文语种的外文权利要求逐项翻译为中文，以母案中文说明书为术语与支持依据，输出中文权利要求译稿及必要的术语与支持对照说明；不新增或删减技术特征。",
-    "role": "角色与路径：优先使用上传的材料；用户明确要求补查且给出公开号时，只能经逐次确认查询智慧芽同族和权项。不要求用户提供密钥，译稿需人工确认。", 
-    "fields": [
-      {"kind": "file", "id": "fam-src", "slot": "file1", "label": "母案中文说明书", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：术语与支持依据"},
-      {"kind": "file", "id": "fam-claims", "slot": "file2", "label": "外文权利要求", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：待翻译权项"},
-      {"kind": "file", "id": "fam-src-foreign", "slot": "file3", "label": "母案外文说明书", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "选填：用于核对术语"},
-      {"kind": "choice", "id": "fam-lang", "label": "外文语种", "required": true, "options": ["JP", "EN"], "hint": "选择权利要求所用外文语种"}
-    ],
-    "anyOf": []
-  },
-  {
-    "sid": "patent-drawing-translate",
-    "name": "附图文字翻译",
-    "eyebrow": "附图文字 · 专属操作页",
-    "intro": "上传附图 PDF + 说明书日文原文 + 中文译文，输出「附图标记 / 外文原文 / 中文译文」三列对照表，并核校附图文字与正文的差异。",
-    "submit": "提交",
-    "materialHint": "三件：附图 PDF + 日文说明书 + 中文译文",
-    "note": "附图有文字层最快；图片型/文字转曲也能做，会自动走本地 OCR（耗时明显更长，识别质量取决于分辨率）。中文译文缺失时只能降级硬译，不做附图·正文差异核校。",
-    "intent": "请提取附图 PDF 中的日文标签，翻译为中文，按图号顺序输出「附图标记 / 外文原文 / 中文译文」三列对照表；并与说明书日文原文、中文译文核校附图文字与正文用词是否一致，列出不一致项。",
-    "role": "角色与路径：以专利附图翻译身份工作，读取附图 PDF（有文字层优先，无文字层走本地 OCR）、说明书日文原文、说明书中文译文；交付 Word 文档只含各图对照表（不写说明、备考、差异核校、附录），差异清单在回复中给出。",
-    "fields": [
-      {"kind": "file", "id": "drw-pdf", "slot": "file1", "label": "附图 PDF", "required": false, "exts": ["pdf", "png", "jpg", "jpeg", "tif", "tiff"], "hint": "必需：附图（图1~图N）"},
-      {"kind": "file", "id": "drw-src", "slot": "file2", "label": "说明书日文原文", "required": false, "exts": ["docx", "pdf"], "hint": "必需：建立术语基准、核对附图与正文"},
-      {"kind": "file", "id": "drw-trans", "slot": "file3", "label": "说明书中文译文", "required": false, "exts": ["docx"], "hint": "建议：核对附图译名是否与正文一致"},
-      {"kind": "text", "id": "drw-paste", "label": "粘贴标签文字（无 PDF 文字层时）", "required": false, "hint": "每行一条，可用「图1：…」标注位置"}
-    ],
-    "anyOf": [["drw-pdf", "drw-paste"]]
-  },
-  {
-    "sid": "terminology-upload",
-    "name": "个人术语整理",
-    "eyebrow": "术语整理 · 专属操作页",
-    "intro": "上传或粘贴术语表，得到去重与冲突清单。",
-    "submit": "提交",
-    "materialHint": "术语文件或粘贴文本，二选一",
-    "note": "只做去重与冲突整理，结果不写入个人词库、不绑定账号；本页绝不索要任何密钥或登录信息。",
-    "intent": "请对术语做去重与冲突整理：合并重复词条，标出同一原文对应多个译法、同一译法对应多个原文的冲突项，输出整理后的术语表与冲突清单。",
-    "role": "角色与路径：以术语整理身份工作，只处理上传文件或粘贴文本；不调用外部词库、不写入个人词库、不需要任何密钥。",
-    "fields": [
-      {"kind": "file", "id": "term-file", "slot": "file1", "label": "术语文件", "required": false, "exts": ["csv", "txt", "json"], "hint": "二选一：CSV/TXT/JSON"},
-      {"kind": "text", "id": "term-paste", "label": "粘贴术语", "required": false, "hint": "每行一条，原文与译文用逗号或制表符分隔"}
-    ],
-    "anyOf": [["term-file", "term-paste"]]
-  },
-  {
-    "sid": "patent-formal-review",
-    "name": "专利形式审查",
-    "eyebrow": "形式审查 · 专属操作页",
-    "intro": "上传申请文件，输出形式缺陷清单。",
-    "submit": "提交",
-    "materialHint": "最多 8 个附件，或粘贴文本，二选一",
-    "note": "只做形式层面检查（组成、编号、引用、术语一致性等），不代表技术质量或授权前景已验收，结论需人工复核。",
-    "intent": "请对申请文件做形式检查：核对说明书、权利要求书、摘要、附图的组成与编号连续性、引用关系、术语一致性及明显格式缺陷，输出问题清单与修改建议；不做实质性质量评价。",
-    "role": "角色与路径：以形式审查助手身份工作，只使用上传或粘贴的申请文件，不检索外部数据库；结论为形式分析，需人工确认。",
-    "fields": [
-      {"kind": "file", "id": "fr-files", "slot": "file1", "multi": 8, "label": "申请文件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "最多 8 个附件"},
-      {"kind": "text", "id": "fr-paste", "label": "粘贴申请文件文本", "required": false, "hint": "可粘贴说明书或权利要求文本"}
-    ],
-    "anyOf": [["fr-files", "fr-paste"]]
-  },
-  {
-    "sid": "patent-writing",
-    "name": "专利交底书撰写",
-    "eyebrow": "交底撰写 · 专属操作页",
-    "intro": "粘贴或上传技术交底，起草申请文件初稿。",
-    "submit": "提交",
-    "materialHint": "交底材料或粘贴文本，二选一",
-    "note": "只产出起草初稿，需发明人或代理人人工确认；不访问外部检索，不对新颖性下结论。",
-    "intent": "请根据技术交底起草申请文件初稿：包括技术领域、背景技术、发明内容、具体实施方式与权利要求建议稿；不补充交底之外的技术内容，不进行外部检索。",
-    "role": "角色与路径：以专利撰写助手身份工作，只依据交底材料；初稿需人工确认后定稿，未做任何检索。",
-    "fields": [
-      {"kind": "file", "id": "pw-file", "slot": "file1", "label": "技术交底附件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "二选一"},
-      {"kind": "text", "id": "pw-paste", "label": "粘贴技术交底", "required": false, "hint": "可直接粘贴交底正文"}
-    ],
-    "anyOf": [["pw-file", "pw-paste"]]
-  },
-  {
-    "sid": "patent-oa-translation",
-    "name": "审查意见翻译",
-    "eyebrow": "OA 翻译 · 专属操作页",
-    "intro": "上传或粘贴 OA 文本，选择目标语言，得到文本译稿；可附相关资料供术语与引证核对。",
-    "submit": "提交",
-    "materialHint": "OA 文件或粘贴文本（二选一）+ 相关资料（选填）",
-    "note": "下游模型只接收纯文本译稿，不保留原格式、不做 OCR；正式答复文件需人工排版。附带的参考资料仅用于术语与引证核对，不会并入译稿正文。",
-    "intent": "请把审查意见通知书文本翻译为所选目标语言，保留段落与编号结构，术语与引证文献编号原样保留；输出纯文本译稿。",
-    "role": "角色与路径：以专利翻译身份工作，只处理上传文件或粘贴文本；不保留版式、不做图像识别，译稿需人工校对后使用。",
-    "fields": [
-      {"kind": "file", "id": "oa-file", "slot": "file1", "label": "OA 文本文件", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "二选一"},
-      {"kind": "text", "id": "oa-paste", "label": "粘贴 OA 文本", "required": false, "hint": "可直接粘贴通知书正文"},
-      {"kind": "choice", "id": "oa-lang", "label": "目标语言", "required": true, "options": ["JP", "EN"], "hint": "译稿语言"},
-      {"kind": "file", "id": "oa-refs", "slot": "file2", "multi": 5, "label": "相关资料", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "选填：对比文件、术语表、客户指示等，最多 5 份"}
-    ],
-    "anyOf": [["oa-file", "oa-paste"]]
-  },
+  {"sid": "patent-family-claim-translation", "name": "同族权利要求翻译", "eyebrow": "同族翻译 · 专属操作页", "intro": "上传母案中文说明书与外文权利要求，选择外文语种，生成中文译稿。", "submit": "提交", "materialHint": "说明书与权项必填，母案外文说明书选填", "note": "母案中文说明书（file1）与外文权利要求（file2）必需，母案外文说明书（file3）选填；只做翻译与支持性核对，不改写技术方案，译稿需人工确认。", "intent": "请把所选外文语种的外文权利要求逐项翻译为中文，以母案中文说明书为术语与支持依据，输出中文权利要求译稿及必要的术语与支持对照说明；不新增或删减技术特征。", "role": "角色与路径：优先使用上传的材料；用户明确要求补查且给出公开号时，只能经逐次确认查询智慧芽同族和权项。不要求用户提供密钥，译稿需人工确认。", "fields": [{"kind": "file", "id": "fam-src", "slot": "file1", "label": "母案中文说明书", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：术语与支持依据"}, {"kind": "file", "id": "fam-claims", "slot": "file2", "label": "外文权利要求", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：待翻译权项"}, {"kind": "file", "id": "fam-src-foreign", "slot": "file3", "label": "母案外文说明书", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "选填：用于核对术语"}, {"kind": "choice", "id": "fam-lang", "label": "外文语种", "required": true, "options": ["JP", "EN"], "hint": "选择权利要求所用外文语种"}], "anyOf": []},
+  {"sid": "patent-drawing-translate", "name": "附图文字翻译", "eyebrow": "附图文字 · 专属操作页", "intro": "上传附图 PDF + 说明书日文原文 + 中文译文，输出「附图标记 / 外文原文 / 中文译文」三列对照表，并核校附图文字与正文的差异。", "submit": "提交", "materialHint": "三件：附图 PDF + 日文说明书 + 中文译文", "note": "附图有文字层最快；图片型/文字转曲也能做，会自动走本地 OCR（耗时明显更长，识别质量取决于分辨率）。中文译文缺失时只能降级硬译，不做附图·正文差异核校。", "intent": "请提取附图 PDF 中的日文标签，翻译为中文，按图号顺序输出「附图标记 / 外文原文 / 中文译文」三列对照表；并与说明书日文原文、中文译文核校附图文字与正文用词是否一致，列出不一致项。", "role": "角色与路径：以专利附图翻译身份工作，读取附图 PDF（有文字层优先，无文字层走本地 OCR）、说明书日文原文、说明书中文译文；交付 Word 文档只含各图对照表（不写说明、备考、差异核校、附录），差异清单在回复中给出。", "fields": [{"kind": "file", "id": "drw-pdf", "slot": "file1", "label": "附图 PDF", "required": false, "exts": ["pdf", "png", "jpg", "jpeg", "tif", "tiff"], "hint": "必需：附图（图1~图N）"}, {"kind": "file", "id": "drw-src", "slot": "file2", "label": "说明书日文原文", "required": false, "exts": ["docx", "pdf"], "hint": "必需：建立术语基准、核对附图与正文"}, {"kind": "file", "id": "drw-trans", "slot": "file3", "label": "说明书中文译文", "required": false, "exts": ["docx"], "hint": "建议：核对附图译名是否与正文一致"}, {"kind": "text", "id": "drw-paste", "label": "粘贴标签文字（无 PDF 文字层时）", "required": false, "hint": "每行一条，可用「图1：…」标注位置"}], "anyOf": [["drw-pdf", "drw-paste"]]},
+  {"sid": "terminology-upload", "name": "个人术语整理", "eyebrow": "术语整理 · 专属操作页", "intro": "上传或粘贴术语表，得到去重与冲突清单。", "submit": "提交", "materialHint": "术语文件或粘贴文本，二选一", "note": "只做去重与冲突整理，结果不写入个人词库、不绑定账号；本页绝不索要任何密钥或登录信息。", "intent": "请对术语做去重与冲突整理：合并重复词条，标出同一原文对应多个译法、同一译法对应多个原文的冲突项，输出整理后的术语表与冲突清单。", "role": "角色与路径：以术语整理身份工作，只处理上传文件或粘贴文本；不调用外部词库、不写入个人词库、不需要任何密钥。", "fields": [{"kind": "file", "id": "term-file", "slot": "file1", "label": "术语文件", "required": false, "exts": ["csv", "txt", "json"], "hint": "二选一：CSV/TXT/JSON"}, {"kind": "text", "id": "term-paste", "label": "粘贴术语", "required": false, "hint": "每行一条，原文与译文用逗号或制表符分隔"}], "anyOf": [["term-file", "term-paste"]]},
+  {"sid": "patent-formal-review", "name": "专利形式审查", "eyebrow": "形式审查 · 专属操作页", "intro": "上传申请文件，输出形式缺陷清单。", "submit": "提交", "materialHint": "最多 8 个附件，或粘贴文本，二选一", "note": "只做形式层面检查（组成、编号、引用、术语一致性等），不代表技术质量或授权前景已验收，结论需人工复核。", "intent": "请对申请文件做形式检查：核对说明书、权利要求书、摘要、附图的组成与编号连续性、引用关系、术语一致性及明显格式缺陷，输出问题清单与修改建议；不做实质性质量评价。", "role": "角色与路径：以形式审查助手身份工作，只使用上传或粘贴的申请文件，不检索外部数据库；结论为形式分析，需人工确认。", "fields": [{"kind": "file", "id": "fr-files", "slot": "file1", "multi": 8, "label": "申请文件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "最多 8 个附件"}, {"kind": "text", "id": "fr-paste", "label": "粘贴申请文件文本", "required": false, "hint": "可粘贴说明书或权利要求文本"}], "anyOf": [["fr-files", "fr-paste"]]},
+  {"sid": "patent-writing", "name": "专利交底书撰写", "eyebrow": "交底撰写 · 专属操作页", "intro": "粘贴或上传技术交底，起草申请文件初稿。", "submit": "提交", "materialHint": "交底材料或粘贴文本，二选一", "note": "只产出起草初稿，需发明人或代理人人工确认；不访问外部检索，不对新颖性下结论。", "intent": "请根据技术交底起草申请文件初稿：包括技术领域、背景技术、发明内容、具体实施方式与权利要求建议稿；不补充交底之外的技术内容，不进行外部检索。", "role": "角色与路径：以专利撰写助手身份工作，只依据交底材料；初稿需人工确认后定稿，未做任何检索。", "fields": [{"kind": "file", "id": "pw-file", "slot": "file1", "label": "技术交底附件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "二选一"}, {"kind": "text", "id": "pw-paste", "label": "粘贴技术交底", "required": false, "hint": "可直接粘贴交底正文"}], "anyOf": [["pw-file", "pw-paste"]]},
+  {"sid": "patent-oa-translation", "name": "审查意见翻译", "eyebrow": "OA 翻译 · 专属操作页", "intro": "上传或粘贴 OA 文本，选择目标语言，得到文本译稿；可附相关资料供术语与引证核对。", "submit": "提交", "materialHint": "OA 文件或粘贴文本（二选一）+ 相关资料（选填）", "note": "下游模型只接收纯文本译稿，不保留原格式、不做 OCR；正式答复文件需人工排版。附带的参考资料仅用于术语与引证核对，不会并入译稿正文。", "intent": "请把审查意见通知书文本翻译为所选目标语言，保留段落与编号结构，术语与引证文献编号原样保留；输出纯文本译稿。", "role": "角色与路径：以专利翻译身份工作，只处理上传文件或粘贴文本；不保留版式、不做图像识别，译稿需人工校对后使用。", "fields": [{"kind": "file", "id": "oa-file", "slot": "file1", "label": "OA 文本文件", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "二选一"}, {"kind": "text", "id": "oa-paste", "label": "粘贴 OA 文本", "required": false, "hint": "可直接粘贴通知书正文"}, {"kind": "choice", "id": "oa-lang", "label": "目标语言", "required": true, "options": ["JP", "EN"], "hint": "译稿语言"}, {"kind": "file", "id": "oa-refs", "slot": "file2", "multi": 5, "label": "相关资料", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "选填：对比文件、术语表、客户指示等，最多 5 份"}], "anyOf": [["oa-file", "oa-paste"]]},
   {"sid": "patent-oa-transfer-fill", "name": "Comment模版", "eyebrow": "Comment模版 · 专属操作页", "intro": "上传 OA 审查意见通知书和案件信息列表，生成「ＯＡに対する弊社のコメント」docx。", "submit": "提交", "materialHint": "OA 通知书 + 案件信息列表（均必填）", "note": "暂不支持富士胶片案件。落款默认按登录账号；要用其他代理人落款时填写「指名代理人」。非日文引例只写文件号，不补日文同族。正文为 AI 归纳，发给客户前请人工核对。", "intent": "请按 /skills/patent-oa-transfer-fill/SKILL.md 把 OA 审查意见通知书（file1）的内容填入「转OA意见」模板，结合案件信息列表（file2）的案号等信息，生成「ＯＡに対する弊社のコメント」docx。", "role": "角色与路径：只处理上传的材料；落款按【当前门户账号】，填写了指名代理人的按指名；引例不补日文同族；字段齐全时直接生成 docx，不逐项确认，仅在材料明显不符（如通知书与案件信息不是同一案）时暂停确认。", "fields": [{"kind": "file", "id": "cm-oa", "slot": "file1", "label": "OA 审查意见通知书", "required": true, "exts": ["pdf", "docx"], "hint": "必需"}, {"kind": "file", "id": "cm-case", "slot": "file2", "label": "案件信息列表", "required": true, "exts": ["pdf", "docx", "xlsx"], "hint": "必需：页眉案号来源"}, {"kind": "text", "id": "cm-agent", "label": "指名代理人", "required": false, "hint": "选填：姓名或拼音；留空按登录账号落款"}], "anyOf": []},
-  {
-    "sid": "patent-search",
-    "name": "现有技术检索",
-    "eyebrow": "检索整理",
-    "intro": "填写检索主题，整理检索式与已有文献。",
-    "submit": "提交",
-    "materialHint": "检索主题必填，已有文献选填",
-    "note": "智慧芽检索由门户直接执行，命中结果需人工核验。",
-    "intent": "请围绕主题拆解技术特征，整理表达式或语义检索请求，使用门户受控智慧芽工具直接执行检索、IPC 校准、同族反查、后向引文和全文精读，无需逐次确认。没有核验过的返回不得作为结论，不得声称已完成未执行的步骤。",
-    "role": "角色与路径：只有门户受控智慧芽检索可以访问外部专利库，门户任务内直接调用、无需逐次确认，不得使用浏览器或其他接口。" ,
-    "fields": [
-      {"kind": "text", "id": "ps-topic", "label": "检索主题", "required": true, "max": 2000, "hint": "必填：技术主题、关键特征与排除项"},
-      {"kind": "file", "id": "ps-files", "slot": "file1", "multi": 4, "label": "相关文献", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "选填，最多 4 个"}
-    ],
-    "anyOf": []
-  }
+  {"sid": "patent-search", "name": "现有技术检索", "eyebrow": "检索整理", "intro": "填写检索主题，整理检索式与已有文献。", "submit": "提交", "materialHint": "检索主题必填，已有文献选填", "note": "智慧芽检索由门户直接执行，命中结果需人工核验。", "intent": "请围绕主题拆解技术特征，整理表达式或语义检索请求，使用门户受控智慧芽工具直接执行检索、IPC 校准、同族反查、后向引文和全文精读，无需逐次确认。没有核验过的返回不得作为结论，不得声称已完成未执行的步骤。", "role": "角色与路径：只有门户受控智慧芽检索可以访问外部专利库，门户任务内直接调用、无需逐次确认，不得使用浏览器或其他接口。", "fields": [{"kind": "text", "id": "ps-topic", "label": "检索主题", "required": true, "max": 2000, "hint": "必填：技术主题、关键特征与排除项"}, {"kind": "file", "id": "ps-files", "slot": "file1", "multi": 4, "label": "相关文献", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "选填，最多 4 个"}], "anyOf": []},
+  {"sid": "aat-qa-denoise", "name": "QA去噪", "eyebrow": "QA去噪 · 专属操作页", "intro": "消除Aipatent AAT QA噪声。上传 AAT 导出的 QA 检查结果 JSON，准确率优先过滤高置信噪声，输出可一键回导 AAT 的去噪 JSON 与精简噪声清单报告。", "submit": "提交", "materialHint": "AAT 导出 QA JSON（必填）", "note": "准确率优先级最高（宁可漏滤部分噪声，绝不错删真问题）：只将高置信噪声的 ignored 置为 true，绝不修改译文或其他原字段；全案一致异译的实词术语保留并提醒人工确认。", "intent": "请按 /skills/aat-qa-denoise/SKILL.md 对上传的 AAT QA 导出文件（file1）执行去噪分析，严格遵循准确率优先红线，仅生成交互式报告 out/<原文件名去后缀>_qa_report.html（不要预生成 _denoised.json，由用户在报告中勾选确认后生成下载）。", "role": "角色与路径：只处理上传的材料；直接按 SKILL.md 流程执行脚本与语义复核，不改译文、不逐项暂停确认；最终只在 out/ 交付交互式 HTML 报告。", "fields": [{"kind": "file", "id": "qa-json", "slot": "file1", "label": "AAT QA 导出 JSON", "required": true, "exts": ["json"], "hint": "必需：AAT 平台「导出QA结果」生成的 JSON 文件"}], "anyOf": []}
 ]</script>
 <script>
 'use strict';
@@ -329,7 +220,7 @@ function uiText(value){
   replacements.forEach(([pattern,label])=>{text=text.replace(pattern,label);});
   return text;
 }
-const SIDS=['patent-family-claim-translation','patent-drawing-translate','terminology-upload','patent-formal-review','patent-writing','patent-oa-translation','patent-search','patent-oa-transfer-fill'];
+const SIDS=['patent-family-claim-translation','patent-drawing-translate','terminology-upload','patent-formal-review','patent-writing','patent-oa-translation','patent-search','patent-oa-transfer-fill','aat-qa-denoise'];
 const MAX_FILE=20*1024*1024,MAX_TOTAL=25*1024*1024,MAX_COUNT=8,MAX_REQUEST=12000;
 const DOC_EXT=['txt','md','json','csv','docx','pdf'];
 const $=id=>document.getElementById(id);
@@ -790,7 +681,9 @@ render();updateSummary();boot();
   new MutationObserver(decorate).observe(document.body, {childList: true, subtree: true});
 })();
 </script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=5">
-<script src="/static/portal-rail.js?v=5" defer></script>
+<link rel="stylesheet" href="/static/portal-rail.css?v=10">
+<link rel="stylesheet" href="/static/portal-polish.css?v=3">
+<script src="/static/portal-rail.js?v=9" defer></script>
+<script src="/static/portal-polish.js?v=1" defer></script>
 </body>
 </html>

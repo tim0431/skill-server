@@ -28,7 +28,10 @@ import jobs      # noqa: E402
 import pipes     # noqa: E402
 import skill_runtime
 import feedback  # noqa: E402
+import task_reports  # noqa: E402
+import platform_issues  # noqa: E402
 import memory_dream  # noqa: E402
+import selfcheck  # noqa: E402
 sys.dont_write_bytecode = True
 
 CFG = {}
@@ -39,7 +42,7 @@ JOBS = None
 _TID_RE = re.compile(r"^[0-9a-f]{16}$")
 _ZIP_REBUILD_LOCK = threading.Lock()  # 同族 zip 重建串行化（见 _family_country_zips）
 _SAFE_NAME = re.compile(r"^[^/\\\x00]{1,160}$")
-FOLLOW_EXTS = frozenset({'docx','doc','pdf','txt','md','csv','xlsx','xls','png','jpg','jpeg'})  # 追问附件白名单（带点，下方用 .suffix 比对）
+FOLLOW_EXTS = frozenset({'docx','doc','pdf','txt','md','csv','xlsx','xls','json','png','jpg','jpeg'})  # 追问附件白名单（带点，下方用 .suffix 比对）
 FOLLOW_EXTS = frozenset('.' + x for x in FOLLOW_EXTS)
 # Shared workbench page: exactly these seven skill ids, nothing else is served.
 WORKBENCH_SIDS = frozenset((
@@ -50,6 +53,8 @@ WORKBENCH_SIDS = frozenset((
     "patent-writing",
     "patent-oa-translation",
     "patent-search",
+    "patent-oa-transfer-fill",
+    "aat-qa-denoise",
 ))
 _LOGIN_FAIL = {}
 _LOGIN_LOCK = threading.Lock()
@@ -286,6 +291,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._session_user():
                     return self._redirect("/login")
                 return self._serve_static("office-action.html")
+            if p in ("/skills/patent-wo-fulltext-export", "/skills/patent-wo-fulltext-export/"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._serve_static("wo-export.html")
             if p in ("/skills/patent-cited-docs-patsnap", "/skills/patent-cited-docs-patsnap/"):
                 if not self._session_user():return self._redirect("/login")
                 return self._serve_static("cited-download.html")
@@ -419,6 +428,21 @@ class Handler(BaseHTTPRequestHandler):
                     v['conversation'] = chat
                 return self._json({"ok": True, "task": v})
 
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/cited-items$", p)
+            if m:
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                row = db.task_get(m.group(1))
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                import cited_runtime
+                try:
+                    view = cited_runtime.items_view(row, CFG)
+                except (cited_runtime.SafeError, OSError, ValueError):
+                    view = {'list': False}
+                return self._json({"ok": True, **view})
+
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/(file|view)/(.+)$", p)
             if m:
                 u = self._session_user()
@@ -457,11 +481,12 @@ class Handler(BaseHTTPRequestHandler):
                     "today": db.usage_sum(day),
                     "month": db.one("SELECT COALESCE(SUM(tokens_in),0) AS ti, "
                                     "COALESCE(SUM(tokens_out),0) AS to_, "
-                                    "COALESCE(SUM(cost),0) AS cost, COUNT(*) AS n "
+                                    "COALESCE(SUM(cost),0) AS cost, COUNT(*) AS n, COALESCE(SUM(calls),0) AS calls "
                                     "FROM usage WHERE ts LIKE ?", (mon + "%",)),
                     "by_user": db.usage_by_user(mon),
                     "daily": db.usage_daily(30),
                     "alert": float(CFG.get("soft_cost_alert_cny") or 0),
+                    "selfcheck": selfcheck.warnings(HERE, CFG),
                 })
 
             if p == "/api/admin/tasks":
@@ -487,6 +512,35 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True,
                                    "tasks": [self._task_view(r) for r in rows],
                                    "total": total, "limit": limit, "offset": offset})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/reports$", p)
+            if m:
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                row = db.task_get(m.group(1))
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                return self._json({"ok": True, "reports": task_reports.for_task(
+                    row["id"], None if u["role"] == "admin" else u["username"])})
+
+            if p == "/api/admin/reports":
+                if not self._require_admin():
+                    return None
+                st = (self._query().get("status") or [""])[0].strip()
+                if st and st not in task_reports.STATUSES:
+                    return self._err(400, "状态筛选无效")
+                return self._json({"ok": True, "reports": task_reports.list_admin(st or None),
+                                   "open": task_reports.open_count()})
+
+            if p == "/api/admin/platform-issues":
+                if not self._require_admin():
+                    return None
+                st = (self._query().get("status") or [""])[0].strip()
+                if st and st not in platform_issues.STATUSES:
+                    return self._err(400, "状态筛选无效")
+                return self._json({"ok": True, "issues": platform_issues.list_admin(st or None),
+                                   "open": platform_issues.open_count()})
 
             if p == "/api/admin/user-audit":
                 if not self._require_admin():
@@ -560,6 +614,80 @@ class Handler(BaseHTTPRequestHandler):
                                 pass
                 return self._json({"ok": True, "canceled": _n, "total": len(_rows)})
 
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/report$", p)
+            if m:
+                row = db.task_get(m.group(1))
+                if not row or (row['username'] != u['username'] and u['role'] != 'admin'):
+                    return self._err(404, '任务不存在')
+                body = self._read_json(64 * 1024)
+                text = body.get('text') if isinstance(body, dict) else None
+                text = text.strip() if isinstance(text, str) else ''
+                if not text or len(text) > 2000:
+                    return self._err(400, '反馈内容需为 1～2000 字')
+                if task_reports.recent_count(u['username']) >= 30:
+                    return self._err(429, '反馈太频繁，请稍后再试')
+                rid = task_reports.add(row['id'], u['username'], text)
+                log_line('TASK-REPORT user=%s task=%s id=%s' % (u['username'], row['id'], rid))
+                return self._json({'ok': True, 'id': rid, 'reports': task_reports.for_task(
+                    row['id'], None if u['role'] == 'admin' else u['username'])})
+
+            m = re.match(r"^/api/admin/reports/([0-9]{1,9})/status$", p)
+            if m:
+                if not self._require_admin():
+                    return None
+                body = self._read_json(8 * 1024)
+                st = body.get('status') if isinstance(body, dict) else None
+                if st not in task_reports.STATUSES:
+                    return self._err(400, '状态无效')
+                if not task_reports.set_status(int(m.group(1)), st, u['username']):
+                    return self._err(404, '反馈不存在')
+                return self._json({'ok': True, 'open': task_reports.open_count()})
+
+            m = re.match(r"^/api/admin/platform-issues/([0-9a-f]{16})/status$", p)
+            if m:
+                if not self._require_admin():
+                    return None
+                body = self._read_json(8 * 1024)
+                st = body.get('status') if isinstance(body, dict) else None
+                if st not in platform_issues.STATUSES:
+                    return self._err(400, '状态无效')
+                if not platform_issues.set_status(m.group(1), st, u['username']):
+                    return self._err(404, '问题不存在')
+                return self._json({'ok': True, 'open': platform_issues.open_count()})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/title$", p)
+            if m:
+                row = db.task_get(m.group(1))
+                if not row or (row['username'] != u['username'] and u['role'] != 'admin'):
+                    return self._err(404, '任务不存在')
+                if row['status'] not in ('done', 'failed', 'canceled', 'blocked'):
+                    return self._err(400, '任务结束后才能修改名称')
+                body = self._read_json() or {}
+                title = body.get('title') if isinstance(body, dict) else None
+                title = re.sub(r'\s+', ' ', title).strip() if isinstance(title, str) else ''
+                if not title or len(title) > 80:
+                    return self._err(400, '任务名称需为 1～80 字')
+                db.task_update(row['id'], title=title)
+                return self._json({'ok': True, 'title': title})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/finish$", p)
+            if m:
+                # 2026-11-27：用户手动收尾。已出结果（paused）→ done；仍在跑 → canceled。
+                row = db.task_get(m.group(1))
+                if not row or (row['username'] != u['username'] and u['role'] != 'admin'):
+                    return self._err(404, '任务不存在')
+                if row['status'] not in ('paused', 'running', 'queued'):
+                    return self._err(400, '任务当前无法结束')
+                target = 'done' if row['status'] == 'paused' else 'canceled'
+                if not db.task_transition(row['id'], row['status'], target, finished=db.now()):
+                    return self._err(409, '状态已变化，请刷新后重试')
+                if target == 'canceled':
+                    try:
+                        skill_runtime.cancel(Path(CFG["work_root"]) / row["id"])
+                    except Exception:
+                        pass
+                return self._json({'ok': True, 'status': target})
+
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/cancel$", p)
             if m:
                 row = db.task_get(m.group(1))
@@ -576,6 +704,23 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"ok": True, "status": fresh.get('status'),
                                        "note": "任务状态已变更，未执行取消"})
                 return self._json({"ok": True, "status": row["status"], "note": "任务已结束，无需取消"})
+
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/cited-item$", p)
+            if m:
+                row = db.task_get(m.group(1))
+                if not row or (row['username'] != u['username'] and u['role'] != 'admin'):
+                    return self._err(404, '任务不存在')
+                body = self._read_json()
+                if not isinstance(body, dict) or set(body) != {'label'}:
+                    return self._err(400, '请求无效')
+                import cited_runtime
+                try:
+                    cited_runtime.start_item(row, body['label'], CFG)
+                except cited_runtime.SafeError as e:
+                    return self._err(409, str(e))
+                except (OSError, ValueError):
+                    return self._err(500, '下载启动失败，请稍后重试')
+                return self._json({'ok': True, **cited_runtime.items_view(db.task_get(row['id']), CFG)})
 
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/resume$", p)
             if m:
@@ -618,7 +763,18 @@ class Handler(BaseHTTPRequestHandler):
                 if row['kind'] not in ('skill', 'oa'):
                     return self._err(400, '该任务不支持继续对话')
                 if row['status'] not in ('done', 'failed', 'blocked'):
-                    return self._err(409, '任务仍在进行，请等待完成后再继续对话')
+                    # 2026-11-27：OA 任务跑完停在 paused（pending.kind=oa_finished，无 digest），
+                    # 这种「待收尾」不是等确认，追问应放行；真正等确认的 paused 仍走 /resume。
+                    _res = {}
+                    try:
+                        _res = json.loads(row['result'] or '{}')
+                    except (ValueError, TypeError):
+                        pass
+                    _pend = _res.get('pending') if isinstance(_res, dict) else None
+                    _is_finish_pending = (isinstance(_pend, dict)
+                                          and (_pend.get('kind') == 'oa_finished' or not _pend.get('digest')))
+                    if not (row['status'] == 'paused' and _is_finish_pending):
+                        return self._err(409, '任务仍在进行，请等待完成后再继续对话')
                 # 2026-11-25：追问支持附带文件（原先只收 64 KB 的纯文本）。
                 # 上限：单份 20 MB、最多 5 份，合计不超过 max_body_mb（前端按原始大小 28 MB 预检）。
                 body = self._read_json()
@@ -858,7 +1014,7 @@ class Handler(BaseHTTPRequestHandler):
         kind = str(body.get("kind") or "")
         # 2026-11-23：校对改走 SDK 技能本体（patent-proofreading），与本地执行一致；
         # 原 52741 固定流水线保留但不再作为默认路径。
-        if kind=='proofread' and str(CFG.get('proofread_backend') or 'pipeline')=='sdk':
+        if kind=='proofread' and str(CFG.get('proofread_backend') or 'sdk')=='sdk':
             return self._create_sdk_proofread_task(u,body)
         if kind=='skill':return self._create_skill_task(u,body)
         if kind not in pipes.KINDS:
@@ -879,7 +1035,7 @@ class Handler(BaseHTTPRequestHandler):
         oa_files = None
         if kind == 'oa':
             try:
-                oa_files = validate_oa_upload(body)
+                oa_files, oa_note = validate_oa_upload(body)
             except ValueError as e:
                 return self._err(400, str(e))
 
@@ -918,6 +1074,8 @@ class Handler(BaseHTTPRequestHandler):
             if oa_files is not None:
                 params['case_no'] = body.get('case_no', '').strip()
                 params['refs'] = []          # 由下方落盘循环填充（选填）
+                if oa_note:
+                    params['note'] = oa_note   # 用户的补充说明，随任务一起交给技能
             for slot in slots:
                 if checked_files is not None:
                     if slot not in checked_files:
@@ -925,6 +1083,9 @@ class Handler(BaseHTTPRequestHandler):
                     suffix, raw = checked_files[slot]
                     dest = wd / 'in' / (slot + suffix)
                     dest.write_bytes(raw)
+                    if suffix == '.doc':
+                        # 2026-11-27：旧版 Word 二进制，按文本读会乱码，先转 docx。
+                        dest = _convert_doc_to_docx(dest)
                     saved[slot] = dest.name
                     if str(slot).startswith('ref'):
                         params.setdefault('refs', []).append(dest.name)
@@ -1007,11 +1168,13 @@ class Handler(BaseHTTPRequestHandler):
                  '案号 '+ (case or '（未提供，用日期临时号）') + '；'
                  '模式 '+ ('2 快速模式' if mode=='fast' else '1 完整模式') + '；'
                  '范围 '+ ('权利要求' if scope=='claim' else '全文') + '；无本申请中文既有文本。'
-                 '按 SKILL.md 完整执行（对齐→分批 A1 逐对裁决→A2 briefing→M 单语通读→B 交叉仲裁→C 抽样审计）；'
-                 '分批必须按 _pair_batch_index_*.json 用 parallel_subagents 一次性并发提交，不得自行细分；'
+                 + ('按 SKILL.md 快速模式执行（预扫描→briefing→A2→B 交叉仲裁→C 抽样审计；不切 A1 批次、不跑 A1、M 和跨段汇总遍）；'
+                    if mode=='fast' else
+                    '按 SKILL.md 完整执行（对齐→分批 A1 逐对裁决→A2 briefing→M 单语通读→B 交叉仲裁→C 抽样审计）；'
+                    '分批必须按 _pair_batch_index_*.json 用 parallel_subagents 一次性并发提交，不得自行细分；') +
                  '最后生成自包含 HTML 报告到 out/。')
         newbody={'kind':'skill','skill_id':'patent-proofreading','case_no':case,'request':request,'files':mapped,
-                 'proofread_options':{'mode':mode,'scope':scope}}
+                 'proofread_options':{'mode':mode,'scope':scope,'repeat':int(body.get('repeat') or 1)}}
         return self._create_skill_task(u,newbody)
 
     def _apply_chat_setting(self,params):
@@ -1029,7 +1192,7 @@ class Handler(BaseHTTPRequestHandler):
                 name=f.get('name','')
                 if not isinstance(name,str) or not _SAFE_NAME.fullmatch(name) or name in ('.','..'):raise ValueError('文件名非法')
                 suffix=Path(name).suffix.lower()
-                if suffix not in ('.txt','.md','.json','.csv','.docx','.doc','.pdf'):raise ValueError('支持txt/md/json/csv/docx/doc/pdf，扫描OCR暂未接入')
+                if suffix not in ('.txt','.md','.json','.csv','.docx','.doc','.pdf','.xml','.png','.jpg','.jpeg','.tif','.tiff','.bmp'):raise ValueError('支持txt/md/json/csv/docx/doc/pdf/xml及png/jpg/tif图片；扫描PDF与图片会自动OCR')
                 raw=base64_decode(f.get('b64',''));total+=len(raw)
                 if params.get('workflow')=='cited_download' and not raw:raise ValueError('不能上传空通知书')
                 if len(raw)>20*1024*1024 or total>25*1024*1024:raise ValueError('单文件最多20MB，附件合计最多25MB')
@@ -1043,6 +1206,19 @@ class Handler(BaseHTTPRequestHandler):
         for file,name,raw in decoded:
             (wd/'in'/file).write_bytes(raw)
             entry={'file':file,'name':name}
+            if Path(file).suffix.lower()=='.xml':
+                # 2026-12-01：技能侧只解析 docx（docx_to_text_subsup / claim_mark）。
+                # XML 在此转成最小 DOCX 再交给技能，后续流程与上传 docx 完全一致。
+                try:
+                    _text=_xml_doc_text(wd/'in'/file)
+                except ValueError as exc:
+                    return self._err(400,str(exc))
+                if not _text.strip():
+                    return self._err(400,'%s：XML 中未找到正文文本，请确认导出的是带文字层的 XML' % name)
+                target=(wd/'in'/file).with_suffix('.docx')
+                target.write_bytes(_xml_build_docx(_text))
+                file=target.name
+                entry={'file':file,'name':name,'source_name':name,'converted':True}
             if Path(file).suffix.lower()=='.doc':
                 # 转成 docx 后再交给技能：技能侧只解析 docx（修订与批注经实测可保留）
                 try:
@@ -1275,6 +1451,9 @@ class Handler(BaseHTTPRequestHandler):
             _sum = _family_summary_text(Path(CFG["work_root"]) / r["id"])
             if _sum:
                 out["family_summary"] = _sum
+            _opd = _family_opd_counts(Path(CFG["work_root"]) / r["id"])
+            if _opd is not None:
+                out["family_opd"] = _opd
             if r["status"] in ("done", "blocked", "failed"):
                 zips = _family_country_zips(Path(CFG["work_root"]) / r["id"])
                 if zips:
@@ -1294,6 +1473,8 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(_po,dict):
                 out.setdefault('mode',_po.get('mode') or 'full')
                 out.setdefault('scope',_po.get('scope') or 'full')
+                try: out.setdefault('repeat',max(1,int(_po.get('repeat') or 1)))
+                except Exception: out.setdefault('repeat',1)
                 out['origin_kind']='proofread'
             out['progress']=skill_runtime.progress(Path(CFG['work_root'])/r['id'])
             out['pending']=res.get('pending') if r['status']=='paused' else None
@@ -1311,6 +1492,10 @@ class Handler(BaseHTTPRequestHandler):
             if isinstance(_res2, dict) and _res2.get("degraded"):
                 out["degraded"] = str(_res2.get("degraded"))
                 out["degraded_note"] = str(_res2.get("degraded_note") or "")
+            # v4.6.18：过程信号（哪些关键步骤真的执行了）
+            _proc = _res2.get("process") if isinstance(_res2, dict) else None
+            if isinstance(_proc, dict) and _proc.get("steps"):
+                out["process"] = _proc
         except (ValueError, TypeError):
             pass
         return out
@@ -1363,8 +1548,11 @@ class Handler(BaseHTTPRequestHandler):
         # 内联预览只对 HTML 开放：附件型响应浏览器不会在 iframe 里渲染，
         # 且原 CSP 的 sandbox 会额外限制内联样式；预览用独立头部但仍禁脚本。
         if inline:
-            if target.suffix.lower() != '.html':
-                return self._err(400, '只有 HTML 产物支持内联预览')
+            if target.suffix.lower() == '.md':
+                import md_preview
+                data = md_preview.render(data.decode('utf-8', 'replace'), name).encode('utf-8')
+            elif target.suffix.lower() != '.html':
+                return self._err(400, '只有 HTML 或 Markdown 产物支持内联预览')
             # 报告靠一段内联脚本渲染表格与分页；预览必须放行内联脚本，否则只剩空模板。
             # 宽度由服务端注入样式修正（iframe 用独立源沙箱，父页面读不到它，改不了）。
             embed = (b'<style id="portal-embed">'
@@ -1606,15 +1794,22 @@ class Handler(BaseHTTPRequestHandler):
             log_line("PURGE-FEEDBACK-EXC %s" % type(e).__name__)
 
 
-OA_DOCUMENT_EXTS = ('.docx', '.pdf', '.txt', '.md')
+OA_DOCUMENT_EXTS = ('.docx', '.doc', '.pdf', '.txt', '.md')
+_DOC_CONVERT_LOCK = threading.Lock()  # .doc→.docx 转换串行化（LibreOffice 不支持并发）
 OA_MAX_FILE = 20 * 1024 * 1024
 OA_MAX_TOTAL = 28 * 1024 * 1024
 
 
 def validate_oa_upload(body):
     """Check the existing two-file OA bridge without changing its workflow."""
-    if set(body) - {'kind', 'case_no', 'files'}:
-        raise ValueError('答复辅助入口仅接受案件编号、通知书和当前权利要求；工作模式在任务中确认')
+    if set(body) - {'kind', 'case_no', 'files', 'note'}:
+        raise ValueError('答复辅助入口仅接受案件编号、通知书、当前权利要求和补充说明')
+    _note = body.get('note') or ''
+    if not isinstance(_note, str):
+        raise ValueError('补充说明格式错误')
+    _note = _note.strip()
+    if len(_note) > 2000:
+        raise ValueError('补充说明最多 2000 字')
     case = body.get('case_no', '')
     if (not isinstance(case, str) or len(case) > 60 or
             any(ord(c) < 32 or ord(c) == 127 for c in case)):
@@ -1655,7 +1850,7 @@ def validate_oa_upload(body):
         if total > OA_MAX_TOTAL:
             raise ValueError('附件合计最多28兆字节')
         decoded[slot] = (suffix, raw)
-    return decoded
+    return decoded, _note
 
 
 PROOFREAD_TERM_EXTS = ('.csv', '.tsv', '.txt', '.md', '.json', '.xlsx', '.docx')
@@ -1681,9 +1876,40 @@ _PROCESS_TOKENS = ('_raw', '_norm', '.ocr.', '_pair_', '_briefing', '_alignment'
                    'document_list', 'family_query', 'family_req', '_query.txt',
                    'download_report', 'patsnap_resolve', 'patsnap_family')
 # 校对任务的最终交付：修订清单（html/md/docx）、译文更新稿、全案复核、打包 zip
+# v4.6.8：所有功能统一口径——只展示最终交付件。过程文件（排序表、内部术语表、校对说明、
+# 页面截图、裁切图、原文抽出、检索定位表等）一律不展示；校对类只放行修订清单 html / 更新稿 docx / 打包。
+_PROCESS_TOKENS = _PROCESS_TOKENS + ('internal_', 'ranking', 'translation-rules', 'pending-verification',
+                                     '校对说明', '交付说明', '校对报告', '原文抽出', 'statements',
+                                     'relevant_paras', 'l定位', '_段序')
+_PROCESS_IMAGE_RE = re.compile(r'^(pg|page|crop|tmp)[\w\-]*\.(png|jpe?g)$', re.I)
+_PROOFREAD_DELIVERABLE_RE = re.compile(
+    r'(-revisions?\.(html|docx)|-report\.html|-translation-updated\.docx|\.zip)$', re.I)
+# 附图翻译只交付对照表（docx/xlsx/pdf/zip）；裁切图、逐页截图、OCR 文本都是过程件
+_DRAWING_DELIVERABLE_EXT = ('.docx', '.xlsx', '.pdf', '.zip')
+# OA：只交付带中文/日文名称的文书与分析（docx/md/pdf/xlsx/zip）；英文名的中间稿、引例全文抽取、
+# 截图、txt、核验记录与备份都是过程件
+_OA_DELIVERABLE_EXT = ('.docx', '.doc', '.md', '.pdf', '.xlsx', '.zip')
+_OA_NAME_RE = re.compile(r'[぀-ヿ一-鿿]')
+_OA_PROCESS_RE = re.compile(r'((权利要求|说明书|译文|_spec)\.md$|核验记录|\.bak\.)', re.I)
+_OA_SCRATCH_RE = re.compile(r'^(punct|stmt|statement_audit|reviewer_|src_test|user_claims|current_|claims[-_]|in-claims|'
+                            r'spec_clean|oa[-_]?(clean|segs|text)|audit|paragraph_map|independent_eval)', re.I)
+_VERSION_RE = re.compile(r'^(.*?)[_-]v(\d+)(\.[^.]+)$', re.I)
+
 _DELIVERABLE_RE = re.compile(
     r'(-revisions?\.(html|md|docx)|-full-review\.md|-translation-updated\.(md|docx)|-同族[^/]*\.md|\.zip)$',
     re.I)
+
+
+def _xml_doc_text(path: Path) -> str:
+    """从 XML 提取正文（复用校对模块的解析器）。"""
+    import proofread_input as _pi
+    return _pi._xml_to_text(path.read_bytes(), path.name)
+
+
+def _xml_build_docx(text: str) -> bytes:
+    """把纯文本封装成最小 DOCX（复用校对模块的构造器）。"""
+    import proofread_input as _pi
+    return _pi.build_docx(text)
 
 
 def _convert_doc_to_docx(target):
@@ -1724,7 +1950,41 @@ def _family_summary_text(workdir):
     if not m:
         return ''
     lines = [ln.strip() for ln in m.group(1).splitlines() if ln.strip().startswith('本願の対応')]
+    # 结果页的地区选项要显示「n 件候选」：同族表与「候选文件数」行在技能回复 out/result.md 里，一并带上。
+    res = Path(workdir) / 'out' / 'result.md'
+    if lines and res.is_file():
+        try:
+            extra = [ln.strip() for ln in res.read_text(encoding='utf-8', errors='replace').splitlines()
+                     if ln.strip().startswith('|') or ln.strip().startswith('候选文件数')]
+        except OSError:
+            extra = []
+        lines += extra[:60]
     return '\n'.join(lines)
+
+
+def _family_opd_counts(workdir):
+    """按地区统计 out/download_report.json 里的候选文书件数（照会了但 OPD 无数据时为 0）。
+
+    只统计本次照会指定的地区；没有报告或照会失败时返回 None。
+    """
+    rep = Path(workdir) / 'out' / 'download_report.json'
+    if not rep.is_file():
+        return None
+    try:
+        data = json.loads(rep.read_text(encoding='utf-8', errors='replace'))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data.get('success'):
+        return None
+    fams = data.get('families') or []
+    if isinstance(fams, str):
+        fams = fams.split(',')
+    counts = {str(f).strip().upper(): 0 for f in fams if str(f).strip()}
+    for d in data.get('documents') or []:
+        if isinstance(d, dict) and d.get('candidate') and d.get('family'):
+            k = str(d['family']).upper()
+            counts[k] = counts.get(k, 0) + 1
+    return {'counts': counts, 'total': sum(counts.values())}
 
 
 def _family_country_zips(workdir):
@@ -1785,6 +2045,10 @@ def _family_country_zips(workdir):
     return result
 
 
+# 同族权利要求翻译：只交付译稿、术语对照与一致性报告（term_mapping.csv、外文权项抽取等过程件不展示）
+_FCT_DELIVERABLE_RE = re.compile(r'(claims-CN\.(txt|docx|md)|term-mapping\.csv|consistency-report\.(md|html|docx)|\.docx|\.zip)$', re.I)
+
+
 def _product_files(items, kind='', skill_id=''):
     """只展示最终交付件：剔除输入件、解析缓存、中间 JSON/CSV 与临时文件。"""
     out = []
@@ -1801,11 +2065,26 @@ def _product_files(items, kind='', skill_id=''):
             continue
         if any(hint in low for hint in _PROCESS_HINTS):
             continue
+        if skill_id == 'aat-qa-denoise':
+            if low.endswith('_denoised.json') or low.endswith('_qa_report.html'):
+                out.append(item)
+            continue
         if Path(name).suffix.lower() not in _PRODUCT_EXT:
             continue
-        # 校对类：只放行明确的交付件名（修订清单/更新稿/复核/打包）
-        if kind == 'proofread':
-            if not _DELIVERABLE_RE.search(name):
+        if _PROCESS_IMAGE_RE.match(name):
+            continue
+        # 校对类：只放行修订清单 html、更新稿 docx 与打包（md 不再交付）
+        if kind == 'proofread' or skill_id == 'patent-proofreading':
+            if not _PROOFREAD_DELIVERABLE_RE.search(name):
+                continue
+        elif skill_id == 'patent-family-claim-translation':
+            if not _FCT_DELIVERABLE_RE.search(name):
+                continue
+        elif skill_id == 'patent-drawing-translate':
+            if Path(name).suffix.lower() not in _DRAWING_DELIVERABLE_EXT:
+                continue
+        elif kind == 'oa':
+            if Path(name).suffix.lower() not in _OA_DELIVERABLE_EXT or not _OA_NAME_RE.search(name)                     or _OA_PROCESS_RE.search(name):
                 continue
         # 同族类：只放行文书与打包（pdf/zip）及最终报告 md
         elif kind == 'family':
@@ -1816,8 +2095,22 @@ def _product_files(items, kind='', skill_id=''):
             if Path(name).suffix.lower() not in ('.pdf', '.zip', '.md', '.docx'):
                 continue
         out.append(item)
+    # OA：同名多版（_v2/_v3…）只留最新；同名 docx 已有时不再列 md 草稿
+    if kind == 'oa' and out:
+        def _base(n):
+            m = _VERSION_RE.match(n)
+            return ((m.group(1) + m.group(3)) if m else n, int(m.group(2)) if m else 0)
+        newest = {}
+        for i in out:
+            b0, v = _base(str(i.get('name') or ''))
+            newest[b0] = max(newest.get(b0, -1), v)
+        out = [i for i in out if _base(str(i.get('name') or ''))[1] == newest[_base(str(i.get('name') or ''))[0]]]
+        docx_stems = {Path(str(i.get('name') or '')).stem for i in out if str(i.get('name') or '').lower().endswith('.docx')}
+        out = [i for i in out if not (str(i.get('name') or '').lower().endswith('.md')
+                                      and Path(str(i.get('name') or '')).stem in docx_stems)]
     # 已有正式交付件（docx/html/md/zip…）时，纯 txt 一律视为草稿/中间版
-    if any(Path(str(i.get('name') or '')).suffix.lower() != '.txt' for i in out):
+    if skill_id != 'patent-family-claim-translation' and \
+            any(Path(str(i.get('name') or '')).suffix.lower() != '.txt' for i in out):
         out = [i for i in out if Path(str(i.get('name') or '')).suffix.lower() != '.txt']
     # 兜底：若上面的规则把全部文件都排掉了，只保留「强交付件」扩展名（docx/pdf/html/md/zip…）；
     # 一个都没有就返回空——宁可显示"没有产物文件"，也不把 txt/json 中间件当成成果给用户。
@@ -1827,7 +2120,10 @@ def _product_files(items, kind='', skill_id=''):
             name = str((item or {}).get('name') or '')
             if not name or name in _PROCESS_NAMES or name.startswith(('_', '.')):
                 continue
-            if Path(name).suffix.lower() in strong and not any(t in name.lower() for t in _PROCESS_TOKENS):
+            if kind == 'oa' and (_OA_PROCESS_RE.search(name) or _OA_SCRATCH_RE.match(name)):
+                continue
+            if Path(name).suffix.lower() in strong and not any(t in name.lower() for t in _PROCESS_TOKENS) \
+                    and not _PROCESS_IMAGE_RE.match(name):
                 out.append(item)
     return out
 
@@ -1868,6 +2164,8 @@ def validate_proofread_upload(body):
         raise ValueError('校对模式仅支持完整模式和快速模式')
     if body.get('scope', 'full') not in ('full', 'claim'):
         raise ValueError('校对范围仅支持全文和权利要求')
+    if str(body.get('repeat', 1)) not in ('1', '2', '3', '5'):
+        raise ValueError('运行倍数仅支持 1、2、3、5')
     case = body.get('case_no', '')
     if case is None:
         case = ''
@@ -1888,9 +2186,9 @@ def validate_proofread_upload(body):
                 name in ('.', '..') or any(ord(c) < 32 or ord(c) == 127 for c in name)):
             raise ValueError('文件名非法')
         suffix = Path(name).suffix.lower()
-        allowed = PROOFREAD_TERM_EXTS if slot == 'term' else ('.docx', '.doc', '.pdf')
+        allowed = PROOFREAD_TERM_EXTS if slot == 'term' else ('.docx', '.doc', '.pdf', '.xml')
         if suffix not in allowed:
-            raise ValueError('术语表文件类型不支持' if slot == 'term' else '原文和译文仅支持 DOCX、DOC 和 PDF')
+            raise ValueError('术语表文件类型不支持' if slot == 'term' else '原文和译文支持 DOCX、DOC、PDF 和 XML')
         limit = (5 if slot == 'term' else 15) * 1024 * 1024
         encoded = f.get('b64')
         if not isinstance(encoded, str) or len(encoded) > 4 * ((limit + 2) // 3):
@@ -1980,8 +2278,10 @@ def main():
     args = ap.parse_args()
 
     cfg = load_cfg(args.config)
+    selfcheck.apply_local(HERE, cfg)
     if args.port:
         cfg["port"] = args.port
+    selfcheck.run(HERE, cfg, log_line)
     CFG.update(cfg)
     pipes.configure(cfg)
 
@@ -1989,6 +2289,7 @@ def main():
     db.sess_purge()
     bootstrap_admin()
     feedback.init_db()
+    platform_issues.init()
     global FB_ENV
     FB_ENV = feedback.Env(Path(cfg["work_root"]).parent, price=cfg.get("price") or {},
                           chat=_feedback_chat, convert_doc=_convert_doc_to_docx)
