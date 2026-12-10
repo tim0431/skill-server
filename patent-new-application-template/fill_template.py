@@ -44,6 +44,9 @@ if sys.platform == 'win32':
             pass
 
 BODY_STYLE = "afff"  # 专利正文：14pt 两端对齐 固定行距23pt 首行缩进2字符
+LONG_TOKEN_RE = re.compile(r"[A-Za-z0-9]{30,}")  # 序列等不可断长串
+JC_AFTER = ("textDirection", "textAlignment", "textboxTightWrap", "outlineLvl",
+            "divId", "cnfStyle", "rPr", "sectPr", "pPrChange")
 
 # 一级标题映射（源文件 -> 章节名）
 # 兼容纯文本、方括号 [xxx] 两种写法；日文习惯标题（概要/详细的说明）映射到对应章节
@@ -56,7 +59,19 @@ LEVEL1_TARGET = {
     "具体实施方式": "具体实施方式", "[具体实施方式]": "具体实施方式",
     "详细的说明": "具体实施方式", "[详细的说明]": "具体实施方式",
     "实施方式": "具体实施方式", "[实施方式]": "具体实施方式",
+    "发明概要": "发明内容", "[发明概要]": "发明内容",
+    "附图的简单说明": "附图说明", "[附图的简单说明]": "附图说明",
+    "用于实施发明的方式": "具体实施方式", "[用于实施发明的方式]": "具体实施方式",
+    "附图简要说明": "附图说明", "[附图简要说明]": "附图说明",
+    "附图的简要说明": "附图说明", "[附图的简要说明]": "附图说明",
+    "实施发明的方式": "具体实施方式", "[实施发明的方式]": "具体实施方式",
 }
+
+
+def _level1_key(ts):
+    """全角【技术领域】按半角 [技术领域] 查 LEVEL1_TARGET。"""
+    m = re.match(r'^【([^】]{1,16})】$', ts)
+    return '[' + m.group(1) + ']' if m else ts
 LEVEL1_ORDER = ["技术领域", "背景技术", "发明内容", "附图说明", "具体实施方式"]
 
 # 二级标题（正文不加粗，仅作识别）
@@ -70,7 +85,7 @@ CLAIM_FIXES = {}
 
 
 
-_BRACKET_PREFIX = re.compile(r'^\[[^\]]{1,16}\]\s*')
+_BRACKET_PREFIX = re.compile(r'^(?:\[[^\]]{1,16}\]|【[^】]{1,16}】)\s*')
 
 
 def _strip_bracket_prefix(text):
@@ -95,7 +110,7 @@ def _is_claims_heading(text):
 def _claims_heading_inline(text):
     """「权利要求书 1、…」这类标题与正文同段：返回正文部分，否则 None。"""
     raw = text or ''
-    m = re.match(r'^\s*(?:\[[^\]]{1,16}\]\s*)?(?:权\s*利\s*要\s*求\s*书|权利请求书)\s*[：:]?\s*(.+)$', raw)
+    m = re.match(r'^\s*(?:(?:\[[^\]]{1,16}\]|【[^】]{1,16}】)\s*)?(?:权\s*利\s*要\s*求\s*书|权利请求书)\s*[：:]?\s*(.+)$', raw)
     if not m:
         return None
     body = m.group(1).strip()
@@ -171,6 +186,87 @@ def split_parts_by_br(parts):
     return result
 
 
+def _is_soft_br(el):
+    return (el.tag == qn('w:br')
+            and el.get(qn('w:type')) in (None, 'textWrapping'))
+
+
+def split_para_at_br(p_el):
+    """按软换行把段落拆成多个段落（br 与文本同 run 时把 run 也拆开）。
+    每段沿用原 pPr；空行保留为空段。无软换行返回 [p_el]。"""
+    if not any(_is_soft_br(el) for el in p_el.iter(qn('w:br'))):
+        return [p_el]
+    pPr = p_el.find(qn('w:pPr'))
+    segs = [[]]
+    for child in p_el:
+        if child is pPr:
+            continue
+        if child.tag == qn('w:r') and any(_is_soft_br(c) for c in child):
+            rPr = child.find(qn('w:rPr'))
+            cur = None
+            for c in child:
+                if c is rPr:
+                    continue
+                if _is_soft_br(c):
+                    if cur is not None:
+                        segs[-1].append(cur)
+                    cur = None
+                    segs.append([])
+                    continue
+                if cur is None:
+                    cur = copy.deepcopy(child)
+                    for x in list(cur):
+                        cur.remove(x)
+                    if rPr is not None:
+                        cur.append(copy.deepcopy(rPr))
+                cur.append(copy.deepcopy(c))
+            if cur is not None:
+                segs[-1].append(cur)
+        else:
+            segs[-1].append(copy.deepcopy(child))
+    result = []
+    for seg in segs:
+        new_p = copy.deepcopy(p_el)
+        for c in list(new_p):
+            if c.tag != qn('w:pPr'):
+                new_p.remove(c)
+        for c in seg:
+            new_p.append(c)
+        result.append(new_p)
+    return result
+
+
+_TITLE_MARK_RE = re.compile(r'^[\[【]\s*(?:发明|発明)(?:的|の)?名称')
+_CLAIM_MARK_RE = re.compile(r'^[\[【](?:权利要求|技术方案)\s*(\d*)\s*[\]】]\s*(\d*)$')
+_ZONE_HEADS = ('说明书', '权利要求书', '权利要求', '权利请求书', '权利要求の範囲',
+               '摘要', '说明书摘要', '说明书摘要书', '附图', '说明书附图')
+
+
+def _is_structural_line(ts):
+    if not ts:
+        return False
+    _h = _strip_bracket_prefix(ts) or _norm_head(ts)
+    return (_h in _ZONE_HEADS or _is_claims_heading(ts)
+            or _level1_key(ts) in LEVEL1_TARGET
+            or bool(_TITLE_MARK_RE.match(ts)) or bool(_CLAIM_MARK_RE.match(ts)))
+
+
+def expand_soft_break_paras(body):
+    """整篇（或整节）塞在一个段落里、行间全是软换行的源稿：
+    只要某段按软换行拆出的某一行是章节/标题标记，就把该段按软换行拆成多段再解析。
+    普通段落里的软换行（如权利要求续行）不在此处拆。"""
+    out = []
+    for child in body.iterchildren():
+        if child.tag == qn('w:p') and child.find('.//' + qn('w:br')) is not None:
+            segs = split_para_at_br(child)
+            if len(segs) > 1 and any(_is_structural_line(get_text(sp).strip())
+                                     for sp in segs):
+                out.extend(segs)
+                continue
+        out.append(child)
+    return out
+
+
 def split_copy_para_by_br(p_el):
     """把含图段落按软换行 w:br 拆成多个段落（软换行→硬换行）。
     适用于「[表1] 文本 + br + 图片」这类结构：br 视为段分隔符，
@@ -182,11 +278,13 @@ def split_copy_para_by_br(p_el):
     br_runs = [r for r in runs if r.find(qn('w:br')) is not None]
     if not br_runs:
         return [p_el]
-    # br 与文本同 run（run 内有非空 w:t）→ 保守不拆
+    # br 与文本同 run（run 内有非空 w:t）→ 连 run 一起拆，丢弃空行
     for r in br_runs:
-        for t in r.findall(qn('w:t')):
-            if t.text and t.text.strip():
-                return [p_el]
+        if any(t.text and t.text.strip() for t in r.findall(qn('w:t'))):
+            segs = [sp for sp in split_para_at_br(p_el)
+                    if sp.find('.//' + qn('w:t')) is not None and get_text(sp).strip()
+                    or has_image(sp)]
+            return segs if segs else [p_el]
 
     # 按 br run 分段（br run 本身丢弃）
     segs = [[]]
@@ -257,7 +355,8 @@ def collect_image_map(doc):
     """收集源文件所有图片 rId -> blob"""
     img_map = {}
     for rid, rel in doc.part.rels.items():
-        if 'image' in rel.reltype:
+        # 外链图片（TargetMode=External）没有 target_part，读取会抛 ValueError；跳过
+        if 'image' in rel.reltype and not rel.is_external:
             img_map[rid] = rel.target_part.blob
     return img_map
 
@@ -276,9 +375,17 @@ def parse_source(src):
     zone = 'body'        # body / claims / abstract / figures
     current = None       # 一级标题名
     pending_claim_no = None  # 待加序号的权利要求编号
+    claim_seq = 0
     blank_run = 0            # 连续空段计数（claims 内识别摘要边界）
 
-    for child in body.iterchildren():
+    # 有显式摘要标记时，不再用「空段后正文」猜摘要边界（权利要求内的公式图前后常有空段）
+    children = expand_soft_break_paras(body)
+
+    _has_abs_mark = any(
+        (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('摘要', '说明书摘要', '说明书摘要书')
+        for c in children if c.tag.split('}')[-1] == 'p')
+
+    for child in children:
         tag = child.tag.split('}')[-1]
 
         if tag == 'tbl':
@@ -330,15 +437,19 @@ def parse_source(src):
             continue        # 只有标记无名称，丢弃该段
 
         # 一级标题
-        if ts in LEVEL1_TARGET:
-            current = LEVEL1_TARGET[ts]
+        if _level1_key(ts) in LEVEL1_TARGET:
+            current = LEVEL1_TARGET[_level1_key(ts)]
             continue
 
         # 权利要求序号标记：[权利要求N] / [技术方案N]
-        m = re.match(r'^\[(?:权利要求|技术方案)\s*(\d+)\]$', ts)
+        # 全角【权利要求】常不带编号：按出现顺序续编
+        # 编号可能在括号内（[权利要求1]）或括号后（【权利要求】１，Word 域结果）
+        m = re.match(r'^[\[【](?:权利要求|技术方案)\s*(\d*)\s*[\]】]\s*(\d*)$', ts)
         if m:
             if zone == 'claims':
-                pending_claim_no = fullwidth_digits_to_halfwidth(m.group(1))
+                _no = m.group(1) or m.group(2)
+                claim_seq = int(fullwidth_digits_to_halfwidth(_no)) if _no else claim_seq + 1
+                pending_claim_no = str(claim_seq)
             continue
 
         # 按 zone 分类
@@ -370,7 +481,7 @@ def parse_source(src):
         # (a) 连续空段之后出现正文、且无待加序号、且非数字序号开头 → 摘要
         # (b) 无空段直接衔接（摘要紧跟在最后一条权利要求之后）→ 正文以摘要惯用语开头（本发明/本申请/本公开）
         # ⚠️ 例外：若该段自带数字序号（"1、"开头），说明仍是权利要求（源文件可能用空段分隔权利要求），不切摘要
-        if zone == 'claims' and pending_claim_no is None and not re.match(r'^\d+\s*[、.．]', ts):
+        if zone == 'claims' and not _has_abs_mark and pending_claim_no is None and not re.match(r'^\d+\s*[、.．]', ts):
             is_abstract = (blank_run > 0) or bool(re.match(r'^(本发明|本申请|本公开|本实施方式|实施方式涉及)', ts))
             if is_abstract:
                 zone = 'abstract'
@@ -490,6 +601,28 @@ def clean_text_run_rpr(p_el):
 # ============================================================
 # 3. 图片关系重映射
 # ============================================================
+IMG_FAILED = []
+
+
+def _raw_image_type(blob):
+    if len(blob) > 44 and blob[:4] == b'\x01\x00\x00\x00' and blob[40:44] == b' EMF':
+        return 'image/x-emf', 'emf'
+    if blob[:4] in (b'\xd7\xcd\xc6\x9a', b'\x01\x00\x09\x00', b'\x02\x00\x09\x00'):
+        return 'image/x-wmf', 'wmf'
+    return None
+
+
+def _add_raw_image(dst_doc, blob):
+    kind = _raw_image_type(blob)
+    if kind is None:
+        return None
+    from docx.opc.part import Part
+    from docx.opc.constants import RELATIONSHIP_TYPE as RT
+    pkg = dst_doc.part.package
+    part = Part(pkg.next_partname('/word/media/image%d.' + kind[1]), kind[0], blob, pkg)
+    return dst_doc.part.relate_to(part, RT.IMAGE)
+
+
 def remap_rids(el, dst_doc, img_map, rid_map):
     """把元素里图片引用的旧 rId 替换成新 rId（按需复制图片到目标文档）"""
     def get_new(rid):
@@ -507,12 +640,21 @@ def remap_rids(el, dst_doc, img_map, rid_map):
             rid_map[rid] = new_rid
             return rid_map[rid]
         except Exception:
-            return rid
+            # python-docx 不认 EMF/WMF（UnrecognizedImageError）：按原格式直接建图片关系
+            new_rid = _add_raw_image(dst_doc, blob)
+            if new_rid is None:
+                IMG_FAILED.append(rid)
+                return rid
+            rid_map[rid] = new_rid
+            return new_rid
 
     for blip in el.iter(qn('a:blip')):
         rid = blip.get(qn('r:embed'))
         if rid:
             blip.set(qn('r:embed'), get_new(rid))
+        # 外链引用在目标文档里没有对应关系，留着会让 Word 报文件损坏
+        if blip.get(qn('r:link')) and blip.get(qn('r:link')) not in img_map:
+            del blip.attrib[qn('r:link')]
     for node in el.iter():
         if node.tag.split('}')[-1] == 'imagedata':
             rid = node.get(qn('r:id'))
@@ -731,6 +873,23 @@ def fill_template(inv_title, sections, claims, abstract, preamble, img_map, tpl,
                 if color is not None and color.get(qn('w:val')) == 'FF0000':
                     rPr.remove(color)
 
+    # 含不可断长串（序列等）的正文段改左对齐：两端对齐会把长串前的短行字距撑开
+    for p in body.iter(qn('w:p')):
+        pPr = p.find(qn('w:pPr'))
+        if pPr is None or pPr.find(qn('w:jc')) is not None:
+            continue
+        ps = pPr.find(qn('w:pStyle'))
+        if ps is None or ps.get(qn('w:val')) != BODY_STYLE:
+            continue
+        if not LONG_TOKEN_RE.search(''.join(t.text or '' for t in p.iter(qn('w:t')))):
+            continue
+        jc = parse_xml(f'<w:jc {nsdecls("w")} w:val="left"/>')
+        nxt = next((c for c in pPr if c.tag in {qn('w:' + n) for n in JC_AFTER}), None)
+        if nxt is not None:
+            nxt.addprevious(jc)
+        else:
+            pPr.append(jc)
+
     # 最后一个分节符（摘要→附图）用「下一页」，附图另起一页
     final_sect = body.find(qn('w:sectPr'))
     if final_sect is not None:
@@ -772,4 +931,6 @@ if __name__ == '__main__':
     print("摘要块数:", len(abstract))
     print("图片数:", len(img_map))
     out = fill_template(inv_title, sections, claims, abstract, preamble, img_map, TPL, OUT)
+    if IMG_FAILED:
+        print("[警告] %d 张图片未能复制（%s），成品对应位置需人工补图" % (len(IMG_FAILED), ', '.join(sorted(set(IMG_FAILED)))))
     print("已生成:", out)
