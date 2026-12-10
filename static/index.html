@@ -603,6 +603,12 @@ main:has(>#oa-task-view:not([hidden])) .page-hero{margin-bottom:4px}
 main:has(>#oa-task-view:not([hidden])) .page-hero h1{margin-top:0;margin-bottom:0}
 #oa-task-view{margin-top:0}
 #oa-task-view>.oa-task-back{margin-bottom:4px}
+/* 2026-12-09 任务详情：返回按钮并入标题行右侧，详情卡片与标题左对齐、占满宽度 */
+#heroTaskBack{display:none}
+main:has(>#oa-task-view:not([hidden])) #heroTaskBack{display:inline-flex;align-items:center}
+main:has(>#oa-task-view:not([hidden])) .page-hero{margin-bottom:14px}
+#oa-task-view>.oa-task-back{display:none}
+.oa-task-view{max-width:none;margin:0 0 26px}
 #oa-task-view #oa-task-state{font-size:11px;padding:2px 10px;border-radius:999px;font-weight:550}
 #oa-task-view #oa-task-cancel{margin-left:auto}
 #oa-task-view .oa-task-top-main{grid-area:main;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;margin-top:0}
@@ -654,8 +660,8 @@ main:has(>#oa-task-view:not([hidden])) .page-hero h1{margin-top:0;margin-bottom:
 @media(max-width:900px){#oa-task-view .oa-task-top{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"main" "stats" "err" "files"}#oa-task-view .td-files-sec{margin:12px 0 0;padding:10px 0 0;border-left:0;border-top:1px solid #eef1f6}}
 @media(max-width:700px){#oa-task-view .oa-task-top{padding:12px 14px}#oa-task-view .oa-task-top h2{font-size:20px}#oa-task-view .td-fb-btn{display:none}}
 </style>
-<link rel="stylesheet" href="/static/portal-theme.css?v=2">
-<script src="/static/portal-theme.js?v=2"></script>
+<link rel="stylesheet" href="/static/portal-theme.css?v=3">
+<script src="/static/portal-theme.js?v=3"></script>
 <style id="task-report-style">
 #oa-task-view #oa-task-report{margin-left:auto;padding:2px 10px;font-size:11px;border-radius:7px;color:#44609e;background:#fff;border:1px solid #d9e2f2;cursor:pointer}
 #oa-task-view #oa-task-report:hover{border-color:#4059df;color:#4059df}
@@ -699,7 +705,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
 </header>
 
 <main>
-  <section class="page-hero"><div><h1>全部技能</h1></div></section>
+  <section class="page-hero"><div><h1>全部技能</h1></div><button type="button" class="ghost mini" id="heroTaskBack">← 任务列表</button></section>
   <div class="guide" id="guide" hidden><b>使用说明</b><p>选择合适的技能 → 描述需求并上传材料 → 提交任务 → 在“我的任务”中回答确认、查看结果或下载文件。</p><p>各技能的能力限制可在选中后展开查看。如能力尚未接入，任务会明确显示受阻。</p></div>
   <div class="alert" id="bootErr" style="display:none">
     <span id="bootErrMsg"></span>
@@ -849,6 +855,18 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
       </div>
     </div>
   </div>
+  <div class="list" id="terms-view" hidden>
+    <div class="list-head"><h2>个人术语</h2><span class="list-sub" id="termsCount">—</span><div class="task-filters" aria-label="来源筛选"><button class="task-filter on" data-origin="all" type="button" aria-pressed="true">全部</button><button class="task-filter" data-origin="learned" type="button" aria-pressed="false">记忆</button><button class="task-filter" data-origin="import" type="button" aria-pressed="false">导入</button></div><button id="termsDelSel" type="button" class="danger-ghost mini" disabled>删除所选</button><button id="termsImport" type="button" class="ghost mini">导入术语</button></div>
+    <div style="padding:16px 24px 4px"><label class="gallery-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="termsQ" type="text" aria-label="搜索个人术语" placeholder="搜索原文或译文…" autocomplete="off"></label></div>
+    <div class="table-wrap">
+      <table style="table-layout:fixed">
+        <thead><tr><th style="width:52px"><input type="checkbox" id="termsAll" aria-label="全选本页"></th><th style="width:24%">原文</th><th style="width:24%">译文</th><th>其他译法</th><th style="width:96px">方向</th><th style="width:76px">来源</th><th style="width:150px">操作</th></tr></thead>
+        <tbody id="termsBody"></tbody>
+      </table>
+    </div>
+    <div class="empty" id="termsEmpty" hidden></div>
+    <div class="list-head" id="termsPager" style="border-bottom:0;justify-content:flex-end" hidden><span class="list-sub" id="termsPage"></span><button type="button" class="ghost mini" id="termsPrev">上一页</button><button type="button" class="ghost mini" id="termsNext">下一页</button></div>
+  </div>
   <div class="list" id="final-view" hidden>
     <div class="list-head"><h2>上传定稿</h2><span class="list-sub">定稿传回后自动匹配门户原产物，比对修改并把术语、写法偏好记进记忆</span></div>
     <div style="padding:0 26px 30px">
@@ -959,6 +977,7 @@ const KIND_FORM = {
     <div class="fld"><label>案号</label><input type="text" id="f-case" placeholder="如 232766-SNS"></div>
     <div class="fld"><label for="f-review-mode">校对模式</label><select id="f-review-mode"><option value="full">完整模式</option><option value="fast">快速模式</option></select></div>
     <div class="fld"><label for="f-review-scope">校对范围</label><select id="f-review-scope"><option value="full">全文</option><option value="claim">权利要求</option></select></div>
+    <div class="fld"><label for="f-use-terms">个人术语表</label><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-use-terms" checked style="width:auto;margin:0">采用</label></div>
     <div class="fld"><label>原文</label><input type="file" id="f-src" accept=".docx,.doc,.pdf,.xml"></div>
     <div class="fld"><label>译文</label><input type="file" id="f-trans" accept=".docx,.doc,.pdf,.xml"></div>
     <div class="fld"><label>术语表（可选）</label><input type="file" id="f-term" accept=".csv,.xlsx,.docx,.json"></div>`,
@@ -981,7 +1000,7 @@ const SKILL_UI = {
   'patent-office-action':['OA 答复辅助','OA','OA辅助工具，分步式提供OA意见'],
   'patent-writing':['专利交底书撰写','PW','分段式撰写辅助工具，用户交互确认推进'],
   'patent-proofreading':['专利译文校对','QC','译文校对工具，支持中、日、英、德语相互校对'],
-  'aat-qa-denoise':['QA去噪','QA','消除Aipatent AAT QA噪声'],
+  'aat-qa-denoise':['QA去噪','QA','消除AAT QA噪声'],
   'patent-oa-translation':['审查意见翻译','TR','OA翻译工具，仅需输入OA通知书'],
   'patent-oa-transfer-fill':['Comment模版','CM','转OA模板填写工具'],
   'patent-wo-fulltext-export':['国际公开全文导出','WO','按 WO 号取回发明名称、摘要、权利要求、说明书，拼成 Word 文档'],
@@ -993,7 +1012,7 @@ const SKILL_UI = {
   'patent-drawing-translate':['附图文字翻译','DT','附图 PDF + 说明书日文原文 + 中文译文，三件齐才出差异核校'],
   'patent-new-application-template':['新申请模板整理','TM','新申请模板转档工具，例如将Aipatent生成的无格式文档转档为规定模板'],
   'super-markdown':['文档文本转换','MD','解析文本、DOCX 正文和文本 PDF'],
-  'terminology-upload':['个人术语整理','TE','核对术语与冲突；不写入个人词库'],
+  'terminology-upload':['个人术语导入','TE','预览术语冲突，确认后写入个人术语'],
   'skill-feedback':['技能反馈草稿','FB','整理使用反馈；自动上传尚未开放'],
   'outlook-local-archive':['Outlook 邮件归档','OL','需要本机执行端，当前服务器未接入']
 };
@@ -1343,6 +1362,7 @@ async function boot() {
       pick(KINDS[0].id);
     }
     await load();
+    if (location.hash === '#terms') showTermsView();
     const query = new URLSearchParams(location.search);
     const task = query.get('task');
     if (query.get('view') === 'tasks' || (task && /^[0-9a-f]{16}$/.test(task))) {
@@ -1420,6 +1440,10 @@ function showWorkspaceView(view, scroll = true) {
   document.getElementById('tasksNav').classList.toggle('on', tasksView);
   const _mn = document.getElementById('memoryNav');
   if (_mn) _mn.classList.remove('on');
+  const _tv = document.getElementById('terms-view');
+  if (_tv) _tv.hidden = true;
+  const _tn = document.getElementById('termsNav');
+  if (_tn) _tn.classList.remove('on');
   // 「我的任务」常驻侧栏：不随视图切换隐藏，任何功能页都能直接切换任务。
   const railTasks = document.getElementById('rail-tasks');
   railTasks.hidden = false;
@@ -1545,6 +1569,7 @@ function renderSkillForm() {
     <div class="fld case-field">
       <label for="f-case">案号（可选）</label>
       <input type="text" id="f-case" maxlength="60" placeholder="如 232766-SNS">
+      <label id="f-terms-wrap" title="勾选时，按本任务原文匹配你个人术语表中的术语，供模型参考" style="display:none;align-items:center;gap:6px;margin:0 0 0 auto;cursor:pointer;font-size:12px;color:#53627b"><input type="checkbox" id="f-use-terms" checked style="width:auto;height:auto;margin:0">采用个人术语表</label>
     </div>
     <div class="fld request-field">
       <label for="f-request">描述你的任务<span class="req-counter"><span id="req-count">0</span> / 12000</span></label>
@@ -1560,6 +1585,7 @@ function renderSkillForm() {
     <div class="notice"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/></svg>仅处理上传副本，不修改你的原文件。</div>
   `;
   syncSkillMaterials(SKILL_SEL);   // 表单刚插入 DOM，立即按当前选中技能同步材料提示
+  syncTermsOpt(SKILL_SEL);
 
   const search = document.getElementById('sk-search');
   if (search) {
@@ -1732,6 +1758,13 @@ function renderSkillDetail() {
     '<div class="sk-block"><div class="sk-label">当前限制 · 请先核对</div>' + listHtml(s.limitations, '暂无说明') + '</div></details>';
 }
 
+// 2026-12-09：会注入个人术语表的技能，工作面板显示「采用个人术语表」开关（默认勾选）。
+const TERM_SKILLS = new Set(['patent-proofreading', 'patent-family-claim-translation', 'patent-drawing-translate', 'patent-oa-translation']);
+function syncTermsOpt(id) {
+  const w = document.getElementById('f-terms-wrap');
+  if (w) w.style.display = TERM_SKILLS.has(String(id || '')) ? 'flex' : 'none';
+}
+
 function selectSkill(id) {
   SKILL_SEL = String(id || '');
   document.getElementById('err').textContent = '';
@@ -1739,6 +1772,7 @@ function selectSkill(id) {
   renderSkillDetail();
   if (SKILL_SEL) document.getElementById('composerTitle').textContent = skillUi(SKILL_SEL)[0];
   syncSkillMaterials(SKILL_SEL);
+  syncTermsOpt(SKILL_SEL);
 }
 
 function renderSkillFiles() {
@@ -1830,6 +1864,7 @@ async function collectSkill() {
     skill_id: SKILL_SEL,
     request: request,
     case_no: ((document.getElementById('f-case') || {}).value || '').trim(),
+    use_personal_terms: !(TERM_SKILLS.has(SKILL_SEL) && document.getElementById('f-use-terms') && !document.getElementById('f-use-terms').checked),
     files: files
   };
 }
@@ -1851,6 +1886,7 @@ async function collect() {
   if (CUR === 'proofread') {
     body.mode = document.getElementById('f-review-mode').value;
     body.scope = document.getElementById('f-review-scope').value;
+    body.use_personal_terms = !(document.getElementById('f-use-terms') && !document.getElementById('f-use-terms').checked);
     await grab('f-src', 'src');
     await grab('f-trans', 'trans');
     await grab('f-term', 'term');
@@ -2668,7 +2704,11 @@ function renderInlinePreview(t, files) {
     || (t.skill_id === 'patent-formal-review' ? (files || []).find(f => f && /\.md$/i.test(f.name || '')) : null);
   if (!html) {
     sec.hidden = true;
-    if (frame.dataset.src) { frame.removeAttribute('src'); delete frame.dataset.src; }
+    if (frame.dataset.src) {
+      frame.removeAttribute('src');
+      frame.removeAttribute('srcdoc');
+      delete frame.dataset.src;
+    }
     return;
   }
   const href = '/api/tasks/' + encodeURIComponent(t.id) + '/view/' + encodeURIComponent(html.name);
@@ -2678,7 +2718,28 @@ function renderInlinePreview(t, files) {
     frame.dataset.src = href;
     frame.style.height = t.skill_id === 'aat-qa-denoise' ? 'clamp(600px, calc(100vh - 180px), 960px)' : '';
     frame.onload = () => { if (t.skill_id !== 'aat-qa-denoise') fitPreviewFrame(frame); };
-    frame.src = href;
+    frame.removeAttribute('src');
+    // sandboxed iframe without allow-same-origin has an opaque origin, so Chrome/Edge
+    // strip SameSite=Lax session cookies on iframe.src; fetch from the same-origin parent
+    // and load via srcdoc while keeping full sandbox isolation.
+    fetch(href, { credentials: 'same-origin' })
+      .then(async (r) => {
+        const text = await r.text();
+        if (frame.dataset.src !== href) return;
+        if (!r.ok) {
+          let errMsg = '报告预览加载失败（HTTP ' + r.status + '）';
+          try { const j = JSON.parse(text); if (j && j.error) errMsg = j.error; } catch (_) {}
+          frame.srcdoc = '<!doctype html><meta charset="utf-8"><body style="font:14px/1.6 system-ui,sans-serif;padding:20px;color:#9f3838">'
+            + errMsg.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))
+            + '</body>';
+          return;
+        }
+        frame.srcdoc = text;
+      })
+      .catch(() => {
+        if (frame.dataset.src !== href) return;
+        frame.srcdoc = '<!doctype html><meta charset="utf-8"><body style="font:14px/1.6 system-ui,sans-serif;padding:20px;color:#9f3838">报告预览加载失败，请刷新重试或点击右上角“新窗口打开”。</body>';
+      });
   }
 }
 
@@ -2714,6 +2775,7 @@ function renderDetail(t) {
     ['技能', (t.skill_id && skillName(t.skill_id)) || kindLabel(t)],
     ['任务号', t.id || '—']
   ];
+  if (effKind(t) === 'proofread' || TERM_SKILLS.has(String(t.skill_id || ''))) meta.splice(1, 0, ['个人术语表', t.use_personal_terms === false ? '不采用' : '采用']);
   if (t.model) meta.splice(1, 0, ['模型', t.model]);
   if (effKind(t) === 'proofread') meta.splice(1, 0, ['模式', t.mode === 'fast' ? '快速模式' : '完整模式'], ['范围', t.scope === 'claim' ? '权利要求' : '全文'], ['运行倍数', (Number(t.repeat) || 1) + ' 倍']);
   document.getElementById('oa-task-meta').innerHTML = meta.map(([k, v]) => (
@@ -3396,9 +3458,10 @@ function showMemoryView() {
   if (!mv) return;
   document.getElementById('skill-home').hidden = true;
   document.getElementById('task-list').hidden = true;
-  ['oa-task-view', 'final-view'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+  ['oa-task-view', 'final-view', 'terms-view'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
   mv.hidden = false;
   document.getElementById('memoryNav').classList.add('on');
+  { const tn = document.getElementById('termsNav'); if (tn) tn.classList.remove('on'); }
   document.getElementById('skillsNav').classList.remove('on');
   document.getElementById('tasksNav').classList.remove('on');
   const hero = document.querySelector('.page-hero');
@@ -3634,9 +3697,9 @@ document.addEventListener('click', async e => {
 function showFinalView() {
   const fv = document.getElementById('final-view');
   if (!fv) return;
-  ['skill-home', 'task-list', 'oa-task-view', 'memory-view', 'panel'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+  ['skill-home', 'task-list', 'oa-task-view', 'memory-view', 'terms-view', 'panel'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
   fv.hidden = false;
-  ['memoryNav', 'skillsNav', 'tasksNav'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('on'); });
+  ['memoryNav', 'termsNav', 'skillsNav', 'tasksNav'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('on'); });
   const hero = document.querySelector('.page-hero');
   if (hero) hero.querySelector('h1').textContent = '上传定稿';
   window.scrollTo({top: 0, behavior: 'instant'});
@@ -3658,6 +3721,101 @@ document.querySelectorAll('.fb-drop').forEach(z => {
   });
 });
 
+/* ---- 个人术语（记忆 terms.json + 导入 terms.import.json，检索/编辑/删除）---- */
+let TERMS_OFF = 0, TERMS_TIMER = null, TERMS_OG = 'all';
+const TERMS_LIM = 50;
+function showTermsView() {
+  const tv = document.getElementById('terms-view');
+  if (!tv) return;
+  ['skill-home', 'task-list', 'oa-task-view', 'memory-view', 'final-view', 'panel'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+  tv.hidden = false;
+  ['memoryNav', 'skillsNav', 'tasksNav'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('on'); });
+  { const tn = document.getElementById('termsNav'); if (tn) tn.classList.add('on'); }
+  const hero = document.querySelector('.page-hero');
+  if (hero) hero.querySelector('h1').textContent = '个人术语';
+  window.scrollTo({top: 0, behavior: 'instant'});
+  TERMS_OFF = 0;
+  loadTerms();
+}
+async function loadTerms() {
+  const q = document.getElementById('termsQ').value.trim();
+  const body = document.getElementById('termsBody'), empty = document.getElementById('termsEmpty');
+  try {
+    const j = await fetchJson('/api/terms?q=' + encodeURIComponent(q) + '&origin=' + encodeURIComponent(TERMS_OG) + '&offset=' + TERMS_OFF + '&limit=' + TERMS_LIM);
+    document.getElementById('termsCount').textContent = '记忆 ' + (j.learned || 0) + ' 条 · 导入 ' + (j.imported || 0) + ' 条';
+    const items = Array.isArray(j.items) ? j.items : [];
+    const DIR = {'ja-zh': '日→中', 'zh-ja': '中→日', 'en-zh': '英→中'};
+    TERMS_ITEMS = items;
+    body.innerHTML = items.map((t, i) => '<tr><td><input type="checkbox" class="term-sel" data-i="' + i + '" aria-label="选择"></td><td>' + esc(t.source) + '</td><td>' + esc(t.target) + '</td><td>' + esc((t.alt || []).join('／')) +
+      '</td><td style="white-space:nowrap">' + esc(DIR[t.dir] || t.dir || '') + '</td><td>' + (t.origin === 'learned' ? '记忆' : '导入') +
+      '</td><td><button type="button" class="ghost mini term-edit" data-i="' + i + '">编辑</button><button type="button" class="danger-ghost mini term-del" data-i="' + i + '">删除</button></td></tr>').join('');
+    empty.hidden = !!items.length;
+    empty.textContent = q ? '没有匹配的术语' : '暂无术语';
+    const total = j.total || 0;
+    document.getElementById('termsPager').hidden = total <= TERMS_LIM;
+    document.getElementById('termsPage').textContent = total ? (TERMS_OFF + 1) + '–' + Math.min(TERMS_OFF + TERMS_LIM, total) + ' / ' + total : '';
+    document.getElementById('termsPrev').disabled = TERMS_OFF <= 0;
+    document.getElementById('termsNext').disabled = TERMS_OFF + TERMS_LIM >= total;
+  } catch (e) {
+    TERMS_ITEMS = []; body.innerHTML = '';
+    empty.hidden = false; empty.textContent = '读取失败：' + (e.message || '');
+  }
+  document.getElementById('termsAll').checked = false;
+  termsSelSync();
+}
+let TERMS_ITEMS = [];
+function termsKey(t) { return {origin: t.origin, source: t.source, dir: t.dir || ''}; }
+function termsSelSync() {
+  const n = document.querySelectorAll('#termsBody .term-sel:checked').length;
+  const b = document.getElementById('termsDelSel');
+  b.disabled = !n; b.textContent = n ? '删除所选（' + n + '）' : '删除所选';
+}
+async function termsPost(body) {
+  const j = await fetchJson('/api/terms', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF': '1'}, body: JSON.stringify(body)});
+  if (j && j.ok === false) throw new Error(j.error || '操作失败');
+  return j;
+}
+async function termsDelete(list) {
+  if (!list.length) return;
+  if (!confirm(list.length === 1 ? '删除术语「' + list[0].source + ' → ' + list[0].target + '」？' : '删除所选 ' + list.length + ' 条术语？删除后无法恢复。')) return;
+  try { await termsPost({action: 'delete', items: list.map(termsKey)}); } catch (e) { alert('删除失败：' + (e.message || '')); }
+  loadTerms();
+}
+document.getElementById('termsAll').addEventListener('change', e => { document.querySelectorAll('#termsBody .term-sel').forEach(c => { c.checked = e.target.checked; }); termsSelSync(); });
+document.getElementById('termsDelSel').addEventListener('click', () => termsDelete([...document.querySelectorAll('#termsBody .term-sel:checked')].map(c => TERMS_ITEMS[+c.dataset.i])));
+document.getElementById('termsBody').addEventListener('change', e => { if (e.target.classList.contains('term-sel')) termsSelSync(); });
+document.getElementById('termsBody').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.dataset.i, t = TERMS_ITEMS[i], tr = b.closest('tr');
+  if (!t) return;
+  if (b.classList.contains('term-del')) return termsDelete([t]);
+  if (b.classList.contains('term-edit')) {
+    const inp = (v, ph) => '<input type="text" value="' + esc(v) + '" placeholder="' + ph + '" style="width:100%;height:34px">';
+    tr.children[1].innerHTML = inp(t.source, '原文');
+    tr.children[2].innerHTML = inp(t.target, '译文');
+    tr.children[3].innerHTML = t.origin === 'import' ? inp((t.alt || []).join('／'), '多个用／分隔') : '';
+    tr.children[6].innerHTML = '<button type="button" class="ghost mini term-save" data-i="' + i + '">保存</button><button type="button" class="ghost mini term-cancel" data-i="' + i + '">取消</button>';
+    tr.children[1].querySelector('input').focus();
+    return;
+  }
+  if (b.classList.contains('term-cancel')) return loadTerms();
+  if (b.classList.contains('term-save')) {
+    const v = k => { const x = tr.children[k].querySelector('input'); return x ? x.value.trim() : ''; };
+    if (!v(1) || !v(2)) { alert('原文和译文均须填写'); return; }
+    b.disabled = true;
+    try { await termsPost({action: 'update', items: [termsKey(t)], source: v(1), target: v(2), alt: v(3)}); loadTerms(); }
+    catch (err) { b.disabled = false; alert('保存失败：' + (err.message || '')); }
+  }
+});
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#termsNav')) { e.preventDefault(); showTermsView(); } });
+document.getElementById('termsQ').addEventListener('input', () => { clearTimeout(TERMS_TIMER); TERMS_TIMER = setTimeout(() => { TERMS_OFF = 0; loadTerms(); }, 300); });
+document.querySelectorAll('#terms-view .task-filter').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#terms-view .task-filter').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+  TERMS_OG = b.dataset.origin; TERMS_OFF = 0; loadTerms();
+}));
+document.getElementById('termsImport').addEventListener('click', () => { location.href = '/skills/terminology-upload'; });
+document.getElementById('termsPrev').addEventListener('click', () => { TERMS_OFF = Math.max(0, TERMS_OFF - TERMS_LIM); loadTerms(); });
+document.getElementById('termsNext').addEventListener('click', () => { TERMS_OFF += TERMS_LIM; loadTerms(); });
 document.getElementById('memoryNav').addEventListener('click', e => { e.preventDefault(); showMemoryView(); });
 // 从专属页（校对/OA/同族…）点「我的记忆」回来时 URL 带 #memory，自动打开记忆页
 if (location.hash === '#memory') { setTimeout(() => { try { showMemoryView(); } catch (e) {} }, 400); }
@@ -3750,6 +3908,7 @@ document.addEventListener('selectionchange', () => {
   if (DETAIL_TASK) renderOaChat(DETAIL_TASK);
 });
 document.getElementById('oa-task-back').onclick = () => { showWorkspaceView('tasks'); load(); };
+document.getElementById('heroTaskBack').onclick = () => document.getElementById('oa-task-back').click();
 document.getElementById('d-retry').onclick = () => {
   if (DETAIL_ID) loadDetail(DETAIL_ID, false);
 };
@@ -3985,9 +4144,9 @@ boot();
   new MutationObserver(decorate).observe(document.body, {childList: true, subtree: true});
 })();
 </script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=10">
+<link rel="stylesheet" href="/static/portal-rail.css?v=11">
 <link rel="stylesheet" href="/static/portal-polish.css?v=3">
-<script src="/static/portal-rail.js?v=9" defer></script>
+<script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <script id="task-report-js">
 (() => {
