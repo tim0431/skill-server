@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-按 figtable.json 生成附图翻译 Word 交付文档：只含标题、各图图号与三列对照表。
+按 figtable.json 生成附图翻译 Word 交付文档：只含标题、各图图号与三列对照表；
+说明书中图片形式的表格 / 化学式 / 数学式（no 为 表N、化N、数N、式N）排在各图之后，同样一个编号一张三列表，
+表头默认「序号 / 外语原文（日文） / 中文译文」，序号列留空时自动编号。
 
 单元格文字中的上下标用标记写：上标 ^{…}、下标 _{…}，如 λ(α^{0})の評価回路、e_{p-1}、(α^{i})^{5}；
 本脚本把标记转为 Word 上标/下标格式，标记本身不会出现在文档里。
@@ -16,7 +18,9 @@ figtable.json 格式：
  "header": ["附图标记", "外语原文（日文）", "中文译文"],
  "terms": {"静電容量": "静电电容", "最大の静電容量": "最大静电电容"},
  "variants_ok": [],
- "figures": [{"no": "图1", "rows": [["1", "情報処理システム", "信息处理系统"], ...]}, ...]}
+ "figures": [{"no": "图1", "rows": [["1", "情報処理システム", "信息处理系统"], ...]},
+             {"no": "表2", "rows": [["", "粘着剤層", "粘合剂层"], ["", "厚み(μm)", "厚度(μm)"], ...]}, ...]}
+每项可用 "header" 覆盖该表表头。
 
 用法：python build_docx.py figtable.json 输出.docx
 """
@@ -35,6 +39,8 @@ from docx.shared import Pt
 SCRIPT = re.compile(r"(\^\{[^{}]*\}|_\{[^{}]*\})")
 JA_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 SENTENCE = re.compile(r"[をがはにでへと、。，．？！]")
+SPEC_ITEM = re.compile(r"^(表|化|数|式)\s*\d+")
+SPEC_HEADER = ["序号", "外语原文（日文）", "中文译文"]
 LATIN = "Times New Roman"
 CN_FONT = "SimSun"
 JA_FONT = "MS Mincho"
@@ -111,6 +117,8 @@ def main():
     title = data.get("title") or "附图文字中文翻译对照表"
     header = data.get("header") or ["附图标记", "外语原文（日文）", "中文译文"]
     figures = [f for f in data.get("figures", []) if f.get("rows")]
+    figures = ([f for f in figures if not SPEC_ITEM.match(str(f["no"]))]
+               + [f for f in figures if SPEC_ITEM.match(str(f["no"]))])
 
     problems = check_terms(figures, data.get("terms") or {}, data.get("variants_ok") or [])
     if problems:
@@ -125,6 +133,8 @@ def main():
 
     bad, n_script = [], 0
     for fig in figures:
+        spec = bool(SPEC_ITEM.match(str(fig["no"])))
+        head = fig.get("header") or (SPEC_HEADER if spec else header)
         p = doc.add_paragraph()
         p.paragraph_format.space_before = Pt(10)
         p.paragraph_format.keep_with_next = True
@@ -133,12 +143,14 @@ def main():
         table = doc.add_table(rows=1, cols=3)
         table.style = "Table Grid"
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
-        for i, h in enumerate(header):
+        for i, h in enumerate(head):
             cp = table.rows[0].cells[i].paragraphs[0]
             cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
             add_text(cp, h, CN_FONT, 10.5, True)
-        for row in fig["rows"]:
+        for k, row in enumerate(fig["rows"], 1):
             row = (list(row) + ["", "", ""])[:3]
+            if spec and not str(row[0]).strip():
+                row[0] = str(k)
             cells = table.add_row().cells
             for i, val in enumerate(row):
                 cp = cells[i].paragraphs[0]
@@ -150,7 +162,8 @@ def main():
                     bad.append(f"{fig['no']}: {val}")
 
     doc.save(args.out)
-    print(f"完成：{len(figures)} 张图，{sum(len(f['rows']) for f in figures)} 行，上下标 {n_script} 处，译法一致性检查通过 -> {args.out}")
+    n_spec = sum(1 for f in figures if SPEC_ITEM.match(str(f["no"])))
+    print(f"完成：{len(figures) - n_spec} 张图、{n_spec} 个说明书表格/公式，{sum(len(f['rows']) for f in figures)} 行，上下标 {n_script} 处，译法一致性检查通过 -> {args.out}")
     if bad:
         print("警告：以下单元格的上下标标记未能解析（检查括号是否成对、是否嵌套）：", *bad, sep="\n  ")
         sys.exit(2)
