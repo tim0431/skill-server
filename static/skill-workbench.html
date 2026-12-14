@@ -152,6 +152,22 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
 .rail-link:hover{background:#f5f7fb}
 .rail-link.on:hover{background:#e9eeff}
 </style>
+<style id="workbench-layout-1214">
+/* 2026-12-14：上传框并排成卡片；案号与个人术语表同一行；术语表开关改为与其他选项一致的按钮样式 */
+.file-group{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:20px}
+.file-group:last-child{margin-bottom:0}
+.file-group>.mat{flex:1 1 220px;margin:0;display:flex;flex-direction:column}
+.file-group .upload{flex:1}
+.file-group .upload{flex-direction:column;text-align:center;gap:10px;padding:22px 14px;min-height:132px}
+.file-group .upload p{margin-top:3px}
+.spec>.mat{margin-bottom:20px}
+.spec>.mat:last-child{margin-bottom:0}
+.opt-row{display:flex;flex-wrap:wrap;gap:18px 48px;margin-bottom:20px}
+.opt-row:last-child{margin-bottom:0}
+.opt-row>.mat{margin:0;flex:0 0 auto}
+.case-field{max-width:280px}
+.field-label,.field>label{font-weight:500}
+</style>
 <link rel="stylesheet" href="/static/portal-theme.css?v=3">
 <script src="/static/portal-theme.js?v=3"></script>
 </head>
@@ -189,9 +205,8 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
         </section>
         <section class="step-section">
           <div class="section-title"><span class="step-num">02</span><h3 id="case-section-title">案号与备注</h3><small>案号选填</small></div>
-          <div class="field"><label for="case-no">案号 <span class="optional">选填</span></label><input type="text" id="case-no" maxlength="6" inputmode="numeric" placeholder="6 位数字" autocomplete="off"><div class="hint" id="case-hint" style="margin-top:7px">填写时必须为 6 位数字，用于文件命名与回查；留空不影响提交。</div></div>
+          <div class="field case-field"><label for="case-no">案号 <span class="optional">选填</span></label><input type="text" id="case-no" maxlength="6" inputmode="numeric" placeholder="6 位数字" autocomplete="off"><div class="hint" id="case-hint" style="margin-top:7px">填写时必须为 6 位数字，用于文件命名与回查；留空不影响提交。</div></div>
           <div class="field" style="margin-top:16px"><label for="notes">用户备注 <span class="optional">选填</span></label><textarea id="notes" maxlength="2000" placeholder="补充要求、术语偏好或交付说明" spellcheck="false"></textarea></div>
-          <div class="field" id="terms-opt" style="margin-top:16px;display:none"><label for="use-terms">个人术语表</label><select id="use-terms"><option value="on">采用</option><option value="off">不采用</option></select></div>
         </section>
         <div class="action-area"><div class="action-row"><div class="hint" id="submit-hint" hidden></div><button class="submit" id="submit" type="submit">提交 <span aria-hidden="true">→</span></button></div></div>
       </fieldset>
@@ -202,7 +217,7 @@ main{padding:30px clamp(24px,3vw,48px) 28px}
 </main>
 <script type="application/json" id="skill-config">[
   {"sid": "patent-family-claim-translation", "name": "同族权利要求翻译", "eyebrow": "同族翻译 · 专属操作页", "intro": "上传母案中文说明书与外文权利要求，选择外文语种，生成中文译稿。", "submit": "提交", "materialHint": "说明书与权项必填，母案外文说明书选填", "note": "母案中文说明书（file1）与外文权利要求（file2）必需，母案外文说明书（file3）选填；只做翻译与支持性核对，不改写技术方案，译稿需人工确认。", "intent": "请把所选外文语种的外文权利要求逐项翻译为中文，以母案中文说明书为术语与支持依据，输出中文权利要求译稿及必要的术语与支持对照说明；不新增或删减技术特征。", "role": "角色与路径：优先使用上传的材料；用户明确要求补查且给出公开号时，只能经逐次确认查询智慧芽同族和权项。不要求用户提供密钥，译稿需人工确认。", "fields": [{"kind": "file", "id": "fam-src", "slot": "file1", "label": "母案中文说明书", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：术语与支持依据"}, {"kind": "file", "id": "fam-claims", "slot": "file2", "label": "外文权利要求", "required": true, "exts": ["docx", "pdf", "txt", "md"], "hint": "必需：待翻译权项"}, {"kind": "file", "id": "fam-src-foreign", "slot": "file3", "label": "母案外文说明书", "required": false, "exts": ["docx", "pdf", "txt", "md"], "hint": "选填：用于核对术语"}, {"kind": "choice", "id": "fam-lang", "label": "外文语种", "required": true, "options": ["JP", "EN"], "hint": "选择权利要求所用外文语种"}], "anyOf": []},
-  {"sid": "patent-drawing-translate", "name": "附图文字翻译", "eyebrow": "附图文字 · 专属操作页", "intro": "上传附图 PDF + 说明书日文原文 + 中文译文，输出「附图标记 / 外文原文 / 中文译文」三列对照表，并核校附图文字与正文的差异。", "submit": "提交", "materialHint": "三件：附图 PDF + 日文说明书 + 中文译文", "note": "附图有文字层最快；图片型/文字转曲也能做，会自动走本地 OCR（耗时明显更长，识别质量取决于分辨率）。中文译文缺失时只能降级硬译，不做附图·正文差异核校。", "intent": "请提取附图 PDF 中的日文标签，翻译为中文，按图号顺序输出「附图标记 / 外文原文 / 中文译文」三列对照表；并与说明书日文原文、中文译文核校附图文字与正文用词是否一致，列出不一致项。", "role": "角色与路径：以专利附图翻译身份工作，读取附图 PDF（有文字层优先，无文字层走本地 OCR）、说明书日文原文、说明书中文译文；交付 Word 文档只含各图对照表（不写说明、备考、差异核校、附录），差异清单在回复中给出。", "fields": [{"kind": "file", "id": "drw-pdf", "slot": "file1", "label": "附图 PDF", "required": false, "exts": ["pdf", "png", "jpg", "jpeg", "tif", "tiff"], "hint": "必需：附图（图1~图N）"}, {"kind": "file", "id": "drw-src", "slot": "file2", "label": "说明书日文原文", "required": false, "exts": ["docx", "pdf"], "hint": "必需：建立术语基准、核对附图与正文"}, {"kind": "file", "id": "drw-trans", "slot": "file3", "label": "说明书中文译文", "required": false, "exts": ["docx"], "hint": "建议：核对附图译名是否与正文一致"}, {"kind": "choice", "id": "drw-spec", "label": "说明书中的图片表格/公式", "required": false, "options": ["一并翻译", "不翻译"], "default": "一并翻译", "hint": "日文说明书里【表N】【化N】【数N】等图片形式的表格、公式是否一起翻译（只翻日文，数字/英文照抄），结果放在同一份 Word 的各图之后"}, {"kind": "text", "id": "drw-paste", "label": "粘贴标签文字（无 PDF 文字层时）", "required": false, "hint": "每行一条，可用「图1：…」标注位置"}], "anyOf": [["drw-pdf", "drw-paste"]]},
+  {"sid": "patent-drawing-translate", "name": "附图文字翻译", "eyebrow": "附图文字 · 专属操作页", "intro": "上传附图 PDF + 说明书日文原文 + 中文译文，输出「附图标记 / 外文原文 / 中文译文」三列对照表，并核校附图文字与正文的差异。", "submit": "提交", "materialHint": "三件：附图 PDF + 日文说明书 + 中文译文", "note": "附图有文字层最快；图片型/文字转曲也能做，会自动走本地 OCR（耗时明显更长，识别质量取决于分辨率）。中文译文缺失时只能降级硬译，不做附图·正文差异核校。", "intent": "请提取附图 PDF 中的日文标签，翻译为中文，按图号顺序输出「附图标记 / 外文原文 / 中文译文」三列对照表；并与说明书日文原文、中文译文核校附图文字与正文用词是否一致，列出不一致项。", "role": "角色与路径：以专利附图翻译身份工作，读取附图 PDF（有文字层优先，无文字层走本地 OCR）、说明书日文原文、说明书中文译文；交付 Word 文档只含各图对照表（不写说明、备考、差异核校、附录），差异清单在回复中给出。", "fields": [{"kind": "file", "id": "drw-pdf", "slot": "file1", "label": "附图 PDF", "required": true, "exts": ["pdf", "png", "jpg", "jpeg", "tif", "tiff"], "hint": "必需：附图（图1~图N）"}, {"kind": "file", "id": "drw-src", "slot": "file2", "label": "说明书日文原文", "required": false, "exts": ["docx", "pdf"], "hint": "必需：建立术语基准、核对附图与正文"}, {"kind": "file", "id": "drw-trans", "slot": "file3", "label": "说明书中文译文", "required": false, "exts": ["docx"], "hint": "建议：核对附图译名是否与正文一致"}, {"kind": "choice", "id": "drw-spec", "label": "说明书中的图片表格/公式", "required": false, "options": ["一并翻译", "不翻译"], "default": "一并翻译", "hint": "日文说明书里【表N】【化N】【数N】等图片形式的表格、公式是否一起翻译（只翻日文，数字/英文照抄），结果放在同一份 Word 的各图之后"}]},
   {"sid": "terminology-upload", "name": "个人术语导入", "eyebrow": "术语导入 · 专属操作页", "intro": "上传或粘贴术语表，预览新增、重复和冲突，确认后写入个人术语。", "submit": "提交", "materialHint": "术语文件或粘贴文本，二选一", "note": "写入当前账号的个人术语（导入来源），不改记忆术语；本页不索要任何密钥或登录信息。", "intent": "请把术语表导入我的个人术语：先预览新增、重复和冲突，冲突逐条让我确认，确认后写入。", "role": "角色与路径：以术语导入身份工作，只处理上传文件或粘贴文本；用 import_personal_terms 预览，经用户确认后写入本账号个人术语；不调用外部词库、不需要任何密钥。", "fields": [{"kind": "file", "id": "term-file", "slot": "file1", "label": "术语文件", "required": false, "exts": ["xlsx", "csv", "tsv", "txt"], "hint": "二选一：Excel/CSV/TXT"}, {"kind": "text", "id": "term-paste", "label": "粘贴术语", "required": false, "hint": "每行一条，原文与译文用逗号、制表符或等号分隔"}], "anyOf": [["term-file", "term-paste"]]},
   {"sid": "patent-formal-review", "name": "专利形式审查", "eyebrow": "形式审查 · 专属操作页", "intro": "上传申请文件，输出形式缺陷清单。", "submit": "提交", "materialHint": "最多 8 个附件，或粘贴文本，二选一", "note": "只做形式层面检查（组成、编号、引用、术语一致性等），不代表技术质量或授权前景已验收，结论需人工复核。", "intent": "请对申请文件做形式检查：核对说明书、权利要求书、摘要、附图的组成与编号连续性、引用关系、术语一致性及明显格式缺陷，输出问题清单与修改建议；不做实质性质量评价。", "role": "角色与路径：以形式审查助手身份工作，只使用上传或粘贴的申请文件，不检索外部数据库；结论为形式分析，需人工确认。", "fields": [{"kind": "file", "id": "fr-files", "slot": "file1", "multi": 8, "label": "申请文件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "最多 8 个附件"}, {"kind": "text", "id": "fr-paste", "label": "粘贴申请文件文本", "required": false, "hint": "可粘贴说明书或权利要求文本"}], "anyOf": [["fr-files", "fr-paste"]]},
   {"sid": "patent-writing", "name": "专利交底书撰写", "eyebrow": "交底撰写 · 专属操作页", "intro": "粘贴或上传技术交底，起草申请文件初稿。", "submit": "提交", "materialHint": "交底材料或粘贴文本，二选一", "note": "只产出起草初稿，需发明人或代理人人工确认；不访问外部检索，不对新颖性下结论。", "intent": "请根据技术交底起草申请文件初稿：包括技术领域、背景技术、发明内容、具体实施方式与权利要求建议稿；不补充交底之外的技术内容，不进行外部检索。", "role": "角色与路径：以专利撰写助手身份工作，只依据交底材料；初稿需人工确认后定稿，未做任何检索。", "fields": [{"kind": "file", "id": "pw-file", "slot": "file1", "label": "技术交底附件", "required": false, "exts": ["docx", "pdf", "md", "txt"], "hint": "二选一"}, {"kind": "text", "id": "pw-paste", "label": "粘贴技术交底", "required": false, "hint": "可直接粘贴交底正文"}], "anyOf": [["pw-file", "pw-paste"]]},
@@ -308,6 +323,7 @@ function syncChoice(name){
 }
 function buildFields(block){
   block.textContent='';
+  const optRow=document.createElement('div');optRow.className='opt-row';
   SPEC.fields.forEach(f=>{
     const wrap=document.createElement('div');
     wrap.className='mat';
@@ -327,9 +343,20 @@ function buildFields(block){
         f.options.map(o=>'<label class="opt"><input type="radio" name="'+esc(f.id)+'" value="'+esc(o)+'"'+(o===f.default?' checked':'')+'><span>'+esc(({JP:'日语',EN:'英语'})[o]||o)+'</span></label>').join('')+
         '</div><div class="hint">'+esc(uiText(f.hint||''))+'</div>';
     }
-    block.appendChild(wrap);
-    if(f.kind==='choice' && f.default)syncChoice(f.id);
+    if(f.kind==='file'){
+      let group=block.lastElementChild;
+      if(!group || !group.classList.contains('file-group')){group=document.createElement('div');group.className='file-group';block.appendChild(group);}
+      group.appendChild(wrap);
+    }else if(f.kind==='choice')optRow.appendChild(wrap);
+    else block.appendChild(wrap);
   });
+  if(TERM_SKILLS.has(SID)){
+    const t=document.createElement('div');t.className='mat';t.id='terms-opt';
+    t.innerHTML='<span class="field-label">个人术语表 <span class="optional">选填</span></span><div class="choice"><label class="opt on"><input type="radio" name="use-terms" value="on" checked><span>采用</span></label><label class="opt"><input type="radio" name="use-terms" value="off"><span>不采用</span></label></div>';
+    optRow.appendChild(t);
+  }
+  if(optRow.children.length)block.appendChild(optRow);
+  SPEC.fields.forEach(f=>{if(f.kind==='choice' && f.default)syncChoice(f.id);});
 }
 function render(){
   if(!SPEC)return;
@@ -455,7 +482,7 @@ async function submit(event){
       if(chosen[key].size>MAX_FILE)throw new Error('单个文件不得超过 20 兆字节。');
       files[key]={name:chosen[key].name,b64:await b64(chosen[key])};
     }
-    const payload={kind:'skill',skill_id:SID,request:request,case_no:ctx.caseNo,use_personal_terms:!(TERM_SKILLS.has(SID)&&$('use-terms')&&$('use-terms').value==='off'),files:files};
+    const payload={kind:'skill',skill_id:SID,request:request,case_no:ctx.caseNo,use_personal_terms:!(TERM_SKILLS.has(SID)&&choiceValue('use-terms')==='off'),files:files};
     const result=await api('/api/tasks',payload);
     if(typeof result.id!=='string' || !/^[0-9a-f]{16}$/.test(result.id))throw new Error('任务标识异常，请先到「我的任务」确认是否已提交。');
     SUBMITTED=true;location.href='/?task='+encodeURIComponent(result.id);
