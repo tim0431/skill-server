@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一站式 OA · 专利工作台</title>
+<style>
+:root{--bg:#f5f7fb;--ink:#18243a;--muted:#68758d;--primary:#4059df;--line:#e5eaf2;--soft:#eef2ff;--rail:212px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}a{color:var(--primary);text-decoration:none}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 17px;background:var(--primary);color:#fff;font-size:13px}button:disabled{cursor:not-allowed;opacity:.55}button:hover:not(:disabled){filter:brightness(.97)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b6c4ff;outline-offset:3px}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}.ghost{background:#fff;color:#596c86;border:1px solid var(--line)}
+.rail{width:var(--rail);position:fixed;inset:0 auto 0 0;background:#fff;border-right:1px solid var(--line);padding:28px 19px;display:flex;flex-direction:column}.brand{display:flex;align-items:center;gap:10px;margin:0 8px 40px;color:var(--ink)}.brand-icon{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:linear-gradient(155deg,#5974f3,#4059df);color:#fff;box-shadow:0 4px 12px #4059df24}.brand-word{font-size:15px;font-weight:650;line-height:1.3;white-space:nowrap}.brand-sub{font-size:11px;color:var(--muted)}.rail-section{font-size:11px;color:#73809a;margin:0 12px 12px}.rail-link{display:flex;align-items:center;gap:12px;border-radius:10px;padding:13px 14px;color:#606f87;font-size:13px}.rail-link.on{background:var(--soft);color:var(--primary);font-weight:600}.rail-link:hover{background:#f1f4fb}.rail-note{margin-top:auto;padding:15px 13px;background:#f8faff;border:1px solid var(--line);border-radius:12px;font-size:11px;color:#72819a}.rail-note b{display:block;color:#4b5a74;margin-bottom:5px;font-size:13px}.rail-foot{margin:19px 12px 0;font-size:11px;color:#7d8ba1}
+header{margin-left:var(--rail);height:68px;padding:0 34px;background:#ffffffed;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10;backdrop-filter:blur(14px)}.breadcrumb{display:flex;gap:12px;align-items:center;font-size:13px;color:var(--muted);min-width:0}.breadcrumb strong{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grow{flex:1}.who{font-size:13px;color:#586880;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.avatar{width:30px;height:30px;display:grid;place-items:center;background:var(--soft);color:var(--primary);border-radius:8px;font-size:11px;font-weight:600}.header-link{font-size:13px;color:#586880}.logout{border:0;background:transparent;color:#586880;padding:4px 0;font-size:13px;border-radius:4px}
+main{margin-left:var(--rail);padding:30px clamp(24px,3vw,48px) 28px}.hero{margin-bottom:23px}.eyebrow{color:#617496;font-size:11px}.hero h1{font-size:26px;line-height:1.4;letter-spacing:-.8px;margin:7px 0 10px;font-weight:650;overflow-wrap:anywhere}.hero p{font-size:13px;color:#64758d;margin:0}.scope-banner{display:flex;gap:13px;padding:16px 19px;border:1px solid #dae2f8;background:#f0f4ff;color:#526996;border-radius:12px;margin-bottom:23px;font-size:13px}.scope-banner b{font-weight:600;color:#405980}.scope-banner p{margin:4px 0 0;line-height:1.7}.scope-icon{width:22px;height:22px;margin-top:2px}.load-status{display:flex;align-items:center;gap:14px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 17px;margin-bottom:19px;font-size:13px;color:var(--muted)}.load-status.error{background:#fff8f7;border-color:#f2d8d5;color:#a45149}.load-status button{margin-left:auto;padding:6px 12px}
+.layout{display:block;width:100%}.work-panel{width:100%;background:#fff;border:1px solid var(--line);border-radius:15px;overflow:hidden;box-shadow:0 5px 16px #1d315104}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--line);padding:19px 25px}.panel-head h2{font-size:15px;margin:0;font-weight:600}.mode-badge{font-size:11px;color:#5c70b1;background:var(--soft);padding:4px 10px;border-radius:6px;white-space:nowrap}fieldset{min-width:0;padding:0;margin:0;border:0}.step-section{padding:24px 25px;border-bottom:1px solid var(--line)}.section-title{display:flex;align-items:center;gap:10px;margin-bottom:17px}.step-num{display:grid;place-items:center;width:25px;height:25px;background:#f1f4ff;color:var(--primary);border:1px solid #e0e7fd;border-radius:8px;font-size:11px}.section-title h3{font-size:15px;margin:0;font-weight:600}.section-title small{font-size:11px;color:#75849b;margin-left:auto}.hint{font-size:11px;line-height:1.75;color:var(--muted)}.query-row{display:grid;grid-template-columns:minmax(190px,.75fr) minmax(260px,1.25fr);gap:20px;align-items:start}.field{min-width:0}.field>label{display:block;font-size:13px;color:#53657f;margin-bottom:8px}.required{color:#b1655f;font-size:11px;margin-left:5px}
+input[type=text],select{width:100%;height:44px;background:#fcfdff;border:1px solid var(--line);border-radius:9px;color:var(--ink);padding:10px 12px;font-size:13px}input[type=text]:focus,select:focus{border-color:#8b9cf4}input::placeholder{color:#78869c;opacity:1;font-size:13px}select{appearance:none;-webkit-appearance:none;padding-right:38px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236b7d98' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+.result-note{background:#f8faff;border:1px solid #e8edf7;border-radius:10px;padding:13px 15px;color:#6b7d98;font-size:11px}.result-note b{display:block;color:#536782;font-weight:500;margin-bottom:5px}.result-note p{margin:0}.result-note.warn{background:#fffaf3;border-color:#f0e2cd;color:#876d47}.result-note.warn b{color:#785f3c}.action-area{padding:20px 25px}.action-row{display:flex;justify-content:space-between;align-items:center;gap:22px}.submit{display:inline-flex;align-items:center;gap:22px;padding:12px 22px;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 4px 10px #4059df20}.message{margin:0 25px 20px;border:1px solid #f0d7d3;background:#fff7f6;color:#a0524a;border-radius:9px;padding:12px 14px;font-size:13px;overflow-wrap:anywhere}.page-foot{display:flex;justify-content:space-between;gap:12px;margin-top:25px;color:#7c89a1;font-size:11px}
+@media(max-width:1150px){:root{--rail:178px}.rail{padding:25px 12px}header{padding:0 25px}main{padding:27px 24px}.panel-head,.step-section,.action-area{padding-left:21px;padding-right:21px}}
+@media(max-width:950px){:root{--rail:72px}.rail{padding:24px 13px}.rail .brand{margin:0 6px 32px}.rail .brand>div:last-child,.rail-section,.rail-link span,.rail-note,.rail-foot{display:none}.rail-link{justify-content:center;padding:14px 10px}.hero h1{font-size:26px}.query-row{grid-template-columns:1fr;gap:19px}}
+@media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 17px;gap:8px}.breadcrumb{font-size:11px;gap:7px;max-width:calc(100% - 100px)}.who{max-width:74px;font-size:11px}.avatar,.header-link{display:none}.logout{font-size:11px}main{padding:24px 16px}.hero h1{font-size:26px;margin-top:8px}.hero p{font-size:11px}.scope-banner{padding:13px;gap:10px;font-size:11px}.scope-banner p{font-size:11px}.scope-icon{width:18px;height:18px}.panel-head{padding:16px 17px}.panel-head h2{font-size:15px}.mode-badge{font-size:11px;padding:4px 7px}.step-section{padding:20px 17px}.section-title small{display:none}.action-area{padding:17px}.action-row{flex-direction:column;align-items:stretch;gap:14px}.submit{width:100%;justify-content:center}.message{margin:0 17px 17px}.page-foot{font-size:11px}.load-status{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.optional{font-size:11px;color:#7b8ba3;margin-left:5px}</style>
+<style id="oa-suite">
+html.embed .rail,html.embed header{display:none!important}html.embed main{margin-left:0;padding:16px}html.embed .hero{display:none}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.drop{position:relative;display:flex;align-items:center;justify-content:center;min-height:64px;padding:12px 14px;border:1.5px dashed #cfd8ea;border-radius:10px;background:#fcfdff;color:#7d8ba1;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s}.field .drop{display:flex}.cited [data-del]{white-space:nowrap}.drop:hover,.drop.over{border-color:#8b9cf4;background:#f4f6ff}.drop b{color:var(--primary);font-weight:600}.drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.drop-file{display:none;align-items:center;gap:8px;max-width:100%;color:var(--ink);font-size:13px}.drop-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drop.has{border-style:solid;border-color:#c9d3f7;background:#f7f9ff}.drop.has .drop-text{display:none}.drop.has .drop-file{display:flex}.drop-clear{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:#e8ecf6;color:#5b6884;font-size:14px;line-height:22px;cursor:pointer}.drop-clear:hover{background:#dfe4f2}
+textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:13px/1.6 inherit;background:#fcfdff;resize:vertical}
+.field label{display:block;font-size:13px;margin-bottom:6px;color:#2a3650}.required{font-size:11px;color:#c0504d;margin-left:5px}
+table.cited{width:100%;border-collapse:collapse;font-size:13px}table.cited th,table.cited td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}table.cited th{color:#6a7891;font-weight:500;font-size:12px}
+table.cited input{height:36px}.mini{padding:6px 11px;font-size:12px}.ghost{background:#fff;color:var(--primary);border:1px solid #cfd8f6}
+.steps{display:flex;gap:18px;flex-wrap:wrap}.steps label{display:flex;gap:7px;align-items:center;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{border:1px solid var(--line);border-radius:12px;padding:15px 17px;background:#fff}.card h4{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}
+.dot{width:9px;height:9px;border-radius:50%;background:#b8c2d4;display:inline-block}.dot.running,.dot.queued{background:#3b82f6}.dot.done{background:#16a34a}.dot.failed,.dot.blocked{background:#dc2626}.dot.paused{background:#f59e0b}.dot.canceled{background:#9ca3af}
+.card ul{margin:8px 0 0;padding-left:18px;font-size:12px}.card .err{color:#b42318;font-size:12px;white-space:pre-wrap}.card .q{color:#8a5a00;font-size:12px;white-space:pre-wrap}
+.warn-box{background:#fffaf3;border:1px solid #f0e2cd;color:#785f3c;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:14px}
+.rej{font-size:13px;margin:0;padding-left:18px}.msg{padding:14px 25px;color:#b42318;font-size:13px}.status-line{padding:20px 25px;color:#536782}
+</style>
+<style id="chinese-ui-spacing">.action-row{justify-content:flex-end}.hero [hidden]{display:none}</style>
+<style id="task-copy-simplify">#country-hint,#number-hint,.section-title small{display:none}/* 2026-11-27：与首页侧栏统一 —— 专属页原先缺 .rail-nav 的 gap，导航项紧贴，
+   行间距与首页不一致；padding 也差 2px。 */
+.rail{padding:28px 19px 22px !important}
+.rail-nav{display:flex;flex-direction:column;gap:7px}
+.rail-link{font-size:13px;line-height:1.42;color:#7b88a0;padding:13px 14px}
+.rail-link.on{color:var(--primary);background:#eef2ff;font-weight:600}
+.rail-link:hover{background:#f5f7fb}
+.rail-link.on:hover{background:#e9eeff}
+</style>
+<script id="chinese-ui-labels">
+// Display only: never rewrite account identifiers, filenames, source material or API values.
+function uiText(value){
+  let text=String(value==null?'':value);
+  const replacements=[[/out\/term_mapping\.csv/g,'术语映射表'],[/\bspan(?=坐标)/g,'文本片段'],[/\bOffice\b/g,'办公文档'],[/Deep Agents(?: SDK)?/g,'代理运行框架'],[/\bSDK\b/g,'运行框架'],[/\bOA\b/g,'审查意见'],[/\bAPI\b/g,'接口'],[/\bOCR\b/g,'文字识别'],[/\bID\b/g,'标识'],[/\bHTTP\b/g,'未加密'],[/\b[Tt]okens?\b/g,'词元'],[/\bMiB\b/g,'兆字节'],[/\bKiB\b/g,'千字节'],[/\bOutlook\b/g,'邮件客户端'],[/Aipatent/g,'专利翻译软件'],[/Markdown/g,'标记文本'],[/CN(?=公开号)/g,'中国'],[/file1/g,'附件一'],[/file2/g,'附件二'],[/file3/g,'附件三']];
+  text=text.replace(/图像识别（OCR）/g,'图像识别').replace(/\bOA *意见/g,'审查意见').replace(/\bOA +(?=[\u4e00-\u9fff])/g,'审查意见');
+  replacements.forEach(([pattern,label])=>{text=text.replace(pattern,label);});
+  return text;
+}
+</script>
+<link rel="stylesheet" href="/static/portal-theme.css?v=3">
+<script src="/static/portal-theme.js?v=3"></script>
+</head>
+<body>
+<aside class="rail" aria-label="工作台导航">
+  <a class="brand" href="/" aria-label="专利工作台"><span class="brand-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6" stroke-linejoin="round"/></svg></span><div><div class="brand-word">专利工作台</div></div></a>
+  <nav class="rail-nav"><a class="rail-link on" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg><span>全部技能</span></a><a class="rail-link" href="/?view=tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 8h6M9 12h6M9 16h4"/></svg><span>我的任务</span></a><a class="rail-link" href="/#memory" data-mem-link="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3a5 5 0 0 0-5 5v2a3 3 0 0 0 0 6v3a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3a3 3 0 0 0 0-6V8a5 5 0 0 0-5-5Z"/><path d="M12 8v8"/></svg><span>我的记忆</span></a></nav>
+</aside>
+<header>
+  <nav class="breadcrumb" aria-label="面包屑"><a href="/">技能工作台</a><span>/</span><strong id="crumb-name">一站式 OA</strong></nav>
+  <span class="grow"></span><span class="avatar">专</span><span class="who" id="who">加载中</span><a class="header-link" id="adminLink" href="/admin" hidden>管理</a><button type="button" class="logout" id="logout">退出</button>
+</header>
+<main>
+  <section class="hero"><h1>一站式 OA</h1></section>
+  <div class="load-status" id="load-status" role="status"><span id="load-text">正在核对登录状态…</span></div>
+
+  <form class="work-panel" id="upload-form" hidden novalidate>
+    <section class="step-section">
+      <div class="section-title"><span class="step-num">01</span><h3>上传材料</h3></div>
+      <div class="grid2">
+        <div class="field"><label for="f-oa">OA 通知书 <span class="required">必填</span></label><label class="drop" data-drop><input type="file" id="f-oa" accept=".pdf,.docx"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
+        <div class="field"><label for="f-info">案件信息列表 <span class="optional">选填</span></label><label class="drop" data-drop><input type="file" id="f-info" accept=".pdf,.docx,.txt"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
+        <div class="field"><label for="f-claims">当前权利要求 <span class="optional">选填</span></label><label class="drop" data-drop><input type="file" id="f-claims" accept=".pdf,.docx,.txt,.md"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
+        <div class="field"><label for="agent">指名代理人 <span class="optional">选填</span></label><input type="text" id="agent" maxlength="40" placeholder="留空按当前账号落款"></div>
+      </div>
+    </section>
+    <div class="action-area"><div class="action-row"><button class="submit" id="submit" type="submit">开始解析 <span aria-hidden="true">→</span></button></div></div>
+    <div class="msg" id="upload-error" role="alert" hidden></div>
+  </form>
+
+  <div class="work-panel" id="task-panel" hidden>
+    <div class="panel-head"><h2 id="task-title">一站式 OA</h2><span class="grow"></span><a class="ghost mini" id="new-link" href="/skills/oa-suite" target="_top" style="border-radius:9px;padding:6px 11px">新建</a></div>
+    <div class="status-line" id="task-status"></div>
+    <form id="confirm-form" hidden novalidate>
+      <section class="step-section">
+        <div class="section-title"><span class="step-num">S1</span><h3>确认解析结果</h3></div>
+        <div id="warns"></div>
+        <div class="grid2">
+          <div class="field"><label>申请号 <span class="required">必填</span></label><input type="text" data-f="申请号" maxlength="20"></div>
+          <div class="field"><label>OA 次数</label><input type="text" data-f="oa_order" maxlength="1" inputmode="numeric"></div>
+          <div class="field"><label>我方案号</label><input type="text" data-f="我方案号" maxlength="40"></div>
+          <div class="field"><label>对方案号</label><input type="text" data-f="对方案号" maxlength="60"></div>
+          <div class="field"><label>申请人</label><input type="text" data-f="申请人" maxlength="200"></div>
+          <div class="field"><label>发文日</label><input type="text" data-f="发文日" maxlength="20"></div>
+          <div class="field" style="grid-column:1/-1"><label>发明名称</label><input type="text" data-f="发明名称" maxlength="200"></div>
+          <div class="field"><label>指名代理人</label><input type="text" data-f="指名代理人" maxlength="40" placeholder="留空按当前账号"></div>
+        </div>
+        <h3 style="font-size:14px;margin:18px 0 6px">驳回理由</h3><ul class="rej" id="rejections"></ul>
+        <h3 style="font-size:14px;margin:18px 0 6px">对比文件 <span class="required">请核对</span></h3>
+        <table class="cited"><thead><tr><th style="width:70px">编号</th><th>文件号</th><th style="width:160px">公开日期</th><th style="width:80px"></th></tr></thead><tbody id="cited-body"></tbody></table>
+        <button type="button" class="ghost mini" id="add-cited" style="margin-top:8px">+ 添加对比文件</button>
+        <h3 style="font-size:14px;margin:18px 0 6px">执行步骤</h3>
+        <div class="steps"><label><input type="checkbox" data-step="S4" checked>同族审查文件照会</label><label><input type="checkbox" data-step="S5" checked>OA 答复分析</label><label><input type="checkbox" data-step="S6" checked>Comment 模版</label></div>
+        <h3 style="font-size:14px;margin:18px 0 6px">具体意见 <span class="optional">选填，用于 Comment 第 2–4 节</span></h3>
+        <div class="grid2">
+          <div class="field"><label class="drop" data-drop style="min-height:120px"><input type="file" id="f-opinion" accept=".pdf,.docx,.txt,.md"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
+          <div class="field"><textarea id="opinion-text" maxlength="20000" placeholder="或直接粘贴（中文或日文），可用 [[2]] / [[3]] / [[4]] 标明章节"></textarea></div>
+        </div>
+      </section>
+      <div class="action-area"><div class="action-row"><button class="submit" id="confirm-btn" type="submit">确认并开始 <span aria-hidden="true">→</span></button></div></div>
+      <div class="msg" id="confirm-error" role="alert" hidden></div>
+    </form>
+    <section class="step-section" id="progress" hidden>
+      <div class="cards" id="cards"></div>
+      <div class="action-row" style="margin-top:16px"><a class="submit" id="zip-btn" href="#" style="padding:10px 17px;border-radius:9px;background:var(--primary);color:#fff;font-size:13px">打包下载交付件</a></div>
+    </section>
+  </div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const QS=new URLSearchParams(location.search);const TID=/^[0-9a-f]{16}$/.test(QS.get('task')||'')?QS.get('task'):'';
+const EMBED=QS.get('embed')==='1';if(EMBED)document.documentElement.classList.add('embed');
+const STATUS={queued:'排队中',running:'进行中',paused:'等待处理',done:'已完成',failed:'失败',canceled:'已取消',blocked:'受阻'};
+let TIMER=null,CONFIRM_SHOWN=false;
+async function api(url,body){
+  const r=await fetch(url,body===undefined?{credentials:'same-origin',cache:'no-store'}:{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF':'1'},body:JSON.stringify(body)});
+  if(r.status===401){location.href='/login';throw new Error('登录已过期');}
+  let d;try{d=await r.json();}catch(e){throw new Error('服务返回异常，请到“我的任务”确认是否已提交');}
+  if(!r.ok||!d||d.ok===false)throw new Error(d&&d.error||'请求失败');return d;
+}
+function setDrop(z){const i=z.querySelector('input'),f=i.files&&i.files[0];z.classList.toggle('has',!!f);z.querySelector('.drop-name').textContent=f?f.name:'';}
+function okExt(i,f){const acc=(i.accept||'').split(',').filter(Boolean);return !acc.length||acc.some(a=>f.name.toLowerCase().endsWith(a.trim()));}
+document.querySelectorAll('[data-drop]').forEach(z=>{const i=z.querySelector('input');
+  i.addEventListener('change',()=>setDrop(z));
+  z.querySelector('.drop-clear').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();i.value='';setDrop(z);});
+  ['dragenter','dragover'].forEach(t=>z.addEventListener(t,e=>{e.preventDefault();z.classList.add('over');}));
+  ['dragleave','dragend'].forEach(t=>z.addEventListener(t,()=>z.classList.remove('over')));
+  z.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();z.classList.remove('over');const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(!f)return;
+    if(!okExt(i,f)){alert('只支持 '+i.accept.replace(/,/g,' / '));return;}
+    const dt=new DataTransfer();dt.items.add(f);i.files=dt.files;setDrop(z);});
+});
+['dragover','drop'].forEach(t=>window.addEventListener(t,e=>e.preventDefault()));
+function readFile(input){const f=input.files&&input.files[0];if(!f)return Promise.resolve(null);
+  return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res({name:f.name,b64:String(fr.result).split(',')[1]||''});fr.onerror=()=>rej(new Error('读取文件失败：'+f.name));fr.readAsDataURL(f);});}
+$('upload-form').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('upload-error');err.hidden=true;
+  try{
+    if(!$('f-oa').files.length)throw new Error('请上传 OA 通知书');
+    $('submit').disabled=true;$('submit').textContent='上传中…';
+    const files={};for(const [k,id] of [['oa','f-oa'],['info','f-info'],['claims','f-claims']]){const f=await readFile($(id));if(f)files[k]=f;}
+    const d=await api('/api/tasks',{kind:'oasuite',files,agent:$('agent').value});
+    location.href='/?task='+encodeURIComponent(d.id);
+  }catch(x){err.textContent=x.message;err.hidden=false;$('submit').disabled=false;$('submit').textContent='开始解析 →';}
+});
+function citedRow(c){const tr=document.createElement('tr');
+  tr.innerHTML='<td><input type="text" data-c="编号" maxlength="3" value="'+esc(c.编号||'')+'"></td><td><input type="text" data-c="文件号" maxlength="40" value="'+esc(c.文件号||'')+'" placeholder="如 CN102253611A"></td><td><input type="text" data-c="公开日期" maxlength="12" value="'+esc(c.公开日期||'')+'"></td><td><button type="button" class="ghost mini" data-del="1">删除</button></td>';
+  $('cited-body').appendChild(tr);}
+$('cited-body').addEventListener('click',e=>{if(e.target.closest('[data-del]'))e.target.closest('tr').remove();});
+$('add-cited').addEventListener('click',()=>citedRow({编号:String($('cited-body').children.length+1)}));
+let REJ=[];
+function showConfirm(s){
+  if(CONFIRM_SHOWN)return;CONFIRM_SHOWN=true;
+  const p=s.parsed||{},oa=p.oa||{},info=p.info||{};
+  const init={申请号:oa.申请号,oa_order:oa.oa_order||'',我方案号:info.我方案号,对方案号:info.对方案号,申请人:oa.申请人||info.客户名称,发文日:oa.发文日,发明名称:oa.发明名称||info.中文发明名称,指名代理人:s.agent};
+  document.querySelectorAll('#confirm-form [data-f]').forEach(i=>{i.value=init[i.dataset.f]==null?'':init[i.dataset.f];});
+  const w=(p.warnings||[]).concat(p.ok===false?['解析失败：'+(p.error||'')+'，请手工填写']:[]);
+  $('warns').innerHTML=w.map(x=>'<div class="warn-box">'+esc(x)+'</div>').join('');
+  REJ=oa.结论性意见||[];
+  $('rejections').innerHTML=REJ.length?REJ.map(r=>'<li>权利要求 '+esc(r.权利要求)+'：'+esc(r.法条)+'（'+esc(r.理由)+'）</li>').join(''):'<li class="hint">未识别到结论性意见</li>';
+  $('cited-body').innerHTML='';(oa.对比文件||[]).forEach(citedRow);
+  $('confirm-form').hidden=false;
+}
+$('confirm-form').addEventListener('submit',async e=>{
+  e.preventDefault();const err=$('confirm-error');err.hidden=true;
+  const fields={};document.querySelectorAll('#confirm-form [data-f]').forEach(i=>fields[i.dataset.f]=i.value.trim());
+  fields.对比文件=[...$('cited-body').children].map(tr=>{const o={};tr.querySelectorAll('[data-c]').forEach(i=>o[i.dataset.c]=i.value.trim());return o;}).filter(o=>o.文件号);
+  fields.结论性意见=REJ;
+  const steps=[...document.querySelectorAll('[data-step]')].filter(i=>i.checked).map(i=>i.dataset.step);
+  if(!fields.对比文件.length&&steps.includes('S5')&&!confirm('没有对比文件，答复分析可能无法进行。仍然继续？'))return;
+  if($('f-opinion').files.length&&$('opinion-text').value.trim()){err.textContent='具体意见请二选一：上传文件或粘贴文本';err.hidden=false;return;}
+  $('confirm-btn').disabled=true;
+  try{const opinion=await readFile($('f-opinion'));
+    if(opinion&&opinion.b64.length>27*1024*1024)throw new Error('具体意见文件最多 20MB');
+    await api('/api/oa-suite/'+TID+'/confirm',{fields,steps,opinion:opinion||undefined,opinion_text:$('opinion-text').value});$('confirm-form').hidden=true;poll();}
+  catch(x){err.textContent=x.message;err.hidden=false;$('confirm-btn').disabled=false;}
+});
+function fileLink(cid,f){return '<li><a href="/api/tasks/'+encodeURIComponent(cid)+'/file/'+encodeURIComponent(f.name)+'">'+esc(f.name)+'</a></li>';}
+function renderCards(s){
+  const ch=s.children||[];$('progress').hidden=!ch.length;
+  $('cards').innerHTML=ch.map(c=>'<div class="card"><h4><span class="dot '+esc(c.status)+'"></span>'+esc(c.step)+' '+esc(c.label)+'<span class="grow"></span><span class="hint">'+esc(STATUS[c.status]||c.status)+'</span></h4>'+
+    (c.id?'<a href="/?task='+encodeURIComponent(c.id)+'" target="_top" style="font-size:12px">打开子任务</a>':'')+
+    (c.question?'<div class="q">需要处理：'+esc(c.question)+'</div>':'')+(c.error?'<div class="err">'+esc(c.error)+'</div>':'')+
+    ((c.files||[]).length?'<ul>'+c.files.map(f=>fileLink(c.id,f)).join('')+'</ul>':'')+'</div>').join('');
+  const anyFiles=ch.some(c=>(c.files||[]).length);
+  $('zip-btn').style.display=anyFiles?'':'none';$('zip-btn').href='/api/oa-suite/'+TID+'/zip';
+  return ch.length&&ch.every(c=>['done','failed','canceled','blocked'].includes(c.status));
+}
+async function poll(){
+  clearTimeout(TIMER);let again=true;
+  try{
+    const d=await api('/api/tasks/'+TID);const t=d.task||d;const s=t.suite||{};
+    $('task-title').textContent=t.title||'一站式 OA';$('task-panel').hidden=false;$('load-status').hidden=true;
+    const st=$('task-status');
+    if(['queued','running'].includes(t.status)){st.textContent='正在解析…';}
+    else if(t.status==='paused'&&s.parsed){st.textContent='请核对解析结果';showConfirm(s);again=false;}
+    else if(t.status==='done'){const fin=renderCards(s);st.textContent=fin?'全部步骤已结束。':'进行中…';again=!fin;}
+    else{st.textContent=(STATUS[t.status]||t.status)+(t.error?'：'+t.error:'');again=false;}
+  }catch(x){$('task-status').textContent=x.message;}
+  if(again)TIMER=setTimeout(poll,5000);
+}
+(async()=>{
+  try{const me=await api('/api/me');$('who').textContent=(me.display_name||me.user||'')+(me.role==='admin'?'（管理员）':'');$('adminLink').hidden=me.role!=='admin';}
+  catch(x){$('load-text').textContent=x.message;return;}
+  if(TID){poll();}else{$('load-status').hidden=true;$('upload-form').hidden=false;}
+})();
+$('logout').addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'X-CSRF':'1'}});}finally{location.href='/login';}});
+</script>
+<link rel="stylesheet" href="/static/portal-rail.css?v=11">
+<link rel="stylesheet" href="/static/portal-polish.css?v=3">
+<script src="/static/portal-rail.js?v=11" defer></script>
+<script src="/static/portal-polish.js?v=1" defer></script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+"""一站式 OA 面板（kind='oasuite'）。
+
+S1：受限进程解析 OA 通知书/案件信息列表 → 任务停在 paused（pending.kind=oasuite_confirm）。
+确认：用户核对后的字段写 out/suite.json，按勾选步骤建子任务（kind='skill'）：
+  S4 同族照会 patent-family-search（只照会）
+  S5 答复分析 patent-office-action（全文模式，智慧芽取正文）
+  S6 Comment  patent-oa-transfer-fill（具体意见可选，中/日）
+父任务随即 done；面板按子任务状态汇总，交付件可一键打包。
+"""
+import base64, io, json, os, re, shutil, signal, subprocess, time, uuid, zipfile
+from pathlib import Path
+
+import db
+import skill_runtime
+
+HERE = Path(__file__).resolve().parent
+STEPS = {
+    'S4': ('patent-family-search', '同族审查文件照会'),
+    'S5': ('patent-office-action', 'OA 答复分析'),
+    'S6': ('patent-oa-transfer-fill', 'Comment 模版'),
+}
+FILE_SLOTS = {'oa': True, 'info': False, 'claims': False, 'opinion': False}
+DOC_RE = re.compile(r'^[A-Z]{2}[A-Z0-9./\-]{3,30}$')
+SAFE_NAME = re.compile(r'^[^/\\\x00-\x1f]{1,180}$')
+
+
+class SuiteError(ValueError):
+    pass
+
+
+def _skills_dir(cfg):
+    return Path(cfg.get('skills_dir') or '/opt/skill-server/skills')
+
+
+def _chown(p):
+    try:
+        os.chown(p, 65534, 65534)
+    except OSError:
+        pass
+
+
+# ----------------------------------------------------------------- S1 解析
+def run(tid, params, workdir, log, cfg):
+    out = workdir / 'out'
+    out.mkdir(exist_ok=True)
+    out.chmod(0o700)
+    _chown(out)
+    files = params.get('files') or {}
+    payload = {'oa': 'in/' + files['oa'], 'info': ('in/' + files['info']) if files.get('info') else '',
+               'extract_src': (_skills_dir(cfg) / 'patent-oa-transfer-fill' / 'extract_fields.py').read_text(encoding='utf-8')}
+    env = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': str(out), 'TMPDIR': str(out), 'PYTHONDONTWRITEBYTECODE': '1'}
+    argv = ['/usr/bin/setpriv', '--reuid=65534', '--regid=65534', '--clear-groups', '--no-new-privs',
+            '/usr/bin/python3', '-I', '-B', str(HERE / 'oasuite_worker.py')]
+    log('S1 解析 OA 通知书（不调用模型）')
+    proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            cwd=workdir, env=env, start_new_session=True, text=True)
+    proc.stdin.write(json.dumps(payload, ensure_ascii=False))
+    proc.stdin.close()
+    deadline = time.monotonic() + 1000
+    while proc.poll() is None:
+        row = db.task_get(tid)
+        if not row or row['status'] == 'canceled' or time.monotonic() > deadline:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            if row and row['status'] == 'canceled':
+                return {'status': 'canceled', 'files': []}
+            break
+        time.sleep(1)
+    try:
+        parsed = json.loads((out / 'suite-parse.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        parsed = {'ok': False, 'error': '解析超时或失败'}
+    log('S1 解析%s：对比文件 %d 件' % ('完成' if parsed.get('ok') else '失败', len((parsed.get('oa') or {}).get('对比文件') or [])))
+    return {'status': 'paused', 'files': [],
+            'pending': {'kind': 'oasuite_confirm', 'question': '请在一站式 OA 面板核对解析结果并确认对比文件。'}}
+
+
+# ----------------------------------------------------------------- 视图
+def _read_json(p):
+    try:
+        return json.loads(Path(p).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+
+
+def view(row, cfg, product_files):
+    wd = Path(cfg['work_root']) / row['id']
+    params = json.loads(row['params'] or '{}')
+    parsed = _read_json(wd / 'out' / 'suite-parse.json') or {}
+    confirmed = _read_json(wd / 'out' / 'suite.json')
+    children = []
+    for step, cid in (params.get('children') or {}).items():
+        sid, label = STEPS.get(step, ('', step))
+        item = {'step': step, 'label': label, 'skill_id': sid, 'id': cid if DOC_ID(cid) else ''}
+        c = db.task_get(cid) if item['id'] else None
+        if not c:
+            item.update(status='failed', error=(params.get('child_errors') or {}).get(step) or '子任务未创建')
+        else:
+            try:
+                res = json.loads(c['result'] or '{}')
+            except ValueError:
+                res = {}
+            item.update(status=c['status'], error=c['error'] or '', started=c['started'], finished=c['finished'],
+                        cost=c['cost'], files=product_files(res.get('files') or [], 'skill', sid),
+                        question=((res.get('pending') or {}).get('question') or '') if c['status'] == 'paused' else '')
+        children.append(item)
+    return {'parsed': parsed, 'confirmed': confirmed, 'children': children,
+            'uploads': {k: v for k, v in (params.get('names') or {}).items()},
+            'agent': params.get('agent') or '', 'case_no': params.get('case_no') or '',
+            'has_opinion': bool((params.get('files') or {}).get('opinion') or params.get('opinion_text'))}
+
+
+def DOC_ID(x):
+    return isinstance(x, str) and re.fullmatch(r'[0-9a-f]{16}', x) is not None
+
+
+# ----------------------------------------------------------------- 确认 → 子任务
+def _clean(s, n):
+    s = str(s or '').strip()
+    if re.search(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', s):
+        raise SuiteError('字段含不支持的控制字符')
+    return s[:n]
+
+
+def normalize_confirm(body):
+    f = body.get('fields') if isinstance(body.get('fields'), dict) else {}
+    out = {
+        '申请号': _clean(f.get('申请号'), 20),
+        '我方案号': _clean(f.get('我方案号'), 40),
+        '对方案号': _clean(f.get('对方案号'), 60),
+        '发明名称': _clean(f.get('发明名称'), 200),
+        '申请人': _clean(f.get('申请人'), 200),
+        '发文日': _clean(f.get('发文日'), 20),
+        'oa_order': 0,
+        '对比文件': [],
+        '结论性意见': [],
+        '指名代理人': _clean(f.get('指名代理人'), 40),
+    }
+    try:
+        out['oa_order'] = max(0, min(9, int(f.get('oa_order') or 0)))
+    except (TypeError, ValueError):
+        raise SuiteError('OA 次数须为数字')
+    if not re.fullmatch(r'\d{8,13}(\.[\dX])?', out['申请号']):
+        raise SuiteError('申请号格式不对（如 202410091928.9）')
+    cited = f.get('对比文件') if isinstance(f.get('对比文件'), list) else []
+    if len(cited) > 20:
+        raise SuiteError('对比文件最多 20 件')
+    seen = set()
+    for i, c in enumerate(cited, 1):
+        if not isinstance(c, dict):
+            raise SuiteError('对比文件格式错误')
+        doc = re.sub(r'\s', '', _clean(c.get('文件号'), 40)).upper()
+        if not doc:
+            continue
+        if not DOC_RE.fullmatch(doc):
+            raise SuiteError('对比文件号格式不对：%s（如 CN102253611A、JP2007121425A）' % doc)
+        if doc in seen:
+            raise SuiteError('对比文件重复：%s' % doc)
+        seen.add(doc)
+        out['对比文件'].append({'编号': re.sub(r'\D', '', str(c.get('编号') or '')) or str(i),
+                              '文件号': doc, '公开日期': _clean(c.get('公开日期'), 12)})
+    for r in (f.get('结论性意见') if isinstance(f.get('结论性意见'), list) else [])[:30]:
+        if isinstance(r, dict):
+            out['结论性意见'].append({k: _clean(r.get(k), 60) for k in ('权利要求', '法条', '理由', '类别')})
+    steps = [s for s in (body.get('steps') or []) if s in STEPS]
+    if not steps:
+        raise SuiteError('请至少勾选一个步骤')
+    return out, sorted(set(steps))
+
+
+def _request(step, fields, has_claims, opinion_file, has_info=True):
+    cited = '、'.join('D%s %s' % (c['编号'], c['文件号']) for c in fields['对比文件']) or '（无）'
+    app = fields['申请号']
+    if step == 'S4':
+        number = app.split('.')[0]
+        return ('按本技能 SKILL.md 查询同族（本次只照会，不下载审查文件）。检索对象：CN ' + number +
+                '\n\n执行约定：按 SKILL.md「门户执行速查」执行。检索对象是申请号，不能直接照会——必须先用工具 patsnap_call 的 search 动作，'
+                'query_text 写「APN:(' + number + ')」并给齐 offset:0 与 limit（三者缺一会被拒），查出公开号（pn）后再执行；'
+                '多个候选时取同国最早的公开文本，并在回复开头写明「申请号 → 公开号」的换号依据。'
+                '然后写 out/query.txt，首行写「CN 公开号」，用工具动作 family_opd 照会（file 填 out/query.txt，不传 keywords＝只查文书清单、不下载，产出 out/download_report.json）；'
+                '再 family_report 生成 out/同族一覧.md，按速查里的格式回复同族表、候选文件数和日语小结后直接结束。'
+                'OPD 照会 0 件时，按速查「照会 0 件时」一行用智慧芽（patsnap_call 的 family、legal_status）兜底。'
+                '不要下载、不要 OCR、不要做複雑模式审查经过分析，也不要用 request_input 询问是否下载——'
+                '用户在结果页勾选地区点「确认下载」后会另发消息。脚本都是技能自带，不要自行重写抓取流程。')
+    if step == 'S5':
+        return ('按 patent-office-action 技能全文模式分析上传的 OA 通知书（oa 附件）。'
+                '\n一站式 OA 面板 S1 已由用户确认：申请号 %s，第 %s 次 OA，对比文件 %s。案件字段见 suite-fields.json，以其为准，不要再另行识别对比文件。'
+                '\n申请文件和上述全部对比文件的正文按技能「正文获取」规则优先通过智慧芽获取（run_checked_script 的 fetch_fulltext 等），不要使用对比文件下载技能。'
+                % (app, fields['oa_order'] or '?', cited) +
+                ('\n当前权利要求以上传的权利要求文件为准。' if has_claims else
+                 '\n未上传当前权利要求：用智慧芽取本申请公开文本权利要求作为底本，并在「待核实」中写明权利要求可能已修改、需代理人核对当前版本。') +
+                '\n最后输出特征对比、争议焦点、论证要点（含建议答复方向）、待核实四节。未记载的事实标待核实，不提交答复。'
+                '材料齐全时不逐项确认，直接执行；只有缺关键材料时才暂停。')
+    lines = ['请按 /skills/patent-oa-transfer-fill/SKILL.md 把 OA 审查意见通知书（oa 附件）的内容填入「转OA意见」模板，'
+             + ('结合案件信息列表（info 附件）的案号等信息，' if has_info else
+                '用户未上传案件信息列表：extract_fields/run.sh 的第二个参数传 -，页眉案号只用 suite-fields.json 里的值（空则留空），不要因此暂停，')
+             + '生成「ＯＡに対する弊社のコメント」docx。',
+             '一站式 OA 面板 S1 已由用户确认字段，见 suite-fields.json：对比文件、结论性意见、OA 次数、案号以其为准'
+             '（写入 _oa_fields.json 时覆盖脚本提取结果中的对应字段）。']
+    if fields.get('指名代理人'):
+        lines.append('指名代理人：' + fields['指名代理人'])
+    if opinion_file:
+        lines.append('具体意见：见附件 %s（中文或日文）。按 SKILL.md「具体意见」一节写 out/opinion.md 并加 --opinion 生成；中文忠实译成日文，日文原样整理，不扩写。' % opinion_file)
+    else:
+        lines.append('用户未提供具体意见：２、３、４节留空，不传 --opinion，不要自行编写意见。')
+    lines.append('角色与路径：只处理上传的材料；落款按【当前门户账号】，填写了指名代理人的按指名；引例不补日文同族；'
+                 '字段齐全时直接生成 docx，不逐项确认，仅在材料明显不符（如通知书与案件信息不是同一案）时暂停确认。')
+    return '\n'.join(lines)
+
+
+def _create_child(parent, username, step, fields, cfg, attachments, apply_chat, jobs_submit, log_line):
+    sid, label = STEPS[step]
+    has_claims = any(a[0] == 'claims' for a in attachments)
+    opinion = next((a[2] for a in attachments if a[0] == 'opinion'), '')
+    has_info = any(a[0] == 'info' for a in attachments)
+    params = skill_runtime.validate_request({'skill_id': sid, 'request': _request(step, fields, has_claims, opinion, has_info)}, cfg)
+    params = apply_chat(params)
+    tid = uuid.uuid4().hex[:16]
+    wd = Path(cfg['work_root']) / tid
+    (wd / 'in').mkdir(parents=True)
+    params['attachments'] = []
+    wanted = {'S4': (), 'S5': ('oa', 'claims', 'fields'), 'S6': ('oa', 'info', 'opinion', 'fields')}[step]
+    for slot, src, name in attachments:
+        if slot not in wanted:
+            continue
+        target = wd / 'in' / src.name
+        shutil.copyfile(src, target)
+        params['attachments'].append({'file': target.name, 'name': name})
+    params['case_no'] = fields.get('我方案号') or parent['title'] or ''
+    params['suite_parent'] = parent['id']
+    params['suite_step'] = step
+    title = '%s · %s' % (fields.get('我方案号') or fields['申请号'], label)
+    try:
+        db.task_add(tid, username, 'skill', title[:80], params, admission_skill_id=sid)
+    except ValueError:
+        shutil.rmtree(wd, ignore_errors=True)
+        raise
+    jobs_submit(tid, 'skill')
+    log_line('TASK-NEW user=%s kind=skill id=%s suite=%s step=%s' % (username, tid, parent['id'], step))
+    return tid
+
+
+OPINION_EXTS = ('.pdf', '.docx', '.txt', '.md')
+
+
+def _save_opinion(body, wd, params, files, names):
+    """确认时可选附带具体意见：文件（name+b64）或粘贴文本，二选一。"""
+    text = str(body.get('opinion_text') or '').strip()
+    if len(text) > 20000:
+        raise SuiteError('具体意见最多 20000 字')
+    f = body.get('opinion')
+    if f and text:
+        raise SuiteError('具体意见请二选一：上传文件或粘贴文本')
+    if f:
+        if not isinstance(f, dict):
+            raise SuiteError('具体意见附件格式错误')
+        name = f.get('name') or ''
+        if not isinstance(name, str) or not SAFE_NAME.fullmatch(name) or name in ('.', '..'):
+            raise SuiteError('具体意见文件名非法')
+        suffix = Path(name).suffix.lower()
+        if suffix not in OPINION_EXTS:
+            raise SuiteError('具体意见只支持 ' + '/'.join(OPINION_EXTS))
+        try:
+            raw = base64.b64decode(f.get('b64') or '', validate=True)
+        except (ValueError, TypeError):
+            raise SuiteError('具体意见附件损坏')
+        if not raw:
+            raise SuiteError('不能上传空文件：' + name)
+        if len(raw) > 20 * 1024 * 1024:
+            raise SuiteError('具体意见文件最多 20MB')
+        (wd / 'in' / ('opinion' + suffix)).write_bytes(raw)
+        files['opinion'] = 'opinion' + suffix
+        names['opinion'] = name
+        params['opinion_text'] = ''
+    elif text:
+        params['opinion_text'] = text
+
+
+def confirm(row, body, cfg, apply_chat, jobs_submit, log_line):
+    if row['status'] != 'paused':
+        raise SuiteError('任务当前不在待确认状态')
+    fields, steps = normalize_confirm(body)
+    wd = Path(cfg['work_root']) / row['id']
+    params = json.loads(row['params'] or '{}')
+    files = params.setdefault('files', {})
+    names = params.setdefault('names', {})
+    _save_opinion(body, wd, params, files, names)
+    suite = {'fields': fields, 'steps': steps, 'confirmed_at': db.now()}
+    (wd / 'out' / 'suite.json').write_text(json.dumps(suite, ensure_ascii=False, indent=1), encoding='utf-8')
+    fields_file = wd / 'in' / 'suite-fields.json'
+    fields_file.write_text(json.dumps({'oa': {k: fields[k] for k in ('申请号', '发文日', '申请人', '发明名称', 'oa_order', '对比文件', '结论性意见')},
+                                       'info': {'我方案号': fields['我方案号'], '对方案号': fields['对方案号']}},
+                                      ensure_ascii=False, indent=1), encoding='utf-8')
+    attachments = [(slot, wd / 'in' / fn, names.get(slot) or fn) for slot, fn in files.items() if fn]
+    attachments.append(('fields', fields_file, 'suite-fields.json'))
+    if params.get('opinion_text') and not files.get('opinion'):
+        op = wd / 'in' / 'opinion.txt'
+        op.write_text(params['opinion_text'], encoding='utf-8')
+        attachments.append(('opinion', op, 'opinion.txt'))
+    # 先占住状态，避免重复点击建两套子任务
+    if not db.task_transition(row['id'], 'paused', 'running', params=json.dumps(params, ensure_ascii=False)):
+        raise SuiteError('状态已变化，请刷新后重试')
+    children, errors = {}, {}
+    for step in steps:
+        try:
+            children[step] = _create_child(row, row['username'], step, fields, cfg, attachments, apply_chat, jobs_submit, log_line)
+        except ValueError as e:
+            errors[step] = str(e)[:200]
+        except Exception as e:  # noqa: BLE001
+            errors[step] = '子任务创建失败：' + type(e).__name__
+    params['children'] = children
+    params['child_errors'] = errors
+    params['confirmed'] = True
+    title = fields.get('我方案号') or fields['申请号']
+    db.task_transition(row['id'], 'running', 'done', finished=db.now(), title=('一站式OA · ' + title)[:80],
+                       params=json.dumps(params, ensure_ascii=False),
+                       result=json.dumps({'files': [], 'suite': {'children': children, 'errors': errors}}, ensure_ascii=False))
+    return children, errors
+
+
+# ----------------------------------------------------------------- 打包
+def bundle(row, cfg, product_files):
+    params = json.loads(row['params'] or '{}')
+    buf = io.BytesIO()
+    count = 0
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        for step, cid in (params.get('children') or {}).items():
+            c = db.task_get(cid) if DOC_ID(cid) else None
+            if not c or c['username'] != row['username']:
+                continue
+            sid, label = STEPS.get(step, ('', step))
+            try:
+                res = json.loads(c['result'] or '{}')
+            except ValueError:
+                continue
+            base = (Path(cfg['work_root']) / cid / 'out').resolve()
+            for f in product_files(res.get('files') or [], 'skill', sid):
+                name = str(f.get('name') or '')
+                if not SAFE_NAME.fullmatch(name) or name.startswith('.'):
+                    continue
+                p = (base / name).resolve()
+                try:
+                    p.relative_to(base)
+                except ValueError:
+                    continue
+                if p.is_file() and not (base / name).is_symlink():
+                    z.write(p, '%s-%s/%s' % (step, label.replace(' ', ''), name))
+                    count += 1
+    if not count:
+        raise SuiteError('暂无可打包的交付件')
+    return buf.getvalue()

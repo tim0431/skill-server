@@ -993,7 +993,7 @@ const KIND_FORM = {
     <div class="fld"><label>权利要求</label><input type="file" id="f-claims" accept=".docx,.doc"></div>`
 };
 
-const KIND_LABEL = {proofread: '翻译校对', family: '检索同族', oa: '审查意见答复', skill: '技能工作台'};
+const KIND_LABEL = {proofread: '翻译校对', family: '检索同族', oa: '审查意见答复', skill: '技能工作台', oasuite: '一站式 OA'};
 /** 校对已切到技能通道，展示口径仍按「翻译校对」处理 */
 function effKind(t){return (t && (t.origin_kind || (String(t.skill_id||'')==='patent-proofreading'?'proofread':''))) || String((t&&t.kind)||'');}
 const SKILL_UI = {
@@ -1343,7 +1343,7 @@ async function boot() {
     const j = await fetchJson('/api/me');
     ME = j.user || '';
     if (j.must_change) { location.href = '/password'; return; }
-    KINDS = (Array.isArray(j.kinds) ? j.kinds : []).map(normalizeKind).filter(Boolean);
+    KINDS = (Array.isArray(j.kinds) ? j.kinds : []).map(normalizeKind).filter(k => k && k.id !== 'oasuite');
     const shown = j.display_name || j.user || '';
     document.getElementById('who').textContent =
       shown + (j.role === 'admin' ? '（管理员）' : '');
@@ -1514,6 +1514,16 @@ function renderSkillHome() {
       '<div class="stage-heading"><h3 id="' + titleId + '"><span class="stage-number" aria-hidden="true">' + String(index + 1).padStart(2, '0') + '</span>' + stage.title + '</h3><span class="stage-count">' + members.length + ' 个技能</span></div>' +
       '<div class="skill-grid stage-grid">' + members.map(renderCard).join('') + '</div></section>';
   }).join('') : '<div class="gallery-empty">没有匹配的技能，请换一个关键词。</div>';
+  // 一站式 OA 入口卡片：放在「审查意见阶段」首位（非技能目录项，由门户编排子任务）
+  if (!q || '一站式oa审查意见comment同族答复'.includes(q)) {
+    const _oaGrid = grid.querySelector('[data-stage="oa"] .stage-grid');
+    if (_oaGrid) {
+      _oaGrid.insertAdjacentHTML('afterbegin', '<button type="button" class="skill-card" data-oasuite-entry="1" aria-label="打开一站式 OA">' +
+        '<span class="card-top"><span class="card-icon">' + skillIcon('patent-office-action') + '</span></span>' +
+        '<span class="card-title">一站式 OA</span><span class="card-desc">上传 OA 通知书，确认对比文件后并行完成同族照会、答复分析和 Comment，一键打包</span>' +
+        '<span class="card-bottom"><span>打开</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>');
+    }
+  }
   // 「其他」分类：把记忆卡片并入该阶段的 grid（不另起 section，否则会出现两个「04 其他」）
   if (!q) {
     const _other = grid.querySelector('[data-stage="other"]');
@@ -2246,7 +2256,9 @@ function renderFamilyEmbed(t) {
   document.getElementById('oa-task-alert').style.display = 'none';
   const frame = document.getElementById('oa-task-frame');
   const box = document.getElementById('oa-task-embed');
-  frame.src = '/tasks/family/' + encodeURIComponent(t.id) + '?embed=1';
+  const _src = t.kind === 'oasuite' ? '/skills/oa-suite?task=' + encodeURIComponent(t.id) + '&embed=1' : '/tasks/family/' + encodeURIComponent(t.id) + '?embed=1';
+  frame.title = t.kind === 'oasuite' ? '一站式 OA' : '同族分析';
+  if (frame.getAttribute('src') !== _src) frame.src = _src;
   box.hidden = false;
   renderRailTasks(TASK_ROWS);
 }
@@ -2284,6 +2296,10 @@ async function loadDetail(id, silent) {
     if (t.kind === 'family' && /^[0-9a-f]{16}$/.test(sid) && t.family_phase && t.family_phase !== 'legacy') {
       // 同族页有自己的确认/小结/下载界面，不再整页跳走——内嵌在同一个详情页里，
       // 侧栏「我的任务」保持可见可切换，和其他类型任务的打开方式一致。
+      renderFamilyEmbed(t);
+      return;
+    }
+    if (t.kind === 'oasuite') {
       renderFamilyEmbed(t);
       return;
     }
@@ -3859,6 +3875,7 @@ if (location.hash === '#memory') { setTimeout(() => { try { showMemoryView(); } 
 document.addEventListener('click', e => {
   const card = e.target.closest('[data-memory-entry]');
   if (card) { e.preventDefault(); showMemoryView(); }
+  if (e.target.closest('[data-oasuite-entry]')) { e.preventDefault(); location.href = '/skills/oa-suite'; }
 });
 document.getElementById('memorySave').addEventListener('click', saveMemory);
 document.getElementById('memoryReload').addEventListener('click', loadMemory);

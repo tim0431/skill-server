@@ -24,7 +24,7 @@ LIMITATIONS={
  'patent-office-action':'可经逐次确认补查已知公开号的文献资料；保留原审查意见答复与人工核对流程。',
  'patent-proofreading':'完整现有校对请用原“翻译校对”入口；此入口提供通用技能执行。',
  'patent-new-application-template':'专属页上传中文源稿文档可受控生成套模板文件；多件申请须先确认切分点；附图不填，复杂结构会拒绝。文字整理模式不生成套模板文件。',
- 'aat-qa-denoise':'处理上传的 AAT 导出 QA JSON，准确率优先，仅将高置信噪声标为 ignored=true，不改译文；输出交互式 QA 噪声清单报告。',
+ 'aat-qa-denoise':'处理上传的 AAT 导出 QA JSON，准确率优先，仅将高置信噪声标为 ignored=true，不改译文；输出可回导 JSON 与精简噪声清单 HTML 报告。',
 }
 
 # Keep the existing homepage default when no administrator has saved an order.

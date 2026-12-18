@@ -237,7 +237,43 @@ def add_page_field(paragraph, size=9, ascii_font='Times New Roman'):
 # ---------------------------------------------------------------
 # 主构建流程
 # ---------------------------------------------------------------
-def build(fields, config, body_text, out_path):
+def add_body_paras(doc, text, ascii_font, east_font):
+    """正文段：li=17.75 / fi=12 / 精确行距 16pt / 段后距 15.6pt；空行分段，段内换行为软换行。"""
+    for para in re.split(r'\n\s*\n', (text or '').strip()):
+        para = para.strip()
+        if not para:
+            continue
+        p = add_para(doc)
+        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        p.paragraph_format.left_indent = Pt(17.75)
+        p.paragraph_format.first_line_indent = Pt(12)
+        p.paragraph_format.space_after = Pt(15.6)
+        for idx, line in enumerate(para.split('\n')):
+            line = line.strip()
+            if not line:
+                continue
+            if idx > 0:
+                p.add_run().add_break()
+            add_md_runs(p, line, 12, False, ascii_font, east_font)
+
+
+_OPINION_HEAD = re.compile(r'^\s*(?:#+\s*)?(?:\[\[\s*([234２３４])\s*\]\]|([234２３４])、[^\n]*)\s*$')
+
+
+def parse_opinion(text):
+    """opinion.md → {'2': ..., '3': ..., '4': ...}。节标记为单独一行的 [[2]] / [[3]] / [[4]]
+    （也接受「２、弊社の応答方針案」这类小标题行）；标记前的内容归入第 2 节。"""
+    out, cur = {'2': [], '3': [], '4': []}, '2'
+    for line in (text or '').splitlines():
+        m = _OPINION_HEAD.match(line)
+        if m:
+            cur = (m.group(1) or m.group(2)).translate(str.maketrans('２３４', '234'))
+            continue
+        out[cur].append(line)
+    return {k: '\n'.join(v).strip() for k, v in out.items()}
+
+
+def build(fields, config, body_text, out_path, opinion=None):
     oa = fields.get('oa', {})
     info = fields.get('info', {})
     agent = config.get('agent', {})
@@ -368,35 +404,24 @@ def build(fields, config, body_text, out_path):
 
     # 5.2 AI 撰写内容（body.md = 「１、拒絶理由の内容」的分析正文）
     #     模板正文段：li=17.75 / fi=12 / 精确行距 16pt / 段后距 15.6pt
-    for para in re.split(r'\n\s*\n', body_text.strip()):
-        para = para.strip()
-        if not para:
-            continue
-        p = add_para(doc)
-        p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.left_indent = Pt(17.75)
-        p.paragraph_format.first_line_indent = Pt(12)
-        p.paragraph_format.space_after = Pt(15.6)
-        for idx, line in enumerate(para.split('\n')):
-            line = line.strip()
-            if not line:
-                continue
-            if idx > 0:
-                p.add_run().add_break()
-            add_md_runs(p, line, 12, False, ascii_font, east_font)
+    add_body_paras(doc, body_text, ascii_font, east_font)
 
     # 空行（内容与小标题之间）
     add_para(doc)
 
-    # 5.3 ２、３、４（保持空白，仅输出小标题）
-    for h in ('２、弊社の応答方針案', '３、拒絶理由の妥当性検討及び対応案',
-              '４、パテントファミリーの審査経緯'):
+    # 5.3 ２、３、４：用户提供具体意见时按节填入（opinion.md），否则只输出小标题
+    opinion = opinion or {}
+    for key, h in (('2', '２、弊社の応答方針案'), ('3', '３、拒絶理由の妥当性検討及び対応案'),
+                   ('4', '４、パテントファミリーの審査経緯')):
         p = add_para(doc)
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         p.paragraph_format.left_indent = Pt(17.7)
         p.paragraph_format.space_after = Pt(15.6)
         r = p.add_run(h)
         set_font(r, 12, False, ascii_font, east_font)
+        add_body_paras(doc, opinion.get(key, ''), ascii_font, east_font)
+        if opinion.get(key, '').strip():
+            add_para(doc)
 
     # ---- 6. 落款（左缩进 225.7pt ≈ 7.96cm）----
     add_para(doc)
@@ -463,6 +488,7 @@ def main():
     ap.add_argument('--config', required=False, help='代理人配置文件 config.json')
     ap.add_argument('--agent', required=False, help='代理人姓名（从 agents.json 取，如「张楠」；也接受拼音/邮箱前缀）')
     ap.add_argument('--out', required=False, help='输出 docx 路径')
+    ap.add_argument('--opinion', required=False, help='具体意见（日文 Markdown，[[2]]/[[3]]/[[4]] 分节）；不传则２〜４节留空')
     args = ap.parse_args()
 
     skill_dir = os.path.dirname(os.path.abspath(__file__))
@@ -505,7 +531,11 @@ def main():
         body = f.read()
 
     out = args.out or os.path.splitext(args.fields)[0] + '_弊社コメント.docx'
-    build(fields, config, body, out)
+    opinion = None
+    if args.opinion:
+        with open(args.opinion, encoding='utf-8') as f:
+            opinion = parse_opinion(f.read())
+    build(fields, config, body, out, opinion)
     print(f"[已生成] {out}")
 
 

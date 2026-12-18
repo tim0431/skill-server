@@ -16,6 +16,9 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import threading as _threading
+SHUTTING_DOWN = _threading.Event()
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 
@@ -307,6 +310,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not row or row['kind']!='family' or (row['username']!=u['username'] and u['role']!='admin'):
                     return self._err(404,'任务不存在')
                 return self._serve_static("family-task.html")
+            if p in ("/skills/oa-suite", "/skills/oa-suite/"):
+                if not self._session_user():
+                    return self._redirect("/login")
+                return self._serve_static("oa-suite.html")
             if p in ("/skills/patent-family-search", "/skills/patent-family-search/"):
                 if not self._session_user():
                     return self._redirect("/login")
@@ -456,6 +463,24 @@ class Handler(BaseHTTPRequestHandler):
                 if chat is not None:
                     v['conversation'] = chat
                 return self._json({"ok": True, "task": v})
+
+            m = re.match(r"^/api/oa-suite/([0-9a-f]{16})/zip$", p)
+            if m:
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                row = db.task_get(m.group(1))
+                if not row or row['kind'] != 'oasuite' or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                import oasuite
+                try:
+                    data = oasuite.bundle(row, CFG, _product_files)
+                except ValueError as e:
+                    return self._err(409, str(e))
+                case = re.sub(r'[^0-9A-Za-z_-]', '', json.loads(row['params'] or '{}').get('case_no') or '') or row['id']
+                return self._send(200, data, ctype='application/zip', extra=[
+                    ("Content-Disposition", 'attachment; filename="oa-suite-%s.zip"' % case),
+                    ("Cache-Control", "no-store, private")])
 
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/cited-items$", p)
             if m:
@@ -721,6 +746,22 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception:
                         pass
                 return self._json({'ok': True, 'status': target})
+
+            m = re.match(r"^/api/oa-suite/([0-9a-f]{16})/confirm$", p)
+            if m:
+                row = db.task_get(m.group(1))
+                if not row or row['kind'] != 'oasuite' or row["username"] != u["username"]:
+                    return self._err(404, "任务不存在")
+                body = self._read_json(30 * 1024 * 1024)
+                if not isinstance(body, dict):
+                    return self._err(400, "请求须为JSON对象（具体意见文件最多20MB）")
+                import oasuite
+                try:
+                    children, errors = oasuite.confirm(row, body, CFG, self._apply_chat_setting, JOBS.submit, log_line)
+                except ValueError as e:
+                    return self._err(400, str(e))
+                log_line('OASUITE-CONFIRM user=%s id=%s children=%s' % (u['username'], row['id'], ','.join(children)))
+                return self._json({'ok': True, 'children': children, 'errors': errors})
 
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/cancel$", p)
             if m:
@@ -1106,6 +1147,7 @@ class Handler(BaseHTTPRequestHandler):
         if kind=='proofread' and str(CFG.get('proofread_backend') or 'sdk')=='sdk':
             return self._create_sdk_proofread_task(u,body)
         if kind=='skill':return self._create_skill_task(u,body)
+        if kind=='oasuite':return self._create_oasuite_task(u,body)
         if kind not in pipes.KINDS:
             return self._err(400, "不支持的功能")
         admission_skill_id=skill_runtime.LEGACY_SKILLS.get(kind)
@@ -1334,6 +1376,44 @@ class Handler(BaseHTTPRequestHandler):
         return self._json({'ok':True,'id':tid,'queue_pos':_qp,
                            'eta_minutes': self._eta_minutes('skill', _qp)})
 
+    def _create_oasuite_task(self,u,body):
+        """一站式 OA：保存上传件后排队 S1 解析；确认后由 oasuite.confirm 建子任务。"""
+        exts={'oa':('.pdf','.docx'),'info':('.pdf','.docx','.txt'),'claims':('.pdf','.docx','.txt','.md'),'opinion':('.pdf','.docx','.txt','.md')}
+        try:
+            files=body.get('files') if isinstance(body.get('files'),dict) else {}
+            decoded=[];total=0
+            for slot,allowed in exts.items():
+                f=files.get(slot)
+                if not f:continue
+                if not isinstance(f,dict):raise ValueError('附件格式错误')
+                name=f.get('name','')
+                if not isinstance(name,str) or not _SAFE_NAME.fullmatch(name) or name in ('.','..'):raise ValueError('文件名非法')
+                suffix=Path(name).suffix.lower()
+                if suffix not in allowed:raise ValueError('%s 只支持 %s' % ({'oa':'OA 通知书','info':'案件信息列表','claims':'权利要求','opinion':'具体意见'}[slot],'/'.join(allowed)))
+                raw=base64_decode(f.get('b64',''));total+=len(raw)
+                if not raw:raise ValueError('不能上传空文件：'+name)
+                if len(raw)>20*1024*1024 or total>25*1024*1024:raise ValueError('单文件最多20MB，附件合计最多25MB')
+                decoded.append((slot,slot+suffix,name,raw))
+            got={d[0] for d in decoded}
+            if 'oa' not in got:raise ValueError('请上传 OA 通知书')
+            opinion_text=str(body.get('opinion_text') or '').strip()
+            if len(opinion_text)>20000:raise ValueError('具体意见最多 20000 字')
+            if 'opinion' in got and opinion_text:raise ValueError('具体意见请二选一：上传文件或粘贴文本')
+            agent=str(body.get('agent') or '').strip()[:40]
+            if len(db.q("SELECT id FROM tasks WHERE username=? AND status IN ('running','queued','paused')",(u['username'],)))>=2:
+                raise ValueError('一站式 OA 会另建最多 3 个子任务；请先结束部分排队/运行中的任务（需空出至少 2 个名额）')
+        except ValueError as e:return self._err(400,str(e))
+        tid=uuid.uuid4().hex[:16];wd=Path(CFG['work_root'])/tid
+        (wd/'in').mkdir(parents=True)
+        params={'files':{},'names':{},'opinion_text':opinion_text,'agent':agent,'case_no':str(body.get('case_no') or '')[:60]}
+        for slot,file,name,raw in decoded:
+            (wd/'in'/file).write_bytes(raw)
+            params['files'][slot]=file;params['names'][slot]=name
+        title='一站式OA · '+(params['case_no'] or params['names']['oa'])[:60]
+        db.task_add(tid,u['username'],'oasuite',title,params)
+        JOBS.submit(tid,'oasuite');log_line('TASK-NEW user=%s kind=oasuite id=%s' % (u['username'],tid))
+        return self._json({'ok':True,'id':tid})
+
     # ---------------------------------------------------------- 定稿反馈
     def _feedback_sources(self, u, task_id=None):
         """该账号本人已完成任务里可比对的交付件（与详情页下载列表同一口径）。"""
@@ -1536,6 +1616,12 @@ class Handler(BaseHTTPRequestHandler):
             res = {}
         _params = json.loads(r["params"] or "{}") or {}
         out["files"] = _product_files(res.get("files") or [], r["kind"], _params.get("skill_id") or "")
+        if r["kind"] == "oasuite":
+            import oasuite
+            out["suite"] = oasuite.view(r, CFG, _product_files)
+        if _params.get("suite_parent"):
+            out["suite_parent"] = _params["suite_parent"]
+            out["suite_step"] = _params.get("suite_step") or ""
         # 同族任务：审查文件按国家打 zip 交付，明细 pdf 不再单列（v4.6.3）
         if r["kind"] == "family" or _params.get("skill_id") == "patent-family-search":
             _sum = _family_summary_text(Path(CFG["work_root"]) / r["id"])
@@ -2172,6 +2258,11 @@ def _product_files(items, kind='', skill_id=''):
         elif skill_id == 'patent-family-claim-translation':
             if not _FCT_DELIVERABLE_RE.search(name):
                 continue
+        elif skill_id == 'patent-office-action' and re.search(r'_(权利要求|说明书)(_[^/]*)?\.md$', name):
+            continue
+        elif skill_id == 'patent-oa-transfer-fill':
+            if Path(name).suffix.lower() != '.docx':
+                continue
         elif skill_id == 'patent-drawing-translate':
             if Path(name).suffix.lower() not in _DRAWING_DELIVERABLE_EXT:
                 continue
@@ -2400,6 +2491,49 @@ def main():
     port = int(cfg["port"])
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
+
+    # 2026-12-01：优雅停机。原实现收到 SIGTERM 直接退出，systemd（KillMode=control-group）
+    # 会把正在跑的 worker 子进程一起杀掉，任务被标「服务重启中断」——已踩两次
+    # （28d5f197 孟莉、36c88ea4 zhouxin）。
+    # 现改为：收到 SIGTERM 后先置 SHUTTING_DOWN（拒新任务），等 running/queued 归零再退出。
+    # 需配合 unit 的 KillMode=mixed + TimeoutStopSec>=150，否则 systemd 会提前 SIGKILL 整个 cgroup。
+    import signal as _signal
+    import threading as _th
+    import time as _time
+
+    def _running_count():
+        try:
+            return len(db.q("SELECT id FROM tasks WHERE status IN ('running','queued')"))
+        except Exception:
+            return 0
+
+    def _graceful(signum, frame):
+        if SHUTTING_DOWN.is_set():
+            return
+        SHUTTING_DOWN.set()
+        log_line("SIGTERM: 优雅停机，等待运行中任务完成（当前 %d 个）" % _running_count())
+
+        def _drain():
+            deadline = _time.time() + 120
+            while _time.time() < deadline:
+                if _running_count() == 0:
+                    break
+                _time.sleep(2)
+            left = _running_count()
+            log_line("SIGTERM: 停机（剩余 %d 个任务未完成）" % left)
+            try:
+                srv.shutdown()
+            except Exception:
+                pass
+
+        _th.Thread(target=_drain, daemon=True).start()
+
+    try:
+        _signal.signal(_signal.SIGTERM, _graceful)
+        _signal.signal(_signal.SIGINT, _graceful)
+    except Exception:
+        pass
+
     print("agentweb listening on %s:%d" % (host, port), flush=True)
     log_line("START %s:%d" % (host, port))
     try:

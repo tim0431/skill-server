@@ -251,7 +251,8 @@ if __name__ == '__main__':
         os.path.dirname(os.path.abspath(OA_PATH)), "_oa_fields.json")
 
     oa = extract_oa(OA_PATH)
-    info = extract_info(INFO_PATH)
+    # 案件信息列表可选：传 - 或文件不存在时 info 留空，案号等由调用方另行提供
+    info = extract_info(INFO_PATH) if INFO_PATH not in ('', '-') and os.path.exists(INFO_PATH) else {}
     result = {'oa': oa, 'info': info}
 
     print(json.dumps(result, ensure_ascii=False, indent=2))

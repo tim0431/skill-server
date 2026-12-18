@@ -2,7 +2,7 @@
 # 转OA模板填写启动器（macOS / Linux）
 # 用法：
 #   第1次（仅提取字段）: ./run.sh OA通知书.pdf 案件信息列表.pdf
-#   第2次（生成 docx） : ./run.sh OA通知书.pdf 案件信息列表.pdf 输出.docx body.md
+#   第2次（生成 docx） : ./run.sh OA通知书.pdf 案件信息列表.pdf 输出.docx body.md [opinion.md]
 cd "$(dirname "$0")"
 
 if [ $# -lt 2 ]; then
@@ -16,6 +16,7 @@ OA_PDF="$1"
 INFO_PDF="$2"
 OUT_DOCX="${3:-}"
 BODY_MD="${4:-}"
+OPINION_MD="${5:-}"
 
 # 查找 python 解释器
 PY=python3
@@ -40,5 +41,7 @@ if [ -z "$BODY_MD" ]; then
 fi
 
 echo "[2/2] 生成 docx..."
-"$PY" build_docx.py --fields "$FIELDS_JSON" --body "$BODY_MD" --config config.json --out "$OUT_DOCX" || exit 1
+OPINION_ARGS=()
+[ -n "$OPINION_MD" ] && OPINION_ARGS=(--opinion "$OPINION_MD")
+"$PY" build_docx.py --fields "$FIELDS_JSON" --body "$BODY_MD" --config config.json "${OPINION_ARGS[@]}" --out "$OUT_DOCX" || exit 1
 echo "[完成] $OUT_DOCX"

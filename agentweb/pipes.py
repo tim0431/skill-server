@@ -35,6 +35,12 @@ KINDS = {
         "heavy": False,
     },
     'skill': {'label':'通用技能运行','desc':'选择启用技能，上传材料，运行、补充确认并下载产物','fields':['skill_id','request','attachments'],'heavy':True},
+    "oasuite": {
+        "label": "一站式 OA",
+        "desc": "上传 OA 通知书：解析确认后并行同族照会、答复分析、Comment，汇总打包",
+        "fields": ["oa", "info", "claims", "opinion"],
+        "heavy": False,
+    },
     "oa": {
         "label": "OA 答复辅助",
         "desc": "上传 OA 通知书与权利要求，生成特征对比表与论证要点",
@@ -675,6 +681,7 @@ DISPATCH = {
     "proofread": _run_proofread,
     "family": _run_family,
     "oa": _run_oa,
+    "oasuite": lambda tid, params, workdir, log: __import__('oasuite').run(tid, params, workdir, log, CFG),
 }
 
 
