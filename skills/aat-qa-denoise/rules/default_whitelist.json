@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "description": "Conservative deterministic whitelist for AAT QA denoising (Stage 0). User/team learned rules can be appended via diff_feedback.py.",
+  "warning_code_names": {
+    "10001": "遗漏数字",
+    "10002": "符号检查",
+    "10007": "全/半角检查",
+    "10008": "html标签",
+    "10009": "字母检查",
+    "10010": "遗漏术语",
+    "10011": "数字+字母组合",
+    "10012": "多余数字",
+    "10013": "多余术语",
+    "10014": "错译词对检查",
+    "10015": "译文禁用词检查",
+    "10016": "换行前空格检查",
+    "10019": "括号成对检查"
+  },
+  "exact_term_whitelist": []
+}
