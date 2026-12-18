@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:,">
+<title>专利同族检索</title>
+<style>
+:root{
+  --line:#e5e7eb; --line2:#d1d5db;
+  --bg:#f7f8fa; --card:#ffffff;
+  --t1:#1f2937; --t2:#4b5563; --t3:#9ca3af;
+  --patent:#c89a00; --patent-bg:rgba(255,210,60,.12); --patent-bd:rgba(200,154,0,.45);
+  --ok:#0e9f6e; --ok-bg:#def7ec; --warn:#b45309; --warn-bg:#fef3c7;
+  --err:#dc2626; --err-bg:#fee2e2; --info:#1a56db; --info-bg:#e8f0fe;
+  --r:10px;
+  color-scheme:light;   /* 页面只有浅色主题；不加这句 macOS 深色模式下表单控件会渲染成深色，与白卡片撞色 */
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--t1);line-height:1.6;font-size:14px;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:960px;margin:0 auto;padding:20px 16px 64px}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 0 16px;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font-size:18px;font-weight:600;letter-spacing:.2px}
+.brand .sub{font-size:12px;color:var(--t3)}
+.health{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--t3);flex:none}
+.dot.on{background:var(--ok)} .dot.off{background:var(--err)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+  padding:16px 18px;margin-bottom:16px}
+.card>h2{font-size:13px;font-weight:600;color:var(--t2);margin-bottom:12px;
+  display:flex;align-items:center;gap:8px}
+.card>h2 .n{display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;border-radius:50%;background:var(--patent-bg);
+  color:#8a6a00;font-size:11px;font-weight:600;flex:none}
+
+label{font-size:12px;color:var(--t2);display:block;margin-bottom:5px}
+/* 控件高度必须写死（height），不能靠 padding 撑：
+   Safari / WebKit 会**忽略原生 <select> 的纵向 padding**，只给 padding 时 select 塌成 22px，
+   而文本输入框是 37px —— 底部对齐后「国别」的标签就比「公开号」低 14px。
+   显式 height 在 Chromium / WebKit / Firefox 都生效，四类控件才能严格等高。 */
+input[type=text],select{width:100%;height:38px;padding:0 11px;border:1px solid var(--line2);
+  border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:var(--t1)}
+select{padding-right:8px}   /* 给原生下拉箭头留出位置，别把文字顶到箭头上 */
+input[type=text]:focus,select:focus{outline:none;border-color:var(--patent);
+  box-shadow:0 0 0 3px var(--patent-bg)}
+input::placeholder{color:var(--t3)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.row>.f{flex:1;min-width:130px}
+.row>.f.wide{flex:2.2;min-width:220px}
+.hint{font-size:12px;color:var(--t3);margin-top:6px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:38px;padding:0 18px;border-radius:8px;border:1px solid var(--line2);background:#fff;
+  color:var(--t1);font-size:14px;font-family:inherit;cursor:pointer;text-decoration:none;
+  transition:background .12s,border-color .12s;white-space:nowrap}
+.btn:hover:not(:disabled){background:#f9fafb;border-color:var(--t3)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--patent);border-color:var(--patent);color:#fff;font-weight:600}
+.btn.primary:hover:not(:disabled){background:#b28800;border-color:#b28800}
+.btn.sm{height:28px;padding:0 11px;font-size:12px;border-radius:7px}
+.btn.ghost{border-color:transparent;color:var(--info);height:auto;padding:4px 6px}
+.btn.ghost:hover{background:var(--info-bg)}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line2);border-radius:999px;padding:6px 14px;font-size:13px;
+  cursor:pointer;background:#fff;user-select:none;transition:all .12s;
+  display:inline-flex;align-items:center;gap:8px}
+.chip:hover{border-color:var(--t3)}
+.chip.on{background:var(--patent-bg);border-color:var(--patent-bd);color:#8a6a00;font-weight:600}
+.chip .k{font-size:11px;color:var(--t3);border:1px solid var(--line);border-radius:4px;
+  padding:0 4px;background:#fafafa}
+.chip .tt{color:var(--t2);font-weight:400}
+.chip .dt{font-size:11px;color:var(--t3);font-variant-numeric:tabular-nums}
+
+.bar{height:8px;border-radius:4px;background:#eef0f3;overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--patent);width:0;
+  transition:width .45s ease;border-radius:4px}
+.meta{font-size:12px;color:var(--t3);margin-top:8px;
+  display:flex;gap:14px;flex-wrap:wrap}
+
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px;
+  border-radius:999px;white-space:nowrap}
+.b-ok{background:var(--ok-bg);color:#046c4e}
+.b-warn{background:var(--warn-bg);color:#92400e}
+.b-err{background:var(--err-bg);color:#991b1b}
+.b-info{background:var(--info-bg);color:#1e40af}
+.b-gray{background:#f3f4f6;color:var(--t2)}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;
+  margin-bottom:14px}
+.stat{background:var(--bg);border-radius:8px;padding:10px 12px}
+.stat .k{font-size:11px;color:var(--t3);margin-bottom:2px}
+.stat .v{font-size:19px;font-weight:600;letter-spacing:-.3px}
+
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-weight:500;color:var(--t3);font-size:11px;
+  padding:6px 8px 6px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:8px 8px 8px 0;border-bottom:1px solid #f3f4f6;vertical-align:top}
+.tbl tr:last-child td{border-bottom:none}
+.tbl .cc{font-weight:600;white-space:nowrap}
+.scroll{max-height:280px;overflow-y:auto;overflow-x:auto}
+
+.fam{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.fam>summary{padding:9px 12px;cursor:pointer;font-size:13px;list-style:none;
+  display:flex;align-items:center;gap:10px;background:#fcfcfd;flex-wrap:wrap}
+.fam>summary::-webkit-details-marker{display:none}
+.fam>summary .arrow{color:var(--t3);font-size:10px;transition:transform .15s;flex:none}
+.fam[open]>summary .arrow{transform:rotate(90deg)}
+.fam>summary .cnt{margin-left:auto;font-size:12px;color:var(--t3);flex:none;
+  display:inline-flex;align-items:center;gap:8px}
+.fam>summary .nm{color:var(--t3);font-size:12px;font-weight:400}
+.docs{padding:4px 12px 10px;font-size:12px}
+.doc{display:flex;gap:10px;padding:4px 0;border-top:1px solid #f6f7f8;color:var(--t2)}
+.doc .d{color:var(--t3);flex:none;font-variant-numeric:tabular-nums}
+.doc .nm{flex:1;word-break:break-word}
+.doc .grp{color:var(--t3);font-size:11px;flex:none}
+
+/* 书类性质高亮：通知书 / 意见陈述 / 修改·补正 */
+.doc.c-office{border-left:3px solid #c0392b;background:#fdf3f2;padding-left:7px;border-radius:0 4px 4px 0}
+.doc.c-response{border-left:3px solid #1f5f9e;background:#eff5fc;padding-left:7px;border-radius:0 4px 4px 0}
+.doc.c-amendment{border-left:3px solid #1f7a4d;background:#eef8f2;padding-left:7px;border-radius:0 4px 4px 0}
+.doc.c-other{border-left:3px solid transparent;padding-left:7px}
+.doc .wmark{flex:none;color:#b8860b;font-weight:700}
+#rbody.onlykey .doc[data-key="0"]{display:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--t2);margin:8px 0 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend .l-office{background:#c0392b}
+.legend .l-response{background:#1f5f9e}
+.legend .l-amendment{background:#1f7a4d}
+.legend .l-other{background:#dfe3e8}
+.minibar{display:inline-flex;height:6px;width:64px;border-radius:3px;overflow:hidden;
+  background:#eef0f3;flex:none}
+.minibar>i{display:block;height:100%}
+.minibar .s-office{background:#c0392b}
+.minibar .s-response{background:#1f5f9e}
+.minibar .s-amendment{background:#1f7a4d}
+.minibar .s-other{background:#dfe3e8}
+
+/* 下载同族选择 */
+.dlrow{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);
+  border-radius:8px;margin-bottom:8px;background:#fff;cursor:pointer;user-select:none}
+.dlrow.on{border-color:var(--patent-bd);background:var(--patent-bg)}
+.dlrow input{width:16px;height:16px;accent-color:#c89a00;cursor:pointer;flex:none}
+.dlrow .cc{font-weight:700;width:36px;flex:none}
+.dlrow .nm{color:var(--t2);font-size:13px}
+.dlrow .n{margin-left:auto;font-size:12px;color:var(--t3);flex:none;white-space:nowrap}
+.dlrow .n b{color:#b8860b;font-size:13px}
+
+.files{display:flex;flex-direction:column;gap:2px}
+.file{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #f3f4f6;
+  font-size:13px}
+.file:first-child{border-top:none}
+.file .nm{flex:1;word-break:break-all;color:var(--t1)}
+.file .sz{color:var(--t3);font-size:12px;flex:none;font-variant-numeric:tabular-nums}
+.tag{font-size:10px;padding:2px 6px;border-radius:4px;background:#f3f4f6;color:var(--t2);flex:none}
+
+.msg{padding:11px 14px;border-radius:8px;font-size:13px;margin-bottom:14px;
+  display:flex;gap:10px;align-items:flex-start}
+.msg .ico{flex:none;font-weight:700}
+.m-err{background:var(--err-bg);color:#7f1d1d}
+.m-warn{background:var(--warn-bg);color:#78350f}
+.m-info{background:var(--info-bg);color:#1e3a8a}
+
+.hist{display:flex;flex-direction:column;gap:6px}
+.hi{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);
+  border-radius:8px;font-size:13px;cursor:pointer;background:#fff}
+.hi:hover{border-color:var(--patent-bd);background:#fffdf5}
+.hi .id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;
+  color:var(--t3);flex:none}
+.hi .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hi .when{font-size:11px;color:var(--t3);flex:none}
+
+.empty{color:var(--t3);font-size:13px;padding:6px 0}
+.hidden{display:none!important}
+.spin{width:13px;height:13px;border:2px solid rgba(255,255,255,.45);
+  border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;flex:none}
+.spin.dark{border-color:rgba(0,0,0,.2);border-top-color:var(--t1)}
+@keyframes sp{to{transform:rotate(360deg)}}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
+  background:#f3f4f6;padding:1px 5px;border-radius:4px}
+@media(max-width:640px){
+  .row>.f{min-width:100%}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .hi .id{display:none}
+  .chip .tt,.chip .dt{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="brand">
+    <h1>专利同族检索</h1>
+    <span class="sub">J-PlatPat OPD</span>
+  </div>
+  <div class="health"><span class="dot" id="hdot"></span><span id="htxt">连接中…</span></div>
+</header>
+
+<section class="card">
+  <h2><span class="n">1</span>查询条件</h2>
+  <div class="row" style="margin-bottom:12px">
+    <div class="f" style="flex:0 0 132px">
+      <label for="country">国别</label>
+      <select id="country">
+        <option value="CN">中国 CN</option>
+        <option value="US">美国 US</option>
+        <option value="JP">日本 JP</option>
+        <option value="EP">欧洲 EP</option>
+        <option value="WO">PCT WO</option>
+        <option value="KR">韩国 KR</option>
+        <option value="TW">中国台湾 TW</option>
+        <option value="AU">澳大利亚 AU</option>
+        <option value="CA">加拿大 CA</option>
+        <option value="IN">印度 IN</option>
+        <option value="NZ">新西兰 NZ</option>
+        <option value="IL">以色列 IL</option>
+      </select>
+    </div>
+    <div class="f wide">
+      <label for="number">公开号</label>
+      <input type="text" id="number" placeholder="CN117897278A" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="f wide">
+      <label for="apno">申请号　<span style="color:var(--t3);font-weight:400">（可选，只有申请号时用）</span></label>
+      <input type="text" id="apno" placeholder="202210811220" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="f" style="flex:0 0 auto">
+      <button class="btn" id="resolvebtn">解析公开号</button>
+    </div>
+  </div>
+  <div class="hint" id="hint"></div>
+  <div id="cands"></div>
+
+  <div class="row" style="margin-top:12px">
+    <div class="f wide">
+      <label for="cnoa">CN 审查意见通知书　<span style="color:var(--t3);font-weight:400">（可选：有了它才能给出「引例 ↔ 同族引用文献」对应表）</span></label>
+      <input type="file" id="cnoa" accept=".pdf,.docx">
+    </div>
+    <div class="f" style="flex:0 0 auto">
+      <button class="btn" id="cnoaclear">清除</button>
+    </div>
+  </div>
+  <div class="hint" id="cnoainfo">上传件只用于当场解析引例，<strong>解析完立即从服务器删除</strong>，内容不进任务状态、不落任何可下载路径。不上传也能用，只是没有引例对应表（各国自身的引用文献照列）。</div>
+
+  <div class="row" style="margin-top:16px">
+    <div class="f" style="flex:0 0 190px">
+      <label for="maxdocs">下载上限（全部同族合计）</label>
+      <select id="maxdocs">
+        <option value="10">10 件</option>
+        <option value="30" selected>30 件</option>
+        <option value="50">50 件（服务端上限）</option>
+      </select>
+    </div>
+    <div class="f" style="flex:0 0 auto;margin-left:auto">
+      <button class="btn primary" id="submit">开始检索</button>
+    </div>
+  </div>
+  <div class="hint">
+    上限是<strong>全部勾选同族的合计</strong>，不是每族上限（服务端最多 50 件）。<br>
+    第 1 步只照会、列出各国书类（不下载），看清清单后再选要下哪些国家 —— 同族选择在第 3 步。
+  </div>
+</section>
+
+<div id="notice"></div>
+
+<section class="card hidden" id="taskcard">
+  <h2><span class="n">2</span>任务进度</h2>
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+    <span class="badge b-gray" id="tstatus">排队中</span>
+    <span style="font-size:13px;color:var(--t2)" id="tstage">—</span>
+    <span style="margin-left:auto;font-size:13px;color:var(--t2);font-variant-numeric:tabular-nums"
+      id="tpct">0%</span>
+  </div>
+  <div class="bar"><i id="tbar"></i></div>
+  <div class="meta">
+    <span id="tmsg">—</span>
+    <span id="tid"></span>
+    <span id="telapsed"></span>
+  </div>
+  <div style="margin-top:12px;display:flex;gap:8px" id="tactions"></div>
+</section>
+
+<section class="card hidden" id="result">
+  <h2><span class="n">3</span>检索结果</h2>
+  <div id="rbody"></div>
+</section>
+
+<section class="card hidden" id="filecard">
+  <h2><span class="n">4</span>产物下载</h2>
+  <div id="fbody"></div>
+</section>
+
+<section class="card">
+  <h2><span class="n">5</span>历史任务</h2>
+  <div class="hist" id="hist"><div class="empty">暂无记录</div></div>
+  <div class="hint">产物在服务器上保留 72 小时，过期后无法再回看或下载。</div>
+</section>
+
+</div>
+
+<script>
+"use strict";
+const API = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtSize = n => n < 1024 ? n + " B"
+  : n < 1048576 ? (n / 1024).toFixed(0) + " KB" : (n / 1048576).toFixed(1) + " MB";
+const fmtTime = ts => { const d = new Date(ts * 1000);
+  const p = x => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + " "
+       + p(d.getHours()) + ":" + p(d.getMinutes()); };
+const fmtDur = s => s < 60 ? Math.round(s) + " 秒"
+  : Math.floor(s / 60) + " 分 " + Math.round(s % 60) + " 秒";
+// 智慧芽返回的日期是 20230202 这种纯数字，也可能已是 2023-02-02
+const fmtYmd = v => { const s = String(v == null ? "" : v).replace(/\D/g, "");
+  return s.length === 8 ? s.slice(0,4) + "-" + s.slice(4,6) + "-" + s.slice(6) : ""; };
+
+const HINTS = {
+  CN:["中国公开号：9 位数字 + A/U，如 CN117897278A。申请号（12 位）不受理。","CN117897278A"],
+  JP:["日本公开号：10 位数字 + A，如 JP2023045254A。纯数字无法区分申请号，必须带末尾字母。","JP2023045254A"],
+  US:["美国公开号：11 位数字 + A1/B1，如 US20230090527A1。8 位为申请号。","US20230090527A1"],
+  EP:["欧洲公开号：7 位数字 + A1/B1，如 EP4385744A1。8 位为申请号。","EP4385744A1"],
+  WO:["PCT 公开号：WO + 4 位年份 + 流水号 + A1，如 WO2023017846A1。","WO2023017846A1"]
+};
+// 不放编造的号码格式：OPD 主要收录 JP/US/EP/CN/WO，其他国别往往只给书目信息
+const FALLBACK = ["本站主要面向 JP / US / EP / CN / WO；其他国别的同族通常只有书目信息。",
+  "该国专利号（可带 A/B 等文献种类代码）"];
+
+const CC_NAME = { JP:"日本", US:"美国", EP:"欧洲", CN:"中国", WO:"PCT", KR:"韩国",
+  TW:"中国台湾", AU:"澳大利亚", CA:"加拿大", IN:"印度", NZ:"新西兰", IL:"以色列" };
+const CC_ORDER = ["JP", "US", "EP", "CN", "WO", "KR"];
+const ccName = cc => CC_NAME[cc] || "";
+// 固定优先级（JP/US/EP 是 OPD 收录最全的），其余按字母序，避免顺序随机变化
+const ccSort = (a, b) => {
+  const ia = CC_ORDER.indexOf(a), ib = CC_ORDER.indexOf(b);
+  if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  return a.localeCompare(b);
+};
+
+const state = {
+  taskId: null, timer: null, startedAt: 0, pollErrors: 0,
+  inFlight: false,          // 轮询在途标志：上一次没回来就跳过，避免请求堆积
+  scanTask: null,
+  onlykey: false,           // 筛选开关要跨重渲染保留，否则每次轮询刷新都把用户的选择清掉
+  hideCount: 0,
+  dlInfo: null,             // 第 1 步结果里的「候选合计」，供上限提示复用
+  cnOaFile: null,           // 可选的 CN OA（File 对象，只在本页内存里）
+  maxFamilies: ["JP", "US", "EP"]   // 以 /api/family/status 下发值为准
+};
+
+function api(path, opt, timeoutMs) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), timeoutMs || 30000);
+  const o = Object.assign({}, opt || {}, { signal: ctrl.signal });
+  return fetch(API + path, o).then(async r => {
+    let j = null;
+    try { j = await r.json(); } catch (e) { j = null; }
+    if (!r.ok) throw Object.assign(new Error((j && j.error) || ("HTTP " + r.status)),
+      { status: r.status, body: j });
+    return j;
+  }).catch(e => {
+    // 没有超时的话，一个挂住的请求会让页面看起来「卡在照会中」，且轮询会不断叠加
+    if (e && e.name === "AbortError") {
+      throw Object.assign(new Error("请求超时，服务器未在预期时间内响应。"), { status: 0 });
+    }
+    throw e;
+  }).finally(() => clearTimeout(tid));
+}
+
+function notice(html, kind) {
+  const box = $("#notice");
+  if (!html) { box.innerHTML = ""; return; }
+  box.innerHTML = '<div class="msg m-' + (kind || "info") + '">' +
+    '<span class="ico">' + (kind === "err" ? "!" : kind === "warn" ? "!" : "i") +
+    '</span><div style="flex:1">' + html + "</div></div>";
+}
+
+function syncHint() {
+  const c = $("#country").value, h = HINTS[c] || FALLBACK;
+  $("#hint").textContent = h[0];
+  $("#number").placeholder = h[1] || "专利号";
+}
+
+function updateHealth() {
+  api("/api/family/status", null, 12000).then(d => {
+    $("#hdot").className = "dot " + (d.ready ? "on" : "off");
+    $("#htxt").textContent = d.ready
+      ? (d.auth_required ? "服务正常 · 需鉴权" : "服务正常") : "队列不可用";
+    // 后端只接受白名单内的国家，前端必须同步过滤，否则勾了白名单外的国家会静默失效
+    if (d.max_families && d.max_families.length) state.maxFamilies = d.max_families;
+  }).catch(() => {
+    $("#hdot").className = "dot off";
+    $("#htxt").textContent = "无法连接服务器";
+  });
+}
+
+// 结果区与产物区是「上一个任务」的残留时最危险：会把旧任务的下载链接留在页面上
+function clearResult() {
+  $("#rbody").innerHTML = "";
+  $("#result").classList.add("hidden");
+  $("#fbody").innerHTML = "";
+  $("#filecard").classList.add("hidden");
+  state.scanTask = null;
+  state.dlInfo = null;
+}
+
+// 第 2 步：下载所选同族。会新建一个任务（dry_run=false），
+// 因为 J-PlatPat 的原文链接依赖会话，下载必须自己重新照会一次。
+function downloadSelected() {
+  const scan = state.scanTask;
+  if (!scan || !scan.params) { notice("找不到照会结果，请重新检索。", "err"); return; }
+  const fams = [...document.querySelectorAll("#rbody .dlrow input:checked")].map(x => x.dataset.cc);
+  if (!fams.length) { notice("请至少勾选一个要下载的同族。", "warn"); return; }
+  const btn = $("#dlbtn");
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>提交中…'; }
+  setSubmitEnabled(false);   // 下载期间堵住「开始检索」，避免两个任务互相干扰
+
+  // 带 families 的这一步才是真正下载 PDF 的一步 —— 引例对应表就在这里生成，
+  // 所以 CN OA 要在这里再送一次（第 1 步上传的那份已被服务端解析后删除）。
+  withCnOa({
+    country: scan.params.country,
+    number: scan.params.number,
+    families: fams.join(","),
+    max_docs: +$("#maxdocs").value,
+    dry_run: false,
+    force: false
+  }).then(payload => api("/api/family/task", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }, postTimeout())).then(d => {
+    storeHistory({
+      id: d.task_id, country: scan.params.country, number: scan.params.number,
+      families: fams.join(","), dry: false, created: Date.now() / 1000
+    });
+    notice("已提交下载任务（" + esc(fams.join("/")) + "），正在重新照会…", "info");
+    startPolling(d.task_id, Date.now() / 1000);
+  }).catch(e => {
+    if (btn) { btn.disabled = false; btn.textContent = "下载所选"; }
+    setSubmitEnabled(true);
+    notice(esc(e.message || "提交失败"), "err");
+  });
+}
+
+// 申请号 → 公开号（智慧芽）。一个申请号可能对应公开文本与授权文本两个公开号，
+// 故把候选都列出来让用户点选，不擅自取第一条。
+function pnKind(pn) {
+  const m = /([A-Z]\d?)$/.exec(String(pn || "").toUpperCase());
+  const k = m ? m[1] : "";
+  if (/^A/.test(k)) return "公开文本";
+  if (/^B/.test(k)) return "授权文本";
+  if (/^U/.test(k)) return "实用新型";
+  return "";
+}
+function resolveApno() {
+  const apno = $("#apno").value.trim();
+  $("#cands").innerHTML = "";
+  if (!apno) { notice("请输入申请号。", "warn"); return; }
+  const b = $("#resolvebtn");
+  b.disabled = true; b.textContent = "解析中…"; notice("");
+  api("/api/family/resolve", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ apno: apno, country: $("#country").value })
+  }, 60000).then(r => {
+    if (!r.ok) { notice(esc(r.error || "解析失败。"), "err"); return; }
+    const cs = r.candidates || [];
+    if (!cs.length) { notice("未解析到公开号。", "warn"); return; }
+    let h = '<div class="msg m-info" style="margin-top:12px"><span class="ico">i</span><div>' +
+      "申请号 <b>" + esc(r.input) + "</b> 命中 " + cs.length + " 个公开号" +
+      (cs.length > 1 ? "（同一申请可能先公开、后授权，优先选<strong>公开文本</strong>）" : "") +
+      "，点选填入：</div></div>";
+    h += '<div class="chips" style="margin-top:2px">' + cs.map((c, i) => {
+      const k = pnKind(c.pn), dt = fmtYmd(c.pbdt);
+      return '<span class="chip" data-i="' + i + '"' +
+        (k ? ' title="' + esc(k + (dt ? " · " + dt + " 公开" : "")) + '"' : "") + ">" +
+        "<b>" + esc(c.pn) + "</b>" +
+        (k ? '<span class="k">' + esc(k) + "</span>" : "") +
+        (c.title ? '<span class="tt">' + esc(c.title.slice(0, 22)) + "</span>" : "") +
+        (dt ? '<span class="dt">' + esc(dt) + "</span>" : "") + "</span>";
+    }).join("") + "</div>";
+    $("#cands").innerHTML = h;
+    $("#cands").querySelectorAll(".chip").forEach(el => {
+      el.onclick = () => {
+        const c = cs[+el.dataset.i];
+        $("#number").value = c.pn;
+        let switched = "";
+        if (c.authority) {
+          const sel = $("#country");
+          if ([...sel.options].some(o => o.value === c.authority) && sel.value !== c.authority) {
+            sel.value = c.authority; syncHint(); switched = "（国别已切到 " + c.authority + "）";
+          }
+        }
+        notice("已填入公开号 " + esc(c.pn) + switched + "，点「开始检索」继续。", "info");
+      };
+    });
+  }).catch(e => notice(esc(e.message || "解析失败"), "err"))
+    .finally(() => { b.disabled = false; b.textContent = "解析公开号"; });
+}
+
+function setSubmitEnabled(on) {
+  const b = $("#submit");
+  b.disabled = !on;
+  b.innerHTML = on ? "开始检索" : '<span class="spin"></span>任务进行中…';
+}
+function setBusy(busy) { setSubmitEnabled(!busy); }
+
+// ── 可选：CN 审查意见通知书 ────────────────────────────────────────────────
+// 只存在浏览器内存里，提交时才转 base64 随任务一起送；服务端解析完立即 unlink。
+// 不上传也能用 —— 只是拿不到「引例 ↔ 同族引用文献」对应表。
+function fileToB64(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const s = String(fr.result || "");
+      res(s.slice(s.indexOf(",") + 1));   // 去掉 data:...;base64, 前缀
+    };
+    fr.onerror = () => rej(new Error("读取文件失败"));
+    fr.readAsDataURL(file);
+  });
+}
+function withCnOa(body) {
+  const f = state.cnOaFile;
+  if (!f) return Promise.resolve(body);
+  return fileToB64(f).then(b64 => Object.assign({}, body, {
+    cn_oa_b64: b64, cn_oa_name: f.name
+  }));
+}
+// 上传时给更长的超时：十几 MB 的 base64 在慢链路上 20 秒会超时误报失败
+const postTimeout = () => state.cnOaFile ? 180000 : 20000;
+
+$("#cnoa").onchange = e => {
+  const f = (e.target.files || [])[0];
+  const info = $("#cnoainfo");
+  if (!f) { state.cnOaFile = null; return; }
+  if (!/\.(pdf|docx)$/i.test(f.name)) {
+    state.cnOaFile = null; e.target.value = "";
+    info.innerHTML = '<span style="color:var(--err)">只收 .pdf / .docx（当前：' + esc(f.name) + "）</span>";
+    return;
+  }
+  state.cnOaFile = f;
+  info.textContent = "已选择：" + f.name + "（" + fmtSize(f.size) +
+    "）—— 提交时随任务上传，服务端解析出引例后立即删除。";
+};
+$("#cnoaclear").onclick = () => {
+  state.cnOaFile = null; $("#cnoa").value = "";
+  $("#cnoainfo").textContent = "已清除。不上传也能用，只是没有引例对应表。";
+};
+
+function createTask(force) {
+  // 第 1 步固定为「只照会」：不下任何文件，先把各国书类清单摆出来。
+  // 下载是第 3 步里单独的按钮，那时才带 families。
+  const body = {
+    country: $("#country").value,
+    number: $("#number").value.trim(),
+    families: "",
+    max_docs: +$("#maxdocs").value,
+    dry_run: true,
+    force: !!force
+  };
+  if (!body.number) { notice("请输入公开号。", "warn"); return Promise.reject(); }
+  setBusy(true); notice("");
+  return withCnOa(body).then(payload => api("/api/family/task", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }, postTimeout())).then(d => {
+    storeHistory({
+      id: d.task_id, country: body.country, number: body.number,
+      families: body.families, dry: body.dry_run, created: Date.now() / 1000
+    });
+    startPolling(d.task_id, Date.now() / 1000);
+  }).catch(e => {
+    setBusy(false);
+    if (e.status === 400 && /申请号/.test(e.message)) {
+      notice(esc(e.message) +
+        '<div style="margin-top:8px"><button class="btn sm" id="forcebtn">仍要查询该号码</button></div>', "warn");
+      const fb = $("#forcebtn");
+      if (fb) fb.onclick = () => createTask(true);
+    } else {
+      notice(esc(e.message || "提交失败"), "err");
+    }
+  });
+}
+
+function startPolling(taskId, startedAt) {
+  state.taskId = taskId; state.startedAt = startedAt || Date.now() / 1000;
+  state.pollErrors = 0; state.inFlight = false;
+  clearResult();   // 新任务的进度不能和上一个任务的结果并排显示，否则会看错
+  $("#taskcard").classList.remove("hidden");
+  renderTask({ id: taskId, status: "queued", stage: "排队中", progress: 0, message: "已提交" });
+  clearInterval(state.timer);
+  state.timer = setInterval(() => pollOnce(taskId), 1500);
+  pollOnce(taskId);
+}
+
+function pollOnce(taskId) {
+  if (state.inFlight) return;    // 上一次请求还没回来 → 跳过这一拍
+  state.inFlight = true;
+  api("/api/family/task/" + encodeURIComponent(taskId), null, 15000).then(t => {
+    state.pollErrors = 0;
+    renderTask(t);
+    if (t.status === "done") { clearInterval(state.timer); setBusy(false); renderResult(t); }
+    else if (t.status === "failed" || t.status === "cancelled") {
+      clearInterval(state.timer); setBusy(false);
+      if (t.stage === "被限流") {
+        // 与「号码查不到」区分：这是 J-PlatPat 的反爬限流，等一会儿重试即可
+        notice("被 J-PlatPat 反爬限流拦下（返回图形验证码）：" + esc(t.error || "—") +
+               "　请等待一段时间后再试，并避免连续批量查询。", "warn");
+      } else {
+        notice("任务" + (t.status === "failed" ? "失败" : "已取消") + "：" + esc(t.error || "—"), "err");
+      }
+    }
+  }).catch(e => {
+    if (++state.pollErrors >= 6) {
+      clearInterval(state.timer); setBusy(false);
+      notice("连续多次无法获取任务状态，已停止轮询。" +
+             esc(e && e.message ? "（" + e.message + "）" : "") +
+             "任务仍在服务器运行，可刷新页面或从历史任务重新查看。", "warn");
+    }
+  }).finally(() => { state.inFlight = false; });
+}
+
+const STATUS_STYLE = {
+  queued: ["b-gray", "排队中"], running: ["b-info", "进行中"],
+  done: ["b-ok", "已完成"], failed: ["b-err", "失败"], cancelled: ["b-gray", "已取消"]
+};
+
+function renderTask(t) {
+  const [cls, txt] = STATUS_STYLE[t.status] || ["b-gray", t.status];
+  $("#tstatus").className = "badge " + cls;
+  $("#tstatus").textContent = txt;
+  $("#tstage").textContent = t.stage || "—";
+  const pct = Math.max(0, Math.min(100, t.progress || 0));
+  $("#tpct").textContent = pct + "%";
+  $("#tbar").style.width = pct + "%";
+  $("#tmsg").textContent = t.message || "—";
+  const p = t.params || {};
+  $("#tid").textContent = (p.country || "") + " " + (p.number || "");
+  const fin = t.finished || (Date.now() / 1000);
+  $("#telapsed").textContent = "已耗时 " + fmtDur(Math.max(0, fin - (t.started || state.startedAt)));
+
+  // 取消按钮只在状态变化时重建：每 1.5 秒重建一次会让按钮闪烁、点击落空
+  const acts = $("#tactions");
+  const sig = (t.status || "") + "|" + (t.id || "");
+  if (acts.dataset.sig === sig) return;
+  acts.dataset.sig = sig;
+  const running = (t.status === "running" || t.status === "queued");
+  acts.innerHTML = running ? '<button class="btn sm" id="cancelbtn">取消任务</button>' : "";
+  const cb = $("#cancelbtn");
+  if (cb) cb.onclick = () => {
+    cb.disabled = true; cb.textContent = "正在取消…";
+    api("/api/family/cancel", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ task_id: t.id })
+    }, 15000).then(() => notice("已请求取消，等待服务器收尾。", "info"))
+      .catch(e => { cb.disabled = false; cb.textContent = "取消任务"; notice(esc(e.message), "err"); });
+  };
+}
+
+function outcomeBadge(cc, o) {
+  const st = o && o.status;
+  const cls = (st === "granted" || st === "issued" || st === "allowed") ? "b-ok"
+    : (st === "refused" || st === "rejected") ? "b-err" : "b-warn";
+  const label = (st === "granted") ? "已授权" : (st === "issued") ? "已授权"
+    : (st === "allowed") ? "已授权通知" : (st === "intended-to-grant") ? "拟授权"
+    : (st === "refused" || st === "rejected") ? "已驳回" : (o && o.label) || "—";
+  return '<span class="badge ' + cls + '">' + esc(cc) + " " + esc(label) +
+    (o && o.date ? " " + esc(o.date) : "") + "</span>";
+}
+
+// 上限提示：max-docs 在 skill 里是 candidateDocs.slice(0, maxDocs)，
+// 即「全部同族的合计上限」，且服务端 min(max_docs, 50)。前端必须如实说明，
+// 否则用户会按「每族 30 件」预期，实际靠后的同族一件都拿不到。
+function refreshCapBox() {
+  const box = $("#dlcapbox");
+  if (!box) return;
+  const info = state.dlInfo;
+  if (!info) { box.innerHTML = ""; return; }
+  const cap = +$("#maxdocs").value;
+  // 按「当前实际勾选」计算，用户取消勾选时提示要跟着变
+  const checked = [...document.querySelectorAll("#rbody .dlrow input:checked")]
+    .map(x => x.dataset.cc);
+  const sum = checked.reduce((a, cc) => a + (info.wbf[cc] || 0), 0);
+  const over = sum > cap;
+  box.innerHTML =
+    '<div class="hint" style="margin-top:10px">已勾选 <b>' + checked.length + "</b> 个国家、" +
+    "可下载候选合计 <b>" + sum + "</b> 件；本次最多下载 <b>" + cap +
+    "</b> 件 —— 这是<strong>全部勾选同族的合计上限</strong>（服务端最多 50 件），不是每族上限。</div>" +
+    (over ? '<div class="msg m-warn" style="margin-top:10px"><span class="ico">!</span><div>' +
+      "候选 <b>" + sum + "</b> 件已超过上限 <b>" + cap + "</b> 件，" +
+      "<strong>排在后段的同族可能一件都下不到</strong>（按 J-PlatPat 书类一览的顺序扣减，" +
+      "JP 通常在前、US 在后）。<br>建议一次只勾 1～2 个国家，或把上限调到 50 件。</div></div>" : "");
+}
+
+function applyOnlyKey() {
+  const body = $("#rbody");
+  if (!body) return;
+  body.classList.toggle("onlykey", state.onlykey);
+  const cb = $("#onlykey");
+  if (cb) cb.checked = state.onlykey;
+  const info = $("#onlykeyinfo");
+  if (info) {
+    info.textContent = (state.onlykey && state.hideCount)
+      ? "已隐藏 " + state.hideCount + " 条非通知书／答复／修改的书类" : "";
+  }
+}
+
+// ── 同族审查过程中的对比文件 ───────────────────────────────────────────────
+// 数据来自服务端 family_refs.build()。三个诚实性要求写进渲染里：
+//   ① 没有数据就明说"为什么没有"，不留空白让人以为"该案没有引用文献"；
+//   ② US/EP 不做解析这一点必须在页面上讲清（文书是扫描件），不能装作没这回事；
+//   ③ 判定结论一律带"依据"，因为「同一ファミリー」是由 P014 同族映射推出来的，
+//      用户要能自己复核。
+const VERDICT_BADGE = {
+  same: "b-ok", family: "b-info", different: "b-gray", unknown: "b-warn"
+};
+
+function citedRefsBlock(cr) {
+  if (!cr) return "";
+  const foreign = cr.foreign || {};
+  const ccs = Object.keys(foreign).sort(ccSort);
+  const cn = cr.cn || {};
+  const notes = cr.notes || [];
+  const diag = cr.diag || {};
+  const hasAny = ccs.length || (cn.cited_refs || []).length || notes.length;
+  if (!hasAny) return "";
+
+  let h = '<h3 style="font-size:13px;font-weight:600;color:var(--t2);margin:18px 0 10px">' +
+    "同族审查过程中的对比文件</h3>";
+
+  // ① 各国审查员引用的对比文件
+  ccs.forEach(cc => {
+    (foreign[cc] || []).forEach((n, i) => {
+      h += '<div class="fam" open><summary style="cursor:default">' +
+        '<span class="cc" style="font-weight:600">' + esc(cc) + "</span>" +
+        '<span class="nm">' + esc(n.file) + "</span>" +
+        '<span class="cnt">' + (n.cited || []).length + " 篇引用文献</span></summary>" +
+        '<div style="padding:4px 12px 10px">' +
+        '<div class="meta">適用条文：' + esc(n.articles || "—") +
+        "　|　審査官：" + esc(n.examiner || "—") +
+        "　|　出願番号：" + esc(n.app_no || "—") +
+        (n.field ? "　|　調査分野：" + esc(n.field) : "") + "</div>";
+
+      if ((n.claims || []).length) {
+        h += '<div style="margin-top:10px"><label>請求項ごとの引用関係</label>' +
+          '<table class="tbl"><thead><tr><th>請求項</th><th>引用文献</th><th>備考</th></tr></thead><tbody>' +
+          n.claims.map(c => '<tr><td class="cc">' + esc(c.expr) + "</td><td>" +
+            (esc((c.refs || []).map(r => "引" + r).join("、")) || "（記載なし）") +
+            "</td><td>" + esc(c.note || "") + "</td></tr>").join("") +
+          "</tbody></table></div>";
+      }
+      if ((n.cited || []).length) {
+        h += '<div style="margin-top:10px"><label>引用文献等一覧</label>' +
+          '<table class="tbl"><thead><tr><th>编号</th><th>文献名</th><th>文献号</th></tr></thead><tbody>' +
+          n.cited.map(c => '<tr><td class="cc">引' + esc(c.no) + "</td><td>" +
+            esc(c.text || "") + '</td><td style="font-variant-numeric:tabular-nums">' +
+            esc((c.nums || []).join("、") || "—") + "</td></tr>").join("") +
+          "</tbody></table></div>";
+      }
+      h += "</div></div>";
+    });
+  });
+
+  // ② CN 引例 ↔ 外国引用文献 的对应判定
+  if ((cn.cited_refs || []).length) {
+    h += '<div style="margin-top:14px"><label>CN 引例 ↔ 同族引用文献 对应</label>' +
+      '<div class="meta">本案引例（来自 ' + esc(cn.source || "上传的 CN OA") + "）：" +
+      cn.cited_refs.map(r => esc(r.id) + " = " + esc(r.number)).join("　") + "</div>";
+    if ((cr.summary || []).length) {
+      h += '<table class="tbl" style="margin-top:8px"><thead><tr>' +
+        "<th>CN 引例</th><th>国家</th><th>同族引用文献</th><th>判定</th><th>依据</th>" +
+        "</tr></thead><tbody>";
+      (cr.summary || []).forEach(s => {
+        (s.matches || []).forEach((m, i) => {
+          h += "<tr><td>" + (i ? "" : '<span class="cc">' + esc(s.cn_id) + "</span> " +
+              esc(s.cn_number)) + "</td>" +
+            '<td class="cc">' + esc(m.country) + "</td><td>" +
+            esc(m.label) + "　" + esc(m.text) + "</td>" +
+            '<td><span class="badge ' + (VERDICT_BADGE[m.verdict] || "b-gray") + '">' +
+            esc(m.verdict_cn) + "</span></td><td>" + esc(m.reason) + "</td></tr>";
+        });
+      });
+      h += "</tbody></table>";
+    } else {
+      h += '<div class="hint">本轮没有可判定的引用文献（尚未下载同族审查文书，或该国文书暂不支持解析）。</div>';
+    }
+    if ((cn.non_patent || []).length) {
+      h += '<div class="hint" style="margin-top:6px">引例表中的非专利文献（不参与同族判定）：' +
+        cn.non_patent.map(x => esc(x.label) + " " + esc(x.desc)).join("；") + "</div>";
+    }
+  } else if (cn.reason) {
+    h += '<div class="msg m-warn" style="margin-top:12px"><span class="ico">!</span><div>' +
+      "引例对应表未生成：" + esc(cn.reason) + "</div></div>";
+  }
+
+  // ③ 覆盖范围与"取不到"的区分 —— 不许把读取失败说成"该案没有引用文献"
+  const cov = [];
+  if (ccs.length) cov.push("已解析：" + ccs.join("/") + "（仅 JP 可解析）");
+  if (diag.unreadable && diag.unreadable.length)
+    cov.push("读不出文字的文书 " + diag.unreadable.length + " 份：" +
+      esc(diag.unreadable.slice(0, 3).join("、")) + "（**取不到**，不等于该案没有引用文献）");
+  if (diag.no_refs && diag.no_refs.length)
+    cov.push("已读取但未抽出引用文献 " + diag.no_refs.length + " 份");
+  cov.push("US / EP 文书实测为扫描件（无文字层），暂不解析引用文献");
+  if ((cr.family_map || {}).groups && cr.family_map.groups.length)
+    cov.push("同族映射（智慧芽 P014）" + cr.family_map.groups.length + " 组");
+  h += '<div class="hint" style="margin-top:10px">' + cov.join("<br>") + "</div>";
+  notes.forEach(x => {
+    h += '<div class="hint" style="margin-top:4px;color:var(--warn)">· ' + esc(x) + "</div>";
+  });
+  return h;
+}
+
+function renderResult(t) {
+  clearResult();   // 先清空：否则上一个任务的清单与下载链接会残留在页面上
+  const r = t.result || {};
+  const ft = r.familiesTable || {};
+  const rows = ft.rows || [];
+  const fo = r.finalOutcomes || {};
+  const dbf = r.documentsByFamily || {};
+  const wbf = r.wantedByFamily || {};
+  const st = r.stats || {};
+  const files = (r.files || []).filter(f => f.kind !== "text");
+  const dry = !!(t.params && t.params.dry_run);
+
+  let h = "";
+
+  if (!rows.length && !(r.documents || []).length) {
+    h += '<div class="empty">服务器未返回可解析的同族信息。</div>';
+    $("#rbody").innerHTML = h; $("#result").classList.remove("hidden");
+    return;
+  }
+
+  state.scanTask = t;
+
+  // 只统计本站白名单内的国家：否则「本站可下载」会大于上限面板里的候选合计，
+  // 两个数字对不上（例如 CN 有 1 件真通知书，但本站不提供 CN 下载）
+  const sumWantedDl = Object.keys(wbf)
+    .filter(cc => state.maxFamilies.indexOf(cc) >= 0)
+    .reduce((a, k) => a + (wbf[k] || 0), 0);
+  const ccCovered = Object.keys(dbf).filter(k => (dbf[k] || []).length).length;
+
+  // 第 2 步：选择要下载的同族。件数直接用 skill 判定的 wanted，
+  // 不另写一套过滤规则 —— 否则会出现「清单说能下 5 件、实际只下 3 件」的漂移。
+  if (dry) {
+    // 只列出后端接受下载的国家（CN 等仅作照会展示，不提供下载）
+    const dl = Object.keys(wbf).sort(ccSort)
+      .filter(cc => (wbf[cc] || 0) > 0 && state.maxFamilies.indexOf(cc) >= 0);
+    const unsupported = Object.keys(wbf).sort(ccSort)
+      .filter(cc => (wbf[cc] || 0) > 0 && state.maxFamilies.indexOf(cc) < 0);
+    if (dl.length) {
+      state.dlInfo = { wbf: wbf };
+      h += '<div class="msg m-info" style="margin-bottom:12px"><span class="ico">i</span><div>' +
+        "第 1 步照会完成，<b>尚未下载任何文件</b>。勾选要下载的同族后点「下载所选」。" +
+        '<br><span style="color:var(--t3)">下载会重新照会一次（原文链接依赖 J-PlatPat 会话），' +
+        "请勿连续频繁操作，以免触发反爬验证码。</span></div></div>";
+      h += '<label>选择下载同族</label><div style="margin-top:8px">';
+      dl.forEach(cc => {
+        const total = (dbf[cc] || []).length;
+        h += '<label class="dlrow on"><input type="checkbox" data-cc="' + esc(cc) + '" checked>' +
+          '<span class="cc">' + esc(cc) + "</span>" +
+          '<span class="nm">' + esc(ccName(cc)) + "</span>" +
+          '<span class="n">可下载 <b>' + (wbf[cc] || 0) + "</b> 件 / 共 " +
+          total + " 件</span></label>";
+      });
+      h += "</div>";
+      if (unsupported.length) {
+        h += '<div class="hint" style="margin-top:8px">' + unsupported.map(cc =>
+          esc(cc) + " 也有 " + (wbf[cc] || 0) + " 件可下载，但本站不提供该国下载").join("；") +
+          "（仅列出可下载国家）。</div>";
+      }
+      h += '<div id="dlcapbox"></div>';
+      h += '<div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+        '<button class="btn primary" id="dlbtn">下载所选</button>' +
+        '<span class="hint" style="margin:0">改动「下载上限」会同步更新上面的合计说明</span></div>';
+    } else {
+      h += '<div class="msg m-warn"><span class="ico">!</span><div>照会完成，但各国都<strong>没有可下载的审查通知书或答复文件</strong>' +
+        "（清单里只有申请文件、行政文书或最终处分）。</div></div>";
+    }
+  }
+
+  // 只照会时不显示「已下载 0 / 产物 0 B」这类噪音，改看真正有用的数字
+  const cells = dry
+    ? [["同族件数", ft.count || rows.length || 0], ["文档总数", st.totalDocs || 0],
+       ["本站可下载", sumWantedDl], ["有书类的国家", ccCovered]]
+    : [["同族件数", ft.count || rows.length || 0], ["文档总数", st.totalDocs || 0],
+       ["已下载", st.downloaded || 0], ["产物大小", fmtSize(st.totalBytes || 0)]];
+  h += '<div class="stats">' + cells.map(([k, v]) =>
+    '<div class="stat"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + "</div></div>"
+  ).join("") + "</div>";
+
+  // 对比文件紧跟在数字后面、在冗长的同族構成表之前 —— 这是最该先看到的结论
+  h += citedRefsBlock(r.citedRefs);
+
+  if (!dry && (st.downloaded || 0) > 0) {
+    h += '<div class="msg m-info" style="margin-bottom:14px"><span class="ico">i</span><div>' +
+      "想再下其他同族？到页面底部<strong>历史任务</strong>点回那条<em>照会</em>记录，" +
+      "同族选择面板会重新出现。</div></div>";
+  }
+
+  // 0 件诊断
+  if (!dry && (st.downloaded || 0) === 0) {
+    const cand = Object.keys(wbf).sort(ccSort)
+      .filter(cc => (wbf[cc] || 0) > 0)
+      .map(cc => esc(cc) + " " + wbf[cc] + " 件").join("・");
+    h += '<div class="msg m-warn"><span class="ico">!</span><div>本次未下载到任何文件。可能原因：<br>' +
+      "① 上限较小，而排在前面的同族已把额度吃满（看下面各国的「可下载 N 件」）；<br>" +
+      "② 所选同族在 OPD 中仅有书目信息、无书类一览（日本同族常见）；<br>" +
+      "③ 该同族的审查通知书已不在 OPD 保留范围内（例如授权多年）；<br>" +
+      "④ 该书类清单里全是申请文件或行政文书，不属于「通知书／答复」。" +
+      (cand ? "<br>本次候选：第 1 步判定" + cand + "。" : "") + "</div></div>";
+  }
+
+  if (Object.keys(fo).length) {
+    h += '<div style="margin-bottom:16px"><label>最终处分</label><div class="chips" style="margin-top:6px">' +
+      Object.keys(fo).sort(ccSort).map(cc => outcomeBadge(cc, fo[cc])).join("") + "</div></div>";
+  }
+
+  if (rows.length) {
+    h += '<div style="margin-bottom:16px"><label>同族构成' +
+      (ft.queried ? '　<span style="color:var(--t3)">照会元 ' + esc(ft.queried) + "</span>" : "") +
+      '</label><div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr>' +
+      "<th>国别</th><th>出願番号</th><th>出願日</th><th>公開番号</th><th>登録番号</th>" +
+      "</tr></thead><tbody>" +
+      rows.map(x => "<tr>" +
+        '<td class="cc">' + esc(x.cc) + "</td>" +
+        "<td>" + esc(x.app_no || "—") + "</td>" +
+        '<td style="color:var(--t3);white-space:nowrap">' + esc(x.app_date || "—") + "</td>" +
+        "<td>" + esc((x.pub_no || "—").replace(/\./g, "")) + "</td>" +
+        "<td>" + esc((x.reg_no || "—").replace(/\./g, "")) + "</td></tr>").join("") +
+      "</tbody></table></div></div>";
+  }
+
+  const ccs = Object.keys(dbf).sort(ccSort);
+  if (ccs.length) {
+    // 分类合计（各国相加），供图例旁一行说明
+    const tot = { office: 0, response: 0, amendment: 0, other: 0 };
+    let hidden = 0;
+    ccs.forEach(cc => (dbf[cc] || []).forEach(d => {
+      const c = d.cat || "other";
+      tot[c] = (tot[c] || 0) + 1;
+      if (c === "other") hidden++;
+    }));
+    state.hideCount = hidden;
+    const catSum = tot.office + tot.response + tot.amendment + tot.other;
+
+    h += '<div><label>各国审查经过</label>' +
+      '<div class="legend">' +
+        '<span><i class="l-office"></i>通知书</span>' +
+        '<span><i class="l-response"></i>意见陈述</span>' +
+        '<span><i class="l-amendment"></i>修改·补正</span>' +
+        '<span><i class="l-other"></i>其他（申请文件／行政文书）</span>' +
+        '<span style="margin-left:auto"><label style="font-weight:400;cursor:pointer;display:inline-flex;align-items:center;gap:5px">' +
+        '<input type="checkbox" id="onlykey"> 只看通知书／答复／修改</label></span>' +
+      "</div>" +
+      '<div class="hint" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">' +
+        '<span id="catsum">共 ' + catSum + " 件书类：通知书 " + tot.office + " · 意见陈述 " + tot.response +
+        " · 修改 " + tot.amendment + " · 其他 " + tot.other + "</span>" +
+        '<span id="onlykeyinfo" style="color:var(--warn)"></span>' +
+        '<span style="margin-left:auto;display:flex;gap:6px">' +
+          '<button class="btn sm" id="expandall">展开全部</button>' +
+          '<button class="btn sm" id="collapseall">折叠全部</button>' +
+        "</span>" +
+      "</div>";
+    h += '<div style="margin-top:8px">';
+    ccs.forEach(cc => {
+      const docs = dbf[cc] || [];
+      const nWanted = docs.filter(d => d.wanted).length;
+      const c = { office: 0, response: 0, amendment: 0, other: 0 };
+      docs.forEach(d => { const k = d.cat || "other"; c[k] = (c[k] || 0) + 1; });
+      const dlAllowed = state.maxFamilies.indexOf(cc) >= 0;
+      // 默认只展开「本站能下载且确有可下载件」的国家：
+      // 335 条全展开会让页面长到找不到第 4 步；不可下载的国家展开也没用
+      const openAttr = (docs.length && nWanted && dlAllowed) ? " open" : "";
+      const bar = docs.length
+        ? '<span class="minibar" title="通知书 ' + c.office + " / 意见陈述 " + c.response +
+          " / 修改 " + c.amendment + " / 其他 " + c.other + '">' +
+          ["office", "response", "amendment", "other"].filter(k => c[k]).map(k =>
+            '<i class="s-' + k + '" style="width:' + (c[k] / docs.length * 100) + '%"></i>').join("") +
+          "</span>"
+        : "";
+      const badge = docs.length === 0
+        ? '<span class="badge b-warn" style="font-size:11px">仅书目信息，无书类一览</span>'
+        : (nWanted && !dlAllowed
+            ? '<span class="badge b-gray" style="font-size:11px">本站不提供该国下载</span>' : "");
+      const cntTxt = docs.length === 0 ? "0 件"
+        : (nWanted ? docs.length + " 件 · 可下 " + nWanted + " 件" : docs.length + " 件");
+      h += '<details class="fam"' + openAttr + ">" +
+        '<summary><span class="arrow">&#9654;</span><strong>' + esc(cc) + "</strong>" +
+        (ccName(cc) ? '<span class="nm">' + esc(ccName(cc)) + "</span>" : "") +
+        badge + '<span class="cnt">' + bar + cntTxt + "</span></summary>" +
+        (docs.length ? '<div class="docs">' + docs.map(d => {
+          const cat = d.cat || "other";
+          const key = (cat === "office" || cat === "response" || cat === "amendment") ? 1 : 0;
+          return '<div class="doc c-' + cat + '" data-key="' + key + '">' +
+            '<span class="d">' + esc(d.date || "—") + "</span>" +
+            '<span class="nm">' + esc(d.name) + "</span>" +
+            (d.wanted ? '<span class="wmark" title="属于可下载的审查通知书／答复">★</span>' : "") +
+            (d.group && d.group !== "不明"
+              ? '<span class="grp">' + esc(d.group) + "</span>" : "") + "</div>";
+        }).join("") + "</div>" : '<div class="docs" style="color:var(--t3)">' +
+          "J-PlatPat 对该同族仅提供书目信息（多见于 PCT 进入国家阶段的案件），无书类一览可展开。</div>") +
+        "</details>";
+    });
+    h += "</div></div>";
+  }
+
+  $("#rbody").innerHTML = h;
+  $("#result").classList.remove("hidden");
+
+  // 第 2 步的交互：下载按钮 + 上限提示 + 只看关键文书 + 展开折叠
+  const dbtn = $("#dlbtn");
+  if (dbtn) dbtn.onclick = downloadSelected;
+  document.querySelectorAll("#rbody .dlrow").forEach(row => {
+    const cb = row.querySelector("input");
+    if (!cb) return;
+    cb.onchange = () => { row.classList.toggle("on", cb.checked); refreshCapBox(); };
+  });
+  refreshCapBox();
+  const ok = $("#onlykey");
+  if (ok) ok.onchange = e => { state.onlykey = e.target.checked; applyOnlyKey(); };
+  const ea = $("#expandall");
+  if (ea) ea.onclick = () => document.querySelectorAll("#rbody .fam").forEach(d => { d.open = true; });
+  const ca = $("#collapseall");
+  if (ca) ca.onclick = () => document.querySelectorAll("#rbody .fam").forEach(d => { d.open = false; });
+  applyOnlyKey();   // 恢复上次的筛选状态，否则每次轮询/重渲染都把它清掉
+
+  if (files.length) {
+    let f = '<div class="files">' + files.map(x => {
+      const url = "/api/family/file/" + encodeURIComponent(t.id) + "/" + encodeURIComponent(x.name);
+      const tag = x.kind === "pdf" ? "PDF" : x.kind === "md" ? "MD" : "JSON";
+      return '<div class="file"><span class="tag">' + tag + "</span>" +
+        '<span class="nm">' + esc(x.name) + "</span>" +
+        '<span class="sz">' + fmtSize(x.size) + "</span>" +
+        '<a class="btn sm" href="' + url + '" download>下载</a></div>';
+    }).join("") + "</div>";
+    if (files.some(x => x.kind === "pdf")) {
+      f += '<div style="margin-top:14px"><a class="btn sm primary" href="/api/family/zip/' +
+        encodeURIComponent(t.id) + '" download>打包下载全部产物</a></div>';
+    }
+    $("#fbody").innerHTML = f;
+    $("#filecard").classList.remove("hidden");
+  }
+}
+
+const HKEY = "family_history_v1";
+function loadHistory() { try { return JSON.parse(localStorage.getItem(HKEY) || "[]"); } catch (e) { return []; } }
+function storeHistory(rec) {
+  let a = loadHistory().filter(x => x.id !== rec.id);
+  a.unshift(rec); a = a.slice(0, 20);
+  try { localStorage.setItem(HKEY, JSON.stringify(a)); } catch (e) {}
+  renderHistory();
+}
+function renderHistory() {
+  const a = loadHistory(), box = $("#hist");
+  if (!a.length) { box.innerHTML = '<div class="empty">暂无记录</div>'; return; }
+  box.innerHTML = a.map(x => '<div class="hi" data-id="' + esc(x.id) + '" title="' + esc(x.id) + '">' +
+    '<span class="id">' + esc(x.id.replace(/^fam_/, "")) + "</span>" +
+    '<span class="t">' + esc(x.country + " " + x.number) +
+    (x.families ? " → " + esc(x.families) : "") +
+    (x.dry ? ' <span class="badge b-gray" style="font-size:10px">照会</span>'
+           : ' <span class="badge b-info" style="font-size:10px">下载</span>') + "</span>" +
+    '<span class="when">' + fmtTime(x.created) + "</span></div>").join("");
+  box.querySelectorAll(".hi").forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.id; setBusy(true);
+      api("/api/family/task/" + encodeURIComponent(id), null, 20000).then(t => {
+        setBusy(false);
+        if (t.status === "running" || t.status === "queued") startPolling(id, t.started);
+        else { $("#taskcard").classList.remove("hidden"); renderTask(t);
+               if (t.status === "done") renderResult(t); else clearResult(); }
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }).catch(e => {
+        setBusy(false);
+        if (e.status === 404) {
+          notice("该任务已在服务器上过期（产物只保留 72 小时），无法再回看。", "warn");
+        } else {
+          notice("无法读取该任务：" + esc(e.message), "err");
+        }
+      });
+    };
+  });
+}
+
+$("#country").onchange = syncHint;
+$("#number").addEventListener("keydown", e => { if (e.key === "Enter") $("#submit").click(); });
+$("#apno").addEventListener("keydown", e => { if (e.key === "Enter") resolveApno(); });
+$("#resolvebtn").onclick = resolveApno;
+$("#submit").onclick = () => createTask(false);
+$("#maxdocs").onchange = refreshCapBox;
+
+syncHint(); updateHealth(); renderHistory();
+setInterval(updateHealth, 60000);
+
+// 队列是串行的，所以最新提交的任务一定最后结束 —— 只要探最新那一条就够，
+// 不必把 20 条历史逐条打一遍。
+(function resume() {
+  const running = loadHistory().find(x => x.id);
+  if (!running) return;
+  api("/api/family/task/" + encodeURIComponent(running.id), null, 15000).then(t => {
+    if (t.status === "running" || t.status === "queued") startPolling(running.id, t.started);
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>

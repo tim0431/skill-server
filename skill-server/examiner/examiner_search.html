@@ -1,0 +1,4585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>审查员信息查询系统</title>
+  <style>
+    :root {
+      --primary: #1a56db;
+      --primary-light: #e8f0fe;
+      --primary-dark: #1241b0;
+      --success: #0e9f6e;
+      --success-light: #def7ec;
+      --danger: #e02424;
+      --danger-light: #fde8e8;
+      --warning: #d97706;
+      --warning-light: #fef3c7;
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-200: #e5e7eb;
+      --gray-300: #d1d5db;
+      --gray-400: #9ca3af;
+      --gray-500: #6b7280;
+      --gray-600: #4b5563;
+      --gray-700: #374151;
+      --gray-800: #1f2937;
+      --gray-900: #111827;
+      --amber: #d97706;
+      --amber-light: #fef3c7;
+      /* 统一专利代表色：鲜黄色系 */
+      --patent: #c89a00;
+      --patent-bg: rgba(255,210,60,0.12);
+      --patent-border: rgba(255,210,60,0.7);
+      --patent-light: rgba(255,210,60,0.18);
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.1), 0 1px 2px rgba(0,0,0,0.06);
+      --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -1px rgba(0,0,0,0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background: var(--gray-50);
+      color: var(--gray-800);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #1a56db 0%, #1e40af 100%);
+      color: white;
+      padding: 20px 0 0;
+      box-shadow: var(--shadow-md);
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Search bar wrap ── */
+    .search-bar-wrap {
+      margin-top: 16px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 12px 12px 0 0;
+      padding: 14px 18px 14px;
+    }
+
+    /* 两个搜索框上下排列 */
+    .search-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .search-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-row-label {
+      flex-shrink: 0;
+      width: 76px;
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.9);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .search-row-label .lbl-num {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.25);
+      font-size: 11px;
+      font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    /* 搜索框2的数字圆圈用专利黄 */
+    .row-patent .lbl-num { background: var(--patent-light); color: var(--patent); border: 1.5px solid var(--patent-border); }
+
+    .search-input-wrap {
+      flex: 1;
+      position: relative;
+    }
+    .search-input-wrap .s-icon {
+      position: absolute;
+      left: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 14px;
+      pointer-events: none;
+      opacity: 0.6;
+    }
+    .search-input {
+      width: 100%;
+      padding: 9px 12px 9px 34px;
+      border-radius: 7px;
+      border: 2.5px solid rgba(255,255,255,0.55);
+      background: rgba(255,255,255,0.14);
+      color: white;
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s;
+    }
+    .search-input::placeholder { color: rgba(255,255,255,0.48); }
+    /* 输入框右侧提示文字（绝对定位，有内容时隐藏） */
+    .search-input-wrap .s-hint {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11px;
+      color: rgba(255,255,255,0.45);
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+    .search-input:not(:placeholder-shown) ~ .s-hint,
+    .search-input:focus ~ .s-hint { opacity: 0; }
+    /* 标签文字两端对齐（"审查员"3字撑满，"专利"2字也撑满同宽） */
+    .lbl-text {
+      display: inline-block;
+      width: 3em;
+      text-align: justify;
+      text-align-last: justify;
+    }
+    .search-input:focus {
+      border-color: rgba(255,255,255,0.9);
+      background: rgba(255,255,255,0.22);
+      box-shadow: 0 0 0 3px rgba(255,255,255,0.12);
+    }
+    /* 搜索框2金色风格 */
+    #searchPatent {
+      border-color: rgba(255,210,60,0.7);
+    }
+    #searchPatent:focus {
+      border-color: rgba(255,210,60,1);
+      background: rgba(255,255,255,0.18);
+      box-shadow: 0 0 0 3px rgba(255,210,60,0.18);
+    }
+
+    /* 按钮列 */
+    .search-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .search-btn {
+      padding: 9px 20px;
+      background: white;
+      color: var(--primary);
+      border: none;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .search-btn:hover { background: #f0f4ff; }
+    .search-btn:active { transform: scale(0.97); }
+    .clear-btn {
+      padding: 9px 14px;
+      background: transparent;
+      color: rgba(255,255,255,0.7);
+      border: 1.5px solid rgba(255,255,255,0.28);
+      border-radius: 7px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      text-align: center;
+    }
+    .clear-btn:hover { background: rgba(255,255,255,0.1); color: white; }
+
+    /* ── Main ── */
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px 24px;
+    }
+
+    /* Status bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      min-height: 24px;
+    }
+    .result-count { font-size: 13px; color: var(--gray-500); }
+    .result-count strong { color: var(--primary); font-size: 15px; }
+    .loading-state {
+      font-size: 13px; color: var(--gray-400);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid var(--gray-200);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Welcome / empty state ── */
+    .welcome-state {
+      padding: 70px 24px;
+      text-align: center;
+    }
+    .welcome-state .welcome-icon { font-size: 52px; margin-bottom: 14px; }
+    .welcome-state h2 { font-size: 18px; color: var(--gray-600); margin-bottom: 8px; }
+    .welcome-state p  { font-size: 13px; color: var(--gray-400); line-height: 1.8; }
+    .welcome-state .hint-cards {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      margin-top: 24px;
+      flex-wrap: wrap;
+    }
+    .hint-card {
+      background: white;
+      border: 1.5px solid var(--gray-200);
+      border-radius: 10px;
+      padding: 14px 20px;
+      text-align: left;
+      min-width: 220px;
+    }
+    .hint-card .hc-title {
+      font-size: 13px; font-weight: 700; color: var(--gray-700);
+      margin-bottom: 6px; display: flex; align-items: center; gap: 6px;
+    }
+    .hint-card .hc-title .num {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--primary-light); color: var(--primary);
+      font-size: 11px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .hint-card.patent .hc-title .num { background: var(--patent-bg); color: var(--patent); border: 1.5px solid var(--patent-border); }
+    .hint-card .hc-list { font-size: 12px; color: var(--gray-500); line-height: 1.9; }
+
+    .empty-state {
+      padding: 60px 24px;
+      text-align: center;
+    }
+    .empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state h3 { font-size: 16px; color: var(--gray-600); margin-bottom: 6px; }
+    .empty-state p  { font-size: 13px; color: var(--gray-400); }
+
+    /* ── Mode indicator ── */
+    .mode-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .mode-badge.examiner { background: var(--primary-light); color: var(--primary); }
+    .mode-badge.patent   { background: var(--patent-bg); color: var(--patent); border: 1.5px solid var(--patent-border); }
+    .mode-text { color: var(--gray-400); }
+
+    /* ── Examiner Results table ── */
+    .results-wrap {
+      background: white;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .results-table th {
+      background: var(--gray-50);
+      border-bottom: 1.5px solid var(--gray-200);
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--gray-500);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .results-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--gray-100);
+      font-size: 14px;
+      vertical-align: middle;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .results-table tr:last-child td { border-bottom: none; }
+    .results-table tbody tr {
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .results-table tbody tr:hover { background: var(--primary-light); }
+    .results-table tbody tr.selected { background: #dbeafe; }
+
+    .name-cell {
+      font-weight: 600;
+      color: var(--gray-800);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .name-avatar {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: white;
+      font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .code-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: var(--primary-light);
+      color: var(--primary);
+      border-radius: 12px;
+      font-size: 12px; font-weight: 600;
+    }
+    .dept-text { color: var(--gray-500); font-size: 13px; }
+    .phone-text { color: var(--gray-600); font-family: monospace; font-size: 13px; }
+    .total-num { font-weight: 700; color: var(--gray-800); }
+    .rate-num  { font-size: 13px; font-weight: 600; white-space: nowrap; }
+
+    /* ── Patent Results table ── */
+    .patent-results-wrap {
+      background: white;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .patent-results-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      table-layout: fixed;
+    }
+    .patent-results-table th {
+      background: var(--patent-bg);
+      border-bottom: 1.5px solid var(--patent-border);
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--patent);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    .patent-results-table td {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--gray-100);
+      vertical-align: top;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    /* 结论行允许换行 */
+    .pr-row2 td {
+      white-space: normal;
+      overflow: visible;
+    }
+    /* 申请人列允许换行（多申请人逗号分隔） */
+    .patent-results-table .col-applicant,
+    .patent-table .col-applicant {
+      white-space: normal;
+      overflow: visible;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+    /* 复审委员信息 */
+    .review-committee {
+      display: block;
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--gray-500);
+      white-space: normal;
+      text-align: right;
+    }
+    .patent-results-table tr:last-child td { border-bottom: none; }
+    /* Two-row style */
+    .pr-row1 td { border-bottom: 1px solid var(--gray-200); padding-bottom: 6px; }
+    .pr-row2 td { border-bottom: 1px solid var(--gray-100); padding-top: 6px; padding-bottom: 8px; }
+    .patent-results-table tbody tr.pr-row1:hover td,
+    .patent-results-table tbody tr.pr-row2:hover td { background: var(--gray-50); }
+    .pr-examiner {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 12px; font-weight: 600; color: var(--primary);
+      cursor: pointer;
+    }
+    .pr-examiner:hover { text-decoration: underline; }
+    /* 申请人名（可点 → 申请人画像画布）。
+       低于 .pr-examiner 一档：一格里可能出现 2~3 个名字，全用加粗主色会把左列压过
+       右列的主审员，所以这里只给主色 + 虚线底，hover 才转实线。 */
+    .pr-applicant {
+      display: inline-block; color: var(--primary); cursor: pointer;
+      border-bottom: 1px dashed currentColor; line-height: 1.35;
+    }
+    .pr-applicant:hover { border-bottom-style: solid; }
+
+    /* ── Shared tag styles ── */
+    mark {
+      background: #fef08a; color: inherit;
+      border-radius: 2px; padding: 0 0.5px;
+    }
+    .app-no {
+      font-family: 'SF Mono', 'Monaco', 'Menlo', 'Consolas', monospace; font-size: 12px;
+      color: #2563eb; font-weight: 500; white-space: nowrap;
+      letter-spacing: 0.01em;
+    }
+    .status-tag {
+      display: inline-block;
+      padding: 3px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 700; white-space: nowrap;
+    }
+    .s-grant  { background: var(--success-light); color: var(--success); }
+    .s-reject { background: var(--danger-light);  color: var(--danger); }
+    .s-review { background: rgba(255,210,60,0.15); color: var(--patent); }
+    .s-oa     { background: #e0f2fe; color: #0369a1; }
+    .s-default{ background: var(--gray-100); color: var(--gray-600); }
+    .review-tag {
+      display: inline-block; padding: 2px 7px;
+      border-radius: 6px; font-size: 12px;
+      background: #fff7ed; color: #ea580c; margin-left: 4px; font-weight: 600;
+    }
+    .conclusion-text {
+      font-size: 13px; color: var(--gray-600); line-height: 1.8;
+      display: grid;
+      grid-template-columns: 4.2em 14em 1fr;
+      gap: 2px 6px;
+      align-items: baseline;
+    }
+    .conclusion-text .c-item {
+      display: contents;
+    }
+    .conclusion-text .c-num {
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      padding-top: 2px;
+      align-self: baseline;
+      text-align: center;
+    }
+    /* 通知书标签样式 */
+    .oa-badge {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.6;
+      white-space: nowrap;
+    }
+    .oa-badge.oa-oa   { background: #e0f2fe; color: #0369a1; }
+    .oa-badge.oa-rej  { background: var(--danger-light); color: var(--danger); }
+    .oa-badge.oa-rev  { background: var(--amber-light); color: var(--amber); }
+    .oa-badge.oa-pass { background: var(--success-light); color: var(--success); }
+    .oa-badge.oa-def  { background: var(--gray-100); color: var(--gray-500); }
+    .conclusion-text .c-claims {
+      font-weight: 400;
+      color: var(--gray-700);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      align-self: baseline;
+    }
+    .conclusion-text .c-body {
+      color: var(--gray-600);
+      word-break: break-all;
+      white-space: normal;
+      text-align: left;
+      align-self: baseline;
+    }
+    .date-cell { white-space: nowrap; color: var(--gray-400); font-size: 11px; }
+
+    /* ── Pagination ── */
+    .pagination {
+      display: flex; align-items: center;
+      justify-content: center; gap: 6px; padding: 16px 0;
+    }
+    .page-btn {
+      padding: 7px 12px;
+      border: 1.5px solid var(--gray-200);
+      background: white; border-radius: 6px;
+      font-size: 13px; cursor: pointer;
+      color: var(--gray-600); transition: all 0.15s;
+    }
+    .page-btn:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+    .page-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .page-info { font-size: 13px; color: var(--gray-400); padding: 0 6px; }
+
+    /* ── Detail panel (bottom slide-up) ── */
+    .detail-overlay {
+      display: none; position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100;
+      animation: fadeIn 0.15s ease;
+    }
+    .detail-overlay.open { display: flex; align-items: flex-end; justify-content: center; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .detail-panel {
+      width: 100%; max-width: 100vw;
+      height: 75vh;
+      background: white; overflow-y: auto;
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+      border-radius: 16px 16px 0 0;
+      animation: slideUp 0.2s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(40px); opacity: 0.8; } to { transform: translateY(0); opacity: 1; } }
+    .detail-header {
+      background: linear-gradient(135deg, #1a56db 0%, #1e40af 100%);
+      color: white; padding: 20px;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .detail-header-top {
+      display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 12px;
+    }
+    .close-btn {
+      background: rgba(255,255,255,0.2); border: none;
+      color: white; width: 30px; height: 30px;
+      border-radius: 50%; cursor: pointer;
+      font-size: 16px; display: flex;
+      align-items: center; justify-content: center;
+      transition: background 0.15s;
+    }
+    .close-btn:hover { background: rgba(255,255,255,0.3); }
+    .copy-btn {
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.35);
+      color: white; border-radius: 6px;
+      padding: 5px 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .copy-btn:hover { background: rgba(255,255,255,0.28); }
+    .copy-btn.copied { background: rgba(52,211,153,0.35); border-color: rgba(52,211,153,0.6); }
+    /* 详情面板上的交叉入口：没办过该申请人时禁用，但**不隐藏** ——
+       入口位置恒定（每位审查员都有），消失会让人以为功能没了。 */
+    .copy-btn:disabled { opacity: .45; cursor: not-allowed; }
+    .copy-btn:disabled:hover { background: rgba(255,255,255,0.15); }
+    .detail-name {
+      font-size: 22px; font-weight: 700;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .detail-meta {
+      display: flex; flex-wrap: wrap;
+      gap: 8px; margin-top: 8px;
+    }
+    .meta-item {
+      font-size: 12px;
+      background: rgba(255,255,255,0.15);
+      padding: 3px 10px; border-radius: 12px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .detail-body { padding: 20px; max-width: 1200px; margin: 0 auto; }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px; margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--gray-50); border-radius: var(--radius);
+      padding: 12px; text-align: center;
+    }
+    .stat-card .stat-val { font-size: 22px; font-weight: 800; color: var(--gray-800); line-height: 1.2; }
+    .stat-card .stat-lbl { font-size: 11px; color: var(--gray-400); margin-top: 3px; }
+    .stat-card.green  .stat-val { color: var(--success); }
+    .stat-card.red    .stat-val { color: var(--danger); }
+    .stat-card.yellow .stat-val { color: var(--warning); }
+    .stat-card.blue   .stat-val { color: var(--primary); }
+
+    .rate-row { display: flex; gap: 10px; margin-bottom: 20px; }
+    .rate-item {
+      flex: 1; padding: 12px;
+      border-radius: var(--radius); text-align: center;
+    }
+    .rate-item.pass          { background: var(--success-light); }
+    .rate-item.reject        { background: var(--danger-light); }
+    .rate-item.review-cancel { background: #f0fdf4; }
+    .rate-item.review-reject { background: #fff7ed; }
+    .rate-item .rate-val { font-size: 20px; font-weight: 800; }
+    .rate-item.pass          .rate-val { color: var(--success); }
+    .rate-item.reject        .rate-val { color: var(--danger); }
+    .rate-item.review-cancel .rate-val { color: #16a34a; }
+    .rate-item.review-reject .rate-val { color: #ea580c; }
+    .rate-item .rate-lbl { font-size: 11px; color: var(--gray-500); margin-top: 2px; }
+
+    /* ── 新版双栏统计区 ── */
+    .stats-block { margin-bottom: 18px; }
+    .stats-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .stats-col-header {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.6px;
+      color: #3b82f6; text-transform: uppercase; margin-bottom: 8px;
+      padding-bottom: 4px; border-bottom: 1px solid #dbeafe;
+    }
+    .stats-col-header.incl { color: #3b82f6; border-bottom-color: #dbeafe; }
+    .stats-mini-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px; }
+    .stats-mini-card {
+      background: var(--gray-50); border-radius: 6px;
+      padding: 9px 8px; text-align: center;
+    }
+    .stats-mini-card .smc-val { font-size: 18px; font-weight: 800; color: var(--gray-800); line-height: 1.2; }
+    .stats-mini-card .smc-lbl { font-size: 11px; color: var(--gray-400); margin-top: 2px; }
+    .stats-mini-card.green .smc-val { color: var(--success); }
+    .stats-mini-card.red   .smc-val { color: var(--danger); }
+    .stats-mini-card.blue  .smc-val { color: var(--primary); }
+    .stats-mini-card.gray  .smc-val { color: var(--gray-500); }
+    .stats-rate-row { display: flex; gap: 6px; }
+    .stats-rate-chip {
+      flex: 1; padding: 7px 4px; border-radius: 6px; text-align: center;
+    }
+    .stats-rate-chip.pass   { background: var(--success-light); }
+    .stats-rate-chip.reject { background: var(--danger-light); }
+    .stats-rate-chip .src-val { font-size: 15px; font-weight: 800; }
+    .stats-rate-chip.pass   .src-val { color: var(--success); }
+    .stats-rate-chip.reject .src-val { color: var(--danger); }
+    .stats-rate-chip .src-lbl { font-size: 10px; color: var(--gray-400); margin-top: 1px; }
+    .stats-total-bar {
+      display: flex; align-items: center; justify-content: center;
+      gap: 6px; margin-bottom: 14px;
+    }
+    .stats-total-num { font-size: 26px; font-weight: 900; color: var(--primary); }
+    .stats-total-lbl { font-size: 12px; color: var(--gray-400); }
+    .stats-inreview-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #fef9c3; color: #a16207;
+      font-size: 12px; font-weight: 600;
+      padding: 3px 10px; border-radius: 20px;
+    }
+
+    /* ── 复审专项统计区块 ── */
+    .review-stats-block {
+      margin-top: 12px;
+      background: var(--gray-50);
+      border-radius: 8px;
+      padding: 10px 14px;
+      border: 1px solid var(--gray-200);
+    }
+    .review-stats-header {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.6px;
+      color: #3b82f6; text-transform: uppercase;
+      margin-bottom: 9px;
+      padding-bottom: 5px; border-bottom: 1px solid #dbeafe;
+    }
+    .review-stats-row {
+      display: flex; align-items: center; gap: 0; flex-wrap: wrap;
+    }
+    .review-stat-item {
+      flex: 1; min-width: 56px;
+      text-align: center; padding: 4px 6px;
+    }
+    .review-stat-item .rsi-val {
+      font-size: 18px; font-weight: 800; color: var(--gray-700); line-height: 1.2;
+    }
+    .review-stat-item.green .rsi-val { color: var(--success); }
+    .review-stat-item.orange .rsi-val { color: #ea580c; }
+    .review-stat-item .rsi-lbl {
+      font-size: 10px; color: var(--gray-400); margin-top: 2px;
+    }
+    .review-stat-divider {
+      width: 1px; height: 32px;
+      background: var(--gray-200); flex-shrink: 0; margin: 0 4px;
+    }
+    .review-rate-item {
+      flex: 1; min-width: 60px;
+      text-align: center; padding: 5px 6px; border-radius: 6px;
+    }
+    .review-rate-item.cancel-rate { background: #f0fdf4; }
+    .review-rate-item.reject-rate { background: #fff7ed; }
+    .review-rate-item .rri-val {
+      font-size: 15px; font-weight: 800; line-height: 1.2;
+    }
+    .review-rate-item.cancel-rate .rri-val { color: #16a34a; }
+    .review-rate-item.reject-rate .rri-val { color: #ea580c; }
+    .review-rate-item .rri-lbl {
+      font-size: 10px; color: var(--gray-400); margin-top: 2px;
+    }
+
+    .section-title {
+      font-size: 13px; font-weight: 700;
+      color: var(--gray-500); text-transform: uppercase;
+      letter-spacing: 0.5px; margin-bottom: 8px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .section-title::after { content: ''; flex: 1; height: 1px; background: var(--gray-200); }
+
+    .patent-table-wrap {
+      max-height: 45vh; overflow-y: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--gray-200); margin-bottom: 16px;
+    }
+    .patent-table-wrap.expanded { max-height: none; }
+    .patent-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .patent-table th {
+      background: var(--gray-50); border-bottom: 1px solid var(--gray-200);
+      padding: 7px 10px; text-align: left;
+      font-weight: 600; color: var(--gray-500);
+      white-space: nowrap; position: sticky; top: 0; z-index: 1;
+    }
+    .patent-table td {
+      padding: 7px 10px; border-bottom: 1px solid var(--gray-100);
+      color: var(--gray-700); vertical-align: top;
+    }
+    .patent-table tr:last-child td { border-bottom: none; }
+    .patent-table tbody tr:hover td { background: var(--gray-50); }
+    .patent-row-1 td { border-bottom: none; padding-bottom: 2px; }
+    .patent-row-2 td { border-bottom: 1px solid var(--gray-100); padding-top: 2px; padding-bottom: 8px; }
+    .patent-table tbody tr.patent-row-1:hover td,
+    .patent-table tbody tr.patent-row-2:hover td { background: var(--gray-50); }
+
+    .patent-filter {
+      display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap;
+    }
+    .filter-tab {
+      padding: 4px 12px; border-radius: 20px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      border: 1.5px solid var(--gray-200);
+      background: white; color: var(--gray-600); transition: all 0.15s;
+    }
+    .filter-tab:hover { border-color: var(--primary); color: var(--primary); }
+    .filter-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .patent-search {
+      width: 100%; padding: 7px 12px;
+      border: 1.5px solid var(--gray-200);
+      border-radius: 6px; font-size: 13px;
+      outline: none; margin-bottom: 10px; transition: border 0.15s;
+    }
+    .patent-search:focus { border-color: var(--primary); }
+
+    .expand-btn {
+      width: 100%; padding: 8px;
+      background: var(--primary-light); color: var(--primary);
+      border: none; border-radius: 6px;
+      font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s; margin-bottom: 16px;
+    }
+    .expand-btn:hover { background: #c7d9fc; }
+
+    .no-patent { padding: 20px; text-align: center; color: var(--gray-400); font-size: 13px; }
+
+    /* 筛选功能样式 */
+    .filter-bar {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .filter-label {
+      font-size: 13px;
+      color: white;
+      font-weight: 500;
+    }
+    .filter-select {
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: white;
+      font-size: 13px;
+      color: var(--gray-800);
+      min-width: 140px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .filter-select:hover {
+      border-color: var(--primary);
+    }
+    .filter-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(60, 132, 244, 0.1);
+    }
+    .filter-button {
+      padding: 6px 16px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .filter-button:hover {
+      background: var(--primary-dark);
+    }
+    .filter-button:active {
+      transform: translateY(1px);
+    }
+    #clearFilter {
+      background: var(--gray-200);
+      color: var(--gray-700);
+    }
+    #clearFilter:hover {
+      background: var(--gray-300);
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .main { padding: 12px; }
+      .header-inner { padding: 0 12px; }
+      .search-bar-wrap { padding: 12px; }
+      .search-row-label { width: 60px; font-size: 11px; }
+      .results-table th:nth-child(n+5),
+      .results-table td:nth-child(n+5) { display: none; }
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .hint-cards { flex-direction: column; }
+    }
+    /* ══ 审查员画像仪表盘（版式参考「CNIPA 审查员画像仪表盘」） ══════ */
+    .pf-wrap { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin: 0; }
+    .pf-card { background: #fff; border: 1px solid var(--gray-200); border-radius: var(--radius);
+               display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+    .pf-card.wide { grid-column: 1 / -1; }
+    .pf-hd { display: flex; align-items: center; gap: 7px; background: #16335f; color: #fff;
+             padding: 4px 9px; font-size: 11.5px; font-weight: 600; letter-spacing: .2px; }
+    .pf-hd .mk { width: 4px; height: 11px; background: #c8102e; border-radius: 1px; flex: none; }
+    .pf-hd .cnt { margin-left: auto; font-size: 10px; font-weight: 500; opacity: .8; white-space: nowrap; }
+    .pf-bd { padding: 8px 9px; flex: 1; min-width: 0; }
+    .pf-note { font-size: 11px; color: var(--gray-400); margin-top: 9px; line-height: 1.55; }
+
+    /* 块 1：基本信息 */
+    .pf-info-row { display: flex; gap: 8px; font-size: 11.5px; padding: 3px 0;
+                   border-bottom: 1px dashed var(--gray-200); }
+    .pf-info-row:last-of-type { border-bottom: none; }
+    /* 标签列一律不换行。宽度按「该语言最长的标签」定：
+       zh 最长 主要 IPC 小类 71px；ja 最长 主要 IPC サブクラス 106px；
+       en 最长 Main IPC subclasses 112px。原来的固定 74px 会让后两者折成两行。 */
+    .pf-info-k { color: var(--gray-500); width: 76px; flex: none; white-space: nowrap; }
+    /* 一种语言一个宽度：zh 不必为 en 的长词买单，列宽也不会松得难看 */
+    .dash-panel.pf-lang-zh .pf-info-k { width: 76px; }
+    .dash-panel.pf-lang-en .pf-info-k { width: 114px; }
+    .dash-panel.pf-lang-ja .pf-info-k { width: 108px; }
+    .pf-info-v { color: var(--gray-800); font-weight: 500; word-break: break-word; min-width: 0; }
+    /* 括号内不断行（全画像通用）。纯 CSS 表达不了「括号前可断行、括号内不可断行」，
+       只能由 pfNoBreakParens() 在渲染后把每个括号组包进这个 class。 */
+    .pf-nb { white-space: nowrap; }
+    .pf-quote { margin-top: 9px; background: var(--gray-50); border-left: 3px solid var(--primary);
+                padding: 8px 10px; font-size: 12px; color: var(--gray-600);
+                line-height: 1.6; border-radius: 0 5px 5px 0; }
+
+    /* 块 2：主要结果 KPI */
+    .pf-kpis { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px; }
+    .pf-kpi { border: 1px solid var(--gray-200); border-top: 2px solid var(--gray-300);
+              border-radius: 6px; padding: 4px 6px; background: #fff; min-width: 0;
+              min-height: 0; display: flex; flex-direction: column; }
+    .pf-kpi .k { font-size: 10.5px; color: var(--gray-500); display: flex; align-items: center;
+                 gap: 5px; white-space: nowrap; overflow: hidden; }
+    .pf-kpi .k i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; flex: none; }
+    .pf-kpi .v { font-size: 16px; font-weight: 700; line-height: 1.2; margin-top: 0;
+                 font-variant-numeric: tabular-nums; }
+    .pf-kpi .f { font-size: 10px; color: var(--gray-400); font-variant-numeric: tabular-nums;
+                 display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+    .pf-kpi.g { border-top-color: var(--success); }
+    .pf-kpi.g .v { color: var(--success); }  .pf-kpi.g .k i { background: var(--success); }
+    .pf-kpi.r { border-top-color: var(--danger); }
+    .pf-kpi.r .v { color: var(--danger); }   .pf-kpi.r .k i { background: var(--danger); }
+    .pf-kpi.a { border-top-color: var(--warning); }
+    .pf-kpi.a .v { color: var(--warning); }  .pf-kpi.a .k i { background: var(--warning); }
+    .pf-kpi.b { border-top-color: var(--primary); }
+    .pf-kpi.b .v { color: var(--primary); }  .pf-kpi.b .k i { background: var(--primary); }
+    .pf-kpi.mute .v { color: var(--gray-400) !important; }
+    /* 三方对照（只在交叉画布上挂）：两个参照值并排挂在主数字右侧。
+       为什么不做成第四行：另起一行会让块 2 长高约 13px × 3 行，把画布推到
+       .dash-body 的 647px 容量线上、触发整体缩小。并排只让 `.v` 行从 19px
+       涨到 24px。所以这条规则**只对 .pf-kpi.cmp 生效** —— 审查员画布与
+       申请人画布不带 cmp 类，连 .v 的 display 都不改，版式分毫不动。 */
+    .pf-kpi.cmp .v { display: flex; align-items: baseline; justify-content: space-between;
+                     gap: 5px; }
+    .pf-kpi.cmp .v > .vx { display: flex; flex-direction: column; align-items: flex-end;
+                           flex: none; font-size: 9.5px; font-weight: 500;
+                           color: var(--gray-400); line-height: 1.25;
+                           font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pf-kpi.mute .vx { color: var(--gray-300, #b8c1cf); }
+    /* 没有复审案件时块 2 只剩 5 张，最后一张占满整行（见 renderProfile 里的 kpiFull） */
+    .pf-kpi.full { grid-column: 1 / -1; }
+
+    /* 样本量标记 */
+    .pf-cf { display: inline-block; font-size: 9.5px; padding: 0 4px; border-radius: 9px;
+             margin-left: 3px; font-weight: 600; vertical-align: 2px; white-space: nowrap; }
+    .pf-cf.w { background: var(--warning-light); color: var(--warning); }
+    .pf-cf.l { background: var(--danger-light); color: var(--danger); }
+
+    /* 图例 / 图表 */
+    .pf-legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 9.5px;
+                 color: var(--gray-600); margin-bottom: 4px; }
+    .pf-legend span { display: flex; align-items: center; gap: 4px; }
+    .pf-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex: none; }
+    .pf-chart { width: 100%; display: block; }
+
+    /* 块 4/5：环形图组 */
+    .pf-rings { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 5px 4px; }
+    .pf-ring { text-align: center; min-width: 0; }
+    .pf-ring svg { display: block; margin: 0 auto; width: 54px; height: 54px; }
+    .pf-ring .rl { font-size: 10px; color: var(--gray-600); margin-top: 2px; line-height: 1.18; }
+    .pf-ring .rs { font-size: 9.5px; color: var(--gray-400); }
+
+    /* 块 6：横条 */
+    .pf-bars { display: flex; flex-direction: column; gap: 7px; }
+    .pf-bar .bl { display: flex; justify-content: space-between; gap: 8px; font-size: 10.5px;
+                  color: var(--gray-600); margin-bottom: 2px; }
+    .pf-bar .bl b { font-weight: 600; color: var(--gray-800); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pf-bar .bt { height: 7px; background: var(--gray-100); border-radius: 5px; overflow: hidden; }
+    .pf-bar .bf { height: 100%; border-radius: 5px; background: var(--primary); }
+
+    /* 块 7：核心洞察 */
+    .pf-ins { display: flex; flex-direction: column; gap: 5px; }
+    .pf-ins-item { display: flex; gap: 8px; font-size: 11.5px; line-height: 1.4; color: var(--gray-700); }
+    .pf-ins-item .ck { color: var(--success); font-weight: 700; flex: none; }
+    .pf-ins-warn { background: var(--warning-light); border-radius: 6px; padding: 7px 9px;
+                   font-size: 11.5px; color: #91540a; line-height: 1.45; }
+
+    /* 这里曾有一条 @media (max-width: 900px) 把网格降为单列。
+       画布宽度已固定为 1122px，网格列数不能再跟着视口走 —— 窗口一窄就变单列，
+       内容立刻超出一页。窄窗口改由上面的 zoom 档位处理，版式不动。 */
+
+    /* ══ 画像仪表盘弹窗 ══════════════════════════════════════ */
+    /* 画布固定 1122px。窗口比它窄时整体按档位缩小（zoom 会连布局盒一起缩，
+       遮罩层的滚动高度才是对的）。必须限定 screen —— 打印视口宽度正好 1122px，
+       不限定就会命中档位，把成品缩小。 */
+    @media screen and (max-width: 1180px) { .dash-panel { zoom: .88; } }
+    @media screen and (max-width: 1040px) { .dash-panel { zoom: .78; } }
+    @media screen and (max-width:  920px) { .dash-panel { zoom: .68; } }
+    @media screen and (max-width:  800px) { .dash-panel { zoom: .58; } }
+    .dash-overlay {
+      position: fixed; inset: 0; background: rgba(12, 20, 33, .62);
+      backdrop-filter: blur(2px); z-index: 3000; display: none;
+      align-items: flex-start; justify-content: flex-start; overflow: auto;
+      padding: 16px 16px 20px;
+    }
+    .dash-overlay.open { display: flex; }
+    /* 固定 A4 横向画布：宽 1122px 就是 A4 横向在 96dpi 下的宽度（296.9mm）。
+       高度只给 785px（207.7mm），比 A4 的 209.9mm 矮 2.2mm —— 这段余量不是
+       为了留白好看，是为了活过「把内容铺满纸宽」的导出器。
+
+       坑在长宽比。Safari 导出 PDF 时会把整页等比放大到正好铺满纸宽
+       （×1.0006），于是画布的长宽比就成了生死线：画布只要比 A4 横向「高」
+       一丁点，铺满后高度就超过纸高，超出部分会被另起一页 —— 白纸一张，
+       只在顶上留一条 0.6mm 的色带。
+       旧的 793px 正好踩在上面：793/1122 = 0.706774，A4 横向是 595/842 =
+       0.706651，画布「高」了 0.02%，铺满后纵向超出 0.036mm；再加 Safari
+       自身约 0.35mm 的起始偏移，就够触发第二页了。
+       实测 Safari 导出的那份确是 2 页，且第 2 页只有 0.6mm 色带、无文字。
+       Chrome 侥幸没出事，是因为它吐的纸比 A4 略大（842.88×595.92pt）——
+       不能指望导出器的宽容。
+
+       所以高度按「长宽比必须短于 A4 横向」倒推：785/1122 = 0.6996 < 0.7067，
+       铺满后高度 207.8mm，留 2.1mm 余量，任何导出器都不会多分页。
+       实测代价：.dash-body 可用高 655 → 647px，而三语全量 510 位抽样 × 3 语
+       的内容天然高度上限只有 602px，仍余 45px，不会触发 pfFitDash() 缩放。
+
+       屏幕与打印同一尺寸，所见即所得。
+       页边距由这里的 padding 提供：打印时 @page margin 已归零（用来压掉浏览器
+       自加的页眉页脚），页边距框没了，只能自己补。故 10mm/8mm 与纸张边距等效。
+       内部版式按「A4 横向 3 列」定死，不随窗口变化；窗口比画布窄时靠
+       下面的 @media screen 档位整体缩小，不改内部版式。
+       内容万一还是装不下，兜底在 pfFitDash()，不靠这里改高度。 */
+    .dash-panel {
+      background: #f6f8fb; width: 1122px; height: 785px;
+      max-width: 1122px; max-height: 785px;
+      padding: 10mm 10mm 8mm;
+      /* flex: none 是防线，不是装饰：遮罩层是 display:flex，而 flex 项默认
+         flex-shrink:1 —— 一旦遮罩可用宽度小于 1122px，这张「纸」会被压窄，
+         版式随之变高、一行装不下。屏幕侧本来由 zoom 档位兜住了（最窄档也只剩
+         651px），但不能指望「档位边界永远算对」，写死不可压缩更稳。
+         打印态遮罩会转成 display:block，这个属性自然失效，不影响导出。 */
+      flex: none;
+      border-radius: 12px; box-shadow: 0 24px 64px rgba(8, 16, 30, .38);
+      overflow: hidden; display: flex; flex-direction: column;
+      margin: 0 auto;
+    }
+    .dash-top {
+      background: #16335f; color: #fff; padding: 8px 16px 8px 18px;
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 16px; position: relative; flex: none;
+    }
+    .dash-top::before {
+      content: ''; position: absolute; left: 0; top: 0;
+      width: 5px; height: 100%; background: #c8102e;
+    }
+    .dash-brand { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+    .dash-brand .db-ico {
+      width: 26px; height: 26px; border-radius: 7px; flex: none;
+      background: rgba(255, 255, 255, .13); display: flex;
+      align-items: center; justify-content: center; font-size: 13px; margin-top: 1px;
+    }
+    .dash-title { font-size: 14px; font-weight: 700; letter-spacing: .3px; line-height: 1.35; }
+    .dash-sub { font-size: 11.5px; color: #b9c7dd; margin-top: 3px; line-height: 1.5; }
+    .dash-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+    .dash-langs {
+      display: flex; background: rgba(255, 255, 255, .1);
+      border-radius: 7px; padding: 2px; gap: 2px;
+    }
+    .dash-lang {
+      border: 0; background: transparent; color: #c9d6e8;
+      font-size: 11.5px; font-family: inherit; padding: 4px 11px;
+      border-radius: 5px; cursor: pointer; transition: all .14s; white-space: nowrap;
+    }
+    .dash-lang:hover { color: #fff; }
+    .dash-lang.on { background: #fff; color: #16335f; font-weight: 700; }
+    .dash-btn {
+      display: inline-flex; align-items: center; gap: 5px; flex: none;
+      border: 0; border-radius: 6px; padding: 5px 11px;
+      background: rgba(255, 255, 255, .14); color: #fff;
+      font-family: inherit; font-size: 11.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap; transition: background .14s;
+    }
+    .dash-btn:hover { background: #c8102e; }
+    /* 交叉入口按钮。三态：
+       · 可点（审查员主体、切片非空）→ 常态；
+       · 不可点（该审查员没办过这家申请人）→ 置灰 + 禁用指针，但仍占位，
+         入口位置恒定（每位审查员都有）；
+       · 已在该画布上（交叉主体）→ .on 反白高亮（与语言切换的选中态同一套观感），
+         文案同时变成「返回审查员画像」。 */
+    .dash-btn:disabled { background: rgba(255, 255, 255, .06); color: #7c8aa0;
+                         cursor: not-allowed; }
+    .dash-btn:disabled:hover { background: rgba(255, 255, 255, .06); }
+    .dash-btn.on, .dash-btn.on:hover { background: #fff; color: #16335f; }
+    .dash-close {
+      width: 28px; height: 28px; border-radius: 6px; border: 0; flex: none;
+      background: rgba(255, 255, 255, .12); color: #fff; font-size: 14px;
+      cursor: pointer; line-height: 1; transition: background .14s;
+    }
+    .dash-close:hover { background: #c8102e; }
+    .dash-meta {
+      background: #fff; border-bottom: 1px solid var(--line, #e2e7ef);
+      padding: 5px 18px; display: flex; flex-wrap: wrap;
+      gap: 4px 16px; font-size: 10.5px; color: var(--gray-600, #5b6779); flex: none;
+    }
+    .dash-meta b { color: var(--navy, #16335f); font-weight: 600; }
+    .dash-body { padding: 0; overflow-y: auto; flex: 1 1 auto; }
+    .dash-body .pf-wrap { margin: 0; }
+    .dash-empty {
+      text-align: center; padding: 46px 20px; color: var(--gray-500, #7a869a); font-size: 13px;
+    }
+    .dash-body .pf-card.wide { grid-column: 1 / -1; }
+    /* 同上一处：弹窗内边距也不能跟着视口走，否则窄窗口下内容变高、一页装不下。
+       窄窗口的适配统一交给 zoom 档位。 */
+
+    /* ══ 打印（导出 PDF）——只输出仪表盘本体 ═════════════════════
+       走 window.print() 而不是内联 html2pdf / jsPDF：后两者会让单文件再大几 MB，
+       且输出为位图（文字不可搜索、日文易缺字）。浏览器打印则是矢量文字，
+       可检索、中日文都不缺字，也不依赖任何外部库。 */
+    @media print {
+      /* 只输出仪表盘本体，其余界面元素全部隐藏 */
+      body.dash-printing > * { display: none !important; }
+      body.dash-printing > .dash-overlay {
+        display: block !important; position: static !important;
+        background: none !important; padding: 0 !important;
+        backdrop-filter: none !important; overflow: visible !important;
+      }
+      /* 面板本身就是「A4 横向那一页」：固定 1122×785px、页边距由面板 padding 提供，
+         所以打印态不改任何尺寸，只去掉屏幕上的装饰。
+         这里几条 !important 全是压装饰的，不碰版式 —— 版式一旦在打印态被改动，
+         屏幕与 PDF 就又不一致了，而这正是本轮要消掉的问题。 */
+      body.dash-printing .dash-panel {
+        transform: none !important; zoom: 1 !important;
+        box-shadow: none !important; border-radius: 0 !important; margin: 0 !important;
+      }
+      /* 打印不分页，也不滚动：内容必须已经在画布内（pfFitDash 兜底） */
+      body.dash-printing .dash-body { overflow: hidden !important; }
+      /* 关键一行：body 在屏幕态有 min-height: 100vh，打印媒体下 100vh 就是
+         「正好一页纸高」—— 页面因此被钉成纸张高度、要求零误差。而 Safari 导出
+         时会把内容按纸宽等比放大 ×1.0006，这一页就被推高约 0.5px，超出部分
+         直接另起一页（实测 Safari 导出的 PDF 第 2 页只有 0.6mm 色带、无文字）。
+         打印态不需要 vh，归零后文档高度 = 面板高度 785px，比纸的 793.33px
+         还矮 8px，放大的那点误差吃不掉这份余量。 */
+      body.dash-printing { min-height: 0 !important; }
+      /* 语言切换 / PDF 按钮 / 关闭按钮不进 PDF */
+      body.dash-printing .dash-actions { display: none !important; }
+      body.dash-printing * {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <h1>🔍 审查员信息查询系统</h1>
+    <div class="search-bar-wrap">
+      <div class="search-stack">
+        <!-- Row 1: 审查员搜索 -->
+        <div class="search-row row-examiner">
+          <div class="search-row-label">
+            <span class="lbl-num">1</span>
+            <span class="lbl-text">审查员</span>
+          </div>
+          <div class="search-input-wrap">
+            <span class="s-icon">👤</span>
+            <input type="text" id="searchExaminer" class="search-input"
+              placeholder="姓名、代码、审查部门、电话…"
+              autocomplete="off" autocorrect="off"/>
+            <span class="s-hint">多词用；或、分隔</span>
+          </div>
+        </div>
+        <!-- Row 2: 专利搜索 -->
+        <div class="search-row row-patent">
+          <div class="search-row-label">
+            <span class="lbl-num">2</span>
+            <span class="lbl-text">专利</span>
+          </div>
+          <div class="search-input-wrap">
+            <span class="s-icon">📄</span>
+            <input type="text" id="searchPatent" class="search-input"
+              placeholder="申请号、申请人、名称、审查结论、状态…"
+              autocomplete="off" autocorrect="off"/>
+            <span class="s-hint">多词用；或、分隔</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 筛选功能 -->
+      <div class="filter-bar" style="margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; align-items: center;">
+        <div class="filter-label">筛选：</div>
+        <select id="filterMetric" class="filter-select" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 4px; background: white; min-width: 140px;">
+          <option value="">-- 选择指标 --</option>
+          <option value="rateNoRevGrant">实审阶段授权率</option>
+          <option value="rateNoRevReject">实审阶段驳回率</option>
+          <option value="rateInclGrant">最终授权率</option>
+          <option value="rateInclReject">最终驳回率</option>
+        </select>
+        <select id="filterOperator" class="filter-select" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 4px; background: white; min-width: 80px;">
+          <option value="">-- 操作符 --</option>
+          <option value="gt">&gt; 大于（不含）</option>
+          <option value="lt">&lt; 小于（不含）</option>
+        </select>
+        <select id="filterValue" class="filter-select" style="padding: 6px 10px; border: 1px solid var(--border); border-radius: 4px; background: white; min-width: 100px;">
+          <option value="">-- 阈值 --</option>
+          <option value="0">0%</option>
+          <option value="10">10%</option>
+          <option value="20">20%</option>
+          <option value="30">30%</option>
+          <option value="40">40%</option>
+          <option value="50">50%</option>
+          <option value="60">60%</option>
+          <option value="70">70%</option>
+          <option value="80">80%</option>
+          <option value="90">90%</option>
+          <option value="100">100%</option>
+        </select>
+        <button id="applyFilter" class="filter-button" style="padding: 6px 16px; background: var(--primary); color: white; border: none; border-radius: 4px; cursor: pointer;">应用</button>
+        <button id="clearFilter" class="filter-button" style="padding: 6px 12px; background: var(--gray-200); color: var(--gray-700); border: none; border-radius: 4px; cursor: pointer;">清除</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="status-bar">
+    <div id="resultCount" class="result-count"></div>
+    <div id="loadingState" class="loading-state"><div class="spinner"></div> 加载中</div>
+  </div>
+
+  <!-- 默认欢迎/空状态 -->
+  <div id="welcomeState" class="welcome-state" style="display:none">
+    <div class="welcome-icon">🔍</div>
+    <h2>请在上方输入关键词开始查询</h2>
+    <p>搜索框① 查询审查员信息 &nbsp;·&nbsp; 搜索框② 直接查询专利记录</p>
+    <div class="hint-cards">
+      <div class="hint-card">
+        <div class="hc-title"><span class="num">1</span> 审查员搜索</div>
+        <div class="hc-list">
+          👤 姓名：如"黄颖"<br>
+          🔢 代码：如"30100349"<br>
+          🏢 部门：如"光电部"<br>
+          📞 电话：如"020-2895"
+        </div>
+      </div>
+      <div class="hint-card patent">
+        <div class="hc-title"><span class="num">2</span> 专利搜索</div>
+        <div class="hc-list">
+          📄 申请号：如"2019101"<br>
+          🏭 申请人：如"华为"<br>
+          📝 结论：如"创造性"<br>
+          ✅ 状态：如"授权"/"驳回"
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 搜索结果区 -->
+  <div id="searchResultArea" style="display:none">
+    <!-- 模式提示条 -->
+    <div class="mode-bar" id="modeBadgeBar"></div>
+
+    <!-- 审查员结果表（mode=examiner） -->
+    <div id="examinerResultWrap" style="display:none">
+      <div class="results-wrap">
+        <table class="results-table" id="resultsTable">
+          <colgroup>
+            <col style="width:9%">   <!-- 审查员 -->
+            <col style="width:9%">   <!-- 代码 -->
+            <col style="width:18%">  <!-- 审查部门 -->
+            <col style="width:11%">  <!-- 联系电话 -->
+            <col style="width:7%">   <!-- 审查总数 -->
+            <col style="width:7%">   <!-- 审中 -->
+            <col style="width:7%">   <!-- 实审授权率 -->
+            <col style="width:7%">   <!-- 实审驳回率 -->
+            <col style="width:7%">   <!-- 最终授权率 -->
+            <col style="width:7%">   <!-- 最终驳回率 -->
+          </colgroup>
+          <thead>
+            <tr>
+              <th>审查员</th>
+              <th>代码</th>
+              <th>审查部门</th>
+              <th>联系电话</th>
+              <th>审查总数</th>
+              <th>审中</th>
+              <th>实审授权率</th>
+              <th>实审驳回率</th>
+              <th>最终授权率</th>
+              <th>最终驳回率</th>
+            </tr>
+          </thead>
+          <tbody id="resultsTbody"></tbody>
+        </table>
+        <div id="emptyExaminer" class="empty-state" style="display:none">
+          <div class="empty-icon">📭</div>
+          <h3>未找到匹配的审查员</h3>
+          <p>请尝试其他关键词</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 专利结果表（mode=patent） -->
+    <div id="patentResultWrap" style="display:none">
+      <div class="patent-results-wrap">
+        <table class="patent-results-table" id="patentResultsTable">
+          <colgroup>
+            <col style="width:14%">  <!-- 申请号 -->
+            <col style="width:22%">  <!-- 申请人 -->
+            <col style="width:46%">  <!-- 发明名称 -->
+            <col style="width:12%">  <!-- 审查员 -->
+          </colgroup>
+          <thead>
+            <tr>
+              <th>申请号<br><span style="font-weight:400;font-size:10px;opacity:0.7;">（通知书列表）</span></th>
+              <th>申请人</th>
+              <th>发明名称</th>
+              <th style="text-align:right">审查员<br><span style="font-weight:400;font-size:10px;opacity:0.7;">（主审员/参审员/组长）</span></th>
+            </tr>
+          </thead>
+          <tbody id="patentResultsTbody"></tbody>
+        </table>
+        <div id="emptyPatent" class="empty-state" style="display:none">
+          <div class="empty-icon">📭</div>
+          <h3>未找到匹配的专利记录</h3>
+          <p>请尝试其他关键词</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<!-- Detail Panel (审查员详情) -->
+<div class="detail-overlay" id="detailOverlay" onclick="closeDetail(event)">
+  <div class="detail-panel" id="detailPanel" onclick="event.stopPropagation()">
+    <div class="detail-header">
+      <div class="detail-header-top">
+        <div class="detail-name" id="detailName">—</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button class="copy-btn" id="copyInfoBtn" onclick="copyExaminerInfo()" title="复制审查官信息">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span id="copyBtnText">复制</span>
+          </button>
+          <button class="copy-btn" id="dashBtn" onclick="openDash()" title="打开审查员画像仪表盘">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="13" width="3" height="5"/><rect x="12" y="9" width="3" height="9"/><rect x="17" y="6" width="3" height="12"/></svg>
+            <span id="dashBtnText">画像</span>
+          </button>
+          <button class="copy-btn" id="detailCrossBtn" onclick="pfOpenCrossFromDetail()" title="乐金显示专用画像">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+            <span id="detailCrossText">乐金显示专用画像</span>
+          </button>
+          <button class="close-btn" onclick="closeDetailPanel()">✕</button>
+        </div>
+      </div>
+      <div class="detail-meta" id="detailMeta"></div>
+    </div>
+    <div class="detail-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- 画像仪表盘弹窗 -->
+<div class="dash-overlay" id="dashOverlay" onclick="closeDash(event)">
+  <div class="dash-panel" id="dashPanel" onclick="event.stopPropagation()" role="dialog" aria-modal="true">
+    <div class="dash-top">
+      <div class="dash-brand">
+        <div class="db-ico">📊</div>
+        <div style="min-width:0">
+          <div class="dash-title" id="dashTitle">CNIPA 审查员画像仪表盘</div>
+        </div>
+      </div>
+      <div class="dash-actions">
+        <button class="dash-btn" id="dashCrossBtn" onclick="pfCrossToggle()" title="乐金显示专用画像">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>
+          <span id="dashCrossText">乐金显示专用画像</span>
+        </button>
+        <button class="dash-btn" id="dashPdfBtn" onclick="pfPrintDash()" title="保存为 PDF">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+          <span id="dashPdfText">保存为 PDF</span>
+        </button>
+        <div class="dash-langs" id="dashLangs"></div>
+        <button class="dash-close" onclick="closeDash()" title="关闭">✕</button>
+      </div>
+    </div>
+    <div class="dash-meta" id="dashMeta"></div>
+    <div class="dash-body" id="dashBody"></div>
+  </div>
+</div>
+
+<script>
+let allData = [];          // 审查员基础信息（examiner_base.json）
+let patentIndex = [];      // 专利记录列表（patent_index.json）
+
+// patent_index 字段映射（短key → 含义）
+// ei:审查员下标 en:审查员姓名 a:申请号 ap:申请人 ti:标题
+// st:状态 rv:复审结果 cs:[{t:类型, x:结论文本}]
+
+// 当前模式: 'none' | 'examiner' | 'patent'
+let currentMode = 'none';
+
+// 审查员模式
+let examinerFiltered = [];
+
+// 专利模式
+let patentFiltered = [];
+
+let currentPage = 1;
+const PAGE_SIZE = 30;
+
+let kwExaminer = '';
+let kwPatent = '';
+
+// 详情面板
+let currentDetailPatents = [];
+let currentDetailFilter = 'all';
+let currentDetailPatentSearch = '';
+let detailPatentExpanded = false;
+let currentDetailRecord = null;  // 当前打开的审查员数据
+let currentDetailEi = -1;        // 当前打开的审查员 ei
+
+// 筛选功能变量
+let currentFilter = {
+  metric: '',      // 指标：rateNoRevGrant, rateNoRevReject, rateInclGrant, rateInclReject
+  operator: '',    // 操作符：gt(>), lt(<)
+  value: 0         // 阈值：0-100
+};
+
+function copyExaminerInfo() {
+  if (!currentDetailRecord) return;
+  const name = (currentDetailRecord['审查员姓名'] || '—').trim();
+  const st = currentDetailEi >= 0 ? calcStats(currentDetailEi) : null;
+  const total      = st ? st.total : (currentDetailRecord['审查专利总数'] || '0');
+  const rejectRate = st ? st.rateInclReject : parseFloat(currentDetailRecord['驳回率 (%)'] || 0);
+  const text = `審査官：${name}　審査件数：${total}　拒絶率：${rejectRate}%`;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn  = document.getElementById('copyInfoBtn');
+    const span = document.getElementById('copyBtnText');
+    btn.classList.add('copied');
+    span.textContent = '已复制';
+    setTimeout(() => { btn.classList.remove('copied'); span.textContent = '复制'; }, 1800);
+  });
+}
+
+// ── Status class ──
+function statusClass(status) {
+  if (!status) return 's-default';
+  // 先检查授权相关（授权、授予）包含 "通知书" 但不应当标为 OA
+  if (status.includes('授予') || status.includes('授权')) return 's-grant';
+  if (status.includes('驳回')) return 's-reject';
+  if (status.includes('复审')) return 's-review';
+  // 谨慎判断：仅当明确包含 "审查意见" 或 "审查意见通知书" 时才标记为 OA
+  // "通知书" 太宽泛（授权通知书、驳回决定、复审决定书都包含"通知书"）
+  if (status.includes('审查意见')) return 's-oa';
+  return 's-default';
+}
+
+// ── 判断专利是否包含审查意见通知书 ──
+function hasOANotice(p) {
+  if (!Array.isArray(p.cs)) return false;
+  for (const c of p.cs) {
+    const t = c.t || '';
+    if (t.includes('审查意见')) return true;
+    // 检查是否是第x次审查意见通知书
+    if (t.match(/第[一二三四五六七八九十\d]+次审查意见通知书/)) return true;
+  }
+  return false;
+}
+
+// ── 并行加载两个小文件 ──
+function fetchJSON(url, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url, true);
+    xhr.responseType = 'text';
+    if (onProgress) xhr.onprogress = onProgress;
+    xhr.onload = () => {
+      if (xhr.status !== 200) { reject(new Error('HTTP ' + xhr.status)); return; }
+      try { resolve(JSON.parse(xhr.responseText)); }
+      catch(e) { reject(e); }
+    };
+    xhr.onerror = () => reject(new Error('network error'));
+    xhr.send();
+  });
+}
+
+function loadData() {
+  const loadingEl = document.getElementById('loadingState');
+  let p1done = false, p2done = false;
+  let p1pct = 0, p2pct = 0;
+
+  function updateProgress() {
+    const avg = Math.round((p1pct + p2pct) / 2);
+    loadingEl.innerHTML = `<div class="spinner"></div> 加载中 ${avg}%`;
+  }
+
+  const p1 = fetchJSON('examiner_base.json', e => {
+    p1pct = e.lengthComputable ? Math.round(e.loaded/e.total*100) : 50;
+    updateProgress();
+  });
+  const p2 = fetchJSON('patent_index.json', e => {
+    p2pct = e.lengthComputable ? Math.round(e.loaded/e.total*100) : 50;
+    updateProgress();
+  });
+
+  Promise.all([p1, p2]).then(([base, pidx]) => {
+    loadingEl.innerHTML = `<div class="spinner"></div> 解析中…`;
+    setTimeout(() => {
+      // 给每个审查员添加 _ei 字段：统一使用 0-based 下标
+      // 实证依据：patent_index 的 ei 为 0-based
+      //（26,888 条记录用 ei 作下标取本表姓名 100% 吻合，用 ei+1 吻合 0 条）
+      allData = base.map((r, idx) => {
+        const newR = { ...r };
+        newR._ei = idx;
+        return newR;
+      });
+      patentIndex = pidx;
+      buildIndexes();
+      loadingEl.style.display = 'none';
+      showWelcome();
+    }, 20);
+  }).catch(e => {
+    loadingEl.innerHTML = '⚠️ 数据加载失败，请刷新重试';
+    console.error(e);
+  });
+}
+
+function showWelcome() {
+  document.getElementById('welcomeState').style.display = 'block';
+  document.getElementById('searchResultArea').style.display = 'none';
+  document.getElementById('resultCount').innerHTML = '';
+}
+
+// ── Escape HTML ──
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function highlight(text, kw) {
+  if (!text || !kw) return escHtml(text || '—');
+
+  // 支持多关键词数组或单个字符串（分号/顿号分隔）
+  const kws = Array.isArray(kw)
+    ? kw.filter(Boolean)
+    : kw.split(/[;；、]/).map(s => s.trim()).filter(Boolean);
+  if (kws.length === 0) return escHtml(text);
+
+  // 关键词与文本都去掉空白后再匹配，解决「第 2 条第 2 款」vs「第2条第2款」
+  const normalizedKws = kws.map(k => k.replace(/\s+/g, '')).filter(Boolean);
+  if (normalizedKws.length === 0) return escHtml(text);
+
+  // 修正：pattern 必须由「原始关键词」转义而来。
+  // 原实现先 escHtml 再转义，& → &amp;、< → &lt;，
+  // 拿实体去匹配原文永远命不中，含 & 或 < 的关键词会静默失效。
+  const pattern = normalizedKws
+    .map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+  if (!pattern) return escHtml(text);
+
+  // 原文去空白版本 + 每个字符在原文中的下标（用于回填高亮区间）
+  let compact = '';
+  const originalIndices = [];
+  for (let i = 0; i < text.length; i++) {
+    if (!/\s/.test(text[i])) { compact += text[i]; originalIndices.push(i); }
+  }
+
+  // 修正：分段转义。原实现把下标算在原文上、却去切 escHtml 之后的字符串，
+  // 文本含 & 或 < 时转义会改变长度，导致高亮区间整体错位。
+  const regex = new RegExp(pattern, 'gi');
+  let html = '', lastRaw = 0, m, hit = false;
+  while ((m = regex.exec(compact)) !== null) {
+    if (m[0].length === 0) { regex.lastIndex++; continue; }
+    const s = originalIndices[m.index];
+    const e = originalIndices[m.index + m[0].length - 1] + 1;
+    html += escHtml(text.slice(lastRaw, s))
+          + '<mark>' + escHtml(text.slice(s, e)) + '</mark>';
+    lastRaw = e;
+    hit = true;
+  }
+  if (!hit) return escHtml(text);
+  return html + escHtml(text.slice(lastRaw));
+}
+
+function shortenDept(dept, phone) {
+  if (!dept) return '';
+  // 北京中心 + 0591开头电话 → 福建分中心
+  const shortened = dept.replace(/^专利审查协作/, '');
+  if (shortened === '北京中心' && (phone || '').startsWith('0591')) return '福建分中心';
+  return shortened;
+}
+
+function simplifyConclusion(text) {
+  if (!text) return '';
+  let t = text
+    .replace(/\uffff/g, '。')          // \uffff 是句子分隔符，转为句号
+    .replace(/。{2,}/g, '。')          // 避免连续句号
+    .replace(/权利要求\s*/g, '权')
+    .replace(/[；;]/g, '')
+    .replace(/的规定/g, '')
+    .replace(/规定的/g, '');
+
+  // ── 标准化权号段格式 ──
+  // 把权号段中的 逗号/逗号/半角逗号/顿号/括号/方括号/「与权」「和权」等统一为顿号
+  // 先把 "与权X" / "和权X" 里的"权"字去掉，变成纯数字段
+  t = t.replace(/(?<=\d)\s*[与和]\s*权\s*/g, '、');
+  // 括号/方括号包裹的数字段展开：(1,2) → 1、2
+  t = t.replace(/[(\[（【]\s*(\d[\d\s,，、\-–—]*\d|\d)\s*[)\]）】]/g, (_, inner) => inner.trim());
+  // 在权号段范围内：半角逗号 → 顿号
+  t = t.replace(/权([\d\s,，、\-–—]+)/g, (_, nums) => {
+    const normalized = nums.replace(/[,，\s]+/g, '、').replace(/[–—\-~]+/g, '~').replace(/^、|、$/g, '');
+    return '权' + normalized;
+  });
+
+  return t
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+// 将通知书类型字符串转为 {text, cls} 标签
+function typeToLabel(type) {
+  if (!type) return { text: '', cls: 'oa-def' };
+
+  // 第x次审查意见通知书 → OAx
+  const mOA = type.match(/第([一二三四五六七八九十\d]+)次审查意见通知书/);
+  if (mOA) {
+    const CN = { '一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10 };
+    const n = CN[mOA[1]] || parseInt(mOA[1]) || '?';
+    return { text: `OA${n}`, cls: 'oa-oa' };
+  }
+  if (type === '审查意见通知书' || type.includes('审查意见')) return { text: 'OA', cls: 'oa-oa' };
+  if (type.includes('驳回')) return { text: '驳回', cls: 'oa-rej' };
+  if (type.includes('复审决定')) return { text: '复决', cls: 'oa-rev' };
+  if (type.includes('复审通知')) return { text: '复通', cls: 'oa-rev' };
+  if (type.includes('复审')) return { text: '复审', cls: 'oa-rev' };
+  if (type.includes('授予') || type.includes('授权')) return { text: '授权', cls: 'oa-pass' };
+  return { text: '', cls: 'oa-def' };
+}
+
+// 将结论数组渲染为带通知书标签的 HTML
+// conclusions: [{type, text}, ...]  或旧格式字符串（兼容）
+function formatConclusion(conclusions, kwForHL) {
+  // 兼容旧的字符串格式（过渡期）
+  if (typeof conclusions === 'string') {
+    if (!conclusions) return '';
+    const text = simplifyConclusion(conclusions);
+    const sentences = text.split(/(?<=。)/).map(s => s.trim()).filter(Boolean);
+    const items = sentences.map(s => renderSentence(s, null, kwForHL)).join('');
+    return `<span class="conclusion-text">${items}</span>`;
+  }
+
+  if (!Array.isArray(conclusions) || conclusions.length === 0) return '';
+
+  const allItems = conclusions.flatMap((entry, entIdx) => {
+    const { type = '', text = '' } = entry;
+    if (!text) {
+      // 授权通知书无结论文本，显示占位
+      if (type.includes('授予') || type.includes('授权')) {
+        const label = typeToLabel(type);
+        const numHtml = label.text
+          ? `<span class="oa-badge ${label.cls}" title="${escHtml(type)}">${escHtml(label.text)}</span>`
+          : '';
+        return [renderSentence('授予发明专利权', numHtml, kwForHL)];
+      }
+      return [];
+    }
+
+    const label = typeToLabel(type);
+    const simplified = simplifyConclusion(text);
+    const sentences = simplified.split(/(?<=。)/).map(s => s.trim()).filter(Boolean);
+
+    return sentences.map((s, sentIdx) => {
+      const numHtml = (sentIdx === 0 && label.text)
+        ? `<span class="oa-badge ${label.cls}" title="${escHtml(type)}">${escHtml(label.text)}</span>`
+        : '';
+      return renderSentence(s, numHtml, kwForHL);
+    });
+  }).join('');
+
+  return allItems ? `<span class="conclusion-text">${allItems}</span>` : '';
+}
+
+// 渲染单句：拆分权号 + 实质内容
+function renderSentence(s, numHtml, kwForHL) {
+  const m = s.match(/^(权[\d、\-–—~]+(?:的修改)?)\s*([\s\S]+)/);
+  let inner;
+  if (m) {
+    const claimsRaw = m[1].trim();
+    const claimsHtml = (kwForHL ? highlight(claimsRaw, kwForHL) : escHtml(claimsRaw)).replace(/、/g, '、<wbr>');
+    const body = kwForHL ? highlight(m[2].trim(), kwForHL) : escHtml(m[2].trim());
+    inner = `<span class="c-claims" title="${escHtml(claimsRaw)}">${claimsHtml}</span><span class="c-body">${body}</span>`;
+  } else {
+    const content = kwForHL ? highlight(s, kwForHL) : escHtml(s);
+    inner = `<span class="c-body" style="grid-column: 2 / span 2">${content}</span>`;
+  }
+  const numCell = numHtml !== null ? numHtml : '';
+  return `<span class="c-item"><span class="c-num">${numCell}</span>${inner}</span>`;
+}
+
+// ── Main search entry ──
+function doSearch() {
+  kwExaminer = document.getElementById('searchExaminer').value.trim();
+  kwPatent   = document.getElementById('searchPatent').value.trim();
+  currentPage = 1;
+
+  // 如果两个搜索框都为空，则显示所有审查员（允许用户仅通过筛选来过滤）
+  if (!kwExaminer && !kwPatent) {
+    // 显示所有审查员，而不是回到欢迎页
+    document.getElementById('welcomeState').style.display = 'none';
+    document.getElementById('searchResultArea').style.display = 'block';
+    document.getElementById('examinerResultWrap').style.display = 'block';
+    document.getElementById('patentResultWrap').style.display = 'none';
+    
+    currentMode = 'examiner';
+    // 清除筛选状态
+    currentFilter = { metric: '', operator: '', value: 0 };
+    document.getElementById('filterMetric').value = '';
+    document.getElementById('filterOperator').value = '';
+    document.getElementById('filterValue').value = '';
+    
+    // 显示所有审查员
+    examinerFiltered = allData.map((r, idx) => ({ ...r, _ei: idx }));
+    
+    updateModeBar();
+    renderExaminerTable();
+    renderPagination('examiner');
+    return;
+  }
+
+  document.getElementById('welcomeState').style.display = 'none';
+  document.getElementById('searchResultArea').style.display = 'block';
+
+  if (kwPatent && !kwExaminer) {
+    // 仅搜索框2有内容 → 专利模式
+    currentMode = 'patent';
+    runPatentSearch();
+  } else {
+    // 搜索框1有内容（或两个都有）→ 审查员模式
+    currentMode = 'examiner';
+    runExaminerSearch();
+  }
+}
+
+// ── 多关键词拆分（分号/顿号/中文分号分隔，AND逻辑）──
+function splitKeywords(raw) {
+  // 去除空格后再拆分，解决「第2条第2款」vs「第 2 条第 2 款」的匹配问题
+  return raw.split(/[;；、]/).map(s => s.trim().toLowerCase().replace(/\s+/g, '')).filter(s => s.length > 0);
+}
+
+// rv 显示别名映射（供搜索使用）
+const RV_ALIAS = {'审查撤销':'经审撤销','驳回复审':'维持驳回'};
+
+// ── 实时统计：从 patentIndex 计算审查员的各项指标 ──────────────────────────
+// 返回：{ total, grantNoRev, rejectNoRev, grantRev, rejectRev, inReview,
+//         rateNoRevGrant, rateNoRevReject, rateInclGrant, rateInclReject,
+//         enteredReview, revCancel, revReject, rateRevCancel, rateRevReject }
+// ── 按 ei 分桶索引 + 统计结果缓存 ─────────────────────────────
+// 原实现每次调用都 filter 一遍 26,888 条 patentIndex；筛选时对 8,327 位
+// 审查员各调一次 ≈ 2.2 亿次循环，会阻塞主线程数秒。改为一次分桶 + 惰性缓存。
+// ── 按 ei / 申请人名分桶索引 + 统计结果缓存 ─────────────────────────────
+// 原实现每次调用都 filter 一遍 26,888 条 patentIndex；筛选时对 8,327 位
+// 审查员各调一次 ≈ 2.2 亿次循环，会阻塞主线程数秒。改为一次分桶 + 惰性缓存。
+let patentsByEi = new Map();
+let patentsByAp = new Map();      // 申请人名 → 案件数组
+let statsCache = new Map();
+let apStatsCache = new Map();     // 申请人统计缓存（与审查员缓存分开，键类型不同）
+// 交叉切片缓存：键 = ei + '\u0000' + 申请人名。
+// 不预建全量交叉表（9,078 审查员 × 2,375 申请人 = 2,100 万格），
+// 切片是「点进来才算」的窄口径，按格记忆化即可 —— 同一格第二次打开零成本。
+let crossSliceCache = new Map();
+
+// ── 申请人名解析（显示与归集共用，务必同源）────────────────────────────
+// `ap` 字段有四类脏数据必须在这里统一处理，否则「点进去的件数」和
+// 「表格里看到的名字」对不上：
+//   1) 尾巴上挂着解析残留「最早的优先权日：2021 年 11 月 29 日」（实测 32 条）。
+//      不清掉，这一条就自成一档，永远点不进主档。
+//   2) **只有半角逗号 `,` 才是共同申请人分隔符**（1,708 条会切成 ≥2 名）。
+//      顿号 `、`、全角逗号 `，`、斜杠 `/` 在本库里都是**名字内部**的字符，
+//      一律不许切：
+//        · `、` 13 条全是「派克汉尼汾(欧洲、中东和非洲)公司」这类括注，
+//          再加「剑桥大学校长、教授、学者和学生」—— 切了会凭空造出
+//          「中东和非洲)公司」「教授」「学者和学生」三个跨公司乱归集的假档；
+//        · `，` 12 条是惠普的「惠普发展公司，有限责任合伙企业」（同一主体），
+//          切了会造出「有限责任合伙企业」这样一个挂着 12 件的假档；
+//        · `/` 1 条是「Hc gjedde v/Hans Christian Gjedde」，同一主体。
+//      代价：`，` 里唯一一处真并列「阵列生物制药公司，阿斯利康公司」不再拆分，
+//      归到合写名一档。宁可少拆，不可错拆 —— 错拆出来的假档没人能解释。
+//   3) 公司形态词跟在逗号之后时，它是**上一个名字的一部分**，不是另一个申请人。
+//      实测 3 条：Precise Flight, Inc. / VELITES FITNESS, S.L. / MCK CO., LTD.。
+//   4) 标签残留：形如「发明创造名称：」—— 标签在、值缺失（实测 1 条）。
+// 只做这些确定性清洗，不做任何模糊归并 —— 归并规则一旦放宽，件数就再也解释不清。
+//
+// ⚠️ 这段必须待在「let patentsByEi = new Map();」之后：verify_profile.js /
+// check_consistency.js / snapshot_profile.js 三个校验器都是从那一行开始整片
+// 切出代码在 Node 里跑的，切点之前的东西在测试环境下不存在。
+const PF_AP_JUNK  = /\s*最早的优先权日[：:][\s\S]*$/;   // 解析残留尾巴
+const PF_AP_LABEL = /[：:]$/;                              // 纯标签残留，不是名字
+const PF_AP_FORM  = /^(inc|incorporated|ltd|limited|llc|l\.l\.c|gmbh|ag|kg|co|company|corp|corporation|s\.a|s\.l|s\.p\.a|sas|bv|b\.v|nv|n\.v|ab|oy|as|a\/s|pte|pty|spa|and|&)\.?$/i;
+
+function pfApClean(s) {
+  return String(s == null ? '' : s).replace(PF_AP_JUNK, '').trim();
+}
+
+// 返回该记录的全部申请人名（已清洗、已去重、已丢掉空串与标签残留）。
+// 顺序即「主申请人优先」—— 表格里排在第一位的就是主申请人。
+function pfApList(ap) {
+  const out = [];
+  const seen = new Set();
+  let prev = null;                       // 上一次入列的名字，供形态词并回
+  for (const raw of String(ap == null ? '' : ap).split(',')) {
+    const n = pfApClean(raw);
+    if (!n || PF_AP_LABEL.test(n)) continue;
+    if (prev !== null && PF_AP_FORM.test(n)) {
+      // 形态词并回上一个名字；拼出来正是原始写法（'Precise Flight' + ', Inc.'）
+      const merged = prev + ', ' + n;
+      out[out.length - 1] = merged;
+      seen.delete(prev); seen.add(merged);
+      prev = merged;
+      continue;
+    }
+    if (seen.has(n)) continue;
+    seen.add(n); out.push(n); prev = n;
+  }
+  return out;
+}
+
+function buildIndexes() {
+  patentsByEi = new Map();
+  patentsByAp = new Map();
+  statsCache = new Map();
+  apStatsCache = new Map();
+  crossSliceCache = new Map();
+  for (const p of patentIndex) {
+    const arr = patentsByEi.get(p.ei);
+    if (arr) arr.push(p);
+    else patentsByEi.set(p.ei, [p]);
+    // 按名归集：用 Set 去重，保证「同一案子里同名出现两次」只算一次。
+    for (const nm of new Set(pfApList(p.ap))) {
+      const bucket = patentsByAp.get(nm);
+      if (bucket) bucket.push(p);
+      else patentsByAp.set(nm, [p]);
+    }
+  }
+}
+
+function getPatentsByEi(ei) {
+  return patentsByEi.get(ei) || [];
+}
+
+function getPatentsByApplicant(name) {
+  return patentsByAp.get(pfApClean(name)) || [];
+}
+
+// 交叉切片：某位审查员 ∩ 某个申请人。
+// 判定用 pfApList（与表格、与申请人画像**同一个**归集函数），
+// 不许在这里另写一套「包含即算」—— 那会把「乐金显示有限公司」误配上
+// 「乐金显示（南京）有限公司」这类名字不等的档，件数立刻解释不清。
+function getPatentsByCross(ei, ap) {
+  const nm = pfApClean(ap);
+  const key = ei + '\u0000' + nm;
+  const hit = crossSliceCache.get(key);
+  if (hit) return hit;
+  const out = getPatentsByEi(ei).filter(p => pfApList(p.ap).includes(nm));
+  crossSliceCache.set(key, out);
+  return out;
+}
+
+// 实审阶段（不含复审）的逐案判定 —— 返回 'grant' | 'reject' | null（null = 实审尚无结论）。
+//
+// ★ 这是**唯一**一处实审阶段判定，calcStatsFromPatents()（块 2 的实审两卡、
+//   结果表的实审列）与 calcProfileCore()（块 3 年度趋势、块 7 洞察句）都必须调它。
+//   2026-09-23 把块 3 从「最终口径」改成「实审口径」时，如果两边各写一份等价判定，
+//   日后再动规则（比如「复审撤销后回实审继续审」该不该算实审已驳回）就会漂移，
+//   而漂移是静默的：块 2 说 72.7%、块 3 的折线按另一套算，两边都"看着对"。
+//
+// 判定规则：
+//   进了复审   —— 有驳回决定 ⇒ 实审已驳回；无驳回决定但已授权 ⇒ 实审已授权；
+//                 两者都不是 ⇒ 实审尚无结论（复审在审 / 撤销后回实审继续审）
+//   没进复审   —— 按最终状态直接落：授权、驳回、其余未决
+function pfExamKind(pt) {
+  const types = Array.isArray(pt.cs) ? pt.cs.map(c => c.t || '') : [];
+  const hasReview = types.some(t => t.includes('复审'));
+  const hasRejection = types.some(t => t.includes('驳回决定'));
+  const st = pt.st || '';
+  const granted = st.includes('授予') || st.includes('授权');
+  if (hasReview) {
+    if (hasRejection) return 'reject';
+    if (granted) return 'grant';
+    return null;
+  }
+  if (granted) return 'grant';
+  if (st.includes('驳回')) return 'reject';
+  return null;
+}
+
+// 口径核心：只认「一批案件」，不认「这批案件是谁的」。
+// 审查员画像与申请人画像共用它 —— 两套画像的数字必须出自同一段代码，
+// 否则「同一位审查员的案件」按申请人视角再看一遍就会得到另一组数。
+function calcStatsFromPatents(patents) {
+  // 不含复审：授权/驳回（实审阶段结果）
+  let grantNoRev = 0, rejectNoRev = 0;
+  // 含复审额外授权数：进了复审但最终拿到授权通知书
+  let grantRevExtra = 0;
+  // 复审后授权的案件中，原来有驳回决定的案件数
+  let grantRevExtraFromReject = 0;
+  // 在审（含复审中/审查撤销退回继续审）
+  let inReview = 0;
+  // 复审撤销（前置撤销/审查撤销）的案件数
+  let revCancel = 0;
+  // 复审撤销的案件中，原来有驳回决定的案件数
+  let revCancelFromReject = 0;
+  // 复审专项统计
+  let enteredReview = 0;  // 进入复审案件数
+  let revReject = 0;      // 维持驳回（驳回复审）
+
+  for (const p of patents) {
+    const st = p.st || '';
+    const rv = p.rv || '';
+    const csTypes = Array.isArray(p.cs) ? p.cs.map(c => c.t || '') : [];
+    const hasReview = csTypes.some(t => t.includes('复审'));
+    const hasRejection = csTypes.some(t => t.includes('驳回决定'));
+
+    if (hasReview) {
+      enteredReview++;
+      
+      // ── 实审阶段结果：根据是否有驳回决定判断 ──────────────
+      // countedNoRevGrant 标记本案是否已计入 grantNoRev，
+      // 供下面的「含复审额外授权」判定，避免同一案件被重复计数
+      let countedNoRevGrant = false;
+      // 实审阶段判定统一走 pfExamKind()（与块 3 年度趋势同源）。
+      // 这段原先是一份手写的等价判定，现改为调用共用函数 —— 行为逐字不变：
+      // 进了复审时，有驳回决定 ⇔ reject，无驳回决定且已授权 ⇔ grant。
+      const ek = pfExamKind(p);
+      if (ek === 'reject') {
+        rejectNoRev++;  // 实审阶段有驳回决定
+      } else if (ek === 'grant') {
+        grantNoRev++;
+        countedNoRevGrant = true;
+      }
+      // ek === null：有复审、但既无驳回决定又未授权 —— 实审阶段尚无结论，不计数
+      
+      // 复审最终结果（rv 字段）
+      // 用 includes 而非 === ：数据中存在组合值（实测 1 条「审查撤销,驳回复审」，
+      // 表示该案经历多次复审）。严格相等会把它静默丢弃，两个计数器都不加。
+      // 口径选择：组合值只计一次，撤销优先，保证 revCancel + revReject 仍等于
+      // 「已有明确结果的复审案件数」，不虚增分母。
+      if (rv.includes('前置撤销') || rv.includes('审查撤销')) {
+        revCancel++;
+        // 记录撤销的案件是否来自驳回
+        if (hasRejection) {
+          revCancelFromReject++;
+        }
+      } else if (rv.includes('驳回复审')) {
+        revReject++;
+      }
+      // 含复审最终结果：看实际最终状态
+      if (st.includes('授予') || st.includes('授权')) {
+        // 修复（2026-09-17）：grantRevExtra 是「含复审口径下额外新增的授权」，
+        // 只应统计实审阶段尚未计入 grantNoRev 的案件。
+        // 原实现无条件 grantRevExtra++，导致「进入复审 + 无驳回决定 + 最终授权」
+        // 的案件同时进入 grantNoRev 和 grantRevExtra，
+        // 使 grantIncl = grantNoRev + grantRevExtra 虚高，
+        // 进而 rejectIncl = total - grantIncl - inReview 变成负数，
+        // 表现为最终授权率 >100%、最终驳回率为负（实测 ei=106 为 106.7% / -6.7%）。
+        if (!countedNoRevGrant) {
+          grantRevExtra++;
+          // 记录复审后授权的案件是否来自驳回
+          if (hasRejection) {
+            grantRevExtraFromReject++;
+          }
+        }
+      } else if ((hasRejection && rv.includes('驳回复审')) || st.includes('驳回')) {
+        // 维持驳回，不变
+      } else {
+        // 复审中 / 退回继续审中 → 含复审算审中
+        inReview++;
+      }
+    } else {
+      // ── 未进入复审：按最终状态判断（与 pfExamKind 的分支一致）──────
+      const ek = pfExamKind(p);
+      if (ek === 'grant') grantNoRev++;
+      else if (ek === 'reject') rejectNoRev++;
+      else inReview++;
+    }
+  }
+
+  // 含复审：把复审后授权的从驳回移到授权，同时考虑前置撤销/审查撤销的案件
+  // grantRevExtra: 所有复审后授权的案件
+  // grantRevExtraFromReject: 复审后授权中原来有驳回决定的案件
+  // revCancelFromReject: 复审撤销中原来有驳回决定的案件
+  const grantIncl  = grantNoRev + grantRevExtra;
+  // 最终驳回数 = 总案件数 - 最终授权数 - 审中数
+  // 这样避免负数问题，逻辑更清晰
+  // 修复时间：2026-03-30，解决复审撤销案件数大于实审驳回数时产生负数的问题
+  const rejectIncl = patents.length - grantIncl - inReview;
+
+  const totalNoRev = grantNoRev + rejectNoRev;
+  const totalIncl  = grantIncl  + rejectIncl;
+  // 撤销率 / 维持驳回率：以 撤销+维持驳回 为分母（已有明确结果的复审案件）
+  const revDecided = revCancel + revReject;
+  const pct = (n, d) => d > 0 ? Math.round(n / d * 1000) / 10 : 0;
+  const result = {
+    total: patents.length,
+    grantNoRev, rejectNoRev,
+    grantIncl,  rejectIncl,
+    inReview,
+    rateNoRevGrant:  pct(grantNoRev, totalNoRev),
+    rateNoRevReject: pct(rejectNoRev, totalNoRev),
+    rateInclGrant:   pct(grantIncl,  totalIncl),
+    rateInclReject:  pct(rejectIncl, totalIncl),
+    // 复审专项
+    enteredReview,
+    revCancel,
+    revReject,
+    revDecided,
+    rateRevCancel: pct(revCancel, revDecided),
+    rateRevReject: pct(revReject, revDecided),
+  };
+  return result;
+}
+
+function calcStats(ei) {
+  const cached = statsCache.get(ei);
+  if (cached) return cached;
+  const result = calcStatsFromPatents(getPatentsByEi(ei));
+  statsCache.set(ei, result);
+  return result;
+}
+
+// 申请人视角的同一套口径。缓存键是申请人名（字符串），与审查员的数字键分开存。
+function calcApStats(name) {
+  const key = pfApClean(name);
+  const cached = apStatsCache.get(key);
+  if (cached) return cached;
+  const result = calcStatsFromPatents(getPatentsByApplicant(key));
+  apStatsCache.set(key, result);
+  return result;
+}
+
+// ══ 审查员画像仪表盘 ════════════════════════════════════════════════
+// 版式参考「CNIPA 审查员画像仪表盘（显示技术）」，数据全部来自本库
+// patent_index.json，图形全部内联 SVG、零外部依赖，单文件版双击即开。
+//
+// 口径纪律（三条，改代码时不要破）：
+//   1) 案件归类必须与 calcStats 同一套判定（见 classifyFinal），两处数字不能打架；
+//   2) 每个比率／周期都标出参与计算的样本量 n —— 没有 n 的比率在本库语境下没有意义；
+//   3) n 低于阈值（周期类 5 件、比率类 10 件）数值置灰并标「样本量为 N」；不贴「参考」等判断标签。
+//      本库人均结案 3.2 件、中位数 2 件、37.9% 的审查员只有 1 件，
+//      「1 件 1 授权 → 授权率 100%」这种数不能当结论用。
+//
+// 与参考图的差异（都是有意的）：
+//   · 去掉「部门内平均」对比列 —— 本库只有协作中心（每中心 850–1665 人）粒度，
+//     拿上千人的均值作对照没有解释力；
+//   · 去掉「§23 结合模式」与「审查员面谈可能性」两个板块 —— 前者要对比文件件数
+//     （在检索报告里，本机官文 PDF 与案件库几乎不重叠），后者要面谈记录，本库都没有；
+//   · 参考图把创造性写作「第23条」，实际是专利法第 22 条第 3 款，本版按正确编号。
+const PF_C = {
+  g: '#0e9f6e', r: '#e02424', a: '#d97706', b: '#1a56db',
+  navy: '#16335f', track: '#eef1f5', ink: '#374151', mute: '#9ca3af',
+  p: ['#1a56db', '#e02424', '#0e9f6e', '#d97706', '#7c3aed', '#9ca3af']
+};
+/* ══ 画像多语言（中文／English／日本語）══════════════════════
+   术语取向：中文按 CNIPA 现行用语；英文按 WIPO 专利法英译本的通行译法
+   （创造性=inventiveness、复审=reexamination）；日文按日本实务的专利术语。
+   法条一律指中国专利法，英日文加国别限定（Chinese Patent Law / 中国専利法）。 */
+const PF_LANGS = [
+  { k: 'zh', label: '中文' },
+  { k: 'en', label: 'English' },
+  { k: 'ja', label: '日本語' }
+];
+
+// 交叉画像（审查员 × 限定申请人）固定的限定对象。
+// 入口是「审查员画像工具栏 → 一键切到『限定某申请人』」，本轮只挂乐金显示有限公司。
+// ⚠️ 渲染层不许写死公司名：切片口径一律从这个常量取，块 1 的行、meta、PDF 文件名
+// 全部由它驱动。以后要加第二家，把它改成数组、按钮渲染成一行若干个即可，
+// 渲染与口径代码一行都不用动。
+const PF_CROSS_AP = '乐金显示有限公司';
+const PFD = {
+  zh: {
+    dashTitle: 'CNIPA 审查员画像仪表盘',
+    dbSubject: '分析对象', dbSource: '数据来源', dbSourceVal: 'NTD代理案件',
+    // dbYearsLbl 原为「本库发文年月」的第二个键，与 dbScope 三语取值完全相同，
+    // 且全文只用了 dbScope（见 meta 栏渲染）。2026-09-23 作为同值冗余别名删除。
+    // 同样删掉的 langLabel（'语言'）：语言切换按钮直接渲染进 #dashLangs，从无标签。
+    dbScope: '本库发文年月', dbCases: '本库收录案件',
+    dbCasesVal: '<b>{0}</b> 件（最终已决 {1} ｜ 审中 {2}）',
+    dbMissing: '{0} 件缺',
+    btnOpen: '画像', btnOpenTitle: '打开审查员画像仪表盘（可切换中／英／日文）',
+    btnClose: '关闭',
+    btnPdf: '保存为 PDF', btnPdfTitle: '导出为 PDF（在打印对话框里选「另存为 PDF」）', pdfFile: '审查员画像_{0}_{1}',
+    dashEmpty: '该记录为「暂无信息」汇总桶，未归属到具体审查员，不生成画像。',
+    // ── 申请人画布专用词条（版式与审查员画布共用，只是主体不同）──
+    // 块 1 标签长度不得超过该语言已有的最长标签（zh 主要 IPC 小类、
+    // en Main IPC subclasses、ja 主要 IPC サブクラス），否则标签列会折成两行。
+    dashTitleApp: 'CNIPA 申请人画像仪表盘',
+    dashEmptyApp: '该申请人在本库没有可归属的案件，不生成画像。',
+    pdfFileApp: '申请人画像_{0}_{1}',
+    kApName: '申请人名称', kApExam: '承办审查员', kApDept: '涉及审查部门', kApCo: '共同申请人',
+    apExamVal: '{0} 位（主 {1}）', apDeptVal: '{0} 个',
+    apCoVal: '{0} 件含共同申请人', apCoNone: '无',
+    apMetaSub: '承办 {0} 位审查员',
+    apCellTitle: '查看「{0}」的申请人画像画布',
+    // ── 交叉画布（审查员 × 限定申请人 切片）专用词条 ──
+    // 版式仍是那 7 块，只是数据被限定成「该审查员 ∩ 该申请人」的交集。
+    // 三方对照的三方 = 切片（本画布主数字）／本人全量／该申请人总体。
+    dashTitleCross: 'CNIPA 审查员 × 申请人 交叉画像',
+    dashEmptyCross: '该审查员名下没有「{0}」的案件，切片为空，不生成画像。',
+    pdfFileCross: '切片画像_{0}_{1}_{2}',
+    crossBtn: '乐金显示专用画像', crossBtnBack: '返回审查员画像',
+    crossBtnTip: '查看该审查员在「{0}」案件上的画像（窄口径切片）',
+    crossBtnOffTip: '该审查员未办过「{0}」案件',
+    crossMetaSub: '限定申请人 {0}',
+    kApLimit: '限定申请人', kSliceCases: '切片案件',
+    kShareSelf: '占本人全量', kShareAp: '占申请人总体',
+    shareVal: '{0}（{1} / {2}）',
+    cmpSelf: '本人', cmpAp: '总体',
+    cntSlice: '切片 {0} 件',
+    // 块 3 空态提示：① 去掉「结案记录」——块 3 第十四轮起按**实审阶段**归组，
+    // 不再是「结案」；② 去掉「画不出趋势」这类评价，改为陈述图形自身的绘制规则
+    //（「自 2 个年度起绘制」是图的构造事实，不是对数据或审查员的判断；
+    //  与第三轮「只给数据，不下判断」一致）。
+    b3fewCross: '该审查员办「{0}」的案件分布在 {1} 个年度（实审口径）。年度趋势自 2 个年度起绘制。',
+    b5noneCross: '该审查员办「{0}」的案件中没有可解析的驳回理由文本。',
+    b1: '1. 基本信息', b2: '2. 主要结果', b3: '3. 结果趋势（按年度・实审阶段）',
+    // 块 4 原标题「初审倾向」与块内容不符：本块实际是 2 个周期环 + 2 个授权率环，
+    // 没有任何「倾向」；且「初审」在专利实务里特指初步审查（形式审查），
+    // 与本块的实审阶段数据完全不是一回事。2026-09-24 改为「周期与授权方式」。
+    b4: '4. 周期与授权方式', b5: '5. 各驳回理由频次', b6: '6. 审查强度与应对模式',
+    b7: '核心洞察（Summary）',
+    kName: '审查员姓名', kCode: '审查员代码', kDept: '审查部门', kPhone: '联系电话',
+    kIpc: '主要 IPC 小类', kCases: '本库收录案件', kYears: '本库发文年月',
+    // ★ 2026-09-24：原 quoteNote / qArt / qGrant / qCycle / qFew 五条「块 1 点评句」
+    //   与 period / sep 两个句读符已**全部删除**（三语共 21 条）。
+    //   删的理由：它们从来没有渲染处（全文无 pfT('quoteNote') 等），
+    //   属于「定义了但不存在」的词条；不渲染就不会随口径改动被修正，
+    //   留着就是会随时长回来的旧口径文案。需要点评句时按当期口径重写，
+    //   不要再从历史里捡回来（tools/check_dead_keys.js 现在 BASELINE 为空，
+    //   任何新增的死词条都会当场报红）。
+    cntAll: '全部 {0} 件',
+    kExamGrantRate: '实审授权率', kExamRejectRate: '实审驳回率',
+    kPendingRate: '审中占比', kRevCancelRate: '复审撤驳率',
+    fracExam: '{0} / {1}（实审阶段）',
+    fracRev: '{0} / {1}（撤销／已决）', noExamDecided: '实审阶段无已决案件',
+    noRevDecided: '无复审已决案件',
+    // ★ 2026-09-24：原 b2note ~ b6note 五条「块脚注」三语共 15 条已全部删除。
+    //   它们同样从未接线（全文无 pfT('bXnote')），而 2026-09-23 改块 2/块 3 口径时
+    //   b2note / b3note 就曾经因为不渲染而没被自动修正 —— 留着是隐患不是资产。
+    //   各块的口径现在只写在**渲染得出来**的地方：块标题、图例、卡片副标、代码注释。
+    lgGrant: '授权', lgReject: '驳回', lgPending: '实审未决', lgRate: '授权率',
+    // 第 5 项图例：只在折线里确实出现空心灰点时才渲染（见 pfTrendHasGap）。
+    // 文案必须和灰点的判据同口径（实审已决 = 实审授权 + 实审驳回），
+    // 不能写成笼统的「样本不足」—— 本库另有「最终已决」分母，读者会对错账。
+    lgGapDot: '灰点＝当年实审已决 &lt; 5 件',
+    cntYears: '{0} 个年度',
+    b3few: '本库该审查员的案件分布在 {0} 个年度（实审口径）。年度趋势自 2 个年度起绘制。',
+    b3fewAp: '本库该申请人的案件分布在 {0} 个年度（实审口径）。年度趋势自 2 个年度起绘制。',
+    rStage: '审查阶段时长<br>（首份通知书→结案，中位月）',
+    rFirstOa: '首次通知书周期<br>（申请→首份通知书，中位月）',
+    rNoRejGrant: '无驳回授权率', rDirect: '直接授权率（零 OA）',
+    rScale: '满环 {0} 月 ｜ 样本量为 {1}', rN: '样本量为 {0}',
+    cntGrounds: '{0} 条理由', otherTotal: '其他（合计）',
+    b5none: '本库该审查员的案件中没有可解析的驳回理由文本。',
+    b5noneAp: '本库该申请人的案件中没有可解析的驳回理由文本。',
+    // 块 6 的两条「平均审查意见次数」走的是**最终口径**（calcProfileCore 里用 kind =
+    // classifyFinal，不是 ek = pfExamKind）—— 与块 2/块 3 的实审口径不同源。
+    // 2026-09-24 补上「最终」二字：不标口径时读者会默认它与块 2/3 同口径。
+    barOaG: '平均审查意见次数（最终授权案件）', barOaR: '平均审查意见次数（最终驳回案件）',
+    barReview: '进入复审率（实审驳回后）', barGrantRev: '复审后授权率',
+    unitTimes: ' 次',
+    cntSample: '样本 {0} 件 · 最终已决 {1} 件',
+    b7few: '该审查员在本库只有 {0} 件结案记录、最终已决 {1} 件，样本量过小，比率类指标不具代表性 —— 本版不给倾向性结论，以免误判。下表数值仅作客观呈现。',
+    b7fewAp: '该申请人在本库只有 {0} 件结案记录、最终已决 {1} 件，样本量过小，比率类指标不具代表性 —— 本版不给倾向性结论，以免误判。下表数值仅作客观呈现。',
+    b7fewCross: '该审查员办「{0}」的切片只有 {1} 件结案记录、最终已决 {2} 件，样本量过小，比率类指标不具代表性 —— 本版不给倾向性结论，以免误判。下表数值仅作客观呈现。',
+    insArt: '驳回理由以「{0}」为主，占 {1}%，共 {2} 条（{3}）。',
+    insGrant: '实审阶段授权率 {0}%（{1}/{2}）、驳回率 {3}%，另有 {4} 件实审未出结论未计入。',
+    // 缺口为 0 时的分支。全库 266 位出这句的审查员里有 40 位的「实审未出结论」恰好是 0 件
+    //（即每一件都已出实审结论），若不分流就会印成「另有 0 件实审未出结论未计入」——
+    // 数字没错，但读起来像故障。两句话共用 {0}~{3}，只有收尾不同。
+    insGrantAll: '实审阶段授权率 {0}%（{1}/{2}）、驳回率 {3}%，全部案件实审阶段均已出结论。',
+    insCycle: '首份通知书到结案中位 {0} 个月（n={1}）；从申请日起算的首次通知书周期中位 {2} 个月（n={3}）。',
+    insRev: '进入复审 {0} 件，其中已决 {1} 件，撤销原驳回 {2} 件、维持 {3} 件，撤驳率 {4}%。',
+    insExamRej: '实审阶段驳回 {0} 件，其中 {1} 件进入复审，进入率 {2}%。',
+    insNone: '本库数据量不足以归纳出可复核的倾向。'
+  },
+  en: {
+    dashTitle: 'CNIPA Examiner Profile Dashboard',
+    dbSubject: 'Subject', dbSource: 'Data source', dbSourceVal: 'NTD-handled cases',
+    dbScope: 'Issuance period', dbCases: 'Cases in library',
+    dbCasesVal: '<b>{0}</b> cases (final decided {1} | pending {2})',
+    dbMissing: '{0} missing',
+    btnOpen: 'Dashboard', btnOpenTitle: 'Open the examiner profile dashboard (Chinese / English / Japanese)',
+    btnClose: 'Close',
+    btnPdf: 'Save as PDF', btnPdfTitle: 'Export to PDF (choose "Save as PDF" in the print dialog)', pdfFile: 'Examiner_Profile_{0}_{1}',
+    dashEmpty: 'This record is the "unattributed" bucket and is not linked to a specific examiner, so no profile is generated.',
+    // Applicant-canvas strings. Labels are kept at or below the length of
+    // "Main IPC subclasses" (the longest en label) so the label column never wraps.
+    dashTitleApp: 'CNIPA Applicant Profile Dashboard',
+    dashEmptyApp: 'No cases in this library are attributable to this applicant, so no profile is generated.',
+    pdfFileApp: 'Applicant_Profile_{0}_{1}',
+    kApName: 'Applicant', kApExam: 'Examiners', kApDept: 'Departments', kApCo: 'Co-applicants',
+    apExamVal: '{0} (lead: {1})', apDeptVal: '{0}',
+    apCoVal: '{0} with co-applicants', apCoNone: 'None',
+    apMetaSub: '{0} handling examiners',
+    apCellTitle: 'Open the applicant profile dashboard for {0}',
+    // ── cross canvas (examiner × one applicant, sliced) ──
+    dashTitleCross: 'CNIPA Examiner × Applicant Cross Profile',
+    dashEmptyCross: 'This examiner has no cases for “{0}”; the slice is empty.',
+    pdfFileCross: 'Slice_{0}_{1}_{2}',
+    crossBtn: 'LG Display only', crossBtnBack: 'Back to examiner',
+    crossBtnTip: 'Profile for this examiner restricted to “{0}” cases',
+    crossBtnOffTip: 'This examiner has no “{0}” cases',
+    crossMetaSub: 'Applicant {0}',
+    kApLimit: 'Applicant', kSliceCases: 'Slice cases',
+    kShareSelf: 'Of own total', kShareAp: 'Of applicant total',
+    shareVal: '{0} ({1} / {2})',
+    cmpSelf: 'Self', cmpAp: 'Overall',
+    cntSlice: 'Slice {0}',
+    b3fewCross: 'Cases this examiner handled for “{0}” appear in {1} year(s) (examination-stage basis). A trend is drawn from 2 years onward.',
+    b5noneCross: 'No parseable rejection-ground text among the “{0}” cases.',
+    b1: '1. Basic Information', b2: '2. Key Outcomes', b3: '3. Outcome Trend (by year, exam stage)',
+    b4: '4. Durations & Grant Mode', b5: '5. Rejection Grounds Frequency',
+    b6: '6. Examination Intensity & Response Pattern', b7: 'Key Insights (Summary)',
+    kName: 'Examiner', kCode: 'Examiner code', kDept: 'Department', kPhone: 'Phone',
+    kIpc: 'Main IPC subclasses', kCases: 'Cases in library', kYears: 'Issuance period',
+    // quoteNote / qArt / qGrant / qCycle / qFew (+ period / sep) removed 2026-09-24 —
+    // they had no render site. See the zh block for the full rationale.
+    cntAll: 'All {0} cases',
+    kExamGrantRate: 'Exam grant rate', kExamRejectRate: 'Exam rejection rate',
+    kPendingRate: 'Pending share', kRevCancelRate: 'Reexam. reversal rate',
+    fracExam: '{0} / {1} (exam stage)',
+    fracRev: '{0} / {1} (reversed / decided)', noExamDecided: 'No exam-stage decision',
+    noRevDecided: 'No decided reexam. cases',
+    // b2note ~ b6note removed 2026-09-24 (no render site). See the zh block.
+    lgGrant: 'Granted', lgReject: 'Rejected', lgPending: 'Exam pending', lgRate: 'Grant rate',
+    lgGapDot: 'Grey dot = &lt; 5 exam decisions that year',
+    cntYears: '{0} year(s)',
+    b3few: 'This examiner\u2019s cases appear in {0} year(s) (examination-stage basis). A trend is drawn from 2 years onward.',
+    b3fewAp: 'This applicant\u2019s cases appear in {0} year(s) (examination-stage basis). A trend is drawn from 2 years onward.',
+    // 用 mo. 而非 months：块 4 是 2 列网格，单元格仅 160px，
+    // 「(first OA → closure, median months)」量出来 175px 装不下，
+    // 括号会被拆成两行。mo 是本文件已有的月份写法（环形下方就是「Full ring 36 mo」）。
+    rStage: 'Examination stage duration<br>(first OA → closure, median mo.)',
+    rFirstOa: 'Time to first office action<br>(filing → first OA, median mo.)',
+    rNoRejGrant: 'Grant rate without rejection', rDirect: 'Direct grant rate (zero OA)',
+    rScale: 'Full ring {0} mo | sample size {1}', rN: 'sample size {0}',
+    cntGrounds: '{0} grounds', otherTotal: 'Others (combined)',
+    b5none: 'No parseable rejection-grounds text in this examiner\u2019s cases in the library.',
+    b5noneAp: 'No parseable rejection-grounds text in this applicant\u2019s cases in the library.',
+    barOaG: 'Average office actions (finally granted)', barOaR: 'Average office actions (finally rejected)',
+    barReview: 'Reexamination request rate (after first-instance rejection)',
+    barGrantRev: 'Grant rate after reexamination',
+    unitTimes: ' \u00d7',
+    cntSample: 'Sample {0} cases · final decided {1}',
+    b7few: 'This examiner has only {0} closed records ({1} final decided) in this library. The sample is too small for rate metrics to be representative — no directional conclusion is offered here to avoid misreading. The figures below are presented as-is.',
+    b7fewAp: 'This applicant has only {0} closed records ({1} final decided) in this library. The sample is too small for rate metrics to be representative — no directional conclusion is offered here to avoid misreading. The figures below are presented as-is.',
+    b7fewCross: 'This examiner\u2019s slice for \u201c{0}\u201d has only {1} closed records ({2} final decided). The sample is too small for rate metrics to be representative — no directional conclusion is offered here to avoid misreading. The figures below are presented as-is.',
+    insArt: 'Rejections are led by "{0}" at {1}%, {2} grounds in total ({3}).',
+    insGrant: 'Exam-stage grant rate {0}% ({1}/{2}), rejection rate {3}%; {4} cases have no exam-stage decision yet and are not counted.',
+    insGrantAll: 'Exam-stage grant rate {0}% ({1}/{2}), rejection rate {3}%; every case already has an exam-stage decision.',
+    insCycle: 'Median first OA to closure {0} months (n={1}); median time to first office action from filing {2} months (n={3}).',
+    insRev: '{0} cases entered reexamination, {1} decided: {2} reversals and {3} affirmances, a reversal rate of {4}%.',
+    insExamRej: '{0} first-instance rejections, of which {1} entered reexamination ({2}%).',
+    insNone: 'The data in this library is insufficient to derive a verifiable tendency.'
+  },
+  ja: {
+    dashTitle: 'CNIPA 審査官プロファイル',
+    dbSubject: '分析対象', dbSource: 'データソース', dbSourceVal: 'NTD代理案件',
+    dbScope: '本庫発行年月', dbCases: '本庫収録案件',
+    dbCasesVal: '<b>{0}</b> 件（最終既決 {1} ｜ 係属中 {2}）',
+    dbMissing: '{0} 件欠落',
+    btnOpen: 'プロファイル', btnOpenTitle: '審査官プロファイルを開く（中文／English／日本語 切替可）',
+    btnClose: '閉じる',
+    btnPdf: 'PDF で保存', btnPdfTitle: 'PDF に書き出す（印刷ダイアログで「PDF に保存」を選択）', pdfFile: '審査官プロファイル_{0}_{1}',
+    dashEmpty: '本記録は「暂無信息」の集約バケットであり、特定の審査官に紐づかないためプロファイルを生成しない。',
+    // 出願人プロファイル専用の語彙。見出し幅は当該言語の最長ラベル
+    //（主要 IPC サブクラス）を超えないこと。
+    dashTitleApp: 'CNIPA 出願人プロファイル',
+    dashEmptyApp: '本庫に当該出願人へ帰属し得る案件がないため、プロファイルを生成しない。',
+    pdfFileApp: '出願人プロファイル_{0}_{1}',
+    kApName: '出願人名', kApExam: '担当審査官', kApDept: '所属部門', kApCo: '共同出願人',
+    apExamVal: '{0} 名（主 {1}）', apDeptVal: '{0} 部門',
+    apCoVal: '{0} 件に共同出願人あり', apCoNone: 'なし',
+    apMetaSub: '担当審査官 {0} 名',
+    apCellTitle: '「{0}」の出願人プロファイルを開く',
+    // ── クロスキャンバス（審査官 × 特定出願人に限定したスライス）──
+    dashTitleCross: 'CNIPA 審査官 × 出願人 クロスプロファイル',
+    dashEmptyCross: '本審査官に「{0}」の案件がなく、スライスは空です。',
+    pdfFileCross: 'スライス_{0}_{1}_{2}',
+    crossBtn: 'LG Display 専用', crossBtnBack: '審査官に戻る',
+    crossBtnTip: '本審査官の「{0}」案件に限ったプロファイル',
+    crossBtnOffTip: '本審査官は「{0}」の案件を担当していません',
+    crossMetaSub: '出願人 {0}',
+    kApLimit: '出願人', kSliceCases: 'スライス件数',
+    kShareSelf: '本人全体比', kShareAp: '出願人全体比',
+    shareVal: '{0}（{1} / {2}）',
+    cmpSelf: '本人', cmpAp: '全体',
+    cntSlice: 'スライス {0} 件',
+    b3fewCross: '「{0}」の案件は {1} 年度分（実審段階ベース）。推移は 2 年度以上で描画する。',
+    b5noneCross: '「{0}」の案件に解析可能な拒絶理由テキストがありません。',
+    b1: '1. 基本情報', b2: '2. 主要結果', b3: '3. 結果推移（年度別・実審段階）',
+    b4: '4. 期間と登録態様', b5: '5. 拒絶理由の頻度',
+    b6: '6. 審査強度と対応パターン', b7: '核心的洞察（Summary）',
+    kName: '審査官氏名', kCode: '審査官コード', kDept: '所属部門', kPhone: '電話番号',
+    kIpc: '主要 IPC サブクラス', kCases: '本庫収録案件', kYears: '本庫発行年月',
+    // quoteNote / qArt / qGrant / qCycle / qFew（＋ period / sep）は 2026-09-24 削除。
+    // 描画箇所が存在しないため。詳細は zh ブロックのコメント参照。
+    cntAll: '全 {0} 件',
+    kExamGrantRate: '実審登録率', kExamRejectRate: '実審拒絶率',
+    kPendingRate: '係属中比率', kRevCancelRate: '復審取消率',
+    fracExam: '{0} / {1}（実審段階）',
+    fracRev: '{0} / {1}（取消／既決）', noExamDecided: '実審段階の既決案件なし',
+    noRevDecided: '復審既決案件なし',
+    // b2note ~ b6note は 2026-09-24 削除（描画箇所なし）。zh ブロック参照。
+    lgGrant: '登録', lgReject: '拒絶', lgPending: '実審未決', lgRate: '登録率',
+    lgGapDot: '灰点＝当年の実審已決 &lt; 5 件',
+    cntYears: '{0} 年度',
+    b3few: '本庫における当該審査官の案件は {0} 年度分（実審段階ベース）。推移は 2 年度以上で描画する。',
+    b3fewAp: '本庫における当該出願人の案件は {0} 年度分（実審段階ベース）。推移は 2 年度以上で描画する。',
+    rStage: '審査段階の所要期間<br>（最初の通知→終結、中央値・月）',
+    rFirstOa: '最初の拒絶理由通知までの期間<br>（出願→最初の通知、中央値・月）',
+    rNoRejGrant: '拒絶なし登録率', rDirect: '直接登録率（OA ゼロ）',
+    rScale: '満環 {0} か月 ｜ サンプル数 {1}', rN: 'サンプル数 {0}',
+    cntGrounds: '{0} 件の理由', otherTotal: 'その他（合計）',
+    b5none: '本庫の当該審査官の案件には、解析可能な拒絶理由テキストがない。',
+    b5noneAp: '本庫の当該出願人の案件には、解析可能な拒絶理由テキストがない。',
+    barOaG: '拒絶理由通知の平均回数（最終登録案件）', barOaR: '拒絶理由通知の平均回数（最終拒絶案件）',
+    barReview: '復審請求率（実体審査の拒絶後）', barGrantRev: '復審後の登録率',
+    unitTimes: ' 回',
+    cntSample: 'サンプル {0} 件 · 最終既決 {1} 件',
+    b7few: '本庫の当該審査官の記録は {0} 件、うち最終既決 {1} 件にとどまり、サンプルが過小で比率系指標は代表性を持たない。誤判を避けるため本版では傾向的結論を示さない。下表の数値は客観的提示にとどめる。',
+    b7fewAp: '本庫の当該出願人の記録は {0} 件、うち最終既決 {1} 件にとどまり、サンプルが過小で比率系指標は代表性を持たない。誤判を避けるため本版では傾向的結論を示さない。下表の数値は客観的提示にとどめる。',
+    b7fewCross: '本庫における当該審査官の「{0}」分（スライス）は {1} 件、うち最終既決 {2} 件にとどまり、サンプルが過小で比率系指標は代表性を持たない。誤判を避けるため本版では傾向的結論を示さない。下表の数値は客観的提示にとどめる。',
+    insArt: '拒絶理由は「{0}」が中心で {1}%、計 {2} 件（{3}）。',
+    insGrant: '実審段階の登録率 {0}%（{1}/{2}）、拒絶率 {3}%、なお {4} 件は実審段階で未結論のため未計上。',
+    insGrantAll: '実審段階の登録率 {0}%（{1}/{2}）、拒絶率 {3}%、全件が実審段階で結論済み。',
+    insCycle: '最初の通知から終結までの中央値 {0} か月（n={1}）。出願日起算の初回通知期間は中央値 {2} か月（n={3}）。',
+    insRev: '復審に移行 {0} 件、うち既決 {1} 件、原拒絶の取消 {2} 件・維持 {3} 件、取消率 {4}%。',
+    insExamRej: '実体審査段階の拒絶 {0} 件、うち {1} 件が復審に移行、移行率 {2}%。',
+    insNone: '本庫のデータ量では検証可能な傾向を導出できない。'
+  }
+};
+
+// 法条引用：一律指中国专利法
+const PF_CITE = {
+  zh: (n, m) => '专利法第 ' + n + ' 条' + (m ? '第 ' + m + ' 款' : ''),
+  en: (n, m) => 'Chinese Patent Law Art. ' + n + (m ? '(' + m + ')' : ''),
+  ja: (n, m) => '中国専利法第' + n + '条' + (m ? '第' + m + '項' : '')
+};
+
+let pfLang = 'zh';
+try {
+  const saved = localStorage.getItem('pfLang');
+  if (saved && PF_LANGS.some(l => l.k === saved)) pfLang = saved;
+} catch (e) { /* 隐私模式下 localStorage 可能抛错，忽略即可 */ }
+
+function pfT(k, ...a) {
+  const d = PFD[pfLang] || PFD.zh;
+  let s = d[k] !== undefined ? d[k] : (PFD.zh[k] !== undefined ? PFD.zh[k] : k);
+  a.forEach((v, i) => { s = s.split('{' + i + '}').join(v); });
+  return s;
+}
+const pfArtName  = d => (d && d.name  && (d.name[pfLang]  || d.name.zh))  || '—';
+const pfArtLabel = d => (d && d.label && (d.label[pfLang] || d.label.zh)) || '—';
+
+// label/name 为三语对象。正则不变 —— 解析的始终是中文官文原文。
+const PF_ART = [
+  { key: '22.3',
+    label: { zh: '22条3款 创造性', en: 'Art.22(3) Inventiveness', ja: '22条3項 進歩性' },
+    name:  { zh: '创造性', en: 'Inventiveness', ja: '進歩性' },
+    re: /专利法(?!实施细则)第\s*22\s*条\s*第\s*3\s*款/ },
+  { key: '22.2',
+    label: { zh: '22条2款 新颖性', en: 'Art.22(2) Novelty', ja: '22条2項 新規性' },
+    name:  { zh: '新颖性', en: 'Novelty', ja: '新規性' },
+    re: /专利法(?!实施细则)第\s*22\s*条\s*第\s*2\s*款/ },
+  { key: '26.4',
+    label: { zh: '26条4款', en: 'Art.26(4)', ja: '26条4項' },
+    name:  { zh: '记载要件', en: 'Clarity & support', ja: '記載要件' },
+    re: /专利法(?!实施细则)第\s*26\s*条\s*第\s*4\s*款/ },
+  { key: '26.3',
+    label: { zh: '26条3款 充分公开', en: 'Art.26(3) Sufficiency', ja: '26条3項 実施可能要件' },
+    name:  { zh: '充分公开', en: 'Sufficiency of disclosure', ja: '実施可能要件' },
+    re: /专利法(?!实施细则)第\s*26\s*条\s*第\s*3\s*款/ },
+  { key: '25',
+    label: { zh: '25条 客体', en: 'Art.25 Excluded subject matter', ja: '25条 特許対象外' },
+    name:  { zh: '不授予专利权客体', en: 'Excluded subject matter', ja: '特許対象外' },
+    re: /专利法(?!实施细则)第\s*25\s*条/ },
+  { key: '33',
+    label: { zh: '33条 修改超范围', en: 'Art.33 Amendment beyond scope', ja: '33条 補正の範囲超え' },
+    name:  { zh: '修改超范围', en: 'Amendment beyond scope', ja: '補正の範囲超え' },
+    re: /专利法(?!实施细则)第\s*33\s*条/ },
+  { key: '31',
+    label: { zh: '31条1款', en: 'Art.31(1)', ja: '31条1項' },
+    name:  { zh: '单一性', en: 'Unity of invention', ja: '単一性' },
+    re: /专利法(?!实施细则)第\s*31\s*条/ },
+  { key: '2',
+    label: { zh: '2条 技术方案', en: 'Art.2 Technical solution', ja: '2条 技術的方案' },
+    name:  { zh: '技术方案', en: 'Technical solution', ja: '技術的方案' },
+    re: /专利法(?!实施细则)第\s*2\s*条/ },
+  { key: '5',
+    label: { zh: '5条 不授予专利权', en: 'Art.5 Public order / morality', ja: '5条 公序良俗違反' },
+    name:  { zh: '违反法律社会公德', en: 'Contrary to law or public morality', ja: '公序良俗違反' },
+    re: /专利法(?!实施细则)第\s*5\s*条/ },
+  { key: '9',
+    label: { zh: '9条 重复授权', en: 'Art.9 Double patenting', ja: '9条 二重特許' },
+    name:  { zh: '重复授权', en: 'Double patenting', ja: '二重特許' },
+    re: /专利法(?!实施细则)第\s*9\s*条/ }
+];
+
+let profileCache = new Map();
+let apProfileCache = new Map();   // 申请人画像缓存（键为申请人名）
+let crossProfileCache = new Map(); // 交叉画像缓存（键为 ei + '\u0000' + 申请人名）
+
+// 单件案件的最终归类。判定顺序逐条照抄 calcStats，保证两处口径一致：
+//   grant   = 最终授权（含复审后授权）
+//   reject  = 最终驳回（含复审维持驳回）
+//   pending = 审中 / 复审中 / 前置撤销退回继续审
+function classifyFinal(p) {
+  const st = p.st || '', rv = p.rv || '';
+  const types = Array.isArray(p.cs) ? p.cs.map(c => c.t || '') : [];
+  const hasReview = types.some(t => t.includes('复审'));
+  const hasRejection = types.some(t => t.includes('驳回决定'));
+  if (hasReview) {
+    if (st.includes('授予') || st.includes('授权')) return 'grant';
+    if ((hasRejection && rv.includes('驳回复审')) || st.includes('驳回')) return 'reject';
+    return 'pending';
+  }
+  if (st.includes('授予') || st.includes('授权')) return 'grant';
+  if (st.includes('驳回')) return 'reject';
+  return 'pending';
+}
+
+function pfDate(s) {
+  if (!s || s.length !== 8) return null;
+  const y = +s.slice(0, 4), m = +s.slice(4, 6), d = +s.slice(6, 8);
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const t = Date.UTC(y, m - 1, d);
+  return isNaN(t) ? null : t;
+}
+// 天 → 月（用 365.25/12 天，避免 30 天近似带来的系统性偏低）
+const PF_DPM = 30.44;
+const pfMon = ms => ms / 86400000 / PF_DPM;
+const pfPct = (n, d) => d > 0 ? Math.round(n / d * 1000) / 10 : null;
+// 年月显示：'202609' → '2026.09'；只有年份的 '2026' 原样返回（月份未知，不编）
+// 发文年月格式化。**按语言分档**：中文用「YYYY年M月」，英日保持「YYYY.MM」。
+// 只有 4 位年份的那种（复审结案通知书实测有 170 件只给到年）原样返回，不补月份。
+// ★ 必须传语言（或依赖当前 pfLang）—— 但**不要**在 calcProfileCore 里调用它并缓存，
+//   画像对象是缓存的（profileCache），按语言生成会永远返回第一次那种。
+//   UI 侧一律走下面的 pfYmSpan()，它在渲染时才算。
+const pfYm = (s, lang) => {
+  if (!s) return '';
+  if (s.length !== 6) return s;                    // 'YYYY' —— 只到年
+  const y = s.slice(0, 4), mm = s.slice(4);
+  return (lang || pfLang) === 'zh' ? `${y}年${+mm}月` : `${y}.${mm}`;
+};
+// 发文年月跨度，渲染时计算（随当前语言）。P.ymMin/ymMax 是 calcProfileCore 导出的
+// 原始 'YYYYMM'/'YYYY'，缓存安全。两端都没有时退回「按年度柱的首尾年」。
+function pfYmSpan(P) {
+  if (P.ymMin && P.ymMax) return pfYm(P.ymMin) + '–' + pfYm(P.ymMax);
+  return P.rows.length ? (P.rows[0].y + '–' + P.rows[P.rows.length - 1].y) : '—';
+}
+// 样本量分级：给数值附「可信度」标签，前端据此置灰/打标。
+// 注意：low 档现在**不再渲染任何文字标注**（原「参考」标注已删除）。
+// 保留这一档是为了让阈值（周期 5 件 / 比率 10 件 / 结论线 30 件）继续集中在这一个函数里；
+// 日后若要恢复区分，改下面几处渲染即可，不必回头重推阈值。
+function pfConf(n, kind) {
+  const need = kind === 'cycle' ? 5 : 10;
+  if (n <= 0) return 'none';
+  if (n >= 30) return 'ok';
+  if (n >= need) return 'low';
+  return 'bad';
+}
+// bad 由判断式措辞（「样本不足」）改为直接给数（「样本量为 3」）：
+// 判断留给读者，也避免同一位审查员在不同板块被贴上强度不一的评价。
+// 同理，中档（周期 ≥5 件、比率 ≥10 件、不足 30 件）原来标「参考」，现也不再标 ——
+// 件数已经写在旁边，再贴一句「仅供参考」仍是替读者下判断，
+// 故 PF_CF_WORD 里不再保留 low / tLow 两个键。
+const PF_CF_WORD = {
+  zh: { bad: '样本量为 {0}',     none: '无数据',
+        tBad: '样本量过小，此比率不具代表性', tNone: '本库无该指标的可用数据' },
+  en: { bad: 'sample size {0}', none: 'no data',
+        tBad: 'Sample too small for this rate to be representative', tNone: 'No usable data for this metric' },
+  ja: { bad: 'サンプル数 {0}',   none: 'データなし',
+        tBad: 'サンプルが過小で、この比率は代表性を持たない', tNone: '本庫に当該指標の利用可能なデータがない' }
+};
+function pfCfBad(n) {
+  const w = PF_CF_WORD[pfLang] || PF_CF_WORD.zh;
+  return w.bad.split('{0}').join(n);
+}
+// 括号按语言取半角/全角：中、日用全角，英文用半角（半角需自带一个前导空格 ——
+// 全角括号的字身本身带间距，换成半角后若不加空格会贴成「2.0 ×(sample size 5)」）。
+// 原先这里把全角括号硬编码在模板里，英文界面于是出现「（sample size 5）」，
+// 与词典里半角的「(rejected cases)」混在同一行，看着别扭。
+function pfParen(s) { return pfLang === 'en' ? ' (' + s + ')' : '（' + s + '）'; }
+// 样本量标注文案。n=0 时不能写「样本量为 0」—— 读起来像「有 0 件」，
+// 实际含义是「本库没有该指标的可用数据」，落回「无数据」才不误导。
+// 周期类的标注还要带上满环刻度（rScale），比率类只给件数（rN）。
+function pfSampleText(n, cap, kind) {
+  const w = PF_CF_WORD[pfLang] || PF_CF_WORD.zh;
+  if (!(n > 0)) return w.none;
+  return kind === 'cycle' ? pfT('rScale', cap, n) : pfT('rN', n);
+}
+function pfCfHtml(n, kind) {
+  const c = pfConf(n, kind);
+  const w = PF_CF_WORD[pfLang] || PF_CF_WORD.zh;
+  // 徽标只在数据本身有问题时出现（「样本量为 N」／「无数据」），不写评价性措辞。
+  // 中档 low 不给任何标注：件数就在同一行，再加标签就是替读者下判断。
+  if (c === 'ok' || c === 'low') return '';
+  if (c === 'bad') return `<span class="pf-cf l" title="${w.tBad}">${pfCfBad(n)}</span>`;
+  return `<span class="pf-cf l" title="${w.tNone}">${w.none}</span>`;
+}
+
+// 画像口径核心。与 calcStatsFromPatents 同理：只认「一批案件」。
+// S 必须由 calcStatsFromPatents(同一批案件) 得来 —— 传别处的 S 就会两套口径打架。
+// extra.apName 非空时表示这是申请人视角，额外算三项只有申请人说得通的聚合。
+function calcProfileCore(patents, S, extra) {
+
+  let g = 0, r = 0, p = 0;
+  let enteredReview = 0, revCancel = 0, revReject = 0, grantAfterReview = 0;
+  let examReject = 0, rejectToReview = 0;
+  let noRejectGrant = 0, directGrant = 0;
+  let oaSumG = 0, oaCntG = 0, oaSumR = 0, oaCntR = 0;
+  const firstOa = [], closeGrant = [], closeAll = [], stageLen = [];
+  const byYear = new Map();
+  // 发文年月跨度（最小/最大）。8 位发文日精确到月（'YYYYMM'）；
+  // 只有 4 位年份的那种（复审结案通知书实测有 170 件）只能给到年（'YYYY'），
+  // 比较时按「该年最早／最晚」参与，免得它把跨度算窄。
+  let ymMin = null, ymMax = null, ymMinK = '', ymMaxK = '';
+  // 实审已出结论、但发文日没有可用年份的案件数。
+  // 用途：块 3 按年度分组，这类案件进不了任何一根柱子，于是
+  // 「Σ 各年实审授权 + Σ 各年实审驳回 + 本计数 ≡ 实审已决总数」这条等式
+  // 仍然成立 —— 少了它，等式差额会一直挂着，校验脚本分不清是缺年份还是算错。
+  let exNoYear = 0;
+  // 无可用年份的案件总数（不分实审/未决）。用来做「年度分组完备」的机械证据：
+  //   Σ 各年（实审授权 + 实审驳回 + 实审未决）+ noYear ≡ 全案数 n
+  // exNoYear 只管「实审已出结论却缺年份」的那部分，管不到「实审未决且缺年份」，
+  // 所以两条计数必须分开 —— 只留一个的话，另一半点案件被漏进哪个年度都查不出来。
+  let noYear = 0;
+  const art = new Map();
+  const ipc = new Map();
+  let adOk = 0, ipOk = 0;
+
+  for (const pt of patents) {
+    const cs = Array.isArray(pt.cs) ? pt.cs : [];
+    const types = cs.map(c => c.t || '');
+    const hasReview = types.some(t => t.includes('复审'));
+    const hasRejection = types.some(t => t.includes('驳回决定'));
+    const oa = cs.filter(c => (c.t || '').includes('审查意见通知书'));
+    const kind = classifyFinal(pt);
+    // 实审阶段判定（块 3 的年度趋势用）。与 calcStatsFromPatents 调用同一个
+    // pfExamKind()，所以块 2 的「实审授权率」与块 3 折线必然同源。
+    const ek = pfExamKind(pt);
+
+    if (kind === 'grant') g++; else if (kind === 'reject') r++; else p++;
+
+    // 年度（按案件级发文日）—— 按**实审阶段**归组，不按最终结论。
+    // （周文龙那种「实审驳回、复审翻案授权」的案子，最终口径算授权、
+    //   实审口径算驳回；块 2 已只留实审两卡，块 3 必须跟着走实审口径。）
+    const fdRaw = (pt.fd || '').trim();
+    const fy = fdRaw.slice(0, 4);
+    if (/^\d{4}$/.test(fy) && +fy >= 2000) {
+      const o = byYear.get(fy) || { g: 0, r: 0, p: 0 };
+      if (ek === 'grant') o.g++; else if (ek === 'reject') o.r++; else o.p++;
+      byYear.set(fy, o);
+      const ym = fdRaw.length === 8 ? fdRaw.slice(0, 6) : fy;
+      const low = ym.length === 6 ? ym : ym + '00';
+      const high = ym.length === 6 ? ym : ym + '99';
+      if (ymMin === null || low < ymMinK) { ymMin = ym; ymMinK = low; }
+      if (ymMax === null || high > ymMaxK) { ymMax = ym; ymMaxK = high; }
+    } else {
+      // 发文日没有可用年份 —— 进不了任何年度柱。
+      // 这里必须**无条件**先记一笔 noYear：实审未决且缺年份的案件 ek === null，
+      // 早先只写 else if (ek !== null) exNoYear++，这批案件既不在年度柱里、
+      // 也不在任何计数器里，属于「账上消失」—— 而 ⑩ 那条只覆盖实审已决的等式
+      // 照样成立，查不出来。noYear 是给「年度分组完备」等式兜底的那一笔。
+      noYear++;
+      if (ek !== null) exNoYear++;  // 其中实审已出结论的那部分（供 ⑩ 的实审口径等式用）
+    }
+
+    // 复审
+    if (hasReview) {
+      enteredReview++;
+      if (hasRejection) { examReject++; rejectToReview++; }
+      if (pt.rv && (pt.rv.includes('前置撤销') || pt.rv.includes('审查撤销'))) revCancel++;
+      else if (pt.rv && pt.rv.includes('驳回复审')) revReject++;
+      if (kind === 'grant') grantAfterReview++;
+    } else if (hasRejection || (pt.st || '').includes('驳回')) {
+      examReject++;
+    }
+
+    // 无驳回授权 / 直接授权
+    // 「无驳回授权」= 授权且从未被驳回 → 直接看有无驳回决定文书。
+    if (kind === 'grant' && !hasRejection) noRejectGrant++;
+    // 「直接授权（零 OA）」= 一次审查意见都没发就授权。**必须同时排除被驳回、进过复审的案子**：
+    // 本库有 20 位审查员存在「驳回决定 + 复审决定书 + 授予通知书」而**缺 OA 记录**的案件
+    // （多国同族案，OA 文书未收录），只判 oa.length===0 会把这种「驳回后被复审撤销才授权」
+    // 的案子算成最顺遂的「直接授权」，直接授权率反倒高于无驳回授权率（100% > 0%），
+    // 既违反「直接授权 ⊆ 无驳回授权」的子集关系，语义也正好说反。
+    if (kind === 'grant' && oa.length === 0 && !hasRejection && !hasReview) directGrant++;
+
+    // 审查意见次数
+    if (kind === 'grant') { oaSumG += oa.length; oaCntG++; }
+    if (kind === 'reject') { oaSumR += oa.length; oaCntR++; }
+
+    // 法条分布（按文书计，含一案多重驳回）
+    for (const c of cs) {
+      const x = c.x || '';
+      if (!x) continue;
+      for (const a of PF_ART) {
+        if (a.re.test(x)) art.set(a.key, (art.get(a.key) || 0) + 1);
+      }
+    }
+
+    // 周期：需要申请日
+    const ad = pfDate(pt.ad);
+    if (ad) {
+      adOk++;
+      // 首次通知书周期 = 最早一份审查意见通知书的发文日 − 申请日
+      let firstT = null;
+      for (const c of oa) { const t = pfDate(c.fd); if (t && (firstT === null || t < firstT)) firstT = t; }
+      if (firstT !== null && firstT > ad) firstOa.push(pfMon(firstT - ad));
+      const fdt = pfDate(pt.fd);
+      if (fdt && fdt > ad) {
+        closeAll.push(pfMon(fdt - ad));
+        if (kind === 'grant') closeGrant.push(pfMon(fdt - ad));
+      }
+      // 审查阶段时长 = 首份通知书 → 结案。这一段是审查员实际在办的时间，
+      // 比「申请→首份通知书」更归因于审查员本身（后者主要由积压与实审请求时点决定）。
+      if (firstT !== null && fdt && fdt > firstT) stageLen.push(pfMon(fdt - firstT));
+    }
+    if (pt.ip) { ipOk++; ipc.set(pt.ip.slice(0, 4), (ipc.get(pt.ip.slice(0, 4)) || 0) + 1); }
+  }
+
+  const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const med = a => {
+    if (!a.length) return null;
+    const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
+    return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+  };
+  const years = [...byYear.keys()].sort();
+  const rows = years.map(y => {
+    const o = byYear.get(y);
+    return { y, g: o.g, r: o.r, p: o.p, total: o.g + o.r + o.p, rate: pfPct(o.g, o.g + o.r) };
+  });
+  // 块 2 与块 3 是否真同源的机械证据（供 check_consistency 的 ⑩ 断言）：
+  //   （）实审口径：exYearG + exYearR + exNoYear ≡ exDecided（实审已决总数）
+  //       因为 exDecided 就是「pfExamKind 非 null 的案件数」，而每件非 null 的案件
+  //       要么落在某个年度柱里、要么因为缺发文年被 exNoYear 收走，二者互补无遗漏。
+  //   （）全案口径：Σ各年(g+r+p) + noYear ≡ n（全案总数）
+  //       这条比上面那条更强：上面只管实审已决那一半，实审未决（ek === null）
+  //       且缺年份的案件漏进漏出它察觉不到；这条把未决那半也纳入，任何一件
+  //       案件「不在年度柱里也不在 noYear 里」都会当场差额。
+  const exYearG = rows.reduce((a, d) => a + d.g, 0);
+  const exYearR = rows.reduce((a, d) => a + d.r, 0);
+  const exYearP = rows.reduce((a, d) => a + d.p, 0);
+
+  const decided = g + r;
+  const revDecided = revCancel + revReject;
+  // 实审阶段（不含复审）口径直接取 S —— S 由调用方用 calcStatsFromPatents(patents)
+  // 算出（审查员侧走 calcStats，与结果表/筛选器同源）。
+  // 这里若重算一遍就等于维护两套判定，早晚与表格数字对不上。
+  const exDecided = S.grantNoRev + S.rejectNoRev;
+
+  // ── 申请人视角的三项专属聚合 ──────────────────────────────────
+  // 只在申请人画像下计算：审查员画像里这三点恒为「1 人 / 1 部门 / 同自己」，
+  // 算出来也没意义，还多一遍全量循环。
+  let apTop = '', apExaminerN = 0, apDeptN = 0, apCoApp = 0;
+  if (extra && extra.apName) {
+    const exCnt = new Map(), deptSet = new Set();
+    for (const pt of patents) {
+      const r = (typeof allData !== 'undefined' && allData[pt.ei]) || null;
+      const nm = (pt.en || '').trim();
+      if (nm && !(r && r._is_unknown)) exCnt.set(nm, (exCnt.get(nm) || 0) + 1);
+      const d = r ? String(r['审查部门'] || '').trim() : '';
+      if (d) deptSet.add(d);
+      if (pfApList(pt.ap).length > 1) apCoApp++;
+    }
+    const top = [...exCnt.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    apTop = top ? top[0] : '';
+    apExaminerN = exCnt.size;
+    apDeptN = deptSet.size;
+  }
+
+  const res = {
+    n: patents.length,
+    g, r, p, decided, revDecided,
+    apTop, apExaminerN, apDeptN, apCoApp,
+    exG: S.grantNoRev, exR: S.rejectNoRev, exDecided,
+    rateExGrant: exDecided ? S.rateNoRevGrant : null,
+    rateExReject: exDecided ? S.rateNoRevReject : null,
+    rateGrant: pfPct(g, decided), rateReject: pfPct(r, decided), ratePending: pfPct(p, patents.length),
+    rateRevCancel: pfPct(revCancel, revDecided),
+    enteredReview, revCancel, revReject, grantAfterReview, examReject, rejectToReview,
+    rateReview: pfPct(rejectToReview, examReject),
+    rateGrantAfterReview: pfPct(grantAfterReview, enteredReview),
+    // 无驳回授权率 / 直接授权率的分母是 exDecided（实审已决），与块 2 两张率卡同分母。
+    // 2026-09-24 第十五轮前这里是 decided（最终已决）—— 见块 4 处的长注释。
+    // 分子安全性：noRejectGrant 要求「授权且无驳回决定」，directGrant 还要求「零 OA
+    // 且未进复审」；实审阶段被驳回、或复审翻案授权的案子都不落在其中，
+    // 所以两个分子都 ⊆ 实审授权数 ⊆ exDecided，比率不会超 100%。
+    // ★ 改分母必须同时改「值」与块 4 传给 ring() 的 n，只改一处就会出现
+    //   「样本量为 242」旁边写着按 240 算出来的比率。
+    noRejectGrant, rateNoRejectGrant: pfPct(noRejectGrant, exDecided),
+    directGrant, rateDirectGrant: pfPct(directGrant, exDecided),
+    oaAvgGrant: oaCntG ? oaSumG / oaCntG : null, oaCntG,
+    oaAvgReject: oaCntR ? oaSumR / oaCntR : null, oaCntR,
+    firstOaAvg: avg(firstOa), firstOaMed: med(firstOa), nFirstOa: firstOa.length,
+    closeGrantAvg: avg(closeGrant), nCloseGrant: closeGrant.length,
+    closeAllAvg: avg(closeAll), closeAllMed: med(closeAll), nCloseAll: closeAll.length,
+    stageLenAvg: avg(stageLen), stageLenMed: med(stageLen), nStageLen: stageLen.length,
+    rows, art, ipc, adOk, ipOk,
+    exYearG, exYearR, exYearP, exNoYear, noYear,
+    ymMin, ymMax,
+    // 发文年月跨度：两端都是从本库案件里实测出来的最早/最晚发文年月
+    // ★ 语言无关的规范形式（一律 'YYYY.MM–YYYY.MM'），**只给脚本/诊断用**
+    //   （如 verify_applicant 的打印头）。UI 一律走 pfYmSpan(P) ——
+    //   它按当前语言输出中文「YYYY年M月」，直接用 ymSpan 会让中文界面出现 '2023.02'。
+    ymSpan: (ymMin && ymMax) ? (pfYm(ymMin, 'en') + '–' + pfYm(ymMax, 'en')) : null,
+  };
+  return res;
+}
+
+function calcProfile(ei) {
+  const hit = profileCache.get(ei);
+  if (hit) return hit;
+  const res = calcProfileCore(getPatentsByEi(ei), calcStats(ei), null);
+  profileCache.set(ei, res);
+  return res;
+}
+
+function calcApplicantProfile(name) {
+  const key = pfApClean(name);
+  const hit = apProfileCache.get(key);
+  if (hit) return hit;
+  const patents = getPatentsByApplicant(key);
+  const res = calcProfileCore(patents, calcApStats(key), { apName: key });
+  apProfileCache.set(key, res);
+  return res;
+}
+
+// 交叉画像：某位审查员 × 某个申请人（切片）。
+// 三方对照的三方共用同一段 calcProfileCore —— 切片、本人全量、该申请人总体
+// 各自跑一次那段代码、各得一个 P。若为了「对照」再另写一套比率，
+// 就会出现「切片 10 件、本人全量 9 件」这种自己打自己的数字。
+// 两个参照画像都直接搬既有缓存（calcProfile / calcApplicantProfile），不重算。
+function calcCrossProfile(ei, ap) {
+  const nm = pfApClean(ap);
+  const key = ei + '\u0000' + nm;
+  const hit = crossProfileCache.get(key);
+  if (hit) return hit;
+  const patents = getPatentsByCross(ei, nm);
+  const res = calcProfileCore(patents, calcStatsFromPatents(patents), null);
+  res.cmpSelf = calcProfile(ei);          // 本人全量
+  res.cmpAp = calcApplicantProfile(nm);   // 该申请人总体
+  crossProfileCache.set(key, res);
+  return res;
+}
+
+// 交叉画像的入口可用性：该审查员名下有没有这个申请人的案件。
+// 一个函数两处共用（工具栏按钮的禁用态 + 打开前的兜底），免得两处各判一次、
+// 判法写得不一致 —— 按钮亮着却能开出空画布是最难查的那种不一致。
+function pfCrossCount(ei, ap) {
+  if (typeof ei !== 'number' || ei < 0) return 0;
+  return getPatentsByCross(ei, ap).length;
+}
+
+// ── 图形基元（全部内联 SVG，无外部依赖） ──────────────────────────
+// 「画不画弧」与「有没有数字」是两件事，必须分开判：
+//   · 有值、样本也够        → 画弧 + 彩色数字；
+//   · 有值、但样本不足      → **不画弧**（画满环会被读成「已满顶」），数字照给并置灰；
+//   · 真没值（分母为 0）    → 不画弧 + 「—」。
+// 早先两者共用 pct===null 这一个判据，于是「样本不足」被顺手做成了「整只环置空」，
+// 结果连数字一起抹成「—」：块 2 明明写着「实审授权率 100%」，块 4 同一口径的
+// 「无驳回授权率」却显示「—」，同一页自相矛盾（块 4 的 ring() 传的 opt.text 在
+// 无弧时被丢弃 —— 这是根因）。故 pct 只决定弧，opt.text 永远优先决定数字。
+// opt.arc=false 显式要求「只给数字、不画弧」。
+function pfRing(pct, color, opt) {
+  opt = opt || {};
+  const size = opt.size || 72, sw = opt.sw || 9, c = size / 2, rr = (size - sw) / 2;
+  const circ = 2 * Math.PI * rr;
+  const arc = opt.arc !== false && pct !== null && pct !== undefined && isFinite(pct);
+  const v = arc ? Math.max(0, Math.min(100, pct)) : 0;
+  const dash = circ * v / 100;
+  const txt = opt.text != null ? opt.text : (arc ? (Math.round(v) + '%') : '—');
+  // 无弧时：给了数字就用「置灰」色（看得见但明显不做结论），连数字都没给才退回轨道色。
+  const col = arc ? color : (opt.text != null ? (opt.dimColor || PF_C.mute) : PF_C.track);
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${txt}">
+<circle cx="${c}" cy="${c}" r="${rr}" fill="none" stroke="${PF_C.track}" stroke-width="${sw}"/>
+${arc ? `<circle cx="${c}" cy="${c}" r="${rr}" fill="none" stroke="${col}" stroke-width="${sw}"
+stroke-linecap="round" stroke-dasharray="${dash.toFixed(2)} ${(circ - dash).toFixed(2)}"
+transform="rotate(-90 ${c} ${c})"/>` : ''}
+<text x="${c}" y="${c + 1}" text-anchor="middle" dominant-baseline="central"
+font-size="${opt.fs || 15}" font-weight="700" fill="${col}">${txt}</text>
+</svg>`;
+}
+
+function pfBar(svgRows, W, H) {
+  // svgRows: [{label, val, max, disp, color, note}]
+  const padL = 0, padR = 0, gapY = 0;
+  const rowH = H / svgRows.length;
+  const barW = W - 0;
+  let out = '';
+  svgRows.forEach((rw, i) => {
+    const y = i * rowH + rowH * 0.20;
+    const h = rowH * 0.30;
+    const full = rw.max > 0 ? Math.max(0, Math.min(1, rw.val / rw.max)) : 0;
+    out += `<rect x="0" y="${y.toFixed(1)}" width="${barW}" height="${h.toFixed(1)}" rx="${(h/2).toFixed(1)}" fill="${PF_C.track}"/>`;
+    if (full > 0) out += `<rect x="0" y="${y.toFixed(1)}" width="${(barW*full).toFixed(1)}" height="${h.toFixed(1)}" rx="${(h/2).toFixed(1)}" fill="${rw.color}"/>`;
+  });
+  return out;
+}
+
+// 折线取点门槛：该年实审已决（= 授权 + 驳回）不足 5 件就不取点。
+// 少了这道门槛，1 件授权就能画出 100% 的折线点，看起来像「逐年走高」，
+// 实际只是样本抖动 —— 这类假信号比不画更糟。
+const pfMinDecided = 5;
+// 「该年是否只画空心灰点」的**唯一**判据。折线取点、灰点绘制、图例第 5 项
+// 三处必须走同一个函数：各写一遍迟早分叉，出现「图例说没有灰点、图上却画了」。
+const pfYearSkip = d => d.rate === null || (d.g + d.r) < pfMinDecided;
+// 这份数据里到底有没有灰点 —— 图例第 5 项只在有灰点时出现，
+// 免得没有灰点的画布白挂一条对不上的图例。
+const pfTrendHasGap = rows => rows.some(pfYearSkip);
+
+function pfTrendSvg(rows) {
+  const W = 380, H = 158, padL = 26, padR = 26, padT = 10, padB = 22;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const maxN = Math.max(1, ...rows.map(d => d.total));
+  // 纵轴取整到好看的刻度
+  const step = Math.pow(10, Math.floor(Math.log10(maxN))) || 1;
+  const top = Math.ceil(maxN / step) * step;
+  const n = rows.length || 1;
+  const slot = iw / n;
+  const bw = Math.min(13, slot / 4.4);
+  const yOf = v => padT + ih - (v / top) * ih;
+  let s = '';
+  // 横向网格 + 左轴刻度
+  for (let i = 0; i <= 4; i++) {
+    const v = top * i / 4, y = yOf(v);
+    s += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${i ? PF_C.track : '#d8dee6'}" stroke-width="1"/>`;
+    s += `<text x="${padL - 4}" y="${(y + 3).toFixed(1)}" text-anchor="end" font-size="8" fill="${PF_C.mute}">${Math.round(v)}</text>`;
+  }
+  // 右轴（授权率 0-100%）
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + ih - (i / 4) * ih;
+    s += `<text x="${W - padR + 4}" y="${(y + 3).toFixed(1)}" text-anchor="start" font-size="8" fill="${PF_C.mute}">${i * 25}%</text>`;
+  }
+  // 分组柱
+  const series = [
+    { k: 'g', c: PF_C.g }, { k: 'r', c: PF_C.r }, { k: 'p', c: PF_C.a }
+  ];
+  rows.forEach((d, i) => {
+    const cx = padL + slot * i + slot / 2;
+    const x0 = cx - (bw * 3 + 4) / 2;
+    series.forEach((se, j) => {
+      const v = d[se.k] || 0;
+      if (v <= 0) return;
+      const y = yOf(v);
+      s += `<rect x="${(x0 + j * (bw + 2)).toFixed(1)}" y="${y.toFixed(1)}" width="${bw}" height="${(padT + ih - y).toFixed(1)}" rx="1.5" fill="${se.c}"/>`;
+    });
+    s += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="${PF_C.ink}">${d.y}</text>`;
+  });
+  // 授权率折线：只对「该年实审已决 >= pfMinDecided 件」的年份取点（判据见 pfYearSkip）。
+  const ptList = rows.map((d, i) => {
+    const cx = padL + slot * i + slot / 2;
+    const dec = d.g + d.r;
+    if (pfYearSkip(d)) return { cx, skip: true, dec };
+    const v = Math.max(0, Math.min(100, d.rate));
+    return { cx, skip: false, dec, rate: d.rate, y: padT + ih - (v / 100) * ih };
+  });
+  const pts = ptList.filter(p => !p.skip);
+  if (pts.length >= 2) {
+    s += `<polyline points="${pts.map(p => p.cx.toFixed(1) + ',' + p.y.toFixed(1)).join(' ')}"
+fill="none" stroke="${PF_C.navy}" stroke-width="1.8"/>`;
+  }
+  pts.forEach(p => {
+    s += `<circle cx="${p.cx.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.6" fill="#fff" stroke="${PF_C.navy}" stroke-width="1.6"/>`;
+    // 贴近顶部时把数值标注压到点的下方，避免顶到图例
+    const above = p.y > padT + 12;
+    s += `<text x="${p.cx.toFixed(1)}" y="${(above ? p.y - 6 : p.y + 12).toFixed(1)}" text-anchor="middle"
+font-size="8" font-weight="700" fill="${PF_C.navy}">${Math.round(p.rate)}%</text>`;
+  });
+  // 样本不足的年份：画空心灰点，提示「有值但别读」。
+  // ★ 只要这里画出至少一个灰点，块 3 的图例就会多出第 5 项（lgGapDot）——
+  //   否则读者会把灰点读成「数据断线」或「该年授权率为 0」。
+  //   是否出现由 pfTrendHasGap(rows) 判定，与 pfYearSkip 同源，不会说错。
+  ptList.filter(p => p.skip).forEach(p => {
+    s += `<circle cx="${p.cx.toFixed(1)}" cy="${(padT + ih - 2).toFixed(1)}" r="2.2" fill="none"
+stroke="${PF_C.mute}" stroke-width="1.2" stroke-dasharray="1.5 1.5"/>`;
+  });
+  return `<svg class="pf-chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img">${s}</svg>`;
+}
+
+function pfDonut(slices, opt) {
+  opt = opt || {};
+  const size = opt.size || 104, sw = opt.sw || 15, c = size / 2, rr = (size - sw) / 2;
+  const circ = 2 * Math.PI * rr;
+  const tot = slices.reduce((a, b) => a + b.val, 0);
+  let s = `<circle cx="${c}" cy="${c}" r="${rr}" fill="none" stroke="${PF_C.track}" stroke-width="${sw}"/>`;
+  if (tot > 0) {
+    let off = 0;
+    slices.forEach(sl => {
+      const len = circ * sl.val / tot;
+      if (len <= 0) return;
+      s += `<circle cx="${c}" cy="${c}" r="${rr}" fill="none" stroke="${sl.color}" stroke-width="${sw}"
+stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"
+transform="rotate(-90 ${c} ${c})"/>`;
+      off += len;
+    });
+  }
+  const big = slices.slice().sort((a, b) => b.val - a.val)[0];
+  const bi = big ? slices.indexOf(big) : -1;
+  // 中心那个百分比必须用调用方算好的那一组（最大余额法），不能自己再四舍五入一遍 ——
+  // 否则同一项在中心与图例里会差 1 个百分点（如 38% / 37%）。
+  const lab = (tot > 0 && big)
+    ? ((opt.pcts && opt.pcts[bi] != null) ? opt.pcts[bi] + '%' : (Math.round(big.val / tot * 100) + '%'))
+    : '—';
+  s += `<text x="${c}" y="${c - 4}" text-anchor="middle" font-size="17" font-weight="700" fill="${PF_C.navy}">${lab}</text>`;
+  // 中心小标签取「法条号」那一段：只按空白切，**不按括号切**。
+  // 中文/日文标签是「22条3款 创造性」这种空格分隔，切第一个词就对了；
+  // 但英文标签是「Art.22(3) Inventiveness」—— 按括号切会得到「Art.22」，
+  // 凭空把款次丢掉，变成和紧邻的图例（写的 Art.22(3)）两种说法。
+  s += `<text x="${c}" y="${c + 11}" text-anchor="middle" font-size="9" fill="${PF_C.mute}">${
+    tot > 0 && big ? escHtml(big.label.split(/\s+/)[0]) : ''}</text>`;
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img">${s}</svg>`;
+}
+
+// 把 PF_ART 的 key 转成规范法条表述：'22.3' → '专利法第 22 条第 3 款'；'25' → '专利法第 25 条'
+function pfArtCite(key) {
+  const m = String(key).match(/^(\d+)(?:\.(\d+))?$/);
+  if (!m) return '';
+  return (PF_CITE[pfLang] || PF_CITE.zh)(m[1], m[2]);
+}
+
+const pf1 = v => (v === null || v === undefined || !isFinite(v)) ? '—' : (Math.round(v * 10) / 10).toFixed(1);
+
+// 百分比文案：整数不带小数点（100% 而不是 100.0%），非整数保留一位（42.9%）。
+// pf1 是给「周期（月）」用的，一律带一位小数；比率直接套 pf1 会把 100% 印成 100.0%。
+const pfPctText = v => (v === null || v === undefined || !isFinite(v)) ? '—'
+  : ((Math.round(v) === v ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1)) + '%');
+
+// 把一整套画像渲染成 HTML。返回空串表示无数据。
+//
+// sub 是「画布主体」。三种主体：审查员 / 申请人 / 交叉切片（审查员 × 一个申请人）。
+// 除块 1 的标签行不同，7 块版式、口径、图形、三语词条**全部共用** ——
+// 三套画布必须长得一样，否则同一批案件换个视角看就变了个样子，
+// 读者会以为是三套数据。
+//   sub = { kind:'examiner',  ei, r }
+//       | { kind:'applicant', name }
+//       | { kind:'cross',     ei, ap, r, selfP, apP }
+// 交叉主体的 selfP / apP 是另两方参照画像（本人全量 / 该申请人总体），
+// 由 calcCrossProfile() 搬既有缓存填入；缺了它们画布照样出，只是不显示对照行。
+function renderProfileSubject(sub, P) {
+  const isAp = sub.kind === 'applicant';
+  const isCross = sub.kind === 'cross';
+  // 交叉主体的 r 也要给（块 1 要审查员姓名与部门），所以判据从「非申请人」
+  // 改成「有 r 的两种主体」—— 早先写 isAp ? null : sub.r，交叉主体会拿到
+  // undefined 再撞 r['审查员姓名']。
+  const r = isAp ? null : (sub.r || null);
+  const name = isAp ? sub.name : ((r && r['审查员姓名'] || '').trim());
+  const decided = P.decided;
+  // 实审阶段已出结论的案件数。块 4 两个比率环用**这个**分母，不用 decided ——
+  // 理由见块 4 处的长注释（口径反转后 472 位审查员的两者不等）。
+  const exDecided = P.exDecided;
+  // 发文跨度给出实测的年月（最早/最晚发文年月），不再只给年份，也不再加「年」后缀
+  // ★ 年月跨度必须在**渲染时**算（pfYmSpan 随语言输出「2023年2月」或「2023.02」）。
+  //   不能改回 P.ymSpan —— 那是缓存对象里按生成时语言算死的字符串。
+  const span = pfYmSpan(P);
+
+  // ── 块 1：基本信息 ──
+  const ipcTop = [...P.ipc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3)
+    .map(([k, v]) => k).join('、') || '—';
+  // 块 1 原有一条自动生成的点評句（法条占比 + 授权率 + 周期），内容与「核心洞察」
+  // 重复，按需求「除核心洞察外不要文字说明」已移除。
+  // ★ 2026-09-24 起，它用的词条（qArt / qGrant / qCycle / qFew / quoteNote 及句读符
+  //   period / sep）已连同同类的 b2note~b6note 一并从词典删除 —— 不渲染的词条
+  //   不会随口径改动被修正，留着就是等哪天被人接上去时印出旧口径。
+  //   需要点評句 / 块脚注时，请按**当期口径重写**，不要再从历史版本里捡回来；
+  //   tools/check_dead_keys.js 的保留名单已清空，任何新增死词条都会当场报红。
+  //
+  // 行数刻意对齐（三种主体都是 7 行）：块 1 是固定 A4 画布的左列首卡，
+  // 行数一变，pfFillDash() 的按比例摊分结果就跟着变，打印版式会漂。
+  const ipcCell = escHtml(ipcTop) + (P.ipOk < P.n ? ` <span class="pf-cf w">${pfT('dbMissing', P.n - P.ipOk)}</span>` : '');
+  // 交叉主体的两条占比：分母分别是「本人全量」与「该申请人总体」——
+  // 也就是三方对照里的另两方。分母为 0 时给「—」，不给 0%：
+  // 0% 会被读成「一件都没有」，而实际情况是「没有可比的分母」。
+  const shareCell = (num, den) => (!den || !isFinite(den) || den <= 0)
+    ? '—' : pfT('shareVal', pfPctText(pfPct(num, den)), num, den);
+  const infoRows = isCross ? [
+    [pfT('kName'),      escHtml(name || '—')],
+    [pfT('kDept'),      escHtml(((r && r['审查部门']) || '').trim() || '—')],
+    [pfT('kApLimit'),   escHtml(pfApClean(sub.ap) || '—')],
+    [pfT('kSliceCases'), pfT('dbCasesVal', P.n, decided, P.p)],
+    [pfT('kShareSelf'), shareCell(P.n, sub.selfP ? sub.selfP.n : 0)],
+    [pfT('kShareAp'),   shareCell(P.n, sub.apP ? sub.apP.n : 0)],
+    [pfT('kIpc'),       ipcCell]
+  ] : isAp ? [
+    [pfT('kApName'), escHtml(name || '—')],
+    [pfT('kCases'),  pfT('dbCasesVal', P.n, decided, P.p)],
+    [pfT('kIpc'),    ipcCell],
+    [pfT('kApExam'), escHtml(P.apExaminerN ? pfT('apExamVal', P.apExaminerN, P.apTop || '—') : '—')],
+    [pfT('kApDept'), escHtml(P.apDeptN ? pfT('apDeptVal', P.apDeptN) : '—')],
+    [pfT('kApCo'),   escHtml(P.apCoApp ? pfT('apCoVal', P.apCoApp) : pfT('apCoNone'))],
+    [pfT('kYears'),  escHtml(span)]
+  ] : [
+    [pfT('kName'),  escHtml(name || '—')],
+    [pfT('kCode'),  escHtml(((r && r['审查员代码']) || '').trim() || '—')],
+    [pfT('kDept'),  escHtml(((r && r['审查部门']) || '').trim() || '—')],
+    [pfT('kPhone'), escHtml(((r && r['联系电话']) || '').trim() || '—')],
+    [pfT('kIpc'),   ipcCell],
+    [pfT('kCases'), pfT('dbCasesVal', P.n, decided, P.p)],
+    [pfT('kYears'), escHtml(span)]
+  ];
+  const block1 = `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b1')}</div>
+  <div class="pf-bd">
+    ${infoRows.map(([k, v]) => `<div class="pf-info-row"><div class="pf-info-k">${k}</div><div class="pf-info-v">${v}</div></div>`).join('')}
+  </div>
+</div>`;
+
+  // ── 块 2：主要结果 ──
+  // 「本库有没有复审案件」是全篇的总开关：块 2 的复审撤驳率、块 6 的后两条、
+  // 块 7 的两句复审洞察都归它管。没有复审案件时这些格子恒为「无数据」，
+  // 留着占位只会让人以为「数据丢了」，所以整片不渲染。
+  const hasReview = P.enteredReview > 0;
+  // 三方对照（只在交叉主体上出）：本卡的大数字 = 切片，
+  // 右侧两个小数字 = 本人全量 / 该申请人总体，三者同口径、同函数。
+  //
+  // 为什么挂在 `.v` 行右侧、而不是另起一行：另起一行会让块 2 长高约
+  // 13px × 3 行 ≈ 39px，把画布推到 .dash-body 的 647px 容量线上，
+  // 触发 pfFitDash() 整体缩小、字号跟着缩水。并排则只让 `.v` 行从 19px
+  // 涨到 24px（三行共 +14px），留在容量之内。
+  const cmpStack = (key) => {
+    if (!isCross || !sub.selfP || !sub.apP || !key) return '';
+    const f = v => (v === null || v === undefined || !isFinite(v)) ? '—' : pfPctText(v);
+    return `<span class="vx">`
+      + `<span>${pfT('cmpSelf')} ${f(sub.selfP[key])}</span>`
+      + `<span>${pfT('cmpAp')} ${f(sub.apP[key])}</span>`
+      + `</span>`;
+  };
+  // 徽标挂在第三行（分数行）而不是标签行 —— 挂标签行会把标签挤到换行，
+  // 四张卡片高度就不齐了。
+  const kpi = (cls, label, val, frac, n, kind, full, cmpKey) => {
+    const conf = pfConf(n, kind);
+    const mute = conf === 'bad';
+    const cmp = cmpStack(cmpKey);
+    return `<div class="pf-kpi ${cls}${mute ? ' mute' : ''}${full ? ' full' : ''}${cmp ? ' cmp' : ''}">
+  <div class="k"><i></i>${label}</div>
+  <div class="v">${val}${cmp}</div>
+  <div class="f">${frac}${pfCfHtml(n, kind)}</div>
+</div>`;
+  };
+  // 2×2：第一行两个实审阶段的率，第二行审中占比 + 复审撤驳率（无复审案件时 3 张）。
+  //
+  // ★ 2026-09-23 起**不再给「最终（含复审）」口径的两张卡**（原「最终授权率」
+  //   「最终驳回率」）。**刻意反转了早先「两套口径都要给」的约定** —— 不是漏改，
+  //   别看到这里少两行又加回去。理由：
+  //     ① 最终口径在切片/交叉画布上几乎无增量（切片里极少有复审案件），
+  //        却让三方对照从 4 行涨到 6 行，读起来更费劲；
+  //     ② 同一张画布并列两套口径，读者容易把「实审 66.7%」当成最终结论。
+  //   连带改动（三处必须一致，改一处就要改三处）：
+  //     · 块 3 年度趋势 → 改按实审阶段归组、折线改实审授权率；
+  //     · 块 7 洞察句 insGrant → 改写为「实审阶段授权率 …」；
+  //     · check_consistency.js 的 ①②③④⑥ 与 verify_profile.js 的 E3_KPI
+  //       原先按 kpis[0..5] 的固定索引断言，卡数一变就会指错对象而静默假绿。
+  //   两卡的分母是「实审阶段已出结论」的案件（exDecided）；「审中占比」的分母
+  //   是全案数 n，与它们不同分母 —— 这是有意的，不是笔误。
+  const kpiN = hasReview ? 4 : 3;
+  // 张数为奇数时让最后一张占满整行：不这么做，第 5 张右边会空出半格，
+  // 打印出来就是一个明显的洞（块 2 在版面上是两列网格）。
+  const kpiFull = i => kpiN % 2 === 1 && i === kpiN - 1;
+  const kpis = [
+    kpi('g', pfT('kExamGrantRate'), P.rateExGrant === null ? '—' : P.rateExGrant + '%',
+        P.exDecided ? pfT('fracExam', P.exG, P.exDecided) : pfT('noExamDecided'),
+        P.exDecided, 'rate', kpiFull(0), 'rateExGrant'),
+    kpi('r', pfT('kExamRejectRate'), P.rateExReject === null ? '—' : P.rateExReject + '%',
+        P.exDecided ? pfT('fracExam', P.exR, P.exDecided) : pfT('noExamDecided'),
+        P.exDecided, 'rate', kpiFull(1), 'rateExReject'),
+    kpi('a', pfT('kPendingRate'), P.ratePending === null ? '—' : P.ratePending + '%',
+        `${P.p} / ${P.n}`, P.n, 'rate', kpiFull(2), 'ratePending'),
+    hasReview ? kpi('b', pfT('kRevCancelRate'), P.rateRevCancel === null ? '—' : P.rateRevCancel + '%',
+        P.revDecided ? pfT('fracRev', P.revCancel, P.revDecided) : pfT('noRevDecided'),
+        P.revDecided, 'rate', kpiFull(3), 'rateRevCancel') : ''
+  ].join('');
+  const block2 = `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b2')}<span class="cnt">${pfT(isCross ? 'cntSlice' : 'cntAll', P.n)}</span></div>
+  <div class="pf-bd">
+    <div class="pf-kpis">${kpis}</div>
+  </div>
+</div>`;
+
+  // ── 块 3：结果趋势（按年度） ──
+  // 图例前三项对应三根柱子（授权 / 驳回 / 未决），第四项是折线（授权率）。
+  // ★ 「实审未决」是全页唯一带「实审」前缀的图例项，这个不对称是**故意的**：
+  //   本块的「实审阶段」口径已由块标题（b3 结尾的「・实审阶段」）统一声明，
+  //   「授权」「驳回」在块内不会与别处混淆；唯独第 3 根柱是「实审未决」，
+  //   而块 2 的「审中占比」是**最终未决**（分母是全案），两者同名不同数。
+  //   图省事写回「审中」，读者就会把两块的「审中」当同一个数。
+  //   只给这一项加前缀、其余三项不加，是为了既消歧又不把图例撑长。
+  let block3;
+  if (P.rows.length >= 2) {
+    block3 = `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b3')}<span class="cnt">${escHtml(span)}</span></div>
+  <div class="pf-bd">
+    <div class="pf-legend">
+      <span><i style="background:${PF_C.g}"></i>${pfT('lgGrant')}</span>
+      <span><i style="background:${PF_C.r}"></i>${pfT('lgReject')}</span>
+      <span><i style="background:${PF_C.a}"></i>${pfT('lgPending')}</span>
+      <span><i style="background:${PF_C.navy};border-radius:50%"></i>${pfT('lgRate')}</span>${
+        pfTrendHasGap(P.rows) ? `
+      <span><i style="background:none;border:1.2px dashed ${PF_C.mute};border-radius:50%"></i>${pfT('lgGapDot')}</span>` : ''}
+    </div>
+    ${pfTrendSvg(P.rows)}
+  </div>
+</div>`;
+  } else {
+    // 交叉主体的提示语要写明「限定在哪家」—— 否则「该审查员只有 N 个年度」
+    // 会被读成本人的整体结论，而实际只是这一家申请人的窄口径。
+    block3 = `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b3')}<span class="cnt">${pfT('cntYears', P.rows.length)}</span></div>
+  <div class="pf-bd"><div class="pf-ins-warn">${pfT(isCross ? 'b3fewCross' : (isAp ? 'b3fewAp' : 'b3few'),
+    ...(isCross ? [escHtml(pfApClean(sub.ap)), P.rows.length] : [P.rows.length]))}</div></div>
+</div>`;
+  }
+
+  // ── 块 4：周期与授权方式 ──
+  // 块 4/6 的标记策略：n 一律写在副标里，样本不足时把数值置灰即可。
+  // 不在每格都挂徽标 —— 本库 95% 的审查员不足 30 件，满屏徽标会把页面糊住，
+  // 反而看不清数字本身。徽标只留在块 2（最常被读的那一格）。
+  // 周期类一律用中位数：本库周期分布右偏极重（实测有 2008 年申请、2025 年才首次
+  // 发通知书的长尾案件，单条就能把均值抬到 200 个月以上），均值在这个场景下没有
+  // 代表性。比率类样本不足时也不画填充环 —— 画满环会被读成「已满顶」，
+  // 实际只是样本不足以支撑结论；**数字照给、只置灰**（见 ring 内的说明）。
+  const ring = (val, cap, unit, label, n, kind, color) => {
+    const conf = pfConf(n, kind);
+    const has = val !== null && val !== undefined && isFinite(val);
+    const bad = conf === 'bad' || conf === 'none';
+    // 有值就照印数字；只是样本不足（bad/none）时不画弧、并把数字置灰。
+    // 「—」只留给真没值的格子（分母为 0）—— 别让「不画弧」把数字也带走。
+    const fill = has ? Math.max(0, Math.min(100, cap ? val / cap * 100 : val)) : null;
+    const text = has ? (kind === 'rate' ? pfPctText(val) : pf1(val) + (unit || '')) : '—';
+    return `<div class="pf-ring">
+  ${pfRing(fill, color, { arc: has && !bad, text, dimColor: PF_C.mute })}
+  <div class="rl">${label}</div>
+  <div class="rs">${pfSampleText(n, cap, kind)}</div>
+</div>`;
+  };
+  // ★ 块 4 两个比率环的分母用 exDecided（实审已决），**不是** decided（最终已决）。
+  //   2026-09-23 第十四轮把块 2 两张率卡改成实审口径后，这里还留着最终口径，
+  //   于是同一张画布上出现了两处「已决」而分母不同：
+  //   全库 31,869 件里两口径差 580 件，落到审查员层面 472 位（5.2%）的
+  //   decided ≠ exDecided（最大差 6 件）—— 他们的块 4 环副标「样本量为 N」
+  //   与块 2 卡片副标的分母不是同一个数。
+  //   2026-09-24 第十五轮收尾：统一为 exDecided。
+  //   连带的好处：分子 noRejectGrant / directGrant 都 ⊆ 实审授权数（有驳回决定或
+  //   进过复审的案子不算「无驳回授权」，也就不在 exG 之外），
+  //   所以「无驳回授权率 ≤ 实审授权率」这条不等式在同分母下严格成立，
+  //   校验器 ④ 用它替代了原先与最终授权率比的那一条（跨口径比较已无意义）。
+  //   注意 ring() 的 n 参数同时决定 pfConf 分档与副标「样本量为 N」，
+  //   两个周期环仍用各自的周期样本量，不受影响。
+  const block4 = `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b4')}</div>
+  <div class="pf-bd">
+    <div class="pf-rings">
+      ${ring(P.stageLenMed, 36, '', pfT('rStage'), P.nStageLen, 'cycle', PF_C.b)}
+      ${ring(P.firstOaMed, 60, '', pfT('rFirstOa'), P.nFirstOa, 'cycle', PF_C.b)}
+      ${ring(P.rateNoRejectGrant, 100, '%', pfT('rNoRejGrant'), exDecided, 'rate', PF_C.g)}
+      ${ring(P.rateDirectGrant, 100, '%', pfT('rDirect'), exDecided, 'rate', PF_C.g)}
+    </div>
+  </div>
+</div>`;
+
+  // ── 块 5：各驳回理由频次 ──
+  // label/name 现在是三语对象，取值必须过 pfArtLabel / pfArtName，
+  // 直接把 d.label 塞进模板会渲染成 [object Object]。
+  const artAll = [...P.art.entries()].map(([k, v]) => {
+    const d = PF_ART.find(a => a.key === k);
+    return { key: k, val: v, def: d, label: d ? pfArtLabel(d) : k, name: d ? pfArtName(d) : k };
+  }).sort((a, b) => b.val - a.val);
+  const top = artAll.slice(0, 4);
+  const rest = artAll.slice(4).reduce((a, b) => a + b.val, 0);
+  const donutSlices = top.map((a, i) => ({ label: a.label, val: a.val, color: PF_C.p[i] }));
+  if (rest > 0) donutSlices.push({ label: pfT('otherTotal'), val: rest, color: PF_C.p[5] });
+  const artTotal = artAll.reduce((a, b) => a + b.val, 0);
+  // 图例百分比用「最大余额法」一次算定，三处共用（环形中心 / 图例 / 块 7 洞察句）。
+  // 原先各项独立四舍五入，实测 27 位审查员的分母让 4~5 项凑出 101~102%
+  // （如 38+38+13+13 = 102）—— 读者把图例加起来不等于 100%，看着就是错的。
+  const donutPct = (() => {
+    const tot = donutSlices.reduce((a, b) => a + b.val, 0);
+    if (!tot) return donutSlices.map(() => 0);
+    const raw = donutSlices.map(s => s.val / tot * 100);
+    const out = raw.map(v => Math.floor(v));
+    let left = 100 - out.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => ({ i, f: v - Math.floor(v) })).sort((a, b) => b.f - a.f);
+    for (let k = 0; k < left && order.length; k++) out[order[k % order.length].i]++;
+    return out;
+  })();
+  const block5 = (artTotal > 0) ? `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b5')}<span class="cnt">${pfT('cntGrounds', artTotal)}</span></div>
+  <div class="pf-bd">
+    <div style="display:flex;gap:12px;align-items:center;">
+      <div style="flex:none">${pfDonut(donutSlices, { pcts: donutPct })}</div>
+      <div style="flex:1;min-width:0">
+        ${donutSlices.map((s, i) => `<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;margin-bottom:4px;">
+          <i style="width:9px;height:9px;border-radius:2px;background:${s.color};flex:none;display:inline-block"></i>
+          <span style="flex:1;color:var(--gray-600)">${escHtml(s.label)}</span>
+          <b style="color:var(--gray-800);font-variant-numeric:tabular-nums">${donutPct[i]}%</b>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>
+</div>` : `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b5')}</div>
+  <div class="pf-bd"><div class="pf-ins-warn">${pfT(isCross ? 'b5noneCross' : (isAp ? 'b5noneAp' : 'b5none'),
+    ...(isCross ? [escHtml(pfApClean(sub.ap))] : []))}</div></div>
+</div>`;
+
+  // ── 块 6：审查强度与应对模式 ──
+  const bar = (label, val, cap, disp, color, n, kind) => {
+    const has = val !== null && isFinite(val);
+    const conf = pfConf(n, kind);
+    const col = conf === 'bad' ? PF_C.mute : color;
+    const w = PF_CF_WORD[pfLang] || PF_CF_WORD.zh;
+    // 括号标注只在数据本身有问题时出现：样本量过小给件数、无数据给「无数据」。
+    // 中档不再给「参考」—— 只给数据，判断留给读者。
+    // 这里的 bad 只在 0 < n < 阈值 时出现，不会退化成「样本量为 0」。
+    const tag = conf === 'bad' ? pfParen(pfCfBad(n))
+      : (conf === 'none' ? pfParen(w.none) : '');
+    return `<div class="pf-bar">
+  <div class="bl"><span>${label}</span><b>${disp}${tag}</b></div>
+  <div class="bt">${has ? `<div class="bf" style="width:${Math.max(0, Math.min(100, val / cap * 100)).toFixed(1)}%;background:${col}"></div>` : ''}</div>
+</div>`;
+  };
+  const block6 = `<div class="pf-card">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b6')}</div>
+  <div class="pf-bd">
+    <div class="pf-bars">
+      ${bar(pfT('barOaG'), P.oaAvgGrant, 4, P.oaAvgGrant === null ? '—' : pf1(P.oaAvgGrant) + pfT('unitTimes'), PF_C.g, P.oaCntG, 'rate')}
+      ${bar(pfT('barOaR'), P.oaAvgReject, 4, P.oaAvgReject === null ? '—' : pf1(P.oaAvgReject) + pfT('unitTimes'), PF_C.r, P.oaCntR, 'rate')}
+      ${hasReview ? bar(pfT('barReview'), P.rateReview, 100, P.rateReview === null ? '—' : pfPctText(P.rateReview), PF_C.b, P.examReject, 'rate') : ''}
+      ${hasReview ? bar(pfT('barGrantRev'), P.rateGrantAfterReview, 100, P.rateGrantAfterReview === null ? '—' : pfPctText(P.rateGrantAfterReview), PF_C.g, P.enteredReview, 'rate') : ''}
+    </div>
+  </div>
+</div>`;
+
+  // ── 块 7：核心洞察 ──
+  const ins = [];
+  const warnBig = decided < 10;
+  if (!warnBig) {
+    const a0 = artAll[0];
+    if (a0 && artTotal > 0) {
+      // 用块 5 算好的那一组百分比，别再算一遍 —— 独立四舍五入会让洞察句
+      // 与它旁边图例上的同一个数差 1 个百分点。
+      ins.push(pfT('insArt', a0.name, donutPct[0], a0.val, pfArtCite(a0.key)));
+    }
+    // 与块 2 同口径：只讲实审阶段（分母 = 实审阶段已出结论的案件数）。
+    // 末位那个「另有 N 件实审未出结论未计入」= 全案数 − 实审已决数，
+    // 不是原来的「最终未决数」—— 改了卡片口径就必须连这个数一起改，
+    // 否则句子自称实审口径、括号里却是最终口径的缺口，两种口径混在一句里。
+    // N = 0 时改走 insGrantAll：那句「另有 0 件…」数字没错但读着像故障。
+    if (P.rateExGrant !== null) {
+      const exGap = P.n - P.exDecided;
+      ins.push(exGap > 0
+        ? pfT('insGrant', pf1(P.rateExGrant), P.exG, P.exDecided, pf1(P.rateExReject), exGap)
+        : pfT('insGrantAll', pf1(P.rateExGrant), P.exG, P.exDecided, pf1(P.rateExReject)));
+    }
+    if (P.nFirstOa >= 5) {
+      ins.push(pfT('insCycle', pf1(P.stageLenMed), P.nStageLen, pf1(P.firstOaMed), P.nFirstOa));
+    }
+    // 两条复审句都加 hasReview 闸门：本库没有复审案件时不许出复审结论。
+    // （revDecided >= 3 本身已蕴含 enteredReview > 0，这里写出来是为了让闸门显式、
+    //   日后若放宽阈值不会悄悄漏出一句「进入复审 0 件」。）
+    if (hasReview && P.revDecided >= 3) {
+      ins.push(pfT('insRev', P.enteredReview, P.revDecided, P.revCancel, P.revReject, pf1(P.rateRevCancel)));
+    }
+    if (hasReview && P.examReject >= 5) {
+      ins.push(pfT('insExamRej', P.examReject, P.rejectToReview, pf1(P.rateReview)));
+    }
+    if (ins.length === 0) ins.push(pfT('insNone'));
+  }
+  const block7 = `<div class="pf-card wide">
+  <div class="pf-hd"><span class="mk"></span>${pfT('b7')}<span class="cnt">${pfT('cntSample', P.n, decided)}</span></div>
+  <div class="pf-bd">
+    ${warnBig
+      ? `<div class="pf-ins-warn">${pfT(isCross ? 'b7fewCross' : (isAp ? 'b7fewAp' : 'b7few'),
+      ...(isCross ? [escHtml(pfApClean(sub.ap)), P.n, decided] : [P.n, decided]))}</div>`
+      : `<div class="pf-ins">${ins.map(t => `<div class="pf-ins-item"><span class="ck">✓</span><span>${escHtml(t)}</span></div>`).join('')}</div>`}
+  </div>
+</div>`;
+
+  return `<div class="pf-wrap">${block1}${block2}${block3}${block4}${block5}${block6}${block7}</div>`;
+}
+
+// ── 三个入口包装（各自负责取数与空态判定）──────────────────────────────
+function renderProfile(ei) {
+  const r = allData[ei];
+  if (!r || r._is_unknown) return '';
+  const P = calcProfile(ei);
+  if (P.n === 0) return '';
+  return renderProfileSubject({ kind: 'examiner', ei, r }, P);
+}
+
+function renderApplicantProfile(name) {
+  const key = pfApClean(name);
+  const P = calcApplicantProfile(key);
+  if (P.n === 0) return '';
+  return renderProfileSubject({ kind: 'applicant', name: key }, P);
+}
+
+// 交叉切片。r 也要给渲染层（块 1 的审查员姓名与部门从它取），
+// 不是因为渲染层要自己去查 —— 查表一律在包装层做完。
+function renderCrossProfile(ei, ap) {
+  const r = allData[ei];
+  if (!r || r._is_unknown) return '';
+  const key = pfApClean(ap);
+  const P = calcCrossProfile(ei, key);
+  if (P.n === 0) return '';
+  return renderProfileSubject(
+    { kind: 'cross', ei, ap: key, r, selfP: P.cmpSelf, apP: P.cmpAp }, P);
+}
+
+/* ══ 画像仪表盘弹窗 ═════════════════════════════════════════
+   弹窗复用同一个 renderProfileSubject，不另写一套渲染 —— 免得两边口径漂移。
+   审查员画布与申请人画布共用这一个弹窗、一套版式、一份三语词条。 */
+
+function pfApplyChrome() {
+  const t = document.getElementById('dashBtnText');
+  if (t) t.textContent = pfT('btnOpen');
+  const b = document.getElementById('dashBtn');
+  if (b) b.title = pfT('btnOpenTitle');
+  const c = document.querySelector('.dash-close');
+  if (c) c.title = pfT('btnClose');
+  const pt = document.getElementById('dashPdfText');
+  if (pt) pt.textContent = pfT('btnPdf');
+  const pb = document.getElementById('dashPdfBtn');
+  if (pb) pb.title = pfT('btnPdfTitle');
+  pfApplyCrossBtn();
+  // 详情面板上那个入口也要跟着语言走 —— 它在弹窗之外，不会进 pfRenderDash 的
+  // 渲染范围，漏调就会出现「切了英文，弹窗里是 Self/Overall，面板上还是中文」。
+  pfApplyDetailCrossBtn();
+}
+
+// 详情面板上的交叉入口。与画像工具栏上那个按钮是**同一件事的两个落点**：
+//   点姓名 → 详情面板（一次点击即达）→ 这里；
+//   详情面板 → 画像 → 工具栏（在看全量画像时顺手切过去）。
+// 两处共用 pfCrossCount() 判可用性，所以不会出现「一处亮、一处灰」。
+function pfApplyDetailCrossBtn() {
+  const btn = document.getElementById('detailCrossBtn');
+  if (!btn) return;
+  const ei = (typeof currentDetailEi === 'number') ? currentDetailEi : -1;
+  const r = ei >= 0 ? allData[ei] : null;
+  // 「暂无信息」占位桶没有审查员主体，不给这个入口（它没有切片的说法）
+  if (!r || r._is_unknown) { btn.style.display = 'none'; return; }
+  btn.style.display = '';
+  const n = pfCrossCount(ei, PF_CROSS_AP);
+  btn.disabled = n === 0;
+  const t = document.getElementById('detailCrossText');
+  if (t) t.textContent = pfT('crossBtn');
+  btn.title = n === 0 ? pfT('crossBtnOffTip', PF_CROSS_AP) : pfT('crossBtnTip', PF_CROSS_AP);
+}
+
+// 从详情面板直接开交叉画布。禁用态按钮点不动，但这里再判一次 ——
+// 「按钮亮着却能开出空画布」是最难查的不一致，多一道闸不亏。
+function pfOpenCrossFromDetail() {
+  const ei = (typeof currentDetailEi === 'number') ? currentDetailEi : -1;
+  if (ei < 0) return;
+  if (pfCrossCount(ei, PF_CROSS_AP) === 0) return;
+  openCrossDash(ei, PF_CROSS_AP);
+}
+
+// 交叉入口按钮的状态。三种主体各有一套：
+//   · 审查员主体 → 「乐金显示专用画像」；该审查员没办过就禁用（禁用而不是
+//     「点了给空画布」—— 空画布会被读成「数据丢了」，而实际只是没这个交集）。
+//   · 交叉主体   → 变成「返回审查员画像」，同一格位置完成往返，不用另加返回键。
+//   · 申请人主体 → 藏起来：申请人画布上的「限定某审查员」是另一个维度，
+//     这个按钮在这条路径上没有意义。
+function pfApplyCrossBtn() {
+  const btn = document.getElementById('dashCrossBtn');
+  if (!btn) return;
+  const sub = pfCurrentSubject();
+  const esc = document.getElementById('dashCrossText');
+  if (!sub || sub.kind === 'applicant') { btn.style.display = 'none'; return; }
+  btn.style.display = '';
+  btn.classList.remove('on');
+  if (sub.kind === 'cross') {
+    btn.disabled = false;
+    btn.classList.add('on');
+    if (esc) esc.textContent = pfT('crossBtnBack');
+    btn.title = pfT('crossBtnBack');
+  } else {
+    const n = pfCrossCount(sub.ei, PF_CROSS_AP);
+    btn.disabled = n === 0;
+    if (esc) esc.textContent = pfT('crossBtn');
+    btn.title = n === 0 ? pfT('crossBtnOffTip', PF_CROSS_AP) : pfT('crossBtnTip', PF_CROSS_AP);
+  }
+}
+
+// 括号内不许断行：把每个（…）/(…) 组用 .pf-nb（white-space:nowrap）包起来。
+//
+// 为什么不用 CSS：CSS 表达不了「括号前可以断行、括号里面不可以断行」——
+// 一个元素只能整体 nowrap 或整体可断。而标签本身（如 en 的
+// 「Average office actions (rejected cases)」）必须能在 ( 前断，只是不许在
+// 括号中间断，所以只能在文本节点上包一层。
+//
+// 只处理**文本节点**，不动元素节点：pft() 生成的 <b> 等结构原样保留。
+// 长度上限 60 字符：更长的括号组宁可让它换行，也不整段 nowrap 造成横向溢出。
+const PF_NB_RE = /（[^）]{1,60}）|\([^)]{1,60}\)/;
+// ⚠️ split 用的正则必须带**捕获组**：String.split(无捕获组的正则) 会把分隔符
+// 一起丢掉 —— 括号组会被静默删除（实测 meta 栏的「（已决 76 ｜ 审中 4）」整段消失）。
+const PF_NB_SPLIT = new RegExp('(' + PF_NB_RE.source + ')');
+
+// 括号本身比容器还宽时不能硬撑 nowrap（会横向溢出被裁掉），
+// 这时还原成普通文本、允许它换行 —— 「能保就保，保不了退让」。
+// 比较时把 zoom/scale 换算掉：offsetWidth 是布局 px，getBoundingClientRect 是屏幕 px，
+// 两者之比就是缩放系数；不换算会让有 zoom 的档位全部误判。
+function pfNbFits(sp) {
+  let p = sp.parentElement;
+  while (p && getComputedStyle(p).display === 'inline') p = p.parentElement;
+  if (!p) return true;
+  const ow = p.offsetWidth, rw = p.getBoundingClientRect().width;
+  const scale = (ow > 0 && rw > 0) ? rw / ow : 1;
+  const cs = getComputedStyle(p);
+  const avail = p.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+  if (avail <= 2) return true;                       // 量不准就不动它
+  return (sp.getBoundingClientRect().width / scale) <= avail + 1;
+}
+
+function pfNoBreakParens(root) {
+  if (!root || typeof document === 'undefined') return 0;
+  // 上一次渲染留下的整体缩放会把测量值带偏，先清掉；pfFitDash() 随后会重新算。
+  const wrapEl = root.querySelector ? root.querySelector('.pf-wrap') : null;
+  if (wrapEl) { wrapEl.style.transform = ''; wrapEl.style.width = ''; }
+
+  const nodes = [];
+  const walk = (el) => {
+    // 已经是 .pf-nb 的容器不必再进（重复渲染会重建 DOM，这里只是双保险）
+    if (el.classList && el.classList.contains('pf-nb')) return;
+    for (const n of Array.from(el.childNodes)) {
+      if (n.nodeType === 3) {
+        if (n.nodeValue && PF_NB_RE.test(n.nodeValue)) nodes.push(n);
+      } else if (n.nodeType === 1) {
+        walk(n);
+      }
+    }
+  };
+  walk(root);
+
+  let kept = 0, undone = 0;
+  const made = [];
+  nodes.forEach(node => {
+    const parts = node.nodeValue.split(PF_NB_SPLIT);
+    const frag = document.createDocumentFragment();
+    parts.forEach(part => {
+      if (!part) return;
+      if (PF_NB_RE.test(part)) {
+        const sp = document.createElement('span');
+        sp.className = 'pf-nb';
+        sp.textContent = part;
+        frag.appendChild(sp);
+        made.push(sp);
+      } else {
+        frag.appendChild(document.createTextNode(part));
+      }
+    });
+    node.parentNode.replaceChild(frag, node);
+  });
+
+  // 包裹后必须已完成布局才能量宽度 —— getBoundingClientRect 会强制回流。
+  made.forEach(sp => {
+    if (pfNbFits(sp)) { kept++; return; }
+    sp.replaceWith(document.createTextNode(sp.textContent));
+    undone++;
+  });
+  if (undone && root.normalize) root.normalize();   // 合并回散开的文本节点
+  return kept;
+}
+
+// 当前画布主体。三条入口写它，弹窗只读它：
+//   { kind:'examiner',  ei }         ← 顶栏「画像」按钮 / 结果表点审查员姓名
+//   { kind:'applicant', name }       ← 结果表点申请人名称
+//   { kind:'cross',     ei, ap }     ← 审查员画像里的「乐金显示专用画像」按钮
+// 用一个对象而不是 currentDetailEi，是为了让「画布属于谁」在渲染前就确定，
+// 而不是在渲染函数里靠 two globals 反推。
+let pfSubject = null;
+
+// 本次渲染的主体。
+// 审查员画布的主体**就是 currentDetailEi** —— 结果表、详情面板以及若干校验脚本
+// （verify_fit / check_consistency / snapshot_profile / probe_*）都靠先改
+// currentDetailEi 再调 pfRenderDash() 来换人。所以这里不是「读一次缓存」，
+// 而是每次渲染都同步一次；否则脚本改了 currentDetailEi 而画布还停在上一位，
+// 一整轮校验都会量到同一个人的版式却浑然不觉。
+// 申请人画布与交叉画布没有等价的可变状态，直接用 pfSubject。
+//
+// ⚠️ 交叉主体也必须走 s 分支，不许落进「否则就是审查员」那条 ——
+// 一旦落进去，画布会静默退回本人全量，而按钮还亮着「返回」，
+// 读者看到的是全量却以为在看切片（这类假绿最难发现）。
+function pfCurrentSubject() {
+  const s = pfSubject;
+  if (!s || s.kind === 'examiner') {
+    return (typeof currentDetailEi === 'number' && currentDetailEi >= 0)
+      ? { kind: 'examiner', ei: currentDetailEi } : null;
+  }
+  return s;
+}
+
+function pfRenderDash() {
+  const ov = document.getElementById('dashOverlay');
+  if (!ov || !ov.classList.contains('open')) return;
+  const sub = pfCurrentSubject();
+  const isAp = !!sub && sub.kind === 'applicant';
+  const isCross = !!sub && sub.kind === 'cross';
+
+  document.getElementById('dashTitle').textContent =
+    pfT(isCross ? 'dashTitleCross' : (isAp ? 'dashTitleApp' : 'dashTitle'));
+  document.getElementById('dashLangs').innerHTML = PF_LANGS.map(l =>
+    `<button class="dash-lang${l.k === pfLang ? ' on' : ''}" onclick="pfSetLang('${l.k}')">${l.label}</button>`
+  ).join('');
+  // 块 1 标签列宽度按语言取值（见 CSS 里的 .dash-panel.pf-lang-* 规则），
+  // 所以要把当前语言挂到面板上。
+  const panel = document.getElementById('dashPanel');
+  if (panel) {
+    panel.classList.remove('pf-lang-zh', 'pf-lang-en', 'pf-lang-ja');
+    panel.classList.add('pf-lang-' + pfLang);
+  }
+
+  // 取数与空态判定。三种主体的空态原因各不相同，提示语不能混用。
+  let P = null, head = null;
+  if (sub && sub.kind === 'examiner') {
+    const r = allData[sub.ei];
+    if (r && !r._is_unknown) {
+      P = calcProfile(sub.ei);
+      head = {
+        name: (r['审查员姓名'] || '').trim() || '—',
+        sub: [(r['审查员代码'] || '').trim(), (r['审查部门'] || '').trim()].filter(Boolean).join(' · ')
+      };
+    }
+  } else if (isAp) {
+    P = calcApplicantProfile(sub.name);
+    head = { name: sub.name, sub: P.apExaminerN ? pfT('apMetaSub', P.apExaminerN) : '' };
+  } else if (isCross) {
+    const r = allData[sub.ei];
+    if (r && !r._is_unknown) {
+      P = calcCrossProfile(sub.ei, sub.ap);
+      head = {
+        name: (r['审查员姓名'] || '').trim() || '—',
+        // meta 里点明「限定在哪家」，否则标题下的案件数与本人全量看着像同一个数
+        sub: pfT('crossMetaSub', pfApClean(sub.ap))
+      };
+    }
+  }
+
+  let body;
+  const meta = document.getElementById('dashMeta');
+  if (!P || P.n === 0) {
+    body = `<div class="dash-empty">${pfT(isCross ? 'dashEmptyCross'
+      : (isAp ? 'dashEmptyApp' : 'dashEmpty'), escHtml(PF_CROSS_AP))}</div>`;
+    meta.innerHTML = '';
+  } else {
+    // ★ 年月跨度必须在**渲染时**算（pfYmSpan 随语言输出「2023年2月」或「2023.02」）。
+    //   不能改回 P.ymSpan —— 那是缓存对象里按生成时语言算死的字符串。
+    const span = pfYmSpan(P);
+    meta.innerHTML = [
+      `<span>${pfT('dbSubject')}：<b>${escHtml(head.name)}</b>${head.sub ? ' · ' + escHtml(head.sub) : ''}</span>`,
+      `<span>${pfT('dbScope')}：<b>${escHtml(span)}</b></span>`,
+      `<span>${pfT('dbCases')}：${pfT('dbCasesVal', P.n, P.decided, P.p)}</span>`,
+      `<span>${pfT('dbSource')}：${escHtml(pfT('dbSourceVal'))}</span>`
+    ].join('');
+    body = isCross ? renderCrossProfile(sub.ei, sub.ap)
+      : (isAp ? renderApplicantProfile(sub.name) : renderProfile(sub.ei));
+  }
+  document.getElementById('dashBody').innerHTML = body;
+  document.getElementById('dashBody').scrollTop = 0;
+  // 括号不拆行：必须在 pfFitDash() 之前做 —— 包裹会让个别标签多占一行，
+  // 容量兜底要按包裹之后的真实高度来量。
+  pfNoBreakParens(document.getElementById('dashBody'));
+  pfNoBreakParens(document.getElementById('dashMeta'));
+  pfApplyChrome();
+  // 先补满、再兜底：pfFillDash() 只在「装得下」时才动作（把富余摊进行高），
+  // pfFitDash() 只在「装不下」时才动作（整体缩小）。两者条件互斥、可安全串联。
+  // 次序不能反 —— 缩小态下量出来的行高是缩过的，摊分会摊错。
+  pfFillDash();
+  pfFitDash();
+}
+
+// 固定 A4 画布（1122×785px）的**补满**：内容比画布矮时，把富余高度摊进各行行高。
+//
+// 为什么需要它：画布尺寸是按 A4 定的，内容高度却只由数据决定。实测内容高度
+// 539~623px，而 .dash-body 可用 647px —— **富余 24~108px，
+// 100% 的审查员都富余、从不溢出**。pfFitDash() 只管「装不下就缩小」，装得下时
+// 什么都不做，于是富余全部堆在底部：打印出来下边距 25~42mm，而上边距只有 12.3mm，
+// 一眼就看得出「下部太空」。
+//
+// 摊法：**按各行自然高度成比例**，不是等分。三行天然高度差很大（实测约 245 / 220 / 73，
+// 第 3 行是「核心洞察」宽卡，天然最矮）。用 1fr 等分会让它被撑到 170px 以上、
+// 内部空出一大片；按比例摊则每行增长幅度一致（实测约 +20%），看起来就是「卡片留白
+// 略宽松」，不像是被拉过。
+//
+// 用 px 写死行高（不写 1fr）正是为了避开等分语义。富余按比例分完后，
+// 最后一行的底边正好落在 .dash-body 的底边上，下边距回到与上边距相当的 11.3mm。
+// 只改观感，不动任何数字与口径。
+function pfFillDash() {
+  const body = document.getElementById('dashBody');
+  const wrap = body && body.querySelector('.pf-wrap');
+  if (!body || !wrap) return;
+  wrap.style.gridTemplateRows = '';            // 幂等：先清掉上一次写入的行高
+  const cards = wrap.querySelectorAll('.pf-card');
+  if (cards.length < 2) return;                // 空态 / 单卡片：没什么可摊的
+  const avail = body.clientHeight;
+  if (!avail) return;
+  // 每行取该行最高卡片的高度：同一行的卡片被 align-items:stretch 拉成等高，
+  // 取 max 才是这行的真实高度。offsetTop 不受 transform 影响，可安全作行判据。
+  const rowH = new Map();
+  cards.forEach(c => {
+    const t = c.offsetTop;
+    rowH.set(t, Math.max(rowH.get(t) || 0, c.offsetHeight));
+  });
+  const tops = [...rowH.keys()].sort((a, b) => a - b);
+  if (tops.length < 2) return;
+  const hrs = tops.map(t => rowH.get(t));
+  const gap = parseFloat(getComputedStyle(wrap).rowGap) || 0;
+  const gaps = gap * (hrs.length - 1);
+  const natRows = hrs.reduce((a, b) => a + b, 0);
+  const free = avail - gaps - natRows;
+  if (free <= 0) return;                       // 装不下：交给 pfFitDash() 缩小
+  // 按自然高成比例分配，再让**最高的一行**承担取整误差。
+  // 为什么不让最后一行吃余数：第 3 行「核心洞察」天然最矮（实测 73px 起），
+  // 几 px 的取整余数落到它头上就是 3~5% 的相对畸变，会让最矮的一行明显偏胖。
+  // 落到最高的一行上，同样的 px 数只占 0.5% 左右，看不出来。
+  const out = hrs.map(h => Math.round(h + free * h / natRows));
+  const drift = (avail - gaps) - out.reduce((a, b) => a + b, 0);
+  if (drift !== 0) {
+    let big = 0;
+    for (let i = 1; i < hrs.length; i++) if (hrs[i] > hrs[big]) big = i;
+    out[big] += drift;
+  }
+  wrap.style.gridTemplateRows = out.map(v => v + 'px').join(' ');
+}
+
+// 固定 A4 画布（1122×785px）的容量兜底。
+// 内部版式已按实测压到「最重的一位 + 最长的语言（日文）」还余 24px，正常不会触发；
+// 但画像高度毕竟随数据浮动（IPC 多一行、洞察多一条），宁可整体略微缩小，
+// 也不要把内容裁掉 —— «所有内容能在 A4 内完整显示» 是硬要求。
+// 缩放只改观感，不动任何数字与口径。
+function pfFitDash() {
+  const body = document.getElementById('dashBody');
+  const wrap = body && body.querySelector('.pf-wrap');
+  if (!wrap) return;
+  wrap.style.transform = '';
+  wrap.style.width = '';
+  const avail = body.clientHeight;      // 读 clientHeight 会强制一次布局，拿到的是实时值
+  const nat = wrap.scrollHeight;
+  if (!avail || nat <= avail) return;   // 装得下就不动，绝大多数情况走这条
+  const k = Math.max(0.8, avail / nat);
+  wrap.style.transformOrigin = 'top left';
+  wrap.style.transform = 'scale(' + k.toFixed(4) + ')';
+  // scale 不改布局盒，右边会空出来：把布局宽度按比例放大，缩回来正好铺满
+  wrap.style.width = (100 / k).toFixed(3) + '%';
+}
+
+// 导出 PDF。@page 只在真正打印时才注入 —— 「A4 横向」是为 3 列仪表盘定的，
+// 不注入的话默认纵向会把卡片压得很窄。语言 / 文件名都跟随当前界面语言。
+//
+// margin 刻意设为 0：Chrome 把页眉页脚（日期、文档标题、file:// 网址、页码）
+// 画在 @page 的页边距框里，margin 归零后没有页边距框可用，页眉页脚随之消失。
+// 页边距改由打印样式里的 .dash-panel padding 提供（10mm），视觉结果与
+// margin:10mm 时一致，但不再带那两行浏览器自行加上的字。
+// 打印态的收尾状态。放在模块级（而不是塞进某次调用里），是因为
+// 「连点两次导出」要求后一次能干净地把前一次的看守拆掉重来。
+// 注意 PF_BASE_TITLE 在 Node 侧校验里没有 document，必须判环境。
+const PF_BASE_TITLE = (typeof document !== 'undefined' && document.title) ? document.title : '';
+let pfPrintArmed = false;     // 是否有一次打印正在被看守
+let pfPrintTimer = null;      // 共用同一个定时器槽：超时兜底与「退出 print 媒体」都走它，
+                              // 这样拆看守时一处 clearTimeout 就够，不会留下野定时器
+let pfPrintMql = null;        // 当次 matchMedia('print') 的实例（removeEventListener 要同一个对象）
+let pfPrintOnMql = null;
+
+function pfPrintDash() {
+  const ov = document.getElementById('dashOverlay');
+  if (!ov || !ov.classList.contains('open')) return;
+  const sub = pfCurrentSubject();
+  const isAp = !!sub && sub.kind === 'applicant';
+  const isCross = !!sub && sub.kind === 'cross';
+  // 文件名按主体取名。交叉主体要把**两方名字都写进去** ——
+  // 只写审查员名的话，「张三的切片」和「张三的全量」导出来同名，
+  // 下载目录里两份 PDF 就分不清了。
+  const raw = sub ? (isAp ? sub.name
+    : ((allData[sub.ei] && (allData[sub.ei]['审查员姓名'] || '').trim()) || '')) : '';
+  const nm = (raw || (isCross ? 'examiner' : (isAp ? 'applicant' : 'examiner')))
+    .replace(/[\/:*?"<>|]+/g, '_');
+  const d = new Date();
+  const ymd = d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2);
+  if (!document.getElementById('pfPageStyle')) {
+    const st = document.createElement('style');
+    st.id = 'pfPageStyle';
+    st.textContent = '@page { size: A4 landscape; margin: 0; }';
+    document.head.appendChild(st);
+  }
+  // 浏览器用 document.title 作「另存为 PDF」的默认文件名。
+  // 复原用的是**固定的基准标题**，不是「本次调用前读到的标题」——
+  // 后者在上一次没清干净时会把 PDF 文件名当成基准记下来，之后再也回不去。
+  document.title = isCross
+    ? pfT('pdfFileCross', nm, pfApClean(sub.ap).replace(/[\/:*?"<>|]+/g, '_'), ymd)
+    : pfT(isAp ? 'pdfFileApp' : 'pdfFile', nm, ymd);
+  document.body.classList.add('dash-printing');
+  pfPrintWatch();
+  setTimeout(function () { window.print(); }, 80);
+}
+
+// 打印态的收尾。原则：**正常路径干净，异常路径也不许把界面卡死**。
+//
+// 为什么不能只靠 afterprint：打印态 class 一旦残留，body 下所有元素都被
+// `display: none !important` 隐藏，界面看起来像崩了（且标题也停在 PDF 文件名）。
+// 而 afterprint 并非在所有环境下都触发 —— 打印预览被外部关掉、预览渲染失败、
+// 或用户在对话框里长时间停留后取消，都可能收不到这个事件。
+// 所以三道保险，谁先到算谁：afterprint（主）/ 退出 print 媒体（次）/ 超时兜底。
+//
+// 超时这道刻意**只在「已不在 print 媒体」时才生效**：打印预览期间
+// matchMedia('print').matches 为 true，此时若把打印态 class 摘掉，
+// 会毁掉正在渲染的打印内容 —— 兜底不能比 bug 更有害。
+
+// 拆掉看守。不动 class 与标题（收尾和重新布防都要用）
+function pfPrintDisarm() {
+  if (pfPrintTimer !== null) { clearTimeout(pfPrintTimer); pfPrintTimer = null; }
+  window.removeEventListener('afterprint', pfPrintFinish);
+  if (pfPrintMql && pfPrintOnMql) {
+    if (pfPrintMql.removeEventListener) pfPrintMql.removeEventListener('change', pfPrintOnMql);
+    else if (pfPrintMql.removeListener) pfPrintMql.removeListener(pfPrintOnMql);
+  }
+  pfPrintMql = null;
+  pfPrintOnMql = null;
+  pfPrintArmed = false;
+}
+
+// 收尾：拆看守 + 把界面恢复原状。幂等 —— 三道保险谁先到都只做一次。
+function pfPrintFinish() {
+  if (!pfPrintArmed) return;
+  pfPrintDisarm();
+  document.body.classList.remove('dash-printing');
+  document.title = PF_BASE_TITLE;
+}
+
+// 布防。每次导出都先 disarm 再 watch：上一次若还挂着「退出 print 媒体后 500ms 收尾」
+// 的定时器，不拆掉它就会在新一次打印期间把打印态 class 摘掉，毁掉这次的 PDF。
+function pfPrintWatch() {
+  pfPrintDisarm();
+  pfPrintArmed = true;
+  pfPrintMql = (typeof window.matchMedia === 'function') ? window.matchMedia('print') : null;
+  pfPrintOnMql = function (e) {
+    // 退出 print 媒体 → 等 500ms 让打印流程彻底走完再收尾
+    if (!e.matches && pfPrintArmed) {
+      if (pfPrintTimer !== null) clearTimeout(pfPrintTimer);
+      pfPrintTimer = setTimeout(pfPrintFinish, 500);
+    }
+  };
+  if (pfPrintMql) {
+    if (pfPrintMql.addEventListener) pfPrintMql.addEventListener('change', pfPrintOnMql);
+    else if (pfPrintMql.addListener) pfPrintMql.addListener(pfPrintOnMql);
+  }
+  window.addEventListener('afterprint', pfPrintFinish);      // 主保险
+  pfPrintTimer = setTimeout(function tick() {
+    if (!pfPrintArmed) return;
+    // 还在 print 媒体里（预览没关）→ 不能摘 class，等下一轮再问
+    if (pfPrintMql && pfPrintMql.matches) { pfPrintTimer = setTimeout(tick, 60000); return; }
+    pfPrintFinish();
+  }, 60000);
+}
+
+function openDash() {
+  if (typeof currentDetailEi !== 'number' || currentDetailEi < 0) return;
+  pfSubject = { kind: 'examiner', ei: currentDetailEi };
+  pfOpenOverlay();
+}
+
+// 申请人画布入口：专利结果表里点申请人名称进入。
+// 与 openDash() 共用同一个遮罩、同一套版式、同一个渲染函数，只是换了主体。
+// 任意申请人名都走这里 —— 不写死任何一家，以后看别的申请人不必再改代码。
+function openApplicantDash(name) {
+  const key = pfApClean(name);
+  if (!key) return;
+  pfSubject = { kind: 'applicant', name: key };
+  pfOpenOverlay();
+}
+
+// 交叉画布入口一：审查员画像里的按钮（pfCrossToggle）。
+// 入口二留给以后 —— 无论从哪进来，都只是写同一个 pfSubject，
+// 口径与版式不因为入口不同而变。
+function openCrossDash(ei, ap) {
+  if (typeof ei !== 'number' || ei < 0) return;
+  const key = pfApClean(ap);
+  if (!key) return;
+  pfSubject = { kind: 'cross', ei, ap: key };
+  pfOpenOverlay();
+}
+
+// 交叉入口按钮的点击行为：审查员 ⇄ 交叉 的往返开关。
+// 从审查员进去时再判一次有没有切片 —— 按钮的禁用态与这里共用 pfCrossCount()，
+// 两处判法必须同源，否则会出现「按钮亮着、点进去空画布」。
+function pfCrossToggle() {
+  const sub = pfCurrentSubject();
+  if (!sub) return;
+  if (sub.kind === 'cross') {
+    pfSubject = { kind: 'examiner', ei: sub.ei };
+    pfOpenOverlay();
+    return;
+  }
+  if (sub.kind !== 'examiner') return;
+  if (pfCrossCount(sub.ei, PF_CROSS_AP) === 0) return;
+  openCrossDash(sub.ei, PF_CROSS_AP);
+}
+
+function pfOpenOverlay() {
+  const ov = document.getElementById('dashOverlay');
+  if (!ov) return;
+  ov.classList.add('open');
+  ov.scrollTop = 0;
+  pfRenderDash();
+}
+
+function closeDash(e) {
+  // 有事件时只在点到遮罩本身才关；无参调用（关闭按钮 / ESC）直接关
+  if (e && e.target !== document.getElementById('dashOverlay')) return;
+  const ov = document.getElementById('dashOverlay');
+  if (ov) ov.classList.remove('open');
+}
+
+function pfSetLang(k) {
+  if (!PF_LANGS.some(l => l.k === k)) return;
+  pfLang = k;
+  try { localStorage.setItem('pfLang', k); } catch (e) { /* 忽略 */ }
+  pfRenderDash();
+}
+
+// 以下三处是浏览器专属的挂载动作。校验脚本（verify_profile.js / snapshot_profile.js）
+// 会把这段代码整片切出来在 Node 里跑，没有 document / window，
+// 所以一律先判环境再挂，否则 node 端一 load 就崩。
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeDash();
+  });
+}
+
+// 详情面板关闭时把弹窗一并关掉，否则弹窗会浮在空页面上
+if (typeof window !== 'undefined' && typeof window.closeDetailPanel === 'function') {
+  (function () {
+    const orig = window.closeDetailPanel;
+    window.closeDetailPanel = function () {
+      try { closeDash(); } catch (e) { /* 忽略 */ }
+      return orig.apply(this, arguments);
+    };
+  })();
+}
+
+// 按已保存的语言先把按钮文案设好（localStorage 里可能是 en / ja）
+if (typeof document === 'undefined') {
+  // Node 校验环境：无 DOM，跳过
+} else if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', pfApplyChrome);
+} else {
+  pfApplyChrome();
+}
+
+// patent_index 条目的搜索文本（用于全文匹配）
+function patentSearchText(p) {
+  const concText = Array.isArray(p.cs) ? p.cs.map(c => c.x || '').join(' ') : '';
+  // rv 原始值 + 显示别名都纳入搜索
+  const rvRaw = p.rv || '';
+  const rvAlias = RV_ALIAS[rvRaw] || '';
+  // 去除空格，与 splitKeywords 保持一致。
+  // co/gp（复审委员/组长）也纳入：审查员框已不再按委员姓名匹配，按委员/组长
+  // 姓名查案卷改从这里走 —— 放在专利框语义上才对（查的是案卷，不是审查员）。
+  return ((p.a||'') + ' ' + (p.ap||'') + ' ' + (p.ti||'') + ' ' + (p.st||'') + ' '
+    + (p.co||'') + ' ' + (p.gp||'') + ' ' + concText + ' ' + rvRaw + ' ' + rvAlias)
+    .toLowerCase().replace(/\s+/g, '');
+}
+
+// ── 审查员模式 ──
+function runExaminerSearch() {
+  const eKws = splitKeywords(kwExaminer);
+  const pKws = splitKeywords(kwPatent);
+
+  // 开始新的审查员搜索时，清除筛选状态
+  currentFilter = { metric: '', operator: '', value: 0 };
+  document.getElementById('filterMetric').value = '';
+  document.getElementById('filterOperator').value = '';
+  document.getElementById('filterValue').value = '';
+  
+  // 先按审查员关键词过滤
+  let candidateIdxs = new Set();
+  allData.forEach((r, ei) => {
+    if (eKws.length > 0) {
+      for (const kw of eKws) {
+        // 基础搜索：审查员姓名/代码/部门/电话
+        // 去除被搜索字段中的空格以确保匹配
+        const examinerName = (r['审查员姓名'] || '').toLowerCase().replace(/\s+/g, '');
+        const examinerCode = (r['审查员代码'] || '').toLowerCase().replace(/\s+/g, '');
+        const examinerDept = (r['审查部门'] || '').toLowerCase().replace(/\s+/g, '');
+        const examinerPhone = (r['联系电话'] || '').toLowerCase().replace(/\s+/g, '');
+        
+        let hit = examinerName.includes(kw)
+          || examinerCode.includes(kw)
+          || examinerDept.includes(kw)
+          || examinerPhone.includes(kw);
+        
+        // 这里原有一段「扩展搜索」：把该审查员案卷里的复审委员(co)/组长(gp) 姓名
+        // 也拿来匹配。后果是搜「张」会连带把「本人不姓张、但案卷里出现过张姓委员」
+        // 的审查员一并列出（实测 48 条噪声），与「搜索审查员」的预期不符。
+        // 现已移除；按委员/组长姓名查案卷改走专利搜索框（见 patentSearchText）。
+        void hit;
+        
+        if (!hit) return;
+      }
+    }
+    candidateIdxs.add(ei);
+  });
+
+  // 如果有专利关键词，再过滤：只保留 patentIndex 里有命中的审查员
+  if (pKws.length > 0) {
+    const hitEis = new Set();
+    for (const p of patentIndex) {
+      if (!candidateIdxs.has(p.ei)) continue;
+      const txt = patentSearchText(p);
+      if (pKws.every(kw => txt.includes(kw))) hitEis.add(p.ei);
+    }
+    candidateIdxs = hitEis;
+  }
+
+  examinerFiltered = [...candidateIdxs].map(ei => ({ ...allData[ei], _ei: ei }));
+
+  document.getElementById('examinerResultWrap').style.display = 'block';
+  document.getElementById('patentResultWrap').style.display = 'none';
+
+  updateModeBar();
+  renderExaminerTable();
+  renderPagination('examiner');
+}
+
+function renderExaminerTable() {
+  const tbody = document.getElementById('resultsTbody');
+  const emptyEl = document.getElementById('emptyExaminer');
+  const table = document.getElementById('resultsTable');
+  
+  // 应用筛选条件（_ei 缺失时回退到数组下标，仍是 0-based）
+  const filteredData = currentFilter.metric 
+    ? examinerFiltered.filter((r, idx) => passesFilter(r._ei !== undefined ? r._ei : idx))
+    : examinerFiltered;
+  
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageData = filteredData.slice(start, start + PAGE_SIZE);
+
+  if (filteredData.length === 0) {
+    table.style.display = 'none';
+    emptyEl.style.display = 'block';
+    return;
+  }
+  table.style.display = 'table';
+  emptyEl.style.display = 'none';
+
+  tbody.innerHTML = pageData.map((r, i) => {
+    const name = r['审查员姓名'] || '';
+    const code = r['审查员代码'] || '';
+    const dept = r['审查部门'] || '';
+    const phone = r['联系电话'] || '';
+    // _ei 缺失时用分页偏移回退，仍是 0-based（与 patent_index.ei 基准一致）
+    const ei = r._ei !== undefined ? r._ei : (start + i);
+    // 实时统计（用于列表概览）
+    const st = patentIndex.length ? calcStats(ei) : null;
+    const total      = st ? st.total : (r['审查专利总数'] || '0');
+    const inReview   = st ? st.inReview : 0;
+    const passRateNoRev = st ? st.rateNoRevGrant : parseFloat(r['通过率 (%)']  || '0');
+    const rejectRateNoRev = st ? st.rateNoRevReject : parseFloat(r['驳回率 (%)'] || '0');
+    const passRateIncl = st ? st.rateInclGrant : parseFloat(r['通过率 (%)']  || '0');
+    const rejectRateIncl = st ? st.rateInclReject : parseFloat(r['驳回率 (%)'] || '0');
+
+    return `<tr onclick="showDetail(${ei})" data-idx="${ei}">
+      <td>
+        <div class="name-cell">
+          <div class="name-avatar">${escHtml((name || '').replace(/\s+/g, '').charAt(0) || '?')}</div>
+          <span>${highlight(name || '', kwExaminer) || '<span style="color:#ccc">—</span>'}</span>
+        </div>
+      </td>
+      <td>${code ? `<span class="code-badge">${highlight(code, kwExaminer)}</span>` : '<span style="color:#ccc">—</span>'}</td>
+      <td><span class="dept-text">${highlight(shortenDept(dept, phone), kwExaminer) || '—'}</span></td>
+      <td><span class="phone-text">${highlight(phone, kwExaminer) || '—'}</span></td>
+      <td style="text-align:center"><span class="total-num">${total}</span></td>
+      <td style="text-align:center"><span class="inreview-num" style="color:var(--warning)">${inReview}</span></td>
+      <td style="text-align:center"><span class="rate-num" style="color:${passRateNoRev >= 70 ? 'var(--success)' : 'var(--gray-800)'}">${passRateNoRev}%</span></td>
+      <td style="text-align:center"><span class="rate-num" style="color:${rejectRateNoRev > 30 ? 'var(--danger)' : 'var(--gray-800)'}">${rejectRateNoRev}%</span></td>
+      <td style="text-align:center"><span class="rate-num" style="color:${passRateIncl >= 70 ? 'var(--success)' : 'var(--gray-800)'}">${passRateIncl}%</span></td>
+      <td style="text-align:center"><span class="rate-num" style="color:${rejectRateIncl > 30 ? 'var(--danger)' : 'var(--gray-800)'}">${rejectRateIncl}%</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── 专利模式 ──
+function runPatentSearch() {
+  const pKws = splitKeywords(kwPatent);
+
+  patentFiltered = patentIndex.filter(p => {
+    const txt = patentSearchText(p);
+    return pKws.every(kw => txt.includes(kw));
+  });
+
+  // 切换视图
+  document.getElementById('examinerResultWrap').style.display = 'none';
+  document.getElementById('patentResultWrap').style.display = 'block';
+
+  // 切换到专利模式时，清除筛选状态
+  currentFilter = { metric: '', operator: '', value: 0 };
+  document.getElementById('filterMetric').value = '';
+  document.getElementById('filterOperator').value = '';
+  document.getElementById('filterValue').value = '';
+  
+  updateModeBar();
+  renderPatentTable();
+  renderPagination('patent');
+}
+
+// 复审委员信息（主审/参审/组长）— 有则显示，无则空字符串，只显示姓名不显示标签
+function renderReviewCommittee(p) {
+  const ld = p.ld || '';
+  const co = p.co || '';
+  const gp = p.gp || '';
+  if (!ld && !co && !gp) return '';
+  const parts = [];
+  if (ld) parts.push(escHtml(ld));
+  if (co) parts.push(escHtml(co));
+  if (gp) parts.push(escHtml(gp));
+  return `<div class="review-committee">${parts.join('&ensp;/&ensp;')}</div>`;
+}
+
+// patent_index 条目 → 通知书标签列表 HTML
+function renderNoticeList(p) {
+  const cs = Array.isArray(p.cs) ? p.cs : [];
+  const st = p.st || '';
+  const rvText = (p.rv && p.rv !== '未匹配到结果') ? (RV_ALIAS[p.rv] || p.rv) : '';
+
+  // 检查是否有授权通知书
+  const hasGrantNotice = cs.some(c => {
+    const t = c.t || '';
+    return t.includes('授予') || t.includes('授权');
+  });
+
+  // rv 结果均由「复审决定书」产生，优先找复审决定书的索引；没有则退而找最后一条复审类
+  let lastReviewIdx = -1;
+  let decisionIdx = -1;
+  cs.forEach((c, i) => {
+    const t = c.t || '';
+    if (t.includes('复审决定')) decisionIdx = i;
+    if (t.includes('复审') && typeToLabel(t).text) lastReviewIdx = i;
+  });
+  const rvTargetIdx = decisionIdx >= 0 ? decisionIdx : lastReviewIdx;
+
+  let rvAttached = false;
+  let html = cs.map((c, i) => {
+    const lbl = typeToLabel(c.t || '');
+    if (!lbl.text) return '';
+    
+    // 不再跳过授权通知书标签，始终显示所有通知书
+    
+    let row = `<span class="oa-badge ${lbl.cls}" title="${escHtml(c.t)}">${escHtml(lbl.text)}</span>`;
+    // 在复审决定书行（或兜底复审类行）附加 rv
+    if (rvText && i === rvTargetIdx) {
+      row += `&nbsp;<span class="review-tag">${escHtml(rvText)}</span>`;
+      rvAttached = true;
+    }
+    return `<div style="margin-bottom:2px">${row}</div>`;
+  }).filter(Boolean).join('');
+
+  // 特殊处理授权状态：如果最终状态是授权但没有授权通知书，显示授权状态
+  if ((st.includes('授予') || st.includes('授权')) && !hasGrantNotice && cs.length > 0) {
+    // 在现有通知书列表后添加授权状态
+    const sc = statusClass(st);
+    html += `<div style="margin-top:3px"><span class="status-tag ${sc}">授权</span></div>`;
+  } else if (!html && st) {
+    // 只有在完全没有通知书时，才显示状态标签
+    const sc = statusClass(st);
+    html = `<span class="status-tag ${sc}">${escHtml(st || '—')}</span>`;
+  }
+  
+  // 若没有复审类通知书，rv 标签单独兜底显示
+  if (rvText && !rvAttached) {
+    html += `<div style="margin-top:3px"><span class="review-tag">${escHtml(rvText)}</span></div>`;
+  }
+  return html;
+}
+
+// patent_index 条目 → formatConclusion 用的 conclusions 数组
+function pConclusions(p) {
+  if (!Array.isArray(p.cs)) return [];
+  return p.cs.map(c => ({ type: c.t || '', text: c.x || '' }));
+}
+
+function renderPatentTable() {
+  const tbody  = document.getElementById('patentResultsTbody');
+  const emptyEl = document.getElementById('emptyPatent');
+  const table  = document.getElementById('patentResultsTable');
+  const start  = (currentPage - 1) * PAGE_SIZE;
+  const pageData = patentFiltered.slice(start, start + PAGE_SIZE);
+
+  if (patentFiltered.length === 0) {
+    table.style.display = 'none';
+    emptyEl.style.display = 'block';
+    return;
+  }
+  table.style.display = 'table';
+  emptyEl.style.display = 'none';
+
+  const kw = kwPatent;
+  tbody.innerHTML = pageData.map(p => {
+    const examinerName = (p.en || '—').replace(/\s+/g, '');
+    const noticeListHtml = renderNoticeList(p);
+    const conclusionHtml = formatConclusion(pConclusions(p), kw);
+    const reviewerHtml = renderReviewCommittee(p);
+    return `
+      <tr class="pr-row1">
+        <td class="app-no">${highlight(p.a || '—', kw)}</td>
+        <td class="col-applicant" style="font-size:12px;color:var(--gray-600)">${renderApplicantCell(p.ap, kw)}</td>
+        <td style="font-size:12px;color:var(--gray-700)">${highlight(p.ti || '—', kw)}</td>
+        <td style="font-size:12px;color:var(--gray-600);text-align:right"><div style="min-height:1.5em"><span class="pr-examiner" onclick="openExaminer(${p.ei})">${escHtml(examinerName)}</span></div>${reviewerHtml || '<span style="color:var(--gray-400)">—</span>'}</td>
+      </tr>
+      <tr class="pr-row2">
+        <td style="vertical-align:top;padding-top:6px">${noticeListHtml}</td>
+        <td colspan="3">${conclusionHtml}</td>
+      </tr>`;
+  }).join('');
+}
+
+// 专利模式点击审查员姓名 → 打开详情
+function openExaminer(ei) {
+  showDetail(ei, true);
+}
+
+// 申请人单元格：一名一行，每一名都可点开该申请人的画像画布。
+// 名字必须先用 pfApList() 清洗再渲染 —— 与归集口径同源。本库有 33 条申请人的
+// 尾巴上挂着解析残留「最早的优先权日：…」，不清洗就会在表格里显示成
+// 一个带日期的怪名字，点进去还自成孤档（1 件）。
+// 传值走 data- 属性、不在 onclick 里拼 JS 字符串：申请人名含「·」「（）」「株式会社」
+// 等字符，内联进引号容易踩转义。
+function renderApplicantCell(ap, kw) {
+  const names = pfApList(ap);
+  if (!names.length) return '—';
+  return names.map(n =>
+    `<span class="pr-applicant" data-n="${escHtml(n)}"`
+    + ` onclick="openApplicantDash(this.dataset.n)"`
+    + ` title="${escHtml(pfT('apCellTitle', n))}">${highlight(n, kw)}</span>`
+  ).join('<br>');
+}
+
+// ── Mode bar ──
+function updateModeBar() {
+  const bar = document.getElementById('modeBadgeBar');
+  const rc  = document.getElementById('resultCount');
+  if (currentMode === 'examiner') {
+    // 计算筛选后的结果数（_ei 缺失时回退到数组下标，0-based）
+    const filteredCnt = currentFilter.metric 
+      ? examinerFiltered.filter((r, idx) => passesFilter(r._ei !== undefined ? r._ei : idx)).length
+      : examinerFiltered.length;
+    
+    let parts = [];
+    if (kwExaminer) {
+      const tags = splitKeywords(kwExaminer).map(k => `「<strong>${escHtml(k)}</strong>」`).join('＋');
+      parts.push(`审查员 ${tags}`);
+    }
+    if (kwPatent) {
+      const tags = splitKeywords(kwPatent).map(k => `「<strong>${escHtml(k)}</strong>」`).join('＋');
+      parts.push(`专利 ${tags}`);
+    }
+    
+    let filterInfo = '';
+    if (currentFilter.metric) {
+      const metricNames = {
+        rateNoRevGrant: '实审阶段授权率',
+        rateNoRevReject: '实审阶段驳回率',
+        rateInclGrant: '最终授权率',
+        rateInclReject: '最终驳回率'
+      };
+      const operatorNames = {
+        gt: '>',
+        lt: '<'
+      };
+      filterInfo = ` [${metricNames[currentFilter.metric]} ${operatorNames[currentFilter.operator]} ${currentFilter.value}%]`;
+    }
+    
+    rc.innerHTML = `搜索 ${parts.join(' + ')}${filterInfo} — 找到 <strong>${filteredCnt.toLocaleString()}</strong> 位审查员`;
+    bar.innerHTML = `<span class="mode-badge examiner">👤 审查员模式</span><span class="mode-text">点击行查看详情</span>`;
+  } else {
+    const cnt = patentFiltered.length;
+    const tags = splitKeywords(kwPatent).map(k => `「<strong>${escHtml(k)}</strong>」`).join('＋');
+    rc.innerHTML = `搜索专利 ${tags} — 找到 <strong>${cnt.toLocaleString()}</strong> 条记录`;
+    bar.innerHTML = `<span class="mode-badge patent">📄 专利模式</span><span class="mode-text">点审查员姓名看审查员画像 ｜ 点申请人名看申请人画像 ｜ 进审查员画像后可切「乐金显示专用画像」</span>`;
+  }
+}
+
+// ── Pagination ──
+function renderPagination(mode) {
+  const total = mode === 'patent' ? patentFiltered.length : examinerFiltered.length;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const el = document.getElementById('pagination');
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+
+  let html = `<button class="page-btn" onclick="gotoPage(${currentPage-1})" ${currentPage===1?'disabled':''}>‹ 上一页</button>`;
+  const delta = 2;
+  const pages = [];
+  for (let i = 1; i <= totalPages; i++) {
+    if (i === 1 || i === totalPages || (i >= currentPage-delta && i <= currentPage+delta))
+      pages.push(i);
+    else if (pages[pages.length-1] !== '…') pages.push('…');
+  }
+  pages.forEach(p => {
+    if (p === '…') html += `<span class="page-info">…</span>`;
+    else html += `<button class="page-btn ${p===currentPage?'active':''}" onclick="gotoPage(${p})">${p}</button>`;
+  });
+  html += `<button class="page-btn" onclick="gotoPage(${currentPage+1})" ${currentPage===totalPages?'disabled':''}>下一页 ›</button>`;
+  html += `<span class="page-info">第 ${currentPage}/${totalPages} 页 · 共 ${total.toLocaleString()} 条</span>`;
+  el.innerHTML = html;
+}
+
+function gotoPage(p) {
+  const total = currentMode === 'patent' ? patentFiltered.length : examinerFiltered.length;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (p < 1 || p > totalPages) return;
+  currentPage = p;
+  if (currentMode === 'patent') renderPatentTable();
+  else renderExaminerTable();
+  renderPagination(currentMode);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function clearSearch() {
+  document.getElementById('searchExaminer').value = '';
+  document.getElementById('searchPatent').value = '';
+  kwExaminer = kwPatent = '';
+  currentPage = 1;
+  showWelcome();
+}
+
+// ── Detail Panel ──
+function showDetail(ei, fromPatentMode) {
+  // 在审查员表中高亮
+  if (!fromPatentMode) {
+    document.querySelectorAll('#resultsTbody tr').forEach(tr => tr.classList.remove('selected'));
+    const tr = document.querySelector(`#resultsTbody tr[data-idx="${ei}"]`);
+    if (tr) tr.classList.add('selected');
+  }
+
+  const r = allData[ei];
+  if (!r) return;
+
+  currentDetailRecord = r;
+  currentDetailEi = ei;
+  // 详情面板上的交叉入口要跟着当前这位审查员走（有切片可点 / 无切片禁用）。
+  // 放在这里而不是渲染函数末尾：面板每次换人都会走 showDetail，
+  // 而画像弹窗只在这条路径上被间接打开，挂在渲染里就会漏掉「只开面板不弹窗」。
+  pfApplyDetailCrossBtn();
+  const btn = document.getElementById('copyInfoBtn');
+  const span = document.getElementById('copyBtnText');
+  if (btn) { btn.classList.remove('copied'); span.textContent = '复制'; }
+
+  const name   = (r['审查员姓名'] || '未知').trim();
+  const code   = r['审查员代码'] || '';
+  const dept   = r['审查部门'] || '';
+  const phone  = r['联系电话'] || '';
+
+  // 从索引中取属于该审查员的专利，按申请号从小到大排序
+  // 注意：必须先复制再 sort，不能就地排序分桶数组，否则会污染索引缓存
+  currentDetailPatents = [...getPatentsByEi(ei)].sort((a, b) => {
+    const aNum = (a.a || '').replace(/[^\d]/g, '');
+    const bNum = (b.a || '').replace(/[^\d]/g, '');
+    return aNum.localeCompare(bNum);
+  });
+  currentDetailFilter = 'all';
+  currentDetailPatentSearch = '';
+  detailPatentExpanded = false;
+
+  // 实时统计
+  const st = calcStats(ei);
+
+  document.getElementById('detailName').innerHTML = `
+    <div class="name-avatar" style="width:36px;height:36px;font-size:16px">${escHtml((name || '').charAt(0))}</div>
+    ${escHtml((name || '').trim())}`;
+  let meta = '';
+  if (code)  meta += `<span class="meta-item">🔢 ${escHtml(code)}</span>`;
+  if (dept)  meta += `<span class="meta-item">🏢 ${escHtml(shortenDept(dept, phone))}</span>`;
+  if (phone) meta += `<span class="meta-item">📞 ${escHtml(phone)}</span>`;
+  if (currentDetailPatents.length) meta += `<span class="meta-item">📋 ${currentDetailPatents.length} 条专利记录</span>`;
+  document.getElementById('detailMeta').innerHTML = meta || '<span class="meta-item">暂无附加信息</span>';
+
+  let body = '';
+  if (r._is_unknown) {
+    // 暂无信息：只显示提示，不显示无意义的全0统计
+    body = `<div style="padding:12px 0 8px;color:var(--gray-500);font-size:13px;">
+      此类案件仅有复审委员记录，无原始审查员信息。以下为相关专利列表。
+    </div>`;
+  } else {
+    const norevDenom = st.grantNoRev + st.rejectNoRev;
+    const inclDenom  = st.grantIncl  + st.rejectIncl;
+    body = `
+  <div class="stats-block">
+    <!-- 总数 + 审中 -->
+    <div class="stats-total-bar">
+      <span class="stats-total-num">${st.total}</span>
+      <span class="stats-total-lbl">审查总数</span>
+      <span style="margin:0 8px;color:var(--gray-300)">|</span>
+      <span class="stats-inreview-chip">⏳ 审中 ${st.inReview}</span>
+    </div>
+
+    <!-- 不含复审 / 含复审 双栏 -->
+    <div class="stats-cols">
+      <!-- 左：不含复审（实审阶段） -->
+      <div>
+        <div class="stats-col-header">实审阶段（不含复审）</div>
+        <div class="stats-mini-grid">
+          <div class="stats-mini-card green">
+            <div class="smc-val">${st.grantNoRev}</div>
+            <div class="smc-lbl">授权</div>
+          </div>
+          <div class="stats-mini-card red">
+            <div class="smc-val">${st.rejectNoRev}</div>
+            <div class="smc-lbl">驳回</div>
+          </div>
+        </div>
+        <div class="stats-rate-row">
+          <div class="stats-rate-chip pass">
+            <div class="src-val">${st.rateNoRevGrant}%</div>
+            <div class="src-lbl">授权率${norevDenom ? ` (${norevDenom}件)` : ''}</div>
+          </div>
+          <div class="stats-rate-chip reject">
+            <div class="src-val">${st.rateNoRevReject}%</div>
+            <div class="src-lbl">驳回率</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：含复审（最终结果） -->
+      <div>
+        <div class="stats-col-header incl">最终结果（含复审）</div>
+        <div class="stats-mini-grid">
+          <div class="stats-mini-card green">
+            <div class="smc-val">${st.grantIncl}</div>
+            <div class="smc-lbl">授权</div>
+          </div>
+          <div class="stats-mini-card red">
+            <div class="smc-val">${st.rejectIncl}</div>
+            <div class="smc-lbl">驳回</div>
+          </div>
+        </div>
+        <div class="stats-rate-row">
+          <div class="stats-rate-chip pass">
+            <div class="src-val">${st.rateInclGrant}%</div>
+            <div class="src-lbl">授权率${inclDenom ? ` (${inclDenom}件)` : ''}</div>
+          </div>
+          <div class="stats-rate-chip reject">
+            <div class="src-val">${st.rateInclReject}%</div>
+            <div class="src-lbl">驳回率</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 复审专项统计 -->
+    ${st.enteredReview > 0 ? `
+    <div class="review-stats-block">
+      <div class="review-stats-header">复审情况（该审查员被复审案件情况）</div>
+      <div class="review-stats-row">
+        <div class="review-stat-item">
+          <div class="rsi-val">${st.enteredReview}</div>
+          <div class="rsi-lbl">进入复审</div>
+        </div>
+        <div class="review-stat-divider"></div>
+        <div class="review-stat-item green">
+          <div class="rsi-val">${st.revCancel}</div>
+          <div class="rsi-lbl">被撤销</div>
+        </div>
+        <div class="review-stat-item orange">
+          <div class="rsi-val">${st.revReject}</div>
+          <div class="rsi-lbl">被维持驳回</div>
+        </div>
+        ${st.revDecided > 0 ? `
+        <div class="review-stat-divider"></div>
+        <div class="review-rate-item cancel-rate">
+          <div class="rri-val">${st.rateRevCancel}%</div>
+          <div class="rri-lbl">被撤销率</div>
+        </div>
+        <div class="review-rate-item reject-rate">
+          <div class="rri-val">${st.rateRevReject}%</div>
+          <div class="rri-lbl">被维持驳回率</div>
+        </div>` : ''}
+      </div>
+    </div>` : ''}
+  </div>`;
+  }
+
+  // 画像改由顶栏「画像」按钮弹出的仪表盘承载（支持中／英／日），
+  // 详情页内不再内嵌 —— 两处同时渲染会重复，且内嵌版读起来要一直往下滚。
+
+  if (currentDetailPatents.length > 0) {
+    body += `<div class="section-title">📋 专利记录 (${currentDetailPatents.length})</div><div id="detailPatentArea"></div>`;
+  }
+
+  document.getElementById('detailBody').innerHTML = body;
+  document.getElementById('detailOverlay').classList.add('open');
+  document.getElementById('detailPanel').scrollTop = 0;
+  if (currentDetailPatents.length > 0) renderDetailPatents();
+}
+
+function renderDetailPatents() {
+  const area = document.getElementById('detailPatentArea');
+  if (!area) return;
+
+  const kw = currentDetailPatentSearch.toLowerCase();
+  let list = [...currentDetailPatents];
+
+  if (currentDetailFilter === 'grant')  list = list.filter(p => (p.st||'').includes('授予') || (p.st||'').includes('授权'));
+  else if (currentDetailFilter === 'reject') list = list.filter(p => (p.st||'').includes('驳回'));
+  else if (currentDetailFilter === 'review') list = list.filter(p => (p.st||'').includes('复审'));
+  else if (currentDetailFilter === 'oa')     list = list.filter(p => hasOANotice(p));
+
+  if (kw) {
+    list = list.filter(p => patentSearchText(p).includes(kw));
+  }
+
+  const all = currentDetailPatents;
+  const countGrant  = all.filter(p => (p.st||'').includes('授予') || (p.st||'').includes('授权')).length;
+  const countReject = all.filter(p => (p.st||'').includes('驳回')).length;
+  const countReview = all.filter(p => (p.st||'').includes('复审')).length;
+  const countOA     = all.filter(p => hasOANotice(p)).length;
+
+  const SHOW_LIMIT = 50;
+  const showList = detailPatentExpanded ? list : list.slice(0, SHOW_LIMIT);
+
+  let html = `
+  <div class="patent-filter">
+    <span class="filter-tab ${currentDetailFilter==='all'?'active':''}"    onclick="setDetailFilter('all')">全部 (${all.length})</span>
+    ${countGrant  ? `<span class="filter-tab ${currentDetailFilter==='grant'?'active':''}"   onclick="setDetailFilter('grant')">授权 (${countGrant})</span>` : ''}
+    ${countReject ? `<span class="filter-tab ${currentDetailFilter==='reject'?'active':''}"  onclick="setDetailFilter('reject')">驳回 (${countReject})</span>` : ''}
+    ${countReview ? `<span class="filter-tab ${currentDetailFilter==='review'?'active':''}"  onclick="setDetailFilter('review')">复审 (${countReview})</span>` : ''}
+    ${countOA     ? `<span class="filter-tab ${currentDetailFilter==='oa'?'active':''}"      onclick="setDetailFilter('oa')">审查意见 (${countOA})</span>` : ''}
+  </div>
+  <input type="text" class="patent-search" placeholder="在专利记录中搜索申请号、申请人、名称、审查结论…（按回车搜索）"
+    value="${escHtml(currentDetailPatentSearch)}"
+    oninput="onDetailPatentSearch(this.value)"
+    onkeydown="if(event.key==='Enter') triggerDetailPatentSearch()"/>`;
+
+  if (list.length === 0) {
+    html += `<div class="no-patent">无匹配专利记录</div>`;
+  } else {
+    html += `<div class="patent-table-wrap ${detailPatentExpanded?'expanded':''}" id="patentTableWrap">
+      <table class="patent-table">
+        <colgroup>
+          <col style="width:14%">  <!-- 申请号 -->
+          <col style="width:22%">  <!-- 申请人 -->
+          <col style="width:48%">  <!-- 发明名称 -->
+          <col style="width:16%">  <!-- 审查员 -->
+        </colgroup>
+        <thead><tr><th>申请号<br><span style="font-weight:400;font-size:10px;opacity:0.7;">（通知书列表）</span></th><th>申请人</th><th>发明名称</th><th style="text-align:right">审查员<br><span style="font-weight:400;font-size:10px;opacity:0.7;">（主审员/参审员/组长）</span></th></tr></thead>
+        <tbody>`;
+    showList.forEach(p => {
+      const noticeListHtml = renderNoticeList(p);
+      const conclusionHtml = formatConclusion(pConclusions(p), null);
+      const reviewerHtml = renderReviewCommittee(p);
+      html += `
+        <tr class="patent-row-1">
+          <td class="app-no">${escHtml(p.a||'—')}</td>
+          <td class="col-applicant" style="font-size:12px;color:var(--gray-600)">${renderApplicantCell(p.ap, null)}</td>
+          <td style="font-size:12px;color:var(--gray-700)">${escHtml(p.ti||'—')}</td>
+          <td style="font-size:11px;color:var(--gray-500);text-align:right">${(p.ld||p.co||p.gp) ? [p.ld,p.co,p.gp].filter(Boolean).map(s=>escHtml(s)).join('&ensp;/&ensp;') : '—'}</td>
+        </tr>
+        <tr class="patent-row-2">
+          <td style="vertical-align:top;padding-top:6px">${noticeListHtml}</td>
+          <td colspan="3">${conclusionHtml}</td>
+        </tr>`;
+    });
+    html += `</tbody></table></div>`;
+    if (list.length > SHOW_LIMIT && !detailPatentExpanded) {
+      html += `<button class="expand-btn" onclick="expandDetailPatents()">展开全部 ${list.length} 条记录 ↓</button>`;
+    } else if (detailPatentExpanded && list.length > SHOW_LIMIT) {
+      html += `<button class="expand-btn" onclick="collapseDetailPatents()">收起 ↑</button>`;
+    }
+  }
+  area.innerHTML = html;
+}
+
+function setDetailFilter(f) { currentDetailFilter = f; detailPatentExpanded = false; renderDetailPatents(); }
+function onDetailPatentSearch(v) {
+  currentDetailPatentSearch = v;
+  // 不再自动触发渲染，等用户按回车
+}
+
+function triggerDetailPatentSearch() {
+  detailPatentExpanded = false;
+  renderDetailPatents();
+}
+function expandDetailPatents()  { detailPatentExpanded = true;  renderDetailPatents(); }
+function collapseDetailPatents(){ detailPatentExpanded = false; renderDetailPatents(); }
+
+function closeDetail(event) {
+  if (event.target === document.getElementById('detailOverlay')) closeDetailPanel();
+}
+function closeDetailPanel() {
+  document.getElementById('detailOverlay').classList.remove('open');
+  document.querySelectorAll('#resultsTbody tr').forEach(tr => tr.classList.remove('selected'));
+}
+
+// ── 筛选功能 ──
+function applyFilter() {
+  // 如果当前在欢迎界面（currentMode === 'none'），先初始化所有审查员
+  if (currentMode === 'none') {
+    // 清空搜索框
+    document.getElementById('searchExaminer').value = '';
+    document.getElementById('searchPatent').value = '';
+    kwExaminer = '';
+    kwPatent = '';
+    currentPage = 1;
+    
+    // 调用doSearch来初始化（会显示所有审查员）
+    doSearch();
+  }
+  
+  // 只有在审查员模式下才能应用筛选
+  if (currentMode !== 'examiner') {
+    alert('筛选功能仅在审查员搜索模式下可用！');
+    return;
+  }
+  
+  const metric = document.getElementById('filterMetric').value;
+  const operator = document.getElementById('filterOperator').value;
+  const value = parseInt(document.getElementById('filterValue').value);
+  
+  if (!metric || !operator || isNaN(value)) {
+    alert('请完整选择筛选条件！');
+    return;
+  }
+  
+  currentFilter = { metric, operator, value };
+  
+  // 更新UI（修复：应用筛选后必须回到第 1 页，
+  // 否则原本停在第 5 页、筛选后只剩 1 页时会显示空白表）
+  currentPage = 1;
+  updateModeBar();
+  renderExaminerTable();
+  renderPagination('examiner');
+}
+
+function clearFilter() {
+  // 只有在审查员模式下才能清除筛选
+  if (currentMode !== 'examiner') {
+    return;
+  }
+  
+  document.getElementById('filterMetric').value = '';
+  document.getElementById('filterOperator').value = '';
+  document.getElementById('filterValue').value = '';
+  currentFilter = { metric: '', operator: '', value: 0 };
+  // 修复：原实现漏了 updateModeBar 与页码重置，
+  // 导致清除后顶部仍残留「[实审阶段授权率 > 50%]」标签，且停留在旧页码
+  currentPage = 1;
+  updateModeBar();
+  renderExaminerTable();
+  renderPagination('examiner');
+}
+
+// 检查是否通过筛选条件
+function passesFilter(ei) {
+  if (!currentFilter.metric) return true;
+  
+  const stats = calcStats(ei);
+  if (!stats) return true;
+  
+  const metricValue = stats[currentFilter.metric];
+  
+  if (currentFilter.operator === 'gt') {
+    return metricValue > currentFilter.value;
+  } else if (currentFilter.operator === 'lt') {
+    return metricValue < currentFilter.value;
+  }
+  
+  return true;
+}
+
+// ── Keyboard & real-time ──
+document.getElementById('searchExaminer').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+  if (e.key === 'Escape') closeDetailPanel();
+});
+document.getElementById('searchPatent').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doSearch();
+  if (e.key === 'Escape') closeDetailPanel();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeDetailPanel();
+});
+
+let searchTimer;
+function scheduleSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(doSearch, 400);
+}
+document.getElementById('searchExaminer').addEventListener('input', scheduleSearch);
+document.getElementById('searchPatent').addEventListener('input', scheduleSearch);
+
+// ── 筛选功能事件绑定 ──
+document.getElementById('applyFilter').addEventListener('click', applyFilter);
+document.getElementById('clearFilter').addEventListener('click', clearFilter);
+
+loadData();
+</script>
+</body>
+</html>

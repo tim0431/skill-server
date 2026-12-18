@@ -36,6 +36,13 @@ checks(){ local dir=$1 c=$2 p; p=$dir/$(repo_dir "$c")
   find "$p" -name '*.py' -print0 | xargs -0 -r python3 -m py_compile
   find "$p" -name '*.sh' -print0 | xargs -0 -r -n1 bash -n; }
 
+# 只做记录的文件（旧 skill-server、systemd 配置）：线上与 main 不一致时提示，需手工收进仓库
+record_check(){ local f live n=0
+  while read -r f; do case $f in skill-server/*) live=$S/${f#skill-server/};; ops/systemd/*) live=/etc/systemd/system/${f#ops/systemd/};; *) continue;; esac
+    git -C "$R" show "main:$f" | cmp -s - "$live" || { echo "[记录] $f 与线上 $live 不一致"; n=1; }
+  done < <(git -C "$R" ls-tree -r --name-only main skill-server ops)
+  [ $n = 0 ] && echo "[记录] 旧 skill-server 与 systemd 配置：线上与仓库一致"; return 0; }
+
 [ $# -ge 1 ] || { sed -n 2,6p "$0"; exit 2; }
 mkdir -p "$STATE/test" "$STATE/prod"
 git -C "$R" diff --quiet HEAD || { echo "仓库有未提交改动，先提交"; exit 1; }
@@ -46,7 +53,7 @@ if [ "$1" = status ]; then
       last=$(last_rev "$env" "$c"); head=$(git -C "$R" rev-parse "$BRANCH")
       behind=""; git -C "$R" diff --quiet "$last" "$head" -- "$(repo_dir "$c")" || behind="  分支上有未发布的改动"
       drift "$env" "$c" >/tmp/.drift.$$ && echo "[$env] $c 一致$behind" || { cat /tmp/.drift.$$; [ -n "$behind" ] && echo "$behind"; }
-    done; done; rm -f /tmp/.drift.$$; exit 0; fi
+    done; done; rm -f /tmp/.drift.$$; record_check; exit 0; fi
 
 ENV=$1; shift; env_paths "$ENV"; REV=$BRANCH; DRY=0; FORCE=0; COMPS=()
 while [ $# -gt 0 ]; do case $1 in --rev) REV=$2; shift;; --dry-run) DRY=1;; --force) FORCE=1;;

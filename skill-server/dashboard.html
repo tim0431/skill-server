@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="0">
+<!-- v2.16.1-20260810-copy-fix -->
+<title>NTD Skill Server — 管理面板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ===== Wabi-Sabi Dark Design System — Brighter ===== */
+:root {
+  --gold: #D4B87A;
+  --gold-dim: #D4C595;
+  --gold-light: #DFCB98;
+  --gold-subtle: #474235;
+  --rust: #AD6248;
+  --sage: #7A9C7A;
+  --sage-dim: #5A775A;
+  --plum: #9A8AB5;
+  --bg: #292927;
+  --card-bg: #333330;
+  --card-hover: #3A3A38;
+  --border: #4A4A44;
+  --border-light: #5A5A52;
+  --text: #F5F2EC;
+  --text-dim: #E2DDD2;
+  --text-muted: #BFB9AE;
+  --white: #F8F5EF;
+  --input-bg: #2E2E2B;
+  --shadow: 0 2px 12px rgba(0,0,0,0.22);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.30);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: 0.02em;
+}
+
+body.login {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg);
+  background-image:
+    radial-gradient(ellipse at 50% 30%, rgba(201,169,110,0.04) 0%, transparent 70%),
+    radial-gradient(circle at 80% 20%, rgba(201,169,110,0.03) 0%, transparent 50%);
+}
+
+/* ---- Login ---- */
+.login-box {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  padding: 56px 48px 48px;
+  width: 420px;
+  text-align: center;
+  box-shadow: var(--shadow-lg);
+  position: relative;
+}
+.login-box::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 20%, var(--gold-light) 50%, var(--gold) 80%, transparent 100%);
+}
+.login-box .logo-area { margin-bottom: 32px; }
+.login-box .logo-m {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 72px; height: 72px; position: relative; margin-bottom: 16px;
+}
+.login-box .logo-m::before {
+  content: '';
+  position: absolute; inset: 0;
+  border: 2px solid var(--gold);
+  transform: rotate(45deg);
+}
+.login-box .logo-m-inner {
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 24px; color: var(--gold); letter-spacing: 2px; font-weight: 600;
+  z-index: 1; position: relative;
+}
+.login-box h1 {
+  font-size: 24px; font-weight: 400; letter-spacing: 4px; color: var(--text);
+  margin-bottom: 6px;
+}
+.login-box p { color: var(--text-dim); font-size: 14px; margin-bottom: 32px; letter-spacing: 1px; }
+.login-box input {
+  width: 100%; padding: 12px 14px; border: 1px solid var(--border);
+  background: var(--input-bg); color: var(--text); font-size: 16px; outline: none;
+  margin-bottom: 16px; text-align: left; font-family: inherit;
+}
+.login-box input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,169,110,0.08); }
+.login-box input::placeholder { color: var(--text-muted); }
+.login-box button {
+  width: 100%; padding: 12px; background: var(--gold); color: #272725;
+  border: none; font-size: 16px; font-weight: 500; cursor: pointer;
+  letter-spacing: 2px; font-family: inherit;
+  transition: background 0.3s, opacity 0.3s;
+}
+.login-box button:hover { background: var(--gold-light); }
+.login-box .error { color: var(--rust); font-size: 14px; margin-top: 10px; display: none; }
+.login-box .wabi-stripe {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 30%, transparent 100%);
+}
+
+/* ---- App Layout ---- */
+.app { display: none; max-width: 1440px; margin: 0 auto; padding: 0; }
+.app.active { display: block; }
+
+/* Top Bar */
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 32px;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+}
+.topbar::after {
+  content: '';
+  position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 20%, var(--gold-dim) 50%, var(--gold) 80%, transparent 100%);
+}
+.topbar h1 {
+  font-size: 19px; font-weight: 400; letter-spacing: 3px; color: var(--text);
+}
+.topbar .user-info { font-size: 14px; color: var(--text-dim); display: flex; align-items: center; gap: 10px; }
+.topbar .user-info strong { color: var(--gold); font-weight: 400; }
+.topbar .user-info button {
+  padding: 4px 14px; background: transparent; color: var(--text-dim);
+  border: 1px solid var(--border); cursor: pointer; font-size: 13px; font-family: inherit;
+  transition: all 0.3s; letter-spacing: 0.5px;
+}
+.topbar .user-info button:hover { color: var(--gold); border-color: var(--gold); }
+.topbar .user-info .btn-logout { color: var(--rust); border-color: var(--rust); }
+.topbar .user-info .btn-logout:hover { background: rgba(160,82,58,0.08); }
+
+/* Tabs */
+.tabs-wrap { padding: 0 32px; background: var(--card-bg); border-bottom: 1px solid var(--border); }
+.tabs { display: flex; gap: 0; }
+.tab {
+  padding: 14px 24px; cursor: pointer; color: var(--text-dim);
+  border-bottom: 2px solid transparent; font-size: 14px; font-weight: 400;
+  transition: all 0.3s; letter-spacing: 1px;
+}
+.tab:hover { color: var(--gold-light); }
+.tab.active { color: var(--gold); border-bottom-color: var(--gold); }
+
+/* Content Area */
+.content-area { padding: 32px 32px; }
+
+/* Metrics Grid */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px; margin-bottom: 32px;
+}
+.metric {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  padding: 28px 24px;
+  position: relative;
+  transition: border-color 0.3s;
+}
+.metric:hover { border-color: var(--border-light); }
+.metric::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, var(--gold) 0%, transparent 60%);
+}
+.metric:nth-child(2)::before { background: linear-gradient(90deg, var(--sage) 0%, transparent 60%); }
+.metric:nth-child(3)::before { background: linear-gradient(90deg, var(--plum) 0%, transparent 60%); }
+.metric:nth-child(4)::before { background: linear-gradient(90deg, var(--rust) 0%, transparent 60%); }
+.metric .label { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; letter-spacing: 2px; text-transform: uppercase; }
+.metric .value { font-size: 36px; font-weight: 300; color: var(--text); line-height: 1.1; letter-spacing: -0.5px; }
+.metric .sub { font-size: 13px; color: var(--text-dim); margin-top: 6px; }
+
+/* Panels */
+.panel {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  padding: 28px;
+  margin-bottom: 24px;
+}
+.panel h2 {
+  font-size: 17px; font-weight: 400; margin-bottom: 20px;
+  color: var(--text); letter-spacing: 1px;
+}
+
+/* Divider */
+.divider {
+  height: 1px; margin: 24px 0;
+  background: linear-gradient(90deg, transparent 0%, var(--border) 50%, transparent 100%);
+}
+
+/* Charts */
+.chart-wrap { height: 260px; position: relative; }
+.chart-wrap canvas { width: 100% !important; height: 100% !important; }
+
+/* Tables */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th {
+  text-align: left; color: var(--gold-dim); font-weight: 400;
+  padding: 12px 16px; border-bottom: 1px solid var(--gold-subtle);
+  font-size: 12px; text-transform: uppercase; letter-spacing: 1px;
+}
+td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+tr:hover { background: var(--card-hover); }
+
+/* Badges */
+.badge { display: inline-block; padding: 3px 10px; font-size: 12px; font-weight: 400; letter-spacing: 0.5px; }
+.badge-basic { background: var(--gold-subtle); color: var(--gold-light); border: 1px solid rgba(201,169,110,0.2); }
+.badge-premium { background: var(--gold-subtle); color: var(--gold); border: 1px solid rgba(201,169,110,0.35); }
+.badge-admin { background: rgba(160,82,58,0.12); color: #E09E84; border: 1px solid rgba(160,82,58,0.25); }
+.badge-ok { background: rgba(107,142,107,0.1); color: #A0C2A0; border: 1px solid rgba(107,142,107,0.2); }
+.badge-off { background: rgba(160,137,90,0.08); color: var(--gold-dim); border: 1px solid rgba(160,137,90,0.2); }
+
+/* Action tags */
+.action-tag { display: inline-block; padding: 2px 8px; font-size: 12px; font-weight: 400; letter-spacing: 0.5px; }
+.action-LIST { background: var(--gold-subtle); color: var(--gold-light); }
+.action-META { background: rgba(92,88,82,0.2); color: var(--text-dim); }
+.action-PACKAGE { background: rgba(107,142,107,0.1); color: #A0C2A0; }
+.action-DOWNLOAD { background: rgba(139,123,168,0.12); color: #C5B9DE; }
+.action-UPLOAD { background: rgba(160,82,58,0.1); color: #E09E84; }
+.action-DENIED { background: rgba(160,82,58,0.08); color: #E09E84; }
+.action-DENIED td { color: #E09E84; font-size: 13px; }
+.action-DENIED td:first-child { color: var(--text-dim); }
+
+/* Source tags */
+.source-tag { padding: 2px 8px; font-size: 11px; font-weight: 400; letter-spacing: 0.5px; }
+.source-access { background: var(--gold-subtle); color: var(--gold-light); }
+.source-changelog { background: rgba(139,123,168,0.12); color: #C5B9DE; }
+.source-feedback { background: rgba(107,142,107,0.1); color: #A0C2A0; }
+.source-server { background: rgba(92,88,82,0.2); color: var(--text-dim); }
+
+/* Audit view */
+.audit-view { display: none; }
+.audit-view.active { display: block; }
+
+.empty { text-align: center; color: var(--text-muted); padding: 48px; font-size: 15px; }
+
+/* Filters */
+.filters { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+.filters select, .filters input {
+  padding: 7px 12px; border: 1px solid var(--border);
+  background: var(--input-bg); color: var(--text); font-size: 14px; outline: none; font-family: inherit;
+}
+.filters select:focus, .filters input:focus { border-color: var(--gold-dim); }
+.filters label { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
+.filters label input[type="checkbox"] { accent-color: var(--gold); }
+.filters button, .btn-primary {
+  padding: 7px 18px; background: var(--gold); color: #272725;
+  border: none; cursor: pointer; font-size: 14px; font-weight: 400;
+  letter-spacing: 1px; font-family: inherit; transition: background 0.3s;
+}
+.filters button:hover, .btn-primary:hover { background: var(--gold-light); }
+
+/* Pagination */
+.pagination { display: flex; justify-content: center; gap: 6px; margin-top: 20px; align-items: center; }
+.pagination button {
+  padding: 5px 14px; background: transparent; color: var(--gold-dim);
+  border: 1px solid var(--border); cursor: pointer; font-size: 13px; font-family: inherit;
+  transition: all 0.3s;
+}
+.pagination button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+.pagination button:disabled { opacity: 0.3; cursor: default; color: var(--text-muted); }
+.pagination span { color: var(--text-dim); font-size: 13px; padding: 4px 10px; }
+
+/* IP block */
+.ip-block { color: var(--rust); cursor: pointer; font-size: 12px; margin-left: 4px; }
+.ip-block:hover { text-decoration: underline; }
+
+/* Messages */
+.msg { text-align: center; padding: 10px; font-size: 14px; margin-bottom: 16px; display: none; }
+.msg.success { background: rgba(107,142,107,0.1); color: #A0C2A0; border: 1px solid rgba(107,142,107,0.2); }
+.msg.error { background: rgba(160,82,58,0.08); color: #E09E84; border: 1px solid rgba(160,82,58,0.2); }
+
+/* Buttons */
+.btn-upload {
+  padding: 8px 22px; background: var(--gold); color: #272725;
+  border: none; cursor: pointer; font-size: 14px; font-weight: 400;
+  letter-spacing: 1px; font-family: inherit; transition: background 0.3s;
+}
+.btn-upload:hover { background: var(--gold-light); }
+.btn-cancel {
+  padding: 8px 20px; background: transparent; color: var(--text-dim);
+  border: 1px solid var(--border); cursor: pointer; font-size: 14px; font-family: inherit;
+}
+.btn-cancel:hover { background: var(--card-hover); }
+.btn-sm {
+  padding: 5px 12px; border: none; cursor: pointer; font-size: 12px;
+  font-weight: 400; margin: 0 2px; letter-spacing: 0.5px; font-family: inherit;
+}
+.btn-sm:disabled { cursor: not-allowed; opacity: 0.4; }
+.btn-toggle { background: var(--sage); color: #272725; }
+.btn-toggle.off { background: var(--text-muted); color: var(--text); }
+.btn-danger { background: var(--rust); color: var(--white); }
+.btn-danger:hover { background: #914835; }
+
+/* Modal */
+.modal-overlay {
+  display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.7); z-index: 1000;
+  align-items: center; justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+.modal-box {
+  background: var(--card-bg); border: 1px solid var(--border);
+  padding: 32px; min-width: 420px; max-width: 580px;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+}
+.modal-box h3 {
+  margin: 0 0 20px 0;
+  font-size: 17px; font-weight: 400; color: var(--text); letter-spacing: 1px;
+}
+.modal-box textarea, .modal-box input[type="text"] {
+  padding: 10px 14px; border: 1px solid var(--border);
+  background: var(--input-bg); color: var(--text); font-size: 15px; outline: none; font-family: inherit;
+}
+.modal-box textarea:focus, .modal-box input[type="text"]:focus { border-color: var(--gold-dim); }
+.modal-box select {
+  padding: 10px 14px; border: 1px solid var(--border);
+  background: var(--input-bg); color: var(--text); font-size: 16px; outline: none; font-family: inherit;
+}
+
+/* Changelog dropdown */
+.changelog-cell { position: relative; white-space: nowrap; }
+.changelog-dropdown {
+  display: none; position: absolute; top: 100%; right: 0; z-index: 500;
+  background: var(--card-bg); border: 1px solid var(--border);
+  min-width: 400px; max-width: 540px; max-height: 380px; overflow-y: auto;
+  box-shadow: 0 16px 48px rgba(0,0,0,0.5);
+  padding: 0;
+}
+.changelog-dropdown.active { display: block; }
+.changelog-dropdown .cl-header {
+  padding: 14px 18px; border-bottom: 1px solid var(--gold-subtle);
+  font-size: 15px; font-weight: 400; color: var(--gold);
+  display: flex; justify-content: space-between; align-items: center;
+  position: sticky; top: 0; background: var(--card-bg); z-index: 1;
+  letter-spacing: 0.5px;
+}
+.changelog-dropdown .cl-item {
+  padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 13px;
+}
+.changelog-dropdown .cl-item:last-child { border-bottom: none; }
+.changelog-dropdown .cl-item:first-of-type { border-left: 2px solid var(--gold); }
+.changelog-dropdown .cl-empty { padding: 32px; text-align: center; color: var(--text-muted); font-size: 14px; }
+
+/* Server log */
+.server-log-box {
+  background: #252524; border: 1px solid var(--border);
+  padding: 16px; max-height: 600px; overflow: auto;
+  font-family: 'SF Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
+  font-size: 13px; line-height: 1.8; color: var(--text-dim);
+  white-space: pre-wrap; word-break: break-all;
+}
+
+/* Feedback cards */
+.fb-cards { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 24px; }
+.fb-card {
+  flex: 1; min-width: 180px; background: var(--card-bg);
+  border: 1px solid var(--border); padding: 20px;
+  position: relative;
+}
+.fb-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, var(--gold) 0%, transparent 60%);
+}
+
+/* Key role select */
+.key-role-select {
+  padding: 3px 8px; border: 1px solid var(--border);
+  background: var(--input-bg); color: var(--text); font-size: 12px; font-family: inherit;
+}
+
+/* Gold outline button */
+.btn-gold-outline {
+  background: transparent !important; color: var(--gold) !important;
+  border: 1px solid var(--gold) !important;
+}
+.btn-purple { background: var(--plum) !important; color: var(--white) !important; }
+.btn-download { background: var(--sage) !important; color: var(--white) !important; }
+</style>
+</head>
+<body class="login">
+
+<!-- Login Box -->
+<div class="login-box" id="loginBox">
+  <div class="logo-area">
+    <div class="logo-m"><div class="logo-m-inner">NTD</div></div>
+  </div>
+  <h1>Skill Server</h1>
+  <p>管理面板</p>
+  <input type="text" id="userInput" placeholder="用户名" autofocus>
+  <input type="password" id="passInput" placeholder="密码" onkeydown="if(event.key==='Enter')doLogin()">
+  <button onclick="doLogin()">登 录</button>
+  <div class="error" id="loginError">用户名或密码错误</div>
+  <div class="wabi-stripe"></div>
+</div>
+
+<!-- Main App -->
+<div class="app" id="app">
+  <div class="topbar">
+    <h1>NTD Skill Server — 管理面板</h1>
+    <div class="user-info">
+      已登录：<strong id="loginUser">-</strong> &nbsp;|&nbsp;
+      <span id="lastRefresh">-</span>
+      <button onclick="refreshAll()">刷新</button>
+      <button class="btn-logout" onclick="doLogout()">退出</button>
+    </div>
+  </div>
+
+  <div class="tabs-wrap">
+    <div class="tabs" id="tabs">
+      <div class="tab active" data-tab="overview" onclick="switchTab('overview')">总 览</div>
+      <div class="tab" data-tab="skills" onclick="switchTab('skills')">Skill 管理</div>
+      <div class="tab" data-tab="logs" onclick="switchTab('logs')">访问日志</div>
+      <div class="tab" data-tab="audit" onclick="switchTab('audit')">系统日志</div>
+      <div class="tab" data-tab="users" onclick="switchTab('users')">用户概览</div>
+      <div class="tab" data-tab="keys" onclick="switchTab('keys')">密钥管理</div>
+      <div class="tab" data-tab="feedback" onclick="switchTab('feedback')">用户反馈</div>
+      <div class="tab" data-tab="glossary" onclick="switchTab('glossary')">术 语</div>
+    </div>
+  </div>
+
+  <div class="content-area">
+    <div class="msg" id="msg"></div>
+
+    <!-- 总览 -->
+    <div id="tab-overview" class="tab-content">
+      <div class="metrics" id="metricsCards"></div>
+      <div class="panel"><h2>24小时动态</h2><div class="chart-wrap"><canvas id="trendChart"></canvas></div></div>
+      <div class="panel"><h2>Skill 使用排行</h2><div class="chart-wrap"><canvas id="skillChart"></canvas></div></div>
+      <div class="panel"><h2>最近活跃用户</h2><table><thead><tr><th>用户</th><th>角色</th><th>最后活跃</th><th>LIST</th><th>PACKAGE</th><th>META</th></tr></thead><tbody id="activeUsersTable"></tbody></table></div>
+    </div>
+
+    <!-- Skill 管理 -->
+    <div id="tab-skills" class="tab-content" style="display:none">
+      <div class="msg" id="skillsMsg"></div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <h2 style="margin:0">Skill 管理</h2>
+          <button class="btn-upload" onclick="showUploadModal()">+ 上传 / 更新</button>
+        </div>
+        <table><thead><tr><th>名称</th><th>版本</th><th>大小</th><th>概要</th><th>状态</th><th>使用次数</th><th>操作</th></tr></thead><tbody id="skillsTable"></tbody></table>
+      </div>
+    </div>
+
+    <!-- 上传弹窗 -->
+    <div class="modal-overlay" id="uploadModal">
+      <div class="modal-box">
+        <h3>Skill 上传 / 更新</h3>
+        <p style="color:var(--text-dim);margin:0 0 20px 0;font-size:14px">.zip 格式（需含 SKILL.md），同名 Skill 将覆盖旧版并记录历史</p>
+        <input type="file" id="uploadFile" accept=".zip" style="margin-bottom:16px;color:var(--text);font-size:15px">
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:14px;color:var(--text-dim);margin-bottom:4px">更新说明（可选）</label>
+          <textarea id="uploadChangelog" rows="3" style="width:100%;resize:vertical;padding:10px 14px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:14px;outline:none;font-family:inherit" placeholder="填写更新说明..."></textarea>
+        </div>
+        <div id="uploadStatus" style="min-height:20px;font-size:14px;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-upload" onclick="doUpload()" id="btnUploadDo">上 传</button>
+          <button class="btn-cancel" onclick="closeUploadModal()">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 访问日志 -->
+    <div id="tab-logs" class="tab-content" style="display:none">
+      <div class="panel">
+        <div class="filters">
+          <select id="logAction" onchange="renderLogs()">
+            <option value="">全部操作</option>
+            <option value="LIST">LIST</option>
+            <option value="META">META</option>
+            <option value="PACKAGE">PACKAGE</option>
+            <option value="DOWNLOAD">DOWNLOAD</option>
+            <option value="UPLOAD">UPLOAD</option>
+            <option value="DENIED">DENIED</option>
+          </select>
+          <input type="text" id="logSearch" placeholder="用户/Skill/IP..." oninput="renderLogs()">
+          <button onclick="refreshAll()">刷新</button>
+        </div>
+        <table><thead><tr><th>时间</th><th>用户</th><th>操作</th><th>详情</th><th>IP</th></tr></thead><tbody id="logsTable"></tbody></table>
+        <div class="pagination" id="logPagination"></div>
+      </div>
+    </div>
+
+    <!-- 系统日志 -->
+    <div id="tab-audit" class="tab-content" style="display:none">
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:8px">
+          <h2 style="margin:0">系统日志 <span style="font-size:14px;color:var(--text-dim);font-weight:400" id="auditSummary"></span></h2>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button id="btnAuditView" class="btn-sm" style="background:var(--gold);color:#232320" onclick="switchAuditView('audit')">审计日志</button>
+            <button id="btnServerView" class="btn-sm" onclick="switchAuditView('server')">服务日志</button>
+            <button onclick="refreshAudit()" style="padding:6px 14px;background:transparent;color:var(--text-dim);border:1px solid var(--border);cursor:pointer;font-size:13px;font-family:inherit">刷新</button>
+          </div>
+        </div>
+
+        <div id="auditLogView" class="audit-view active">
+          <div class="filters">
+            <select id="auditSource" onchange="renderAudit()">
+              <option value="">全部来源</option>
+              <option value="access">API 日志</option>
+              <option value="changelog">Skill 版本</option>
+              <option value="feedback">用户反馈</option>
+            </select>
+            <select id="auditAction" onchange="renderAudit()">
+              <option value="">全部操作</option>
+              <option value="LIST">LIST</option>
+              <option value="META">META</option>
+              <option value="PACKAGE">PACKAGE</option>
+              <option value="DOWNLOAD">DOWNLOAD</option>
+              <option value="UPLOAD">UPLOAD</option>
+              <option value="CREATE">CREATE（新增）</option>
+              <option value="UPDATE">UPDATE（更新）</option>
+              <option value="FEEDBACK">FEEDBACK（反馈）</option>
+              <option value="KEY-CREATE">KEY-CREATE</option>
+              <option value="KEY-UPDATE">KEY-UPDATE</option>
+              <option value="DASHBOARD-UPDATE">DASHBOARD-UPDATE</option>
+              <option value="DELETE">DELETE</option>
+              <option value="DENIED">DENIED</option>
+            </select>
+            <label><input type="checkbox" id="auditAdminOnly" checked onchange="renderAudit()"> 仅管理员</label>
+            <label><input type="checkbox" id="auditNoRead" checked onchange="renderAudit()"> 隐藏查询操作</label>
+            <input type="text" id="auditSearch" placeholder="用户/Skill/IP..." oninput="renderAudit()">
+          </div>
+          <table><thead><tr><th style="width:140px">时间</th><th style="width:72px">来源</th><th>用户</th><th style="width:90px">操作</th><th>详情</th><th style="width:110px">IP</th></tr></thead><tbody id="auditTable"></tbody></table>
+          <div class="pagination" id="auditPagination"></div>
+        </div>
+
+        <div id="serverLogView" class="audit-view">
+          <div class="filters">
+            <input type="text" id="serverLogSearch" placeholder="关键词搜索（ERROR等）..." oninput="renderServerLog()" style="width:280px">
+            <select id="serverLogLines" onchange="renderServerLog()">
+              <option value="100">最近 100 行</option>
+              <option value="200" selected>最近 200 行</option>
+              <option value="500">最近 500 行</option>
+              <option value="1000">最近 1000 行</option>
+            </select>
+          </div>
+          <div class="server-log-box" id="serverLogContent"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 用户概览 -->
+    <div id="tab-users" class="tab-content" style="display:none">
+      <div class="panel">
+        <table><thead><tr><th>用户</th><th>角色</th><th>总调用</th><th>LIST</th><th>META</th><th>PACKAGE</th><th>FILE</th><th>DOWNLOAD</th><th>UPLOAD</th><th>最后活跃</th></tr></thead><tbody id="usersTable"></tbody></table>
+      </div>
+    </div>
+
+    <!-- 密钥管理 -->
+    <div id="tab-keys" class="tab-content" style="display:none">
+      <div class="msg" id="keysMsg"></div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <h2 style="margin:0">密钥管理 <span style="font-size:14px;color:var(--text-dim);font-weight:400" id="keysCount"></span></h2>
+          <button class="btn-upload" onclick="showKeyModal()">+ 新增</button>
+        </div>
+        <table><thead><tr><th>用户名</th><th>角色</th><th>密钥</th><th>状态</th><th>最后活跃</th><th>操作</th></tr></thead><tbody id="keysTable"></tbody></table>
+      </div>
+    </div>
+
+    <!-- 新增密钥弹窗 -->
+    <div class="modal-overlay" id="keyModal">
+      <div class="modal-box">
+        <h3 id="keyModalTitle">新增密钥</h3>
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:14px;color:var(--text-dim);margin-bottom:4px">用户名</label>
+          <input type="text" id="keyUser" placeholder="例：李德安" style="width:100%;padding:10px 14px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:16px;outline:none;font-family:inherit">
+        </div>
+        <div style="margin-bottom:16px">
+          <label style="display:block;font-size:14px;color:var(--text-dim);margin-bottom:4px">角色</label>
+          <select id="keyRole" style="width:100%;padding:10px 14px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:16px;outline:none;font-family:inherit">
+            <option value="basic">basic（基础 — 仅使用）</option>
+            <option value="premium">premium（高级 — 可下载/上传）</option>
+            <option value="admin">admin（管理员 — 全部权限）</option>
+          </select>
+        </div>
+        <div id="keyCreatedInfo" style="display:none;margin-bottom:16px;padding:16px;background:rgba(107,142,107,0.08);border:1px solid rgba(107,142,107,0.2);font-size:14px">
+          <div style="color:#91B391;margin-bottom:6px;font-weight:400">密钥已生成，请立即保存：</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <code id="keyCreatedValue" style="flex:1;padding:10px;background:var(--input-bg);border:1px solid var(--border);word-break:break-all;font-size:13px;color:var(--text)"></code>
+            <button class="btn-sm" style="background:var(--gold);color:#232320;white-space:nowrap" onclick="copyKey()">复制</button>
+          </div>
+        </div>
+        <div id="keyStatus" style="min-height:20px;font-size:14px;margin-bottom:10px"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-upload" id="btnKeySave" onclick="doSaveKey()">生 成</button>
+          <button class="btn-cancel" onclick="closeKeyModal()">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 用户反馈 -->
+    <div id="tab-feedback" class="tab-content" style="display:none">
+      <div class="msg" id="feedbackMsg"></div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+          <h2 style="margin:0">用户反馈 <span style="font-size:14px;color:var(--text-dim);font-weight:400" id="fbSummary"></span></h2>
+          <select id="fbSkillFilter" onchange="renderFeedback()" style="padding:7px 14px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:14px;outline:none;font-family:inherit">
+            <option value="">全部 Skill</option>
+          </select>
+        </div>
+        <div id="fbList"></div>
+      </div>
+    </div>
+
+    <!-- 术语 -->
+    <div id="tab-glossary" class="tab-content" style="display:none">
+      <div class="msg" id="glossaryMsg"></div>
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:16px">
+          <h2 style="margin:0">个人术语表 <span style="font-size:14px;color:var(--text-dim);font-weight:400" id="glossarySummary"></span></h2>
+          <input id="glossarySearch" type="text" placeholder="搜索 用户 / 原文 / 译文" oninput="renderGlossaries()" style="padding:8px 14px;border:1px solid var(--border);background:var(--input-bg);color:var(--text);font-size:14px;outline:none;font-family:inherit;border-radius:4px;width:260px">
+        </div>
+        <div id="glossaryList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== State =====
+let API = '';
+let KEY = '';
+let USER = '';
+let currentTab = 'overview';
+let statsData = null;
+let skillsData = [];
+let logsData = [];
+let auditData = [];
+let serverLogLines = [];
+let keysData = [];
+let feedbacksData = [];
+let glossariesData = [];
+let logPage = 0;
+let auditPage = 0;
+const PAGE_SIZE = 50;
+
+// ===== Login =====
+async function doLogin() {
+  const user = document.getElementById('userInput').value.trim();
+  const pass = document.getElementById('passInput').value.trim();
+  const errEl = document.getElementById('loginError');
+  if (!user || !pass) { errEl.style.display = 'block'; return; }
+  try {
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: user, password: pass })
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !data.key) { errEl.style.display = 'block'; return; }
+    KEY = data.key; USER = data.user || user;
+    sessionStorage.setItem('ntd_dash_key', KEY);
+    sessionStorage.setItem('ntd_dash_user', USER);
+    errEl.style.display = 'none';
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('app').classList.add('active');
+    document.body.classList.remove('login');
+    document.getElementById('loginUser').textContent = USER;
+    refreshAll();
+  } catch(e) {
+    errEl.style.display = 'block';
+  }
+}
+
+function doLogout() {
+  sessionStorage.removeItem('ntd_dash_key');
+  KEY = ''; USER = '';
+  document.getElementById('loginBox').style.display = '';
+  document.getElementById('app').classList.remove('active');
+  document.body.classList.add('login');
+  document.getElementById('userInput').value = '';
+  document.getElementById('passInput').value = '';
+}
+
+// Auto-login
+(function() {
+  const saved = sessionStorage.getItem('ntd_dash_key');
+  const savedUser = sessionStorage.getItem('ntd_dash_user');
+  if (saved && savedUser) {
+    KEY = saved; USER = savedUser;
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('app').classList.add('active');
+    document.body.classList.remove('login');
+    document.getElementById('loginUser').textContent = USER;
+    refreshAll();
+  }
+})();
+
+// ===== API =====
+async function api(method, path, body, contentType) {
+  const opts = { method, headers: { 'Authorization': 'Bearer ' + KEY } };
+  if (body !== undefined) { opts.body = body; opts.headers['Content-Type'] = contentType || 'application/octet-stream'; }
+  const r = await fetch(path, opts);
+  if (!r.ok) {
+    try { const e = await r.json(); throw new Error(e.error || `${r.status} ${r.statusText}`); }
+    catch(x) { if (x.message) throw x; throw new Error(`${r.status} ${r.statusText}`); }
+  }
+  return r.json();
+}
+
+// ===== Data Loading =====
+async function refreshAll() {
+  showMsg('');
+  document.getElementById('lastRefresh').textContent = '刷新中...';
+  const [stats, skills, keys] = await Promise.all([
+    api('GET', '/api/stats'),
+    api('GET', '/api/skills'),
+    api('GET', '/api/keys'),
+  ]);
+  statsData = stats;
+  skillsData = skills ? skills.skills : [];
+  keysData = keys ? keys.keys : [];
+  if (statsData && skillsData) {
+    skillsData.forEach(s => {
+      const su = statsData.skills[s.id];
+      s.downloads = su ? su.downloads : 0;
+    });
+  }
+  const logs = await api('GET', '/api/logs?limit=500');
+  logsData = logs ? logs.events : [];
+  try {
+    const audit = await api('GET', '/api/audit?limit=500');
+    auditData = audit ? audit.events : [];
+  } catch(e) { auditData = []; }
+  document.getElementById('lastRefresh').textContent = new Date().toLocaleTimeString('zh-CN');
+  const fb = await api('GET', '/api/feedback');
+  feedbacksData = fb ? fb.feedbacks : [];
+  try {
+    const gloss = await api('GET', '/api/glossary/admin');
+    glossariesData = gloss ? (gloss.users || []) : [];
+  } catch(e) { glossariesData = []; }
+  renderOverview();
+  renderSkills();
+  renderLogs();
+  renderUsers();
+  renderKeys();
+  renderFeedback();
+  renderGlossaries();
+}
+
+// ===== Overview =====
+function renderOverview() {
+  if (!statsData) return;
+  const users = statsData.users || {};
+  const totalCalls = Object.values(users).reduce((s, u) => s + Object.values(u).reduce((a,b) => a + (typeof b === 'number' ? b : 0), 0), 0);
+  document.getElementById('metricsCards').innerHTML = `
+    <div class="metric"><div class="label">Skill 总数</div><div class="value">${skillsData.length}</div><div class="sub">云端已部署</div></div>
+    <div class="metric"><div class="label">用户数</div><div class="value">${Object.keys(users).length}</div><div class="sub">含测试用户</div></div>
+    <div class="metric"><div class="label">总调用数</div><div class="value">${totalCalls}</div><div class="sub">全部操作累计</div></div>
+    <div class="metric"><div class="label">拒绝 / 拦截</div><div class="value">${statsData.denied || 0}</div><div class="sub">无效密钥/权限不足</div></div>
+  `;
+  renderTrendChart();
+  renderSkillChart();
+  const rows = Object.entries(users)
+    .sort((a,b) => (b[1].last_active || '').localeCompare(a[1].last_active || ''))
+    .slice(0, 10);
+  document.getElementById('activeUsersTable').innerHTML = rows.map(([name, u]) => {
+    return `<tr><td><strong>${h(name)}</strong></td><td>${roleBadge('basic')}</td><td>${u.last_active || '-'}</td><td>${u.LIST||0}</td><td>${u.PACKAGE||0}</td><td>${u.META||0}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty">暂无数据</td></tr>';
+}
+
+// Wabi-sabi chart palette (gold → sage → plum → rust → warm grey)
+const WS_PALETTE = ['#C9A96E', '#8B7BA8', '#6B8E6B', '#A0523A', '#8B8680', '#5C5852', '#7BA8A0', '#A88B7B', '#6E8BC9'];
+
+let trendChartInst = null;
+function renderTrendChart() {
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  if (trendChartInst) trendChartInst.destroy();
+  const now = new Date();
+  const hours = [];
+  for (let i = 23; i >= 0; i--) {
+    const d = new Date(now - i * 3600000);
+    hours.push(d.getHours() + ':00');
+  }
+  // 按 skill 统计 24 小时调用量（仅统计带 skill 字段的日志；LIST/STATS/DENIED 等无具体 skill 被忽略）
+  const perSkillHour = {};   // skill -> [24 个整点计数]
+  const perSkillTotal = {};  // skill -> 24 小时总调用量
+  logsData.forEach(l => {
+    const skill = l.skill;
+    if (!skill) return;
+    const t = new Date(l.time + '+08:00');
+    const idx = 23 - Math.floor((now - t) / 3600000);
+    if (idx < 0 || idx >= 24) return;
+    if (!perSkillHour[skill]) perSkillHour[skill] = new Array(24).fill(0);
+    perSkillHour[skill][idx]++;
+    perSkillTotal[skill] = (perSkillTotal[skill] || 0) + 1;
+  });
+  // 调用量最高的前 8 个 skill，其余合并为「其他」
+  const top = Object.keys(perSkillTotal).sort((a, b) => perSkillTotal[b] - perSkillTotal[a]).slice(0, 8);
+  const others = Object.keys(perSkillTotal).filter(s => !top.includes(s));
+  const datasets = top.map((s, i) => ({
+    label: s,
+    data: perSkillHour[s],
+    backgroundColor: WS_PALETTE[i % WS_PALETTE.length],
+    borderRadius: 0
+  }));
+  if (others.length) {
+    const otherData = new Array(24).fill(0);
+    others.forEach(s => perSkillHour[s].forEach((v, i) => otherData[i] += v));
+    datasets.push({ label: '其他', data: otherData, backgroundColor: '#403830', borderRadius: 0 });
+  }
+  if (!datasets.length) {
+    datasets.push({ label: '暂无调用', data: new Array(24).fill(0), backgroundColor: '#706C65', borderRadius: 0 });
+  }
+  trendChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: hours,
+      datasets: datasets
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#A8A298', font: { size: 11 }, boxWidth: 12 } } },
+      scales: {
+        x: { stacked: true, ticks: { color: '#A8A298', font: { size: 10 }, maxTicksLimit: 12 }, grid: { color: '#3E3E38' } },
+        y: { stacked: true, ticks: { color: '#A8A298', font: { size: 10 } }, grid: { color: '#3E3E38' } }
+      }
+    }
+  });
+}
+
+let skillChartInst = null;
+function renderSkillChart() {
+  const ctx = document.getElementById('skillChart').getContext('2d');
+  if (skillChartInst) skillChartInst.destroy();
+  const data = skillsData.sort((a,b) => (b.downloads||0) - (a.downloads||0)).slice(0, 10);
+  const goldShades = ['#C9A96E', '#D4BE8A', '#B89A5E', '#A0895A', '#8B7D5E', '#7A6E52', '#6B6046', '#5C5240', '#4E4538', '#403830'];
+  skillChartInst = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: data.map(s => s.id),
+      datasets: [{
+        label: '使用次数', data: data.map(s => s.downloads||0),
+        backgroundColor: data.map((s, i) => goldShades[i] || '#706C65'),
+        borderRadius: 0,
+      }]
+    },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: '#A8A298', font: { size: 10 } }, grid: { color: '#3E3E38' } },
+        y: { ticks: { color: '#E3DFD6', font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ===== Skills =====
+async function refreshSkills() {
+  const skills = await api('GET', '/api/skills');
+  skillsData = skills ? skills.skills : [];
+  if (statsData) {
+    skillsData.forEach(s => {
+      const su = statsData.skills[s.id];
+      s.downloads = su ? su.downloads : 0;
+    });
+  }
+  renderSkills();
+}
+
+function renderSkills() {
+  const sorted = [...skillsData].sort((a, b) => {
+    if (a.disabled && !b.disabled) return 1;
+    if (!a.disabled && b.disabled) return -1;
+    return (b.downloads || 0) - (a.downloads || 0);
+  });
+  const tbody = document.getElementById('skillsTable');
+  tbody.innerHTML = sorted.map(s => {
+    const disabled = s.disabled;
+    const statusHtml = disabled
+      ? '<span class="badge badge-off">禁用</span>'
+      : '<span class="badge badge-ok">启用</span>';
+    const toggleLabel = disabled ? '启用' : '禁用';
+    const toggleClass = disabled ? 'btn-sm btn-toggle' : 'btn-sm btn-toggle off';
+    const toggleBtn = `<button class="${toggleClass} skill-action" data-action="toggle" data-skill="${h(s.id)}" data-disabled="${disabled}">${toggleLabel}</button>`;
+    const changelogBtn = `<button class="btn-sm btn-purple" onclick="toggleChangelog(event, '${h(s.id)}')" title="版本日志">版本日志</button>`;
+    const downloadBtn = `<button class="btn-sm btn-download skill-action" data-action="download" data-skill="${h(s.id)}" title="下载 ZIP">下载</button>`;
+    const delBtn = `<button class="btn-sm btn-danger skill-action" data-action="delete" data-skill="${h(s.id)}">删除</button>`;
+    return `<tr>
+      <td><strong>${h(s.id)}</strong></td>
+      <td>${h(s.version || '-')}</td>
+      <td>${fmtSize(s.total_size || 0)}</td>
+      <td style="max-width:380px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:var(--text-dim);line-height:1.5" title="${h(s.description || '')}">${h(s.description || '-')}</td>
+      <td>${statusHtml}</td>
+      <td>${s.downloads || 0}</td>
+      <td class="changelog-cell">${downloadBtn} ${changelogBtn} ${toggleBtn} ${delBtn}<div class="changelog-dropdown" id="cl-${h(s.id)}" data-loaded="0"></div></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="empty">暂无 Skill</td></tr>';
+
+  tbody.onclick = async function(e) {
+    const btn = e.target.closest('.skill-action');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const name = btn.dataset.skill;
+    if (!name) return;
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.style.opacity = '0.5';
+    try {
+      if (action === 'toggle') {
+        const currentlyDisabled = btn.dataset.disabled === 'true';
+        const verb = currentlyDisabled ? '启用' : '禁用';
+        const warnMsg = currentlyDisabled ? '' : '\n禁用后用户将无法使用此 Skill。';
+        if (!confirm(`确定要${verb}「${name}」吗？${warnMsg}`)) {
+          btn.disabled = false; btn.style.opacity = '1'; return;
+        }
+        await api('POST', `/api/skills/${name}/${currentlyDisabled ? 'enable' : 'disable'}`);
+        showMsg(`已${verb} ${name}`, 'success');
+        await refreshSkills();
+      } else if (action === 'download') {
+        const resp = await fetch(`/api/skills/${encodeURIComponent(name)}/download`, {
+          headers: { 'Authorization': 'Bearer ' + KEY }
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({ error: resp.statusText }));
+          throw new Error(err.error || '下载失败');
+        }
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = name + '.zip';
+        document.body.appendChild(a); a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showMsg(`${name} 下载完成`, 'success');
+      } else if (action === 'delete') {
+        if (!confirm(`确定要永久删除「${name}」吗？此操作不可撤销。`)) {
+          btn.disabled = false; btn.style.opacity = '1'; return;
+        }
+        await api('POST', `/api/skills/${name}/delete`);
+        showMsg(`已删除 ${name}`, 'success');
+        await refreshSkills();
+      }
+    } catch(err) {
+      showMsg(err.message, 'error');
+      btn.disabled = false; btn.style.opacity = '1';
+    }
+  };
+}
+
+// ---- Upload Modal ----
+function showUploadModal() { document.getElementById('uploadModal').classList.add('active'); document.getElementById('uploadStatus').textContent=''; }
+function closeUploadModal() { document.getElementById('uploadModal').classList.remove('active'); document.getElementById('uploadFile').value=''; document.getElementById('uploadChangelog').value=''; }
+async function doUpload() {
+  const file = document.getElementById('uploadFile').files[0];
+  const st = document.getElementById('uploadStatus');
+  if (!file) { st.innerHTML='<span style="color:var(--rust)">请选择 .zip 文件</span>'; return; }
+  const name = file.name.replace(/\.zip$/i, '');
+  if (!/^[A-Za-z0-9._-]+$/.test(name)) { st.innerHTML='<span style="color:var(--rust)">名称仅支持英文/数字/.-_</span>'; return; }
+  document.getElementById('btnUploadDo').disabled = true;
+  st.innerHTML = '上传中...';
+  try {
+    const changelog = document.getElementById('uploadChangelog').value.trim();
+    const headers = { 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/zip' };
+    if (changelog) headers['X-Changelog'] = unescape(encodeURIComponent(changelog));
+    const r = await fetch(`/api/skills/${name}/package`, { method: 'POST', headers, body: await file.arrayBuffer() });
+    if (!r.ok) {
+      try { const e = await r.json(); throw new Error(e.error); }
+      catch(x) { if (x.message) throw x; throw new Error(`${r.status} ${r.statusText}`); }
+    }
+    const res = await r.json();
+    const actionText = res.is_new ? '新增' : `更新 v${res.old_version||'?'} → v${res.new_version||'?'}`;
+    st.innerHTML = `<span style="color:var(--sage)">${name} ${actionText} 完成！</span>`;
+    closeUploadModal();
+    await refreshSkills();
+  } catch(e) {
+    st.innerHTML = `<span style="color:var(--rust)">${e.message}</span>`;
+  } finally {
+    document.getElementById('btnUploadDo').disabled = false;
+  }
+}
+
+// ===== Logs =====
+function renderLogs() {
+  const action = document.getElementById('logAction').value;
+  const search = document.getElementById('logSearch').value.toLowerCase();
+  let filtered = [...logsData];
+  if (action) filtered = filtered.filter(l => l.action === action || (action === 'DENIED' && l.action && l.action.includes('DENIED')));
+  if (search) filtered = filtered.filter(l => (l.user||'').toLowerCase().includes(search) || (l.skill||'').toLowerCase().includes(search) || (l.ip||'').toLowerCase().includes(search) || (l.detail||'').toLowerCase().includes(search));
+  const total = filtered.length;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (logPage >= totalPages) logPage = Math.max(0, totalPages - 1);
+  const page = filtered.slice(logPage * PAGE_SIZE, (logPage + 1) * PAGE_SIZE);
+  document.getElementById('logsTable').innerHTML = page.map(l => {
+    const actionClass = l.action && l.action.includes('DENIED') ? 'DENIED' : l.action;
+    return `<tr class="action-${actionClass}">
+      <td style="white-space:nowrap;font-size:13px;color:var(--text-dim)">${l.time || '-'}</td>
+      <td>${h(l.user || '-')}</td>
+      <td><span class="action-tag action-${actionClass}">${l.action}</span></td>
+      <td style="font-size:13px;color:var(--text-dim);max-width:360px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5" title="${h(l.detail || '-')}">${h(l.detail || '-')}</td>
+      <td style="font-size:13px;color:var(--text-dim)">${h(l.ip || '-')}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="empty">暂无记录</td></tr>';
+  document.getElementById('logPagination').innerHTML = total > PAGE_SIZE ? `
+    <button onclick="logPage=0;renderLogs()" ${logPage===0?'disabled':''}>首页</button>
+    <button onclick="logPage--;renderLogs()" ${logPage===0?'disabled':''}>上一页</button>
+    <span>${logPage+1} / ${totalPages}（共 ${total} 条）</span>
+    <button onclick="logPage++;renderLogs()" ${logPage>=totalPages-1?'disabled':''}>下一页</button>
+    <button onclick="logPage=${totalPages-1};renderLogs()" ${logPage>=totalPages-1?'disabled':''}>末页</button>
+  ` : (total ? `<span style="text-align:center;display:block;padding:8px;color:var(--text-dim)">共 ${total} 条</span>` : '');
+}
+
+// ===== System Log =====
+let curAuditView = 'audit';
+function switchAuditView(view) {
+  curAuditView = view;
+  document.getElementById('auditLogView').classList.toggle('active', view === 'audit');
+  document.getElementById('serverLogView').classList.toggle('active', view === 'server');
+  const btnA = document.getElementById('btnAuditView');
+  const btnS = document.getElementById('btnServerView');
+  if (view === 'audit') {
+    btnA.style.background = 'var(--gold)'; btnA.style.color = '#272725';
+    btnS.style.background = ''; btnS.style.color = 'var(--text-dim)';
+  } else {
+    btnS.style.background = 'var(--gold)'; btnS.style.color = '#272725';
+    btnA.style.background = ''; btnA.style.color = 'var(--text-dim)';
+  }
+  if (view === 'audit') renderAudit(); else renderServerLog();
+}
+
+async function refreshAudit() {
+  try {
+    const audit = await api('GET', '/api/audit?limit=500');
+    auditData = audit ? audit.events : [];
+    document.getElementById('auditSummary').textContent = auditData.length ? `（共 ${auditData.length} 条）` : '';
+    if (curAuditView === 'audit') renderAudit(); else renderServerLog();
+  } catch(e) { showMsg('刷新失败: ' + e.message, 'error'); }
+}
+
+function renderAudit() {
+  const source = document.getElementById('auditSource').value;
+  const action = document.getElementById('auditAction').value;
+  const search = document.getElementById('auditSearch').value.toLowerCase();
+  const adminOnly = document.getElementById('auditAdminOnly').checked;
+  let filtered = [...auditData];
+  if (source) filtered = filtered.filter(l => l.source === source);
+  if (action) filtered = filtered.filter(l => l.action === action);
+  if (adminOnly) {
+    const adminUsers = new Set(keysData.filter(k => k.role === 'admin').map(k => k.user));
+    filtered = filtered.filter(l => adminUsers.has(l.user));
+  }
+  if (document.getElementById('auditNoRead').checked) {
+    filtered = filtered.filter(l => !['LIST', 'META', 'PACKAGE', 'DOWNLOAD', 'FILE', 'STATS'].includes(l.action));
+  }
+  if (search) filtered = filtered.filter(l =>
+    (l.user||'').toLowerCase().includes(search) || (l.skill||'').toLowerCase().includes(search) ||
+    (l.ip||'').toLowerCase().includes(search) || (l.detail||'').toLowerCase().includes(search)
+  );
+  const total = filtered.length;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  if (auditPage >= totalPages) auditPage = Math.max(0, totalPages - 1);
+  const page = filtered.slice(auditPage * PAGE_SIZE, (auditPage + 1) * PAGE_SIZE);
+  document.getElementById('auditSummary').textContent = total ? `（共 ${total} 条）` : '';
+  document.getElementById('auditTable').innerHTML = page.map(l => {
+    return `<tr>
+      <td style="white-space:nowrap;font-size:13px;color:var(--text-dim)">${l.time || '-'}</td>
+      <td><span class="source-tag source-${l.source}">${srcLabel(l.source)}</span></td>
+      <td>${h(l.user || '-')}</td>
+      <td><span class="action-tag action-${l.action||''}">${l.action||''}</span></td>
+      <td style="font-size:13px;color:var(--text-dim);max-width:400px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.5" title="${h(l.detail||'')}">${h(l.detail || '-')}</td>
+      <td style="font-size:12px;color:var(--text-dim)">${h(l.ip || '-')}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty">暂无数据</td></tr>';
+  document.getElementById('auditPagination').innerHTML = total > PAGE_SIZE ? `
+    <button onclick="auditPage=0;renderAudit()" ${auditPage===0?'disabled':''}>首页</button>
+    <button onclick="auditPage--;renderAudit()" ${auditPage===0?'disabled':''}>上一页</button>
+    <span>${auditPage+1} / ${totalPages}（共 ${total} 条）</span>
+    <button onclick="auditPage++;renderAudit()" ${auditPage>=totalPages-1?'disabled':''}>下一页</button>
+    <button onclick="auditPage=${totalPages-1};renderAudit()" ${auditPage>=totalPages-1?'disabled':''}>末页</button>
+  ` : (total ? `<span style="text-align:center;display:block;padding:8px;color:var(--text-dim)">共 ${total} 条</span>` : '');
+}
+
+function srcLabel(s) { return {access:'API', changelog:'版本', feedback:'反馈', server:'服务'}[s] || s; }
+
+async function renderServerLog() {
+  const linesCount = document.getElementById('serverLogLines').value;
+  const search = document.getElementById('serverLogSearch').value.trim();
+  const el = document.getElementById('serverLogContent');
+  el.textContent = '加载中...';
+  try {
+    const url = `/api/system-log?lines=${linesCount}` + (search ? `&grep=${encodeURIComponent(search)}` : '');
+    const resp = await api('GET', url);
+    serverLogLines = resp.lines || [];
+    if (serverLogLines.length === 0) {
+      el.textContent = search ? `未找到包含「${search}」的行` : '暂无日志';
+      el.style.color = 'var(--text-muted)';
+    } else {
+      el.innerHTML = serverLogLines.map(l => {
+        let text = h(l.line);
+        text = text.replace(/(ERROR|FATAL|CRITICAL|Traceback)/gi, '<span style="color:#D68D71;font-weight:400">$1</span>');
+        text = text.replace(/(WARN|WARNING)/gi, '<span style="color:#D4B87A">$1</span>');
+        text = text.replace(/(INFO)/gi, '<span style="color:#91B391">$1</span>');
+        return `<div style="min-height:20px">${text}</div>`;
+      }).join('');
+      el.style.color = 'var(--text-dim)';
+    }
+    document.getElementById('auditSummary').textContent = serverLogLines.length ? `（${serverLogLines.length} 行）` : '';
+  } catch(e) {
+    el.textContent = '加载失败: ' + e.message;
+    el.style.color = '#D68D71';
+  }
+}
+
+// ===== Users =====
+function renderUsers() {
+  if (!statsData) return;
+  const users = statsData.users || {};
+  // 真实角色来自 keysData（user -> role），缺失回退 basic
+  const roleMap = {};
+  keysData.forEach(k => { if (k.user) roleMap[k.user] = k.role || 'basic'; });
+  const rows = Object.entries(users).sort((a,b) => {
+    const ta = Object.values(a[1]).filter(v => typeof v === 'number').reduce((s,v) => s+v, 0);
+    const tb = Object.values(b[1]).filter(v => typeof v === 'number').reduce((s,v) => s+v, 0);
+    return tb - ta;
+  });
+  document.getElementById('usersTable').innerHTML = rows.map(([name, u]) => {
+    const total = [u.LIST,u.META,u.PACKAGE,u.FILE,u.DOWNLOAD,u.UPLOAD].reduce((s,v) => s+(v||0),0);
+    const role = roleMap[name] || 'basic';
+    return `<tr><td><strong>${h(name)}</strong></td><td>${roleBadge(role)}</td><td>${total}</td>
+      <td>${u.LIST||0}</td><td>${u.META||0}</td><td>${u.PACKAGE||0}</td>
+      <td>${u.FILE||0}</td><td>${u.DOWNLOAD||0}</td><td>${u.UPLOAD||0}</td>
+      <td>${u.last_active || '-'}</td></tr>`;
+  }).join('') || '<tr><td colspan="10" class="empty">暂无用户</td></tr>';
+}
+
+// ===== Keys =====
+async function refreshKeys() {
+  try {
+    const keys = await api('GET', '/api/keys');
+    keysData = keys ? keys.keys : [];
+    renderKeys();
+  } catch(e) { showMsg(e.message, 'error'); }
+}
+
+function renderKeys() {
+  document.getElementById('keysCount').textContent = `（共 ${keysData.length} 把）`;
+  const tbody = document.getElementById('keysTable');
+  const sorted = [...keysData].sort((a, b) => {
+    if (a.active !== false && b.active === false) return -1;
+    if (a.active === false && b.active !== false) return 1;
+    return (b.last_active || '').localeCompare(a.last_active || '');
+  });
+  tbody.innerHTML = sorted.map(k => {
+    const active = k.active !== false;
+    const keyPreview = k.key.substring(0, 14) + '...' + k.key.slice(-6);
+    const statusHtml = active
+      ? '<span class="badge badge-ok">启用</span>'
+      : '<span class="badge badge-off">禁用</span>';
+    const toggleLabel = active ? '禁用' : '启用';
+    const toggleClass = active ? 'btn-sm btn-toggle off' : 'btn-sm btn-toggle';
+    return `<tr>
+      <td><strong>${h(k.user)}</strong></td>
+      <td><select class="key-role-select" data-key="${h(k.key)}">
+        <option value="basic" ${k.role==='basic'?'selected':''}>basic</option>
+        <option value="premium" ${k.role==='premium'?'selected':''}>premium</option>
+        <option value="admin" ${k.role==='admin'?'selected':''}>admin</option>
+      </select></td>
+      <td><code style="font-size:13px;background:var(--input-bg);padding:4px 10px;border:1px solid var(--border);color:var(--text)" title="${h(k.key)}">${keyPreview}</code>
+        <button class="btn-sm btn-gold-outline copy-key-btn" style="font-size:13px;padding:2px 8px;margin-left:4px" data-key="${h(k.key)}">复制</button></td>
+      <td>${statusHtml}</td>
+      <td style="font-size:13px;color:var(--text-dim)">${k.last_active || '未使用'}</td>
+      <td style="white-space:nowrap"><button class="${toggleClass} key-action" data-action="toggle" data-key="${h(k.key)}" data-active="${active}">${toggleLabel}</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty">暂无密钥</td></tr>';
+
+  tbody.querySelectorAll('.key-role-select').forEach(sel => {
+    sel.addEventListener('change', async function() {
+      const key = this.dataset.key;
+      const newRole = this.value;
+      if (!confirm(`确定要将角色修改为 ${newRole} 吗？`)) { location.reload(); return; }
+      try {
+        await api('POST', '/api/keys/update', JSON.stringify({key, role: newRole}), 'application/json');
+        showMsg('角色已更新', 'success');
+        await refreshKeys();
+      } catch(e) { showMsg(e.message, 'error'); location.reload(); }
+    });
+  });
+
+  tbody.querySelectorAll('.copy-key-btn').forEach(btn => {
+    btn.addEventListener('click', function() { copyKeyStr(this.dataset.key); });
+  });
+
+  tbody.onclick = async function(e) {
+    const btn = e.target.closest('.key-action');
+    if (!btn || btn.disabled) return;
+    btn.disabled = true; btn.style.opacity = '0.5';
+    const key = btn.dataset.key;
+    const currentlyActive = btn.dataset.active === 'true';
+    const verb = currentlyActive ? '禁用' : '启用';
+    try {
+      const warnMsg = currentlyActive ? '\n禁用后该用户将无法连接。' : '';
+      if (!confirm(`确定要${verb}此密钥吗？${warnMsg}`)) {
+        btn.disabled = false; btn.style.opacity = '1'; return;
+      }
+      await api('POST', '/api/keys/update', JSON.stringify({key, active: !currentlyActive}), 'application/json');
+      showMsg(`密钥已${verb}`, 'success');
+      await refreshKeys();
+    } catch(e) { showMsg(e.message, 'error'); btn.disabled = false; btn.style.opacity = '1'; }
+  };
+}
+
+// ===== Feedback =====
+function renderFeedback() {
+  const filter = document.getElementById('fbSkillFilter');
+  const currentFilter = filter.value;
+  const allSkills = [...new Set(feedbacksData.map(f => f.skill_name))];
+  filter.innerHTML = '<option value="">全部 Skill</option>' +
+    allSkills.map(s => `<option value="${h(s)}" ${s === currentFilter ? 'selected' : ''}>${h(s)}</option>`).join('');
+  let fb = feedbacksData;
+  if (currentFilter) fb = fb.filter(f => f.skill_name === currentFilter);
+  const total = fb.length;
+  const avgRating = total > 0 ? (fb.reduce((s, f) => s + f.rating, 0) / total).toFixed(1) : '-';
+  document.getElementById('fbSummary').textContent = total > 0 ? `共 ${total} 条，平均 ★${avgRating}` : '暂无反馈';
+  const skillStats = {};
+  fb.forEach(f => {
+    if (!skillStats[f.skill_name]) skillStats[f.skill_name] = { total: 0, sum: 0, comments: 0 };
+    skillStats[f.skill_name].total++;
+    skillStats[f.skill_name].sum += f.rating;
+    if (f.comment) skillStats[f.skill_name].comments++;
+  });
+  let html = '';
+  if (total > 0) {
+    html += '<div class="fb-cards">';
+    for (const [sn, ss] of Object.entries(skillStats)) {
+      const avg = (ss.sum / ss.total).toFixed(1);
+      const r = Math.round(ss.sum / ss.total);
+      const stars = '★'.repeat(r) + '☆'.repeat(5 - r);
+      const color = avg>=4?'var(--sage)':avg>=3?'var(--gold)':'var(--rust)';
+      html += `<div class="fb-card">
+        <div style="font-size:14px;color:var(--text-dim);margin-bottom:4px">${h(sn)}</div>
+        <div style="font-size:22px;font-weight:300;color:${color}">${stars} ${avg}</div>
+        <div style="font-size:13px;color:var(--text-dim)">${ss.total} 条 · ${ss.comments} 条有留言</div>
+      </div>`;
+    }
+    html += '</div>';
+    html += '<table><thead><tr><th style="width:140px">时间</th><th>用户</th><th>Skill</th><th style="width:60px">评分</th><th>留言</th><th>文件</th></tr></thead><tbody>';
+    fb.forEach(f => {
+      const stars = '★'.repeat(f.rating) + '☆'.repeat(5 - f.rating);
+      const files = (f.output_files || []).map(ff => ff.name || ff).join(', ');
+      html += `<tr>
+        <td style="font-size:13px;color:var(--text-dim)">${f.time}</td>
+        <td>${h(f.user)}</td>
+        <td><span class="badge badge-basic" style="font-size:12px">${h(f.skill_name)}</span></td>
+        <td style="color:var(--gold);font-size:14px">${stars}</td>
+        <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h(f.comment || '')}">${h((f.comment || '-').substring(0, 50))}</td>
+        <td style="font-size:12px;color:var(--text-dim);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h(files)}">${h(files || '-')}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+  } else {
+    html = '<div class="empty">暂无用户反馈...</div>';
+  }
+  document.getElementById('fbList').innerHTML = html;
+}
+
+// ===== 个人术语表（管理员视角） =====
+function renderGlossaries() {
+  const q = (document.getElementById('glossarySearch').value || '').trim().toLowerCase();
+  const totalUsers = glossariesData.length;
+  const totalTerms = glossariesData.reduce((s, u) => s + (u.total || 0), 0);
+
+  // 构建待显示列表（按搜索词过滤）
+  const visible = [];
+  glossariesData.forEach(u => {
+    const terms = u.terms || [];
+    if (!q) {
+      visible.push({ u, terms });
+      return;
+    }
+    if (u.user.toLowerCase().includes(q)) {
+      visible.push({ u, terms });           // 用户命中 → 显示该用户全部术语
+    } else {
+      const ft = terms.filter(t =>
+        (t.src || '').toLowerCase().includes(q) ||
+        (t.dst || '').toLowerCase().includes(q) ||
+        (t.note || '').toLowerCase().includes(q)
+      );
+      if (ft.length) visible.push({ u, terms: ft });
+    }
+  });
+
+  if (totalUsers > 0) {
+    document.getElementById('glossarySummary').textContent = q
+      ? `搜索「${q}」命中 ${visible.length} 位用户`
+      : `共 ${totalUsers} 位用户 · ${totalTerms} 条术语`;
+  } else {
+    document.getElementById('glossarySummary').textContent = '暂无用户上传术语';
+  }
+
+  let html = '';
+  if (visible.length > 0) {
+    visible.forEach((item, i) => {
+      const u = item.u;
+      const terms = item.terms;
+      const expanded = q ? '' : 'none';   // 搜索时默认展开
+      const arrow = q ? '▾' : '▸';
+      html += `<div class="panel" style="margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none" onclick="toggleGlossary(${i})" title="点击展开/收起">
+          <h3 style="margin:0;font-size:16px">${h(u.user)}
+            <span style="font-size:12px;color:var(--text-dim);font-weight:400">key …${h(u.key_hash)}</span></h3>
+          <span style="display:flex;align-items:center;gap:8px">
+            <span class="badge badge-basic" style="font-size:12px">${terms.length} 条</span>
+            <span id="glossaryArrow${i}" style="color:var(--text-dim);font-size:14px">${arrow}</span>
+          </span>
+        </div>
+        <div id="glossaryBody${i}" style="display:${expanded};margin-top:12px">
+          <table><thead><tr><th style="width:38%">原文</th><th style="width:38%">译文</th><th>备注</th></tr></thead><tbody>
+          ${terms.map(t => `<tr><td>${h(t.src)}</td><td style="color:var(--gold-light)">${h(t.dst)}</td><td style="color:var(--text-dim)">${h(t.note || '-')}</td></tr>`).join('')}
+          </tbody></table>
+        </div>
+      </div>`;
+    });
+  } else if (totalUsers > 0) {
+    html = `<div class="empty">没有匹配「${h(q)}」的术语。</div>`;
+  } else {
+    html = '<div class="empty">暂无用户上传个人术语表。同事使用「上传术语表」skill 后，术语会显示在这里。</div>';
+  }
+  document.getElementById('glossaryList').innerHTML = html;
+}
+
+function toggleGlossary(i) {
+  const body = document.getElementById('glossaryBody' + i);
+  const arrow = document.getElementById('glossaryArrow' + i);
+  if (!body) return;
+  const show = body.style.display === 'none';
+  body.style.display = show ? '' : 'none';
+  if (arrow) arrow.textContent = show ? '▾' : '▸';
+}
+
+// ---- New Key Modal ----
+let keyEditMode = 'create';
+function showKeyModal() {
+  keyEditMode = 'create';
+  document.getElementById('keyModalTitle').textContent = '新增密钥';
+  document.getElementById('keyUser').value = '';
+  document.getElementById('keyRole').value = 'basic';
+  document.getElementById('keyCreatedInfo').style.display = 'none';
+  document.getElementById('keyStatus').textContent = '';
+  document.getElementById('btnKeySave').textContent = '生 成';
+  document.getElementById('keyModal').classList.add('active');
+}
+function closeKeyModal() { document.getElementById('keyModal').classList.remove('active'); }
+async function doSaveKey() {
+  if (keyEditMode === 'created') { closeKeyModal(); await refreshKeys(); return; }
+  const user = document.getElementById('keyUser').value.trim();
+  const role = document.getElementById('keyRole').value;
+  if (!user) { document.getElementById('keyStatus').innerHTML = '<span style="color:var(--rust)">请输入用户名</span>'; return; }
+  const btn = document.getElementById('btnKeySave');
+  btn.disabled = true; btn.textContent = '生成中...';
+  document.getElementById('keyStatus').textContent = '';
+  try {
+    const res = await api('POST', '/api/keys', JSON.stringify({user, role}), 'application/json');
+    document.getElementById('keyCreatedValue').textContent = res.key;
+    document.getElementById('keyCreatedInfo').style.display = 'block';
+    document.getElementById('keyModalTitle').textContent = '密钥已生成';
+    keyEditMode = 'created';
+    btn.textContent = '关闭'; btn.disabled = false;
+  } catch(e) {
+    document.getElementById('keyStatus').innerHTML = `<span style="color:var(--rust)">${e.message}</span>`;
+    btn.disabled = false; btn.textContent = '生 成';
+  }
+}
+
+function copyKeyStr(fullKey) {
+  // 非 HTTPS 环境下 navigator.clipboard 不可用，直接走 fallback
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(fullKey).then(() => showMsg('密钥已复制', 'success')).catch(() => fallbackCopy(fullKey));
+  } else {
+    fallbackCopy(fullKey);
+  }
+}
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); showMsg('密钥已复制', 'success'); }
+  catch(e) { showMsg('复制失败，请手动选中复制', 'error'); }
+  document.body.removeChild(ta);
+}
+function copyKey() { copyKeyStr(document.getElementById('keyCreatedValue').textContent); }
+
+// ===== Changelog Dropdown =====
+async function toggleChangelog(e, skillName) {
+  e.stopPropagation();
+  const dropdown = document.getElementById('cl-' + skillName);
+  if (!dropdown) return;
+  document.querySelectorAll('.changelog-dropdown.active').forEach(d => { if (d !== dropdown) d.classList.remove('active'); });
+  const isOpen = dropdown.classList.contains('active');
+  if (isOpen) { dropdown.classList.remove('active'); return; }
+  dropdown.classList.add('active');
+  if (dropdown.dataset.loaded === '0') {
+    dropdown.dataset.loaded = '1';
+    dropdown.innerHTML = '<div class="cl-header">加载中...</div><div class="cl-empty">请稍候</div>';
+    try {
+      const cl = await api('GET', `/api/skills/${skillName}/changelog`);
+      renderDropdownContent(dropdown, skillName, cl.current_version, cl.changelog || []);
+    } catch(err) {
+      dropdown.innerHTML = `<div class="cl-header">${skillName}</div><div class="cl-empty" style="color:var(--rust)">加载失败：${h(err.message)}</div>`;
+    }
+  }
+}
+
+function renderDropdownContent(dropdown, skillName, currentVersion, entries) {
+  if (entries.length === 0) {
+    dropdown.innerHTML = `<div class="cl-header">${h(skillName)}</div><div class="cl-empty">暂无版本记录</div>`;
+    return;
+  }
+  let html = `<div class="cl-header">${h(skillName)} <span style="font-weight:400;color:var(--text-dim);font-size:12px">当前 v${h(currentVersion || '-')} · ${entries.length} 版</span></div>`;
+  html += entries.map((e, i) => {
+    const tag = e.is_new
+      ? '<span style="background:rgba(107,142,107,0.1);color:#91B391;padding:1px 6px;font-size:13px">新增</span>'
+      : `<span style="background:rgba(139,123,168,0.12);color:#B9ACD6;padding:1px 6px;font-size:13px">v${h(e.old_version||'?')}→v${h(e.version)}</span>`;
+    const msg = e.message;
+    const latestBadge = i === 0 ? '<span style="background:var(--gold);color:#232320;padding:1px 8px;font-size:13px;margin-left:6px">最新</span>' : '';
+    return `<div class="cl-item">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <div><strong>v${h(e.version)}</strong>${latestBadge} ${tag}</div>
+        <div style="font-size:13px;color:var(--text-dim)">${e.time} · ${h(e.uploader)} · ${e.files_count}件 ${fmtSize(e.size)}</div>
+      </div>
+      <div style="color:var(--text-dim);line-height:1.6;white-space:pre-wrap">${msg ? h(msg) : '<span style="color:var(--text-muted)">（无说明）</span>'}</div>
+    </div>`;
+  }).join('');
+  dropdown.innerHTML = html;
+}
+
+// Click outside to close dropdown
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.changelog-dropdown') && !e.target.closest('button[onclick*="toggleChangelog"]')) {
+    document.querySelectorAll('.changelog-dropdown.active').forEach(d => d.classList.remove('active'));
+  }
+});
+
+// ===== Utilities =====
+function h(s) { const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML; }
+function fmtSize(b) { return b >= 1048576 ? (b/1048576).toFixed(1)+'M' : b >= 1024 ? (b/1024).toFixed(1)+'K' : b+'B'; }
+function roleBadge(r) { return `<span class="badge badge-${r}">${r}</span>`; }
+function switchTab(name) {
+  currentTab = name;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+  document.getElementById('tab-' + name).style.display = '';
+  if (name === 'overview') { renderTrendChart(); renderSkillChart(); }
+  if (name === 'audit') renderAudit();
+  if (name === 'glossary') renderGlossaries();
+}
+function showMsg(msg, cls) {
+  const showIn = function(el) {
+    if (!el) return;
+    el.textContent = msg; el.className = 'msg ' + (cls || '');
+    el.style.display = msg ? 'block' : 'none';
+  };
+  showIn(document.getElementById('msg'));
+  showIn(document.getElementById('skillsMsg'));
+  showIn(document.getElementById('keysMsg'));
+  showIn(document.getElementById('feedbackMsg'));
+  showIn(document.getElementById('glossaryMsg'));
+  if (msg) setTimeout(() => { showMsg(''); }, 3000);
+}
+</script>
+</body>
+</html>
