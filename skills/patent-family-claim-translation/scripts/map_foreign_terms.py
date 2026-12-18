@@ -369,19 +369,136 @@ def split_claims(text):
 
 # ========== 术语映射 ==========
 
+# 日文新字体 → 简体：只用于在母案中文里找候选，候选必须在母案中文里原样出现才采用
+_JP_CHARS = ('処気長層側剤積護図転動圧熱発電変間開関連続単値測検査録読書記載応対実態様線経過進運機業済決'
+             '結計標準価質軽細広円軸輪歯車両鋼鉄銅銀鉛亜塩樹離強軟廃収縮給観覧覚効帯帰満潤濃浄焼現環産県'
+             '砕節範築簡糸約紅納純紙級紛紡終組絶絞統絵継維網綿緊総緑緒締編緩練縁縦繊織薬補製複視規訂討設'
+             '許訳証評試話該詳認語誤説課調論諸講識豊負財貨責貯費資賞購軌較輝輸辺遅遊達違遠適選遺還郵醸釈'
+             '針鈍鉱鋭鋳錠錬錯鍛鎖鏡鑑門閉閣閥陣陰陳陸険隊階際隠隣雑難雲響頂項順預領頭頼題額顔願類顕風飛'
+             '飲飾養館駆駐験騰髪魚鮮鳥鳴黒歩張貼絡渦摂拡択挿換揺擬撮壊塗増減灯炉窓竜筆紀縄縫罰習聞聴脳腸'
+             '膚臓芸蔵蛍衆術衛訓訪誘請謝譲販貫貴貸貿賃賛贈跡軍載輩轄農週遷郷酔鈴鉢銘鐘閑閲闘陥隷霊飯飼餓'
+             '騒驚髄鶏浅残殻毎汚沢渇渋渓漢瀬為営猟獣届属幣弾従徳徴悩悪慣憶懐戦戻抜拝拠挙捜掲揚撃擁敵斉'
+             '時暦枠栄桜桟検楼楽権橋欄歓歴歳殺氷汎況浜涼渉湾溝滅漁漸潔濁無煙猶獄畳疎盗監盤矯礎禍稲穀穂穏'
+             '窮竪箇篭粧糧紋紐紳紹絹綱縛缶罷聖職脅臨興艦華葉虜衝裏襲覇謡譜讃貝貞賊賓賠賢賦躍錘鍵鎮鋸駄駒'
+             '騎鯨麗齢筒狭')
+_CN_CHARS = ('处气长层侧剂积护图转动压热发电变间开关连续单值测检查录读书记载应对实态样线经过进运机业济决'
+             '结计标准价质轻细广圆轴轮齿车两钢铁铜银铅亚盐树离强软废收缩给观览觉效带归满润浓净烧现环产县'
+             '碎节范筑简丝约红纳纯纸级纷纺终组绝绞统绘继维网绵紧总绿绪缔编缓练缘纵纤织药补制复视规订讨设'
+             '许译证评试话该详认语误说课调论诸讲识丰负财货责贮费资赏购轨较辉输边迟游达违远适选遗还邮酿释'
+             '针钝矿锐铸锭炼错锻锁镜鉴门闭阁阀阵阴陈陆险队阶际隐邻杂难云响顶项顺预领头赖题额颜愿类显风飞'
+             '饮饰养馆驱驻验腾发鱼鲜鸟鸣黑步张贴络涡摄扩择插换摇拟摄坏涂增减灯炉窗龙笔纪绳缝罚习闻听脑肠'
+             '肤脏艺藏萤众术卫训访诱请谢让贩贯贵贷贸赁赞赠迹军载辈辖农周迁乡醉铃钵铭钟闲阅斗陷隶灵饭饲饿'
+             '骚惊髓鸡浅残壳每污泽渴涩溪汉濑为营猎兽届属币弹从德征恼恶惯忆怀战戾拔拜据举搜揭扬击拥敌齐'
+             '时历框荣樱栈检楼乐权桥栏欢历岁杀冰泛况滨凉涉湾沟灭渔渐洁浊无烟犹狱叠疏盗监盘矫础祸稻谷穗稳'
+             '穷竖个笼妆粮纹纽绅绍绢纲缚罐罢圣职胁临兴舰华叶虏冲里袭霸谣谱赞贝贞贼宾赔贤赋跃锤键镇锯驮驹'
+             '骑鲸丽龄筒狭')
+assert len(_JP_CHARS) == len(_CN_CHARS), (len(_JP_CHARS), len(_CN_CHARS))
+_JP2CN = str.maketrans(_JP_CHARS, _CN_CHARS)
+_JP_CN_WORDS = {
+    '窒素': ['氮'], '酸素': ['氧'], '水素': ['氢'], '炭素': ['碳'],
+    '接着剤': ['粘接剂', '胶粘剂', '粘合剂'], '粘着剤': ['粘合剂', '粘着剂'], '位相差': ['相位差'],
+    '配向': ['取向'], '遅相軸': ['慢轴'], '進相軸': ['快轴'], '吸収軸': ['吸收轴'], '偏光板': ['偏振片', '偏光板'],
+    '偏光子': ['起偏器', '偏振器', '偏光子'], '画像': ['图像'], '表示': ['显示'], '被処理材': ['被处理件', '被处理材料'],
+    '硬化': ['固化'], '部材': ['部件', '构件'], '制御': ['控制'], '演算': ['运算'], '記憶': ['存储'],
+    '筐体': ['壳体', '外壳'], '溝': ['槽'], '穴': ['孔'], '浸透': ['渗透'], '剥離': ['剥离'], '積層': ['层叠', '层积'],
+    '対向': ['对置', '相对', '对向'], '吐出': ['喷出', '排出'], '噴出': ['喷出'], '供給': ['供给'], '排気': ['排气'],
+    '配管': ['配管', '管道'], '電極': ['电极'], '周囲': ['周围'], '外周': ['外周'], '内周': ['内周'],
+    '長手方向': ['长度方向', '长边方向', '纵向'], '終了': ['结束', '终止'], '先細': ['逐渐变细', '渐细', '变细'],
+    '先端': ['前端', '末端', '顶端'], '複数': ['多个'], '近傍': ['附近'], '不活性': ['惰性'], '反応性': ['反应性'],
+    '回転': ['旋转', '回转'], '均一': ['均匀', '均一'], '封止': ['密封', '封闭'], '下流': ['下游'], '上流': ['上游'],
+    '調整可能': ['能够调整', '可调整', '可调节'], '対面': ['面对', '相对'], '載置': ['载置', '放置'],
+    '毎': ['每个', '每'], '噴出口': ['喷出口'], '樹脂': ['树脂'], '系': ['系'], '用': ['用'], '部': ['部'], '状': ['状'],
+}
+
+
+_KATA_EXTRA = {
+    'ガス': ['气体'], 'チャンバー': ['腔室', '处理室'], 'ターゲット': ['靶', '靶材'], 'プラズマ': ['等离子体'],
+    'スパッタリング': ['溅镀', '溅射'], 'スパッタ': ['溅镀', '溅射'], 'テーパー': ['锥', '锥形'], 'ボルト': ['螺栓'],
+}
+
+
+def _strip_jp_prefix(term):
+    for prefix in JP_PREFIXES:
+        if term.startswith(prefix) and len(term) > len(prefix):
+            return term[len(prefix):]
+    return term
+
+
+def cn_candidates(term):
+    """日文汉字词 → 可能的中文写法（剥前缀、整词对照、新字体→简体）。"""
+    t = _strip_jp_prefix(term)
+    t = re.sub(r'[ぁ-ゖ]+$', '', t) or t
+    cands = []
+    variants = [t]
+    for jp, cns in sorted(_JP_CN_WORDS.items(), key=lambda kv: -len(kv[0])):
+        if jp in t:
+            variants = [v.replace(jp, cn) for v in variants for cn in cns] + variants
+    for _ in range(3):
+        nxt = []
+        for v in variants:
+            m = re.search(r'[ァ-ヺー]+', v)
+            if not m:
+                nxt.append(v)
+                continue
+            k = m.group(0)
+            outs = _KATA_EXTRA.get(k) or ([KATAKANA_CN_MAP[k]] if k in KATAKANA_CN_MAP else [])
+            nxt += [v[:m.start()] + o + v[m.end():] for o in outs] or [v]
+        variants = list(dict.fromkeys(nxt + variants))[:24]
+    for v in variants:
+        for c in (v.translate(_JP2CN), v):
+            if re.fullmatch(r'[\u4e00-\u9fff]{1,}[\u4e00-\u9fffA-Za-z0-9]*', c) and c not in cands:
+                cands.append(c)
+    return cands
+
+
+def cn_paras_or_lines(cn_text, ref_count=0):
+    """母案中文段落。中文没有【0001】段号时按行拆，行号写成 L12（不是打印段号）。返回 (段落, 是否按行)。"""
+    paras = split_paragraphs(cn_text, is_japanese=False)
+    if paras and len(paras) >= max(3, ref_count * 0.5):
+        return paras, False
+    lines = {}
+    for i, ln in enumerate(cn_text.splitlines(), 1):
+        ln = ln.strip()
+        if len(re.findall(r'[\u4e00-\u9fff]', ln)) >= 2:
+            lines['L%d' % i] = ln
+    return lines, True
+
+
+def _window(cn_paras, by_line, jp_keys, jp_para):
+    """日文段号 → 中文里大致对应的几段。按行拆时按位置比例估计，前后各放 3 行。"""
+    if not by_line:
+        return [k for k in (jp_para,) if k in cn_paras]
+    keys = list(cn_paras)
+    if not keys or jp_para not in jp_keys:
+        return []
+    body = [k for k in keys if len(cn_paras[k]) >= 15] or keys
+    pos = round(jp_keys.index(jp_para) * (len(body) - 1) / max(1, len(jp_keys) - 1))
+    return body[max(0, pos - 3):pos + 4]
+
+
+def _find(cands, cn_paras, keys):
+    for c in cands:
+        for k in keys:
+            if c in cn_paras.get(k, ''):
+                return c, k
+    return '', ''
+
+
 def map_exact_mode(parent_cn_text, parent_foreign_text, foreign_claims_text, lang):
-    """精确模式：利用母案外文原文做术语对照"""
+    """精确模式：利用母案外文原文做术语对照。
+    target_cn 只填母案中文里原样出现的词；找不到对应中文词时 target_cn 留空、match_type=partial，
+    并在 cn_context 里给出母案中文对应位置的原文，交给 AI 判断（不会出现 exact 而 target_cn 为空）。"""
     results = []
 
-    # 提取外文权利要求术语
     if lang == 'JP':
         claim_terms = extract_jp_terms(foreign_claims_text)
         parent_paras = split_paragraphs(parent_foreign_text, is_japanese=True)
-        cn_paras = split_paragraphs(parent_cn_text, is_japanese=False)
     else:
         claim_terms = extract_en_terms(foreign_claims_text)
         parent_paras = split_paragraphs(parent_foreign_text, is_japanese=False)
-        cn_paras = split_paragraphs(parent_cn_text, is_japanese=False)
+    cn_paras, by_line = cn_paras_or_lines(parent_cn_text, len(parent_paras))
+    jp_keys = list(parent_paras)
+    all_cn = list(cn_paras)
 
     for typ, term, _ in claim_terms:
         if lang == 'JP' and term in JP_FUNCTION_WORDS:
@@ -389,70 +506,42 @@ def map_exact_mode(parent_cn_text, parent_foreign_text, foreign_claims_text, lan
         if lang == 'EN' and term.lower() in EN_COMMON_WORDS:
             continue
 
-        # 搜索用术语：剥离日文前缀（前記/該/当該/上記/同）
-        search_term = term
-        if lang == 'JP':
-            for prefix in JP_PREFIXES:
-                if search_term.startswith(prefix) and len(search_term) > len(prefix):
-                    search_term = search_term[len(prefix):]
-                    break
+        search_term = _strip_jp_prefix(term) if lang == 'JP' else term
+        found_paras = [pn for pn, pt in parent_paras.items()
+                       if term in pt or (search_term != term and search_term in pt)]
 
-        # 在母案外文原文中搜索该术语
-        found_paras = []
-        for para_num, para_text in parent_paras.items():
-            # 搜索原始术语和剥前缀后的术语
-            if term in para_text or (search_term != term and search_term in para_text):
-                found_paras.append(para_num)
-
+        target_cn, cn_para, context = '', '', ''
         if found_paras:
-            # 取首次出现的段落号
             first_para = found_paras[0]
-            # 获取对应的中文段落
-            cn_text = cn_paras.get(first_para, '')
-            target_cn = ''
-            match_type = 'exact'
-
-            if cn_text:
-                # 在中文段落中查找可能的对应译词
-                # 策略：取日文术语前后的上下文，在中文中找对应位置
-                if lang == 'JP' and re.search(r'[\u4e00-\u9fff]', term):
-                    # 漢字词 → 在中文段落中找相同漢字
-                    # 先尝试在所有 cn_paras 中找更精确的匹配
-                    best_match = ''
-                    for pn in found_paras[:3]:
-                        cn = cn_paras.get(pn, '')
-                        if term in cn:
-                            best_match = term
-                            break
-                        # 部分匹配
-                        for ch in term:
-                            if ch not in cn:
-                                break
-                        else:
-                            best_match = term
-                            break
-
-                    target_cn = best_match if best_match else term
-                elif lang == 'JP':
-                    # 片假名 → 从 KATAKANA_CN_MAP 找
-                    target_cn = KATAKANA_CN_MAP.get(term, term)
-                elif lang == 'EN':
-                    # 英文 → 在中文中搜索
-                    # 简单策略：看中文段落是否包含可能的译词
-                    target_cn = term  # 保留原词让 AI 确认
-
-                match_type = 'exact' if target_cn else 'partial'
-        else:
-            # 母案外文中找不到 → not_found
-            # （精确模式下找不到就是找不到，不做二次推测）
+            win = []
+            for pn in found_paras[:3]:
+                win += [k for k in _window(cn_paras, by_line, jp_keys, pn) if k not in win]
+            context = ' / '.join(cn_paras[k] for k in win[:2])[:160]
             if lang == 'JP':
-                # 纯片假名 → 尝试从 KATAKANA_CN_MAP 找概念映射
-                target_cn = KATAKANA_CN_MAP.get(search_term, '')
-                match_type = 'concept' if target_cn else 'not_found'
+                cands = (cn_candidates(term) if re.search(r'[\u4e00-\u9fff]', term)
+                         else [c for c in [KATAKANA_CN_MAP.get(search_term) or KATAKANA_CN_MAP.get(term)] if c])
+                target_cn, cn_para = _find(cands, cn_paras, win)
+                if target_cn:
+                    match_type = 'exact'
+                else:
+                    target_cn, cn_para = _find(cands, cn_paras, all_cn)
+                    match_type = 'partial'
             else:
-                target_cn = ''
-                match_type = 'not_found'
+                match_type = 'partial'
+        else:
             first_para = ''
+            if lang == 'JP':
+                cands = (cn_candidates(term) if re.search(r'[\u4e00-\u9fff]', term)
+                         else [c for c in [KATAKANA_CN_MAP.get(search_term)] if c])
+                target_cn, cn_para = _find(cands, cn_paras, all_cn)
+                if target_cn:
+                    match_type = 'concept'
+                elif typ == 'katakana' and KATAKANA_CN_MAP.get(search_term):
+                    target_cn, match_type = KATAKANA_CN_MAP[search_term], 'concept'
+                else:
+                    match_type = 'not_found'
+            else:
+                match_type = 'not_found'
 
         results.append({
             'source_term': term,
@@ -461,15 +550,18 @@ def map_exact_mode(parent_cn_text, parent_foreign_text, foreign_claims_text, lan
             'parent_para': first_para,
             'match_type': match_type,
             'term_type': typ,
+            'cn_para': cn_para,
+            'cn_context': '' if target_cn else context,
         })
 
     return results
 
 
 def map_reverse_mode(parent_cn_text, foreign_claims_text, lang):
-    """反向模式：无母案外文原文，从中文反向推理"""
+    """反向模式：无母案外文原文，从中文反向推理。target_cn 只填母案中文里原样出现的词，不把外文原词填进中文列。"""
     results = []
-    cn_paras = split_paragraphs(parent_cn_text, is_japanese=False)
+    cn_paras, by_line = cn_paras_or_lines(parent_cn_text)
+    keys = list(cn_paras)
 
     if lang == 'JP':
         claim_terms = extract_jp_terms(foreign_claims_text)
@@ -482,66 +574,30 @@ def map_reverse_mode(parent_cn_text, foreign_claims_text, lang):
         if lang == 'EN' and term.lower() in EN_COMMON_WORDS:
             continue
 
-        target_cn = ''
-        match_type = 'not_found'
-        found_para = ''
+        target_cn, found_para, match_type = '', '', 'not_found'
 
         if lang == 'JP':
-            # 策略1：漢字词 → 在中文中直接搜索相同漢字
             if re.search(r'[\u4e00-\u9fff]', term):
-                for para_num, para_text in cn_paras.items():
-                    if term in para_text:
-                        target_cn = term
-                        found_para = para_num
-                        match_type = 'partial'  # 汉日同形但需AI确认
-                        break
-                # 策略1b：部分漢字匹配
-                if not target_cn:
-                    kanji_chars = re.findall(r'[\u4e00-\u9fff]', term)
-                    if len(kanji_chars) >= 2:
-                        for para_num, para_text in cn_paras.items():
-                            if all(c in para_text for c in kanji_chars):
-                                target_cn = term  # 保留为候选
-                                found_para = para_num
-                                match_type = 'partial'
-                                break
-
-            # 策略2：片假名 → 查映射表
-            if not target_cn and typ == 'katakana':
-                target_cn = KATAKANA_CN_MAP.get(term, '')
+                target_cn, found_para = _find(cn_candidates(term), cn_paras, keys)
                 if target_cn:
-                    # 验证映射的中文是否在母案中出现
-                    for para_num, para_text in cn_paras.items():
-                        if target_cn in para_text:
-                            found_para = para_num
-                            match_type = 'concept'
-                            break
-                    if not found_para:
-                        match_type = 'concept'  # 映射词存在但母案用词不同
-
+                    match_type = 'partial'  # 汉日同形/新字体对应，需 AI 确认
+            if not target_cn and typ == 'katakana':
+                mapped = KATAKANA_CN_MAP.get(_strip_jp_prefix(term), '')
+                if mapped:
+                    target_cn = mapped
+                    _, found_para = _find([mapped], cn_paras, keys)
+                    match_type = 'concept'  # 没有 found_para：映射词存在但母案用词不同
         elif lang == 'EN':
-            # 英文 → 在中文中搜索可能对应
-            # 简单关键词搜索
-            search_terms = [term.lower()]
-            # 拆分复合词
-            if ' ' in term:
-                search_terms.extend(term.lower().split())
-
+            search_terms = [term.lower()] + (term.lower().split() if ' ' in term else [])
             for st in search_terms:
                 if len(st) <= 2:
                     continue
                 for para_num, para_text in cn_paras.items():
-                    if st.lower() in para_text.lower():
-                        target_cn = st  # 保留候选
-                        found_para = para_num
-                        match_type = 'concept'
+                    if re.search(r'(?<![a-z])' + re.escape(st) + r'(?![a-z])', para_text.lower()):
+                        target_cn, found_para, match_type = st, para_num, 'partial'
                         break
                 if found_para:
                     break
-
-        if not target_cn:
-            target_cn = ''
-            match_type = 'not_found'
 
         results.append({
             'source_term': term,
@@ -550,6 +606,8 @@ def map_reverse_mode(parent_cn_text, foreign_claims_text, lang):
             'parent_para': found_para,
             'match_type': match_type,
             'term_type': typ,
+            'cn_para': found_para,
+            'cn_context': '',
         })
 
     return results
@@ -573,6 +631,9 @@ def main():
     # 读取文件
     parent_cn = Path(args.parent_cn).read_text(encoding='utf-8')
     foreign_claims = Path(args.foreign_claims).read_text(encoding='utf-8')
+    # 解析出的日文有时每个字之间都隔一个空格（「偏 光 子 と 該」），先收拢，否则抽不出术语
+    if args.lang == 'JP':
+        foreign_claims = re.sub(r'(?<=[^\x00-\x7f])[ \u3000](?=[^\x00-\x7f])', '', foreign_claims)
 
     # 模式判断
     if args.mode == 'exact' and not args.parent_foreign:
@@ -601,10 +662,11 @@ def main():
     with open(args.output, 'w', encoding='utf-8', newline='') as f:
         writer = csv.writer(f)
         writer.writerow(['source_term', 'source_lang', 'target_cn',
-                         'parent_para', 'match_type', 'term_type'])
+                         'parent_para', 'match_type', 'term_type', 'cn_para', 'cn_context'])
         for r in results:
             writer.writerow([r['source_term'], r['source_lang'], r['target_cn'],
-                            r['parent_para'], r['match_type'], r['term_type']])
+                            r['parent_para'], r['match_type'], r['term_type'],
+                            r.get('cn_para', ''), r.get('cn_context', '')])
 
     print(f"输出: {args.output}", file=sys.stderr)
 

@@ -2,8 +2,15 @@
 """
 新增特征检测脚本
 
-将翻译后的中文权利要求与母案中文说明书进行比对，
+将翻译后的中文权利要求与母案中文文本（说明书，可含权利要求书）逐要素比对，
 检测外文权利要求中有、但母案中不存在的新增技术特征。
+
+判据（按权利要求要素逐条，而不是整项关键词比例）：
+  - 要素里的数值限定（5nm～100nm、1.5N/15mm 以上、40°～50° 等）在母案里找不到 → Type A
+  - 要素原样（归一「所述/该/上述」等措辞后）在母案权利要求书里 → Type C（不输出）
+  - 只在母案说明书里有、母案权利要求书没有（母案文本含权利要求书时）→ Type B（说明书记载、权利要求未记载）
+  - 母案里没有原句：按汉字二元组覆盖率判 C / B / A
+母案文本含权利要求书时，还输出母案独立权利要求里有、外文权利要求里找不到的要素（element_removed）。
 
 用法：
   python3 detect_new_features.py \
@@ -16,281 +23,250 @@ import argparse
 import csv
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
 
-# 非技术虚词列表（中文）
-CN_FUNCTION_WORDS = {
-    '所述', '前述', '该', '上述', '一种', '其特征', '在于',
-    '其中', '并且', '以及', '或者', '和', '与', '及',
-    '至少', '能够', '用于', '基于', '根据', '通过',
-    '具有', '包括', '包含', '构成', '设置', '配置',
-    '连接', '安装', '固定', '支撑', '保持',
-    '形成', '设置于', '配置于', '安装在',
-    '其特征在于', '包括以下', '由以下',
-    '第一', '第二', '第三', '第四', '第五',
-    '第1', '第2', '第3',
-}
+def norm(s):
+    """措辞归一：全半角、空白、「所述/该/上述/前述」、波浪号写法。"""
+    s = unicodedata.normalize('NFKC', str(s or ''))
+    s = re.sub(r'\s+', '', s)
+    s = re.sub(r'[〜~∼]', '～', s)
+    s = re.sub(r'(所述|上述|前述|该|此|其中|并且|而且|以及)', '', s)
+    s = s.replace('起偏器', '起偏器')
+    return s
+
+
+_UNIT = r'(?:[A-Za-zμΩ°%‰℃]+(?:/[0-9]*[A-Za-z]+)?(?:\^?[-−]?\d)?)'
+_NUM = r'[-−]?\d+(?:\.\d+)?'
+_NUMTOK = re.compile(r'%s\s*%s?(?:\s*～\s*%s\s*%s?)?(?:以上|以下|未満|以内|超)?' % (_NUM, _UNIT, _NUM, _UNIT))
+
+
+def num_tokens(s):
+    """要素里的数值限定：只取带单位、带范围或带小数的数值（权项引用号、Re(550) 里的 550 不算）。"""
+    s = unicodedata.normalize('NFKC', str(s or ''))
+    s = re.sub(r'[〜~∼]', '～', s)
+    s = re.sub(r'权利要求\s*\d+(?:\s*[至或和、~～-]\s*\d+)*', '', s)
+    s = re.sub(r'第\s*\d+', '', s)
+    s = re.sub(r'[A-Za-z]+\(\d+\)', '', s)
+    out = []
+    for m in _NUMTOK.finditer(s):
+        t = re.sub(r'\s+', '', m.group(0))
+        t = re.sub(r'(以上|以下|未満|以内|超)$', '', t)
+        if re.search(r'[A-Za-zμΩ°%‰℃]', t) or '～' in t or '.' in t:
+            out.append(t)
+    return out
+
+
+_HDR_CLAIMS = re.compile(r'^[ \t\u3000═=\-*#]*权\s*利\s*要\s*求\s*书[ \t\u3000═=\-*#]*$', re.MULTILINE)
+_PAGE_HDR = re.compile(r'^[ \t\u3000═=\-*#]*(?:权\s*利\s*要\s*求\s*书|说\s*明\s*书(?:\s*附\s*图)?|\d+\s*/\s*\d+\s*页)[ \t\u3000═=\-*#]*$', re.MULTILINE)
+
+
+def _has_num(hay, tok):
+    """数值限定按完整数值找：15nm～100nm 里不算有 5nm～100nm。"""
+    return re.search(r'(?<![\d.])' + re.escape(norm(tok)) + r'(?![\d])', hay) is not None
+
+
+def split_parent(text):
+    """母案文本拆成（权利要求书, 说明书）。没有「权利要求书」标题时整篇算说明书。
+    有标题时按行首 1、2、3… 连续编号找权项所在区间（公开文本的页眉「权利要求书」「说明书」会夹在权项中间，不能按标题切）。"""
+    if not _HDR_CLAIMS.search(text):
+        return '', text
+    span = _claim_run(text)
+    if not span:
+        return '', text
+    a, b = span
+    return _PAGE_HDR.sub('', text[a:b]), text[:a] + '\n' + text[b:]
+
+
+_CLAIM_PATS = [
+    re.compile(r'^[ \t\u3000]*[\[【［]\s*权利要求\s*(\d+)\s*[\]】］][ \t\u3000]*', re.MULTILINE),
+    re.compile(r'^[ \t\u3000]*(\d+)\s*[\.\、．\)）][ \t\u3000]*', re.MULTILINE),
+    re.compile(r'^[ \t\u3000]*权利要求\s*(\d+)\s*[\.\、．:：][ \t\u3000]*', re.MULTILINE),
+]
+
+
+def _best_run(pat, text):
+    """编号从 1 起逐项递增的最长一串行首编号。"""
+    seqs, cur = [], []
+    for m in pat.finditer(text):
+        n = int(m.group(1))
+        if n == 1:
+            cur = [m]
+            seqs.append(cur)
+        elif cur and n == int(cur[-1].group(1)) + 1:
+            cur.append(m)
+    return max(seqs, key=len) if seqs else []
+
+
+def _run_tail(text, last):
+    t = re.search(r'^[ \t\u3000]*(?:[\[【［]\s*)?(?:说\s*明\s*书\s*摘\s*要|摘\s*要|技\s*术\s*领\s*域|发明名称|说\s*明\s*书\s*附\s*图)|^[ \t\u3000]*【?(?:\d{4}|[０-９]{4})】|^[ \t\u3000]*\[\d{4}\]', text[last.end():], re.MULTILINE)
+    return last.end() + t.start() if t else len(text)
+
+
+def _claim_run(text):
+    for pat in _CLAIM_PATS:
+        best = _best_run(pat, text)
+        if len(best) >= 1:
+            return best[0].start(), _run_tail(text, best[-1])
+    return None
 
 
 def split_claims(text):
     """分割中文权利要求文本"""
-    # 匹配 "权利要求X" 或 "权X" 或 独立行数字
     # 只认行首的权项起点；正文里的「如权利要求1所述」是引用，不是新的一项。
     # 编号须从 1 起逐项递增（取最长的一串），说明书里别的编号列表不会被当成权项。
-    patterns = [
-        re.compile(r'^[ \t\u3000]*[\[【［]\s*权利要求\s*(\d+)\s*[\]】］][ \t\u3000]*', re.MULTILINE),
-        re.compile(r'^[ \t\u3000]*(\d+)\s*[\.\、．\)）][ \t\u3000]*', re.MULTILINE),
-        re.compile(r'^[ \t\u3000]*权利要求\s*(\d+)\s*[\.\、．:：][ \t\u3000]*', re.MULTILINE),
-    ]
+    patterns = _CLAIM_PATS
 
     for pat in patterns:
-        seqs, cur = [], []
-        for m in pat.finditer(text):
-            n = int(m.group(1))
-            if n == 1:
-                cur = [m]
-                seqs.append(cur)
-            elif cur and n == int(cur[-1].group(1)) + 1:
-                cur.append(m)
-        best = max(seqs, key=len) if seqs else []
+        best = _best_run(pat, text)
         if best:
             ends = [mm.start() for mm in best[1:]]
-            _tail = re.search(r'^[ \t\u3000]*(?:[\[【［]\s*)?(?:说明书|技术领域|摘要|说明书摘要)', text[best[-1].end():], re.MULTILINE)
-            ends.append(best[-1].end() + _tail.start() if _tail else len(text))
-            parts = ['']
-            for mm, e in zip(best, ends):
-                parts += [mm.group(1), text[mm.end():e]]
+            ends.append(_run_tail(text, best[-1]))
             claims = []
-            # parts: [前导, num1, text1, num2, text2, ...]
-            for i in range(1, len(parts), 2):
-                num = parts[i]
-                claim_text = parts[i+1] if i+1 < len(parts) else ''
-                is_ind = '其特征在于' in claim_text
+            for mm, e in zip(best, ends):
+                claim_text = _PAGE_HDR.sub('', text[mm.end():e]).strip()
                 claims.append({
-                    'claim_no': int(num),
-                    'text': claim_text.strip(),
-                    'is_independent': is_ind,
+                    'claim_no': int(mm.group(1)),
+                    'text': claim_text,
+                    'is_independent': not re.search(r'(?:根据|如|按照)?权利要求\s*\d+', claim_text[:60]),
                 })
             return claims
 
-    # 无法分割，整篇当一条
     return [{'claim_no': 1, 'text': text, 'is_independent': True}]
 
 
 def extract_features(claim_text):
-    """从权利要求文本中提取技术特征短语"""
-    features = []
-
-    # 按分句分割（；。；，）
-    clauses = re.split(r'[；。;]', claim_text)
-    if len(clauses) <= 1:
-        clauses = re.split(r'[，,]', claim_text)
-
-    for clause in clauses:
-        clause = clause.strip()
-        if not clause or len(clause) < 4:
+    """权利要求 → 要素（按逗号、分号、句号、换行切；过短的碎片并回前一要素）。"""
+    parts = [p.strip() for p in re.split(r'[，,；;。\n]', claim_text)]
+    out = []
+    for p in parts:
+        if not p:
             continue
-
-        # 去掉开头虚词
-        clause = re.sub(r'^(所述|前述|该|上述|其中[，,]?)\s*', '', clause)
-        clause = re.sub(r'^(其特征在于[，,]?|包括[：:]?|包含[：:]?)\s*', '', clause)
-
-        if len(clause) >= 4:
-            # 提取名词短语作为特征标识
-            # 保留核心名词+修饰语
-            feature = clause[:80] if len(clause) > 80 else clause
-            features.append(feature.strip())
-
-    return features
+        p = re.sub(r'^(其中|并且|而且|且|以及|所述|该|上述|其特征在于|包括|包含)[：:]?', '', p).strip()
+        if not p:
+            continue
+        if out and len(norm(p)) < 8 and not num_tokens(p):
+            out[-1] = out[-1] + '，' + p
+        else:
+            out.append(p)
+    return [f for f in out if len(norm(f)) >= 6 and not re.match(r'^(根据|如|按照)?权利要求\s*\d+', f)]
 
 
-def extract_key_terms(text):
-    """从文本中提取关键技术词（2-6字的技术词汇）"""
-    terms = set()
-
-    # 匹配中文技术词（2-6连续汉字，不含虚词）
-    words = re.findall(r'[\u4e00-\u9fff]{2,6}', text)
-    for w in words:
-        if w not in CN_FUNCTION_WORDS and len(w) >= 2:
-            terms.add(w)
-
-    # 匹配含数字/字母的技术标记
-    alphanum = re.findall(r'[A-Za-z0-9\u4e00-\u9fff]+(?:[部器构件单元组块片板轴杆臂框体壳座架台面][\u4e00-\u9fff]*)', text)
-    for a in alphanum:
-        if len(a) >= 2:
-            terms.add(a)
-
-    return terms
+def bigrams(s):
+    s = re.sub(r'[^\u4e00-\u9fffA-Za-z0-9]', '', s)
+    return {s[i:i + 2] for i in range(len(s) - 1)}
 
 
-def search_in_parent(feature, parent_text, parent_terms):
-    """在母案说明书中搜索特征"""
-    feature_terms = extract_key_terms(feature)
-    if not feature_terms:
-        return None, ''
-
-    # 统计在母案中出现的术语比例
-    found = 0
-    found_terms = []
-    total = len(feature_terms)
-
-    for ft in feature_terms:
-        # 在母案全文中搜索
-        if ft in parent_text:
-            found += 1
-            found_terms.append(ft)
-        elif ft in parent_terms:
-            found += 0.8  # 部分匹配
-            found_terms.append(f"{ft}(部分)")
-
-    ratio = found / total if total > 0 else 0
-
-    # 在母案中搜索完整短语
-    exact_match = feature[:40] in parent_text if len(feature) >= 6 else False
-    if exact_match:
-        ratio = 1.0
-
-    return ratio, ', '.join(found_terms[:5])
+def classify(feature, parent_claims_n, parent_desc_n, parent_bi):
+    """返回 (类型, 母案状态说明)。"""
+    n = norm(feature)
+    has_claims = bool(parent_claims_n)
+    all_n = parent_claims_n + parent_desc_n
+    nums = num_tokens(feature)
+    miss = [t for t in nums if not _has_num(all_n, t)]
+    if miss:
+        return 'Type A', '数值限定 %s 母案未记载' % '、'.join(miss[:3])
+    if has_claims and n in parent_claims_n:
+        return 'Type C', '母案权利要求书有记载'
+    if n in parent_desc_n:
+        if has_claims:
+            return 'Type B', '母案说明书有记载，母案权利要求书未记载'
+        return 'Type C', '母案说明书有记载'
+    if has_claims and nums and not any(_has_num(parent_claims_n, t) for t in nums):
+        return 'Type B', '数值限定 %s 仅见于母案说明书' % '、'.join(nums[:3])
+    fb = bigrams(n)
+    ratio = len(fb & parent_bi) / len(fb) if fb else 1.0
+    if ratio >= 0.9:
+        return 'Type C', '措辞差异（二元组覆盖 %.0f%%）' % (ratio * 100)
+    if ratio >= 0.6:
+        return 'Type B', '母案部分记载（二元组覆盖 %.0f%%）' % (ratio * 100)
+    return 'Type A', '母案未见（二元组覆盖 %.0f%%）' % (ratio * 100)
 
 
-def classify_feature(ratio, feature, parent_text):
-    """分类新增特征"""
-    if ratio >= 0.8:
-        return 'Type C'  # 基本存在，可能表述差异
-    elif ratio >= 0.3:
-        # 部分存在 → 可能是上位→下位
-        return 'Type B'
-    else:
-        return 'Type A'  # 几乎不存在 → 纯新增
-
-
-def analyze_scope_change(claims, parent_text, parent_claims):
-    """分析保护范围变化"""
+def analyze_scope_change(claims, parent_claims):
+    """保护范围变化：从属项数、母案独立权利要求要素在外文权利要求里找不到。"""
     changes = []
-
-    # 比较独立权利要求特征数
-    parent_ind = []
-    for c in parent_claims:
-        if c.get('is_independent'):
-            parent_ind.append(c)
-
-    foreign_ind = [c for c in claims if c['is_independent']]
-
-    for i, fc in enumerate(foreign_ind):
-        fc_features = extract_features(fc['text'])
-        if i < len(parent_ind):
-            pc_features = extract_features(parent_ind[i]['text'])
-            if len(fc_features) < len(pc_features) - 1:
-                changes.append({
-                    'type': 'scope_wider',
-                    'claim_no': fc['claim_no'],
-                    'desc': f'外文独立权利要求特征数({len(fc_features)})少于母案({len(pc_features)})，保护范围可能更宽',
-                })
-            elif len(fc_features) > len(pc_features) + 2:
-                changes.append({
-                    'type': 'scope_narrower',
-                    'claim_no': fc['claim_no'],
-                    'desc': f'外文独立权利要求特征数({len(fc_features)})多于母案({len(pc_features)})，保护范围可能更窄',
-                })
-
-    # 比较从属权利要求数量
+    if not parent_claims:
+        return changes
     foreign_dep = len([c for c in claims if not c['is_independent']])
     parent_dep = len([c for c in parent_claims if not c.get('is_independent')])
-
     if foreign_dep > parent_dep:
-        changes.append({
-            'type': 'more_dependent',
-            'claim_no': '-',
-            'desc': f'外文权利要求新增 {foreign_dep - parent_dep} 项从属权利要求，扩大了从属保护范围',
-        })
+        changes.append({'type': 'more_dependent', 'claim_no': '-',
+                        'desc': f'外文权利要求比母案多 {foreign_dep - parent_dep} 项从属权利要求'})
     elif foreign_dep < parent_dep:
-        changes.append({
-            'type': 'fewer_dependent',
-            'claim_no': '-',
-            'desc': f'外文权利要求删除了 {parent_dep - foreign_dep} 项从属权利要求，保护范围可能缩小',
-        })
-
+        changes.append({'type': 'fewer_dependent', 'claim_no': '-',
+                        'desc': f'外文权利要求比母案少 {parent_dep - foreign_dep} 项从属权利要求'})
+    foreign_n = norm(''.join(c['text'] for c in claims))
+    foreign_bi = bigrams(foreign_n)
+    seen = set()
+    for pc in parent_claims:
+        if not pc.get('is_independent'):
+            continue
+        for f in extract_features(pc['text']):
+            n = norm(f)
+            if n in foreign_n or n in seen:
+                continue
+            nums = num_tokens(f)
+            fb = bigrams(n)
+            ratio = len(fb & foreign_bi) / len(fb) if fb else 1.0
+            if any(not _has_num(foreign_n, t) for t in nums) or ratio < 0.6:
+                seen.add(n)
+                changes.append({'type': 'element_removed', 'claim_no': f'母案权{pc["claim_no"]}',
+                                'desc': f'母案独立权利要求要素在外文权利要求中未见（保护范围可能更宽）：{f[:80]}'})
     return changes
 
 
 def main():
-    parser = argparse.ArgumentParser(
-        description='译文 vs 母案 新增特征检测')
+    parser = argparse.ArgumentParser(description='译文 vs 母案 新增特征检测')
     parser.add_argument('--claims-cn', required=True, help='翻译后的中文权利要求')
-    parser.add_argument('--parent-cn', required=True, help='母案中文说明书')
-    parser.add_argument('-o', '--output', default='new_features.csv',
-                        help='输出 CSV 文件路径')
-
+    parser.add_argument('--parent-cn', required=True, help='母案中文文本（说明书，可含权利要求书）')
+    parser.add_argument('-o', '--output', default='new_features.csv', help='输出 CSV 文件路径')
     args = parser.parse_args()
 
-    # 读取
     claims_text = Path(args.claims_cn).read_text(encoding='utf-8')
     parent_text = Path(args.parent_cn).read_text(encoding='utf-8')
 
-    # 解析
     claims = split_claims(claims_text)
-    parent_claims = split_claims(parent_text)
+    p_claims_text, p_desc_text = split_parent(parent_text)
+    parent_claims = split_claims(p_claims_text) if p_claims_text.strip() else []
+    pc_n, pd_n = norm(p_claims_text), norm(p_desc_text)
+    parent_bi = bigrams(pc_n + pd_n)
 
-    # 提取母案术语全集（用于快速匹配）
-    parent_all_terms = extract_key_terms(parent_text)
-
-    # 逐权项检测
     results = []
+    counts = defaultdict(int)
     for claim in claims:
-        features = extract_features(claim['text'])
-        for feature in features:
-            ratio, found_terms = search_in_parent(feature, parent_text, parent_all_terms)
-            feature_type = classify_feature(ratio, feature, parent_text)
+        for feature in extract_features(claim['text']):
+            ftype, status = classify(feature, pc_n, pd_n, parent_bi)
+            counts[ftype] += 1
+            if ftype not in ('Type A', 'Type B'):
+                continue
+            if ftype == 'Type A':
+                impact = '独立权利要求新增特征 → 保护范围缩小' if claim['is_independent'] else '新增从属特征'
+            else:
+                impact = '保护范围限缩（上位→下位/取自说明书）'
+            results.append({'claim_no': claim['claim_no'], 'feature': feature[:100], 'feature_type': ftype,
+                            'parent_status': status, 'impact': impact})
 
-            if feature_type in ('Type A', 'Type B'):
-                # 评估影响
-                if claim['is_independent'] and feature_type == 'Type A':
-                    impact = '独占新增 → 缩小了独立权利要求保护范围'
-                elif feature_type == 'Type A':
-                    impact = '新增从属特征'
-                elif feature_type == 'Type B':
-                    impact = '保护范围限缩（上位→下位）'
-                else:
-                    impact = ''
-
-                results.append({
-                    'claim_no': claim['claim_no'],
-                    'feature': feature[:100],
-                    'feature_type': feature_type,
-                    'parent_status': f"匹配度 {ratio:.0%}" + (f" ({found_terms})" if found_terms else ''),
-                    'impact': impact,
-                })
-
-    # 保护范围变化分析
-    scope_changes = analyze_scope_change(claims, parent_text, parent_claims)
-
-    # 统计
-    type_counts = defaultdict(int)
-    for r in results:
-        type_counts[r['feature_type']] += 1
+    scope_changes = analyze_scope_change(claims, parent_claims)
 
     print("新增特征检测完成:", file=sys.stderr)
-    print(f"  Type A (纯新增):  {type_counts.get('Type A', 0)}", file=sys.stderr)
-    print(f"  Type B (上位→下位): {type_counts.get('Type B', 0)}", file=sys.stderr)
-    print(f"  total features:    {len(results)}", file=sys.stderr)
-
+    print(f"  母案文本：{'含权利要求书（%d 项）' % len(parent_claims) if parent_claims else '仅说明书'}", file=sys.stderr)
+    print(f"  Type A (纯新增):  {counts.get('Type A', 0)}", file=sys.stderr)
+    print(f"  Type B (上位→下位/取自说明书): {counts.get('Type B', 0)}", file=sys.stderr)
+    print(f"  Type C (母案已有):  {counts.get('Type C', 0)}", file=sys.stderr)
+    print(f"  total features:    {sum(counts.values())}", file=sys.stderr)
     if scope_changes:
         print("\n保护范围变化:", file=sys.stderr)
         for sc in scope_changes:
             print(f"  [{sc['type']}] {sc['desc']}", file=sys.stderr)
 
-    # 写入 CSV
     with open(args.output, 'w', encoding='utf-8', newline='') as f:
         writer = csv.writer(f)
-        writer.writerow(['claim_no', 'feature', 'feature_type',
-                         'parent_status', 'impact'])
+        writer.writerow(['claim_no', 'feature', 'feature_type', 'parent_status', 'impact'])
         for r in results:
-            writer.writerow([r['claim_no'], r['feature'], r['feature_type'],
-                            r['parent_status'], r['impact']])
-
-        # 追加保护范围变化
+            writer.writerow([r['claim_no'], r['feature'], r['feature_type'], r['parent_status'], r['impact']])
         if scope_changes:
             writer.writerow([])
             writer.writerow(['# 保护范围变化提示'])

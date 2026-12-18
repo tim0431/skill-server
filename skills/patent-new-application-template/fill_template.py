@@ -527,7 +527,11 @@ def parse_source(src):
                 pending_claim_no = fullwidth_digits_to_halfwidth(_mn.group(1))
                 blank_run = 0
                 continue
-        if zone == 'claims' and not _has_abs_mark and pending_claim_no is None and not re.match(r'^\d+\s*[、.．]', ts):
+        # 「根据权利要求1所述的…」「如权利要求…」开头、或用 Word 自动编号（numPr）的段仍是权利要求（序号另起一段/自动编号时正文不以数字开头）
+        _pPr = p.find(qn('w:pPr'))
+        _auto_num = _pPr is not None and _pPr.find(qn('w:numPr')) is not None
+        if (zone == 'claims' and not _has_abs_mark and pending_claim_no is None and not re.match(r'^\d+\s*[、.．]', ts)
+                and not _auto_num and not re.match(r'^(根据|如|按照|依据)\s*(权利要求|权项)\s*[0-9０-９]', ts)):
             is_abstract = (blank_run > 0) or bool(re.match(r'^(本发明|本申请|本公开|本实施方式|实施方式涉及)', ts))
             if is_abstract:
                 zone = 'abstract'

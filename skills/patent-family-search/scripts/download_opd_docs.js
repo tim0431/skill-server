@@ -64,6 +64,40 @@ function getCountryFromFamilyLine(line) {
 }
 
 
+// 失败的照会不覆盖此前成功的 download_report.json：另存为 download_report.failed-<时间>.json，
+// 并在原报告里记下最近一次失败，方便区分「没有同族文件」和「这次查询失败/超时」。
+function writeReport(outputDir, report) {
+  const dest = path.join(outputDir, 'download_report.json');
+  if (!report.success && fs.existsSync(dest)) {
+    let prev = null;
+    try { prev = JSON.parse(fs.readFileSync(dest, 'utf8')); } catch (e) { prev = null; }
+    if (prev && prev.success) {
+      const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '');
+      const failName = `download_report.failed-${stamp}.json`;
+      fs.writeFileSync(path.join(outputDir, failName), JSON.stringify(report, null, 2));
+      prev.lastFailedAttempt = { file: failName, query: report.query || null, errors: report.errors || [] };
+      fs.writeFileSync(dest, JSON.stringify(prev, null, 2));
+      log(`Previous successful download_report.json kept; this failed attempt saved as ${failName}`);
+      return;
+    }
+  }
+  fs.writeFileSync(dest, JSON.stringify(report, null, 2));
+}
+
+
+// JP 国内段階の PCT 出願（JP WO2023282235A1 / JPWO2023282235A1 / WO2023/282235）は JP に独立の番号がない。
+// JP 照会ではなく WO 公開番号で照会し、同族の JP 行を拾う。
+function normalizeQuery(country, number) {
+  const c = String(country || '').toUpperCase();
+  const raw = String(number || '').toUpperCase().replace(/[\s\-\/.,]/g, '');
+  const m = raw.match(/^(?:JP)?WO(\d{4})(\d{6})(?:A\d)?$/);
+  if ((c === 'JP' || c === 'WO') && m) {
+    return { country: 'WO', number: `${m[1]}${m[2]}`, rewritten: c === 'JP', original: `${c} ${number}` };
+  }
+  return { country: c, number, rewritten: false };
+}
+
+
 function normalizeAppNo(value) {
   // JP.2022196778.A / JP2022196778A / JP 2022-196778 → JP2022196778A
   const raw = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -563,7 +597,13 @@ async function waitForResultReady(resultPage, timeout) {
 
 
 async function run(options) {
-  const { country, number, outputDir, families: familiesRaw, maxDocs, headless, timeout, maxRetries, dryRun, includeFinal, excludeApps: excludeAppsRaw } = options;
+  const { outputDir, families: familiesRaw, maxDocs, headless, timeout, maxRetries, dryRun, includeFinal, excludeApps: excludeAppsRaw } = options;
+  const _q = normalizeQuery(options.country, options.number);
+  const country = _q.country;
+  const number = _q.number;
+  if (_q.rewritten) {
+    log(`JP 国内段階の WO 番号 ${_q.original} → WO ${number} で照会します（JP 同族は WO の同族一覧から取得）`);
+  }
 
 
   const mode = options.mode || 'simple';
@@ -579,6 +619,7 @@ async function run(options) {
   const defaultDownloadFamilies = targetFamilies.size === 0;
   if (defaultDownloadFamilies) {
     targetFamilies.add(country);
+    if (_q.rewritten) targetFamilies.add('JP');
   }
   // v2.4.2：按申请号排除（用户选「不含分案」时，把推定分案的申请号传进来）
   const excludeApps = new Set(
@@ -728,7 +769,7 @@ async function run(options) {
         'J-PlatPat 返回图形验证码（キャプチャ認証），本次被反爬限流拦截。'
         + '原因通常是短时间内照会次数过多（含反复重试）。请等待一段时间后再试，'
         + '并避免连续批量查询。');
-      fs.writeFileSync(path.join(outputDir, 'download_report.json'), JSON.stringify(report, null, 2));
+      writeReport(outputDir, report);
       await browser.close();
       return report;
     }
@@ -754,7 +795,7 @@ async function run(options) {
         + '（照会結果頁が /mainte.html にリダイレクトされました）。'
         + '停止期間は https://www.j-platpat.inpit.go.jp/html/c0300/mainte.html で確認し、'
         + '期間終了後に再実行してください。番号の誤りではありません。');
-      fs.writeFileSync(path.join(outputDir, 'download_report.json'), JSON.stringify(report, null, 2));
+      writeReport(outputDir, report);
       await browser.close();
       return report;
     }
@@ -764,7 +805,7 @@ async function run(options) {
       log('No data found for this number.');
       report.success = false;
       report.errors.push('No data found in J-PlatPat OPD');
-      fs.writeFileSync(path.join(outputDir, 'download_report.json'), JSON.stringify(report, null, 2));
+      writeReport(outputDir, report);
       await browser.close();
       return report;
     }
@@ -913,7 +954,7 @@ async function run(options) {
       // 上面的收集循环已经把每一份文书（含候选）以完整字段写入，
       // 早期在这里补一次候选清单的做法会造成同一份文书出现两条记录。
       report.candidateCount = docsToDownload.length;
-      fs.writeFileSync(path.join(outputDir, 'download_report.json'), JSON.stringify(report, null, 2));
+      writeReport(outputDir, report);
       await browser.close();
       return report;
     }
@@ -927,7 +968,7 @@ async function run(options) {
     if (links.length === 0) {
       log('No downloadable documents found.');
       report.success = true;
-      fs.writeFileSync(path.join(outputDir, 'download_report.json'), JSON.stringify(report, null, 2));
+      writeReport(outputDir, report);
       await browser.close();
       return report;
     }
@@ -974,7 +1015,7 @@ async function run(options) {
 
 
     report.success = true;
-    fs.writeFileSync(path.join(outputDir, 'download_report.json'), JSON.stringify(report, null, 2));
+    writeReport(outputDir, report);
 
 
     // 清理截图和HTML文件（只保留PDF和报告）
@@ -998,7 +1039,7 @@ async function run(options) {
     try {
       await savePage(page, '99_error', outputDir);
     } catch (err) {}
-    fs.writeFileSync(path.join(outputDir, 'download_report.json'), JSON.stringify(report, null, 2));
+    writeReport(outputDir, report);
   }
 
 

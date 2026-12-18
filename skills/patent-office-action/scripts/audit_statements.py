@@ -75,6 +75,71 @@ TRIGGERS = {
             '一侧', '两侧', '上表面', '下表面'],
 }
 HARD_TRIGGERS = ('EXCL', 'QTY', 'DEG')
+# 原文是英文时，中文触发词按英文对应说法查（同字形比对查不到中文词，不能据此判超载）
+EN_EQUIV = {
+    '仅': ['only', 'solely', 'exclusively', 'merely'], '只': ['only', 'solely', 'merely'],
+    '均': ['all', 'each', 'every', 'both', 'respectively', 'either'], '唯一': ['only', 'sole', 'unique', 'single'],
+    '全部': ['all', 'entire', 'entirely', 'whole', 'every'], '所有': ['all', 'every', 'each'],
+    '任一': ['any', 'either', 'any one'], '无一': ['none', 'no one', 'neither'],
+    '不含': ['free of', 'without', 'not contain', 'not include', 'does not', 'exclud'],
+    '不包括': ['not include', 'exclud', 'without'], '从不': ['never'], '始终': ['always', 'constantly', 'at all times'],
+    '一律': ['uniformly', 'all', 'always'], '皆': ['all', 'each', 'both'],
+    '三种': ['three'], '3种': ['three', '3'], '两种': ['two', 'both'], '2种': ['two', '2', 'both'],
+    '三个': ['three'], '3个': ['three', '3'], '两个': ['two', 'both', 'pair'], '2个': ['two', '2', 'pair'],
+    '多个': ['plurality', 'plural', 'multiple', 'several', 'a number of'], '若干': ['several', 'some', 'a number of'],
+    '数个': ['several'], '一对': ['pair'], '一双': ['pair'], '至少一个': ['at least one'],
+    '第一': ['first'], '第二': ['second'], '第三': ['third'],
+    '显著': ['significant', 'remarkabl', 'considerabl', 'marked', 'substantial', 'noticeabl'],
+    '明显': ['obvious', 'clear', 'apparent', 'significant', 'noticeabl', 'marked'],
+    '大幅': ['greatly', 'significantly', 'substantially', 'considerably', 'drastically', 'large'],
+    '极大': ['greatly', 'extremely', 'enormous', 'tremendous'], '根本': ['fundamental', 'essential', 'basic'],
+    '完全': ['complete', 'entire', 'fully', 'totally', 'whole'], '彻底': ['complete', 'thorough', 'entire'],
+    '远高于': ['much higher', 'far higher', 'significantly higher', 'much greater', 'far greater'],
+    '大幅度': ['greatly', 'significantly', 'substantially', 'considerably'], '极其': ['extremely', 'highly'],
+    '最优': ['optimal', 'optimum', 'best'], '最佳': ['best', 'optimal', 'optimum', 'most preferabl'],
+    '由此': ['thereby', 'thus', 'whereby', 'hence', 'as a result', 'accordingly'],
+    '从而': ['thereby', 'thus', 'whereby', 'so that', 'such that', 'as a result'],
+    '因此': ['therefore', 'thus', 'hence', 'accordingly', 'consequently', 'as a result'],
+    '因而': ['therefore', 'thus', 'hence', 'accordingly', 'consequently', 'thereby'],
+    '响应于': ['in response to', 'responsive to', 'upon'], '随着': ['as ', 'with increas', 'with decreas', 'along with'],
+    '基于': ['based on', 'on the basis of', 'according to'], '以便': ['so that', 'so as to', 'in order to'],
+    '使得': ['so that', 'such that', 'caus', 'allow', 'enabl', 'mak'], '进而': ['further', 'thereby', 'in turn'],
+    '从而能够': ['thereby', 'so that', 'enabl', 'allow'],
+    '内侧': ['inner', 'inside', 'interior'], '外侧': ['outer', 'outside', 'exterior'], '上方': ['above', 'upper', 'over'],
+    '下方': ['below', 'lower', 'under', 'beneath'], '之间': ['between', 'among'], '内部': ['inside', 'interior', 'internal', 'within'],
+    '外部': ['outside', 'exterior', 'external'], '前端': ['front end', 'tip', 'distal', 'leading end', 'front'],
+    '后端': ['rear end', 'back end', 'proximal', 'rear'], '一侧': ['one side', 'side'], '两侧': ['both sides', 'two sides', 'opposite sides'],
+    '上表面': ['upper surface', 'top surface'], '下表面': ['lower surface', 'bottom surface'],
+}
+
+
+# 触发词在这些复合词里不是数量/排他/程度限定（「均匀」不是「均」，「平均」不是「均」）
+NOT_TRIGGER = {
+    '均': ('均匀', '均衡', '均一', '均质', '平均', '均值', '均布'),
+    '只': ('只要',), '所有': ('所有权', '所有人'), '仅': ('不仅',),
+}
+
+
+def strip_compounds(sent: str, w: str) -> str:
+    for c in NOT_TRIGGER.get(w, ()):
+        sent = sent.replace(c, '')
+    return sent
+
+
+def is_latin_doc(text: str) -> bool:
+    """原文几乎没有汉字假名（英文等）。"""
+    letters = len(re.findall(r'[A-Za-z]', text))
+    cjk = len(re.findall(f'[{CJK}\u3040-\u30ff]', text))
+    return letters > 200 and cjk < letters * 0.02
+
+
+def en_has(text: str, w: str):
+    """英文原文里有没有中文触发词的对应说法；没有对照表的词返回 None（无法核对）。"""
+    eq = EN_EQUIV.get(w)
+    if not eq:
+        return None
+    low = text.lower()
+    return any(re.search(r'(?<![a-z])' + re.escape(e), low) for e in eq)
 HARD_KINDS = ('OVERREACH', 'TERM_SUSPECT', 'LOCK_VIOLATION', 'PARA_MISSING',
               'SUBJECT_UNKNOWN')
 
@@ -242,16 +307,27 @@ def check_triggers(stmt, doc, all_docs):
     findings = []
     sent = norm(stmt['text'])
     para_text = doc.para(stmt['para']) or ''
+    latin = getattr(doc, 'latin', None)
+    if latin is None:
+        latin = doc.latin = is_latin_doc(doc.raw)
     for kind, words in TRIGGERS.items():
         for w in words:
-            if w not in sent or w in para_text:
+            if w not in strip_compounds(sent, w) or w in para_text:
                 continue
-            if not doc.has(w):
+            if latin:
+                in_para = en_has(para_text, w)
+                if in_para is None or in_para:
+                    continue
+                in_doc = en_has(doc.raw, w)
+            else:
+                in_doc = doc.has(w)
+            if not in_doc:
                 if kind in HARD_TRIGGERS:
                     elsewhere = [d.label for d in all_docs.values() if d is not doc and d.has(w)]
                     findings.append({
                         'kind': 'OVERREACH', 'trigger': w, 'sev': 'hard',
                         'detail': (f'{doc.label} 第{stmt["para"]}段及全文均未见「{w}」'
+                                   + (f'（英文原文按 {"/".join(EN_EQUIV[w][:4])} 查）' if latin else '')
                                    + (f'（该词仅见于 {"/".join(elsewhere)}）' if elsewhere else '')),
                         'suggest': '删去该限定，或按原文口径重写；确属申请人主张时须显式标明',
                     })
