@@ -1,0 +1,13 @@
+[Unit]
+Description=Skill Server TEST (remote skill sharing)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/skill-server
+ExecStart=/usr/bin/python3 /opt/skill-server/server.py --host 0.0.0.0 --port 52744 --dir /opt/skill-server/skills-test
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

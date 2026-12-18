@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:,">
+<title>译文校对</title>
+<style>
+:root{
+  --line:#e5e7eb; --bg:#f7f8fa; --card:#ffffff;
+  --t1:#1f2937; --t2:#4b5563; --t3:#9ca3af;
+  --accent-bg:rgba(255,210,60,.12); --accent-bd:rgba(200,154,0,.45); --accent:#8a6a00;
+  --ok:#0e9f6e; --ok-bg:#def7ec; --err:#dc2626; --err-bg:#fee2e2;
+  --r:10px;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--t1);line-height:1.6;font-size:14px;
+  -webkit-font-smoothing:antialiased}
+.wrap{max-width:560px;margin:0 auto;padding:22px 16px 64px}
+
+.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+  padding:0 4px 14px;border-bottom:1px solid var(--line);margin-bottom:20px;flex-wrap:wrap}
+.top h1{font-size:17px;font-weight:600}
+.top a{font-size:12.5px;color:var(--t2);text-decoration:none}
+.top a:hover{color:var(--accent)}
+
+.row{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+label{font-size:12.5px;color:var(--t2);padding-left:2px}
+label .opt{color:var(--t3)}
+.pick{display:flex;align-items:center;gap:10px}
+
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+input[type=text]{width:100%;height:38px;padding:0 11px;border:1px solid var(--line);
+  border-radius:8px;background:#fff;font:inherit;color:inherit;outline:none}
+input[type=text]:focus{border-color:var(--accent-bd)}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;
+  height:38px;padding:0 16px;border:1px solid var(--line);border-radius:8px;
+  background:#fff;color:var(--t1);font:inherit;font-size:13px;cursor:pointer;
+  white-space:nowrap;transition:border-color .13s,background .13s}
+.btn:hover{border-color:var(--accent-bd)}
+.btn.primary{background:var(--accent-bg);border-color:var(--accent-bd);color:var(--accent);font-weight:600}
+.btn.primary:disabled{opacity:.5;cursor:default}
+.btn.play{width:100%;height:42px;font-size:14px}
+
+.fname{flex:1;min-width:0;height:38px;display:flex;align-items:center;
+  padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#fff;
+  font-size:12.5px;color:var(--t3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fname.has{color:var(--t1)}
+
+/* 拖放：用 inset 阴影做高亮，不改变盒模型，避免拖入时行跳动 */
+.pick{border-radius:8px;transition:background .13s,box-shadow .13s}
+.pick.drag{background:var(--accent-bg);box-shadow:inset 0 0 0 2px var(--accent-bd)}
+.pick.drag .fname{color:var(--accent);border-color:var(--accent-bd)}
+
+#msg{display:none;align-items:flex-start;gap:8px;padding:11px 13px;border-radius:8px;
+  font-size:12.5px;margin:14px 0 0}
+#msg.on{display:flex}
+#msg.err{background:var(--err-bg);color:#7f1d1d}
+#msg.ok{background:var(--ok-bg);color:#046c4e}
+#msg.info{background:#eef2ff;color:#3730a3}
+
+#result{display:none;margin-top:16px;padding:15px 16px;background:var(--card);
+  border:1px solid var(--line);border-radius:var(--r)}
+#result.on{display:block}
+#result h2{font-size:14px;font-weight:600;margin-bottom:4px}
+#result .sub{font-size:12.5px;color:var(--t2);margin-bottom:12px}
+#result .acts{display:flex;gap:10px;flex-wrap:wrap}
+#result .acts .btn{flex:1;min-width:120px}
+.tally{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.pill{font-size:11.5px;padding:3px 9px;border-radius:999px;background:#f3f4f6;color:var(--t2)}
+.pill.b{background:var(--accent-bg);color:var(--accent)}
+.pill.ok{background:#e6f4ea;color:#137333}
+.pill.warn{background:#fef7e0;color:#b06000}
+#rTally .ai-err{flex-basis:100%;font-size:11.5px;color:#b06000;line-height:1.5}
+
+/* 校对模式：分段控件，三选一 */
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mode{position:relative;display:flex;align-items:center;justify-content:center;
+  height:38px;border:1px solid var(--line);border-radius:8px;background:#fff;
+  font-size:12.5px;color:var(--t2);cursor:pointer;
+  transition:border-color .13s,background .13s,color .13s;padding-left:0}
+.mode input{position:absolute;opacity:0;width:0;height:0}
+.mode:hover{border-color:var(--accent-bd)}
+.mode.on{border-color:var(--accent-bd);background:var(--accent-bg);color:var(--accent);font-weight:600}
+.mhint{font-size:11.5px;color:var(--t3);padding-left:2px;line-height:1.5}
+
+.note{font-size:12px;color:var(--t3);margin-top:14px;padding:0 2px}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid var(--accent-bd);
+  border-top-color:transparent;border-radius:50%;animation:sp .7s linear infinite;flex:none;margin-top:3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="top">
+  <h1>译文校对</h1>
+  <a href="/">← 返回</a>
+</div>
+
+<div class="row">
+  <label>原文</label>
+  <div class="pick">
+    <input type="file" id="fs" accept=".docx">
+    <label class="btn" for="fs">选择文件</label>
+    <div class="fname" id="ns">未选择</div>
+  </div>
+</div>
+
+<div class="row">
+  <label>译文</label>
+  <div class="pick">
+    <input type="file" id="ft" accept=".docx">
+    <label class="btn" for="ft">选择文件</label>
+    <div class="fname" id="nt">未选择</div>
+  </div>
+</div>
+
+<div class="row">
+  <label>术语表 <span class="opt">（可选，csv/Excel/Word/txt/json）</span></label>
+  <div class="pick">
+    <input type="file" id="fm" accept=".csv,.tsv,.txt,.md,.json,.xlsx,.docx">
+    <label class="btn" for="fm">选择文件</label>
+    <div class="fname" id="nm">未选择</div>
+  </div>
+</div>
+
+<div class="row">
+  <label>案号 <span class="opt">（可选，仅用于报告标题）</span></label>
+  <input type="text" id="case" placeholder="如 232925-HYU" maxlength="40" autocomplete="off">
+</div>
+
+<div class="row">
+  <label>校对模式</label>
+  <div class="modes" id="modes">
+    <label class="mode on"><input type="radio" name="mode" value="full" checked>完整模式</label>
+    <label class="mode"><input type="radio" name="mode" value="fast">快速模式</label>
+    <label class="mode"><input type="radio" name="mode" value="oa">OA 模式</label>
+  </div>
+  <div class="mhint" id="mhint"></div>
+</div>
+
+<button class="btn primary play" id="go" disabled>开始校对</button>
+
+<div id="msg"></div>
+
+<div id="result">
+  <h2 id="rTitle">校对完成</h2>
+  <div class="sub" id="rSub"></div>
+  <div class="tally" id="rTally"></div>
+  <div class="acts">
+    <button class="btn primary" id="ropen">打开报告</button>
+    <button class="btn" id="rpurge">立即销毁</button>
+  </div>
+</div>
+
+<div class="note" id="note">
+  本页不保存任何案卷内容
+</div>
+
+</div>
+
+<script>
+"use strict";
+var $ = function(s){ return document.querySelector(s); };
+var state = { src:null, trans:null, term:null, caseNo:"", tid:null, timer:null, mode:"full" };
+
+// 三种校对模式。提示文案只讲「做什么、代价是什么」，不堆术语。
+var MODE_HINT = {
+  full: "双视角全文盲审 + 单语通读 + 交叉仲裁 + 抽样审计。检出率最高，耗时最长。",
+  fast: "跳过全文盲审，按预扫描摘要聚焦审阅 + 仲裁 + 抽样审计。译文中文可读性一类问题无覆盖。",
+  oa: "原文填中文审查意见通知书，译文填日文/英文译文。含对比文件引用一致性核查。"
+};
+var MODE_LABEL = { full: "完整模式", fast: "快速模式", oa: "OA 模式" };
+
+function setMode(m){
+  if (!MODE_HINT[m]) return;
+  state.mode = m;
+  document.querySelectorAll("#modes .mode").forEach(function(el){
+    var inp = el.querySelector("input");
+    el.classList.toggle("on", !!inp && inp.value === m);
+    if (inp) inp.checked = (inp.value === m);
+  });
+  $("#mhint").textContent = MODE_HINT[m];
+}
+
+function showMsg(kind, text, spinner){
+  var m = $("#msg");
+  m.className = "on " + kind;
+  m.innerHTML = (spinner ? '<span class="spin"></span>' : "") + "<div>" + text + "</div>";
+}
+function hideMsg(){ $("#msg").className = ""; }
+
+function applyFile(key, nameId, f){
+  state[key] = f || null;
+  var el = $("#" + nameId);
+  el.textContent = f ? f.name : "未选择";
+  el.className = "fname" + (f ? " has" : "");
+  $("#go").disabled = !(state.src && state.trans);
+  if (f && f.size > 15 * 1024 * 1024) showMsg("err", "文件超过 15 MB");
+  else hideMsg();
+}
+
+// 拖入的文件先按 input 的 accept 校验，避免格式不对要等后端才报错
+function acceptOk(input, name){
+  var acc = (input.getAttribute("accept") || "").trim();
+  if (!acc) return true;
+  var low = (name || "").toLowerCase();
+  return acc.split(",").some(function(a){
+    a = a.trim().toLowerCase();
+    return a && low.slice(-a.length) === a;
+  });
+}
+
+// 把 File 塞回 input.files（便于控件状态一致）；个别环境不支持则由 state 兜底
+function putFile(input, file){
+  try {
+    var dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    return true;
+  } catch (e) { return false; }
+}
+
+function bindFile(inputId, nameId, key){
+  var input = $("#" + inputId);
+  function apply(f){ applyFile(key, nameId, f); }
+
+  input.addEventListener("change", function(){ apply(this.files && this.files[0]); });
+
+  var zone = input.closest(".pick");
+  if (!zone) return;
+  zone.addEventListener("dragenter", function(e){
+    e.preventDefault(); zone.classList.add("drag");
+  });
+  zone.addEventListener("dragover", function(e){
+    e.preventDefault();
+    if (e.dataTransfer) { try { e.dataTransfer.dropEffect = "copy"; } catch (_) {} }
+    zone.classList.add("drag");
+  });
+  zone.addEventListener("dragleave", function(e){
+    e.preventDefault();
+    if (!zone.contains(e.relatedTarget)) zone.classList.remove("drag");
+  });
+  zone.addEventListener("drop", function(e){
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.remove("drag");
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f) return;
+    if (!acceptOk(input, f.name)) { showMsg("err", "不支持的文件类型：" + f.name); return; }
+    putFile(input, f);
+    apply(f);
+  });
+}
+bindFile("fs", "ns", "src");
+bindFile("ft", "nt", "trans");
+bindFile("fm", "nm", "term");
+
+// 模式选择：点整块即选中（radio 本体被样式隐藏，直接点 input 点不到）
+document.querySelectorAll("#modes .mode").forEach(function(el){
+  el.addEventListener("click", function(e){
+    e.preventDefault();
+    var inp = el.querySelector("input");
+    if (inp) setMode(inp.value);
+  });
+});
+setMode("full");
+
+// 拖到页面空白处时阻止浏览器直接打开该文件
+["dragover", "drop"].forEach(function(ev){
+  window.addEventListener(ev, function(e){ e.preventDefault(); });
+});
+
+function readB64(file){
+  return new Promise(function(res, rej){
+    var r = new FileReader();
+    r.onload = function(){
+      var s = String(r.result);
+      var i = s.indexOf("base64,");
+      res(i >= 0 ? s.slice(i + 7) : s);
+    };
+    r.onerror = function(){ rej(new Error("读取失败")); };
+    r.readAsDataURL(file);
+  });
+}
+
+function api(path, opt, timeoutMs){
+  var ac = new AbortController();
+  var t = setTimeout(function(){ ac.abort(); }, timeoutMs || 30000);
+  return fetch(path, Object.assign({ signal: ac.signal }, opt || {}))
+    .finally(function(){ clearTimeout(t); });
+}
+
+$("#go").addEventListener("click", async function(){
+  if (!state.src || !state.trans) return;
+  this.disabled = true;
+  $("#result").className = "";
+  showMsg("info", "正在上传…", true);
+  try {
+    var body = {
+      src_name: state.src.name, trans_name: state.trans.name,
+      case_no: ($("#case").value || "").trim(),
+      mode: state.mode,
+      src_b64: await readB64(state.src),
+      trans_b64: await readB64(state.trans)
+    };
+    if (state.term) {
+      body.term_name = state.term.name;
+      body.term_b64 = await readB64(state.term);
+    }
+    var r = await api("/api/proofread/task", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }, 180000);
+    var d = await r.json();
+    if (!r.ok || !d.ok) { showMsg("err", d.error || ("提交失败 " + r.status)); this.disabled = false; return; }
+    state.tid = d.id;
+    showMsg("info", "已入队（" + (MODE_LABEL[state.mode] || "") + "），正在解析文档、执行 "
+      + (d.runs_hint || 14) + " 次脚本检查并启动 AI 审阅，请稍候…", true);
+    poll();
+  } catch (e) {
+    showMsg("err", "提交异常：" + (e && e.message ? e.message : e));
+    this.disabled = false;
+  }
+});
+
+function poll(){
+  clearTimeout(state.timer);
+  state.timer = setTimeout(async function(){
+    if (!state.tid) return;
+    try {
+      var r = await api("/api/proofread/status/" + state.tid, {}, 20000);
+      var d = await r.json();
+      if (!r.ok || !d.ok) { showMsg("err", d.error || "状态查询失败"); $("#go").disabled = false; return; }
+      if (d.state === "queued" || d.state === "running") {
+        showMsg("info", d.stage || "处理中…", true);
+        poll();
+      } else if (d.state === "done") {
+        renderDone(d);
+      } else {
+        showMsg("err", "校对失败：" + (d.error || "未知错误"));
+        $("#go").disabled = false;
+      }
+    } catch (e) {
+      showMsg("err", "状态查询异常：" + (e && e.message ? e.message : e));
+      $("#go").disabled = false;
+    }
+  }, 1500);
+}
+
+function agentOkCount(ai){
+  var a = (ai && ai.agents) || {};
+  var ok = 0, total = 0;
+  Object.keys(a).forEach(function(k){ total++; if (a[k] && a[k].ok) ok++; });
+  return { ok: ok, total: total };
+}
+
+function renderDone(d){
+  hideMsg();
+  $("#go").disabled = false;
+  var runs = d.runs || [];
+  var okruns = runs.filter(function(x){ return x.ok; }).length;
+  var withRows = runs.filter(function(x){ return x.rows > 0; }).length;
+  var ai = d.ai || null;
+  var isAgent = d.pipeline === "agent";
+  var ac = agentOkCount(ai);
+
+  $("#rTitle").textContent = (d.case_no && d.case_no !== "未命名" ? d.case_no + " " : "") + "校对报告";
+  // 方向与段号来源必须让用户看见：方向判定错会让整份报告变成噪声，
+  // 段号若是系统补的则不能当原文段号引用（详见 runner.preflight）。
+  var pf = d.preflight || null;
+  var dirTxt = (pf && pf.pair_cn) ? pf.pair_cn + " · " : "";
+  $("#rSub").textContent = (d.mode_cn ? d.mode_cn + " · " : "") + dirTxt
+    + "脚本 " + okruns + "/" + runs.length + " 项成功"
+    + (isAgent ? "，AI 审阅 " + ac.ok + "/" + ac.total + " 路完成"
+               : "，AI 层未走审阅链路");
+
+  var h = "";
+  if (isAgent) {
+    var g = d.grades || {};
+    h += '<span class="pill ok">' + (d.mode_cn || "AI 审阅") + '</span>';
+    if (pf && pf.pair_cn) h += '<span class="pill">' + pf.pair_cn + '</span>';
+    if (pf && pf.para && pf.para.aligned && pf.para.aligned !== "exact") {
+      var why = ((pf.para.notes || []).join("；") || "").replace(/"/g, "&quot;");
+      h += '<span class="pill warn" title="' + why + '">段号为系统补号</span>';
+    }
+    h += (g.A ? '<span class="pill warn">A 级 ' + g.A + '</span>'
+              : '<span class="pill ok">A 级 0</span>');
+    h += '<span class="pill">B 级 ' + (g.B || 0) + '</span>'
+       + '<span class="pill">C 级 ' + (g.C || 0) + '</span>';
+    if (ai && ai.c_ran === false) h += '<span class="pill warn">未做抽样审计</span>';
+  } else {
+    h += '<span class="pill b">' + withRows + ' 项有候选</span>'
+       + '<span class="pill">脚本 ' + runs.length + ' 次调用</span>';
+    if (ai && ai.enabled) {
+      var c = ai.counts || {};
+      h += '<span class="pill ok">AI 确认 ' + (c.confirmed || 0) + '</span>';
+      if (c.uncertain) h += '<span class="pill warn">AI 存疑 ' + c.uncertain + '</span>';
+      if (c.rejected) h += '<span class="pill">AI 驳回 ' + c.rejected + '</span>';
+      if (c.unverified) h += '<span class="pill warn">未核销 ' + c.unverified + '</span>';
+    } else {
+      h += '<span class="pill warn">AI 未启用</span>';
+    }
+  }
+  if (d.failed && d.failed.length) {
+    h += '<span class="pill warn">脚本失败 ' + d.failed.length + '</span>';
+  }
+  var u = (ai && ai.usage) || {};
+  if (u.total_tokens) h += '<span class="pill">' + u.total_tokens + ' tokens</span>';
+
+  var notes = [];
+  if (ai && ai.flow_errors && ai.flow_errors.length) notes.push(ai.flow_errors.join("；"));
+  if (ai && ai.errors && ai.errors.length) notes.push(ai.errors.join("；"));
+  if (notes.length) h += '<div class="ai-err">提示：' + notes.join("；") + '</div>';
+
+  $("#rTally").innerHTML = h;
+  $("#result").className = "on";
+}
+
+$("#ropen").addEventListener("click", function(){
+  if (!state.tid) return;
+  window.open("/api/proofread/report/" + state.tid, "_blank", "noopener");
+});
+
+$("#rpurge").addEventListener("click", async function(){
+  if (!state.tid) return;
+  try {
+    await api("/api/proofread/purge/" + state.tid, { method: "POST" }, 15000);
+  } catch (e) {}
+  clearTimeout(state.timer);
+  $("#result").className = "";
+  showMsg("ok", "已销毁本任务的报告与全部中间文件。");
+});
+</script>
+</body>
+</html>

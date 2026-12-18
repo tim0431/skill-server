@@ -1,0 +1,14 @@
+[Unit]
+Description=Skill Server (remote skill sharing)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/skill-server/server.py --host 0.0.0.0 --port 52741 --dir /opt/skill-server/skills
+Restart=always
+RestartSec=3
+StandardOutput=append:/opt/skill-server/server.log
+StandardError=append:/opt/skill-server/server.log
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=Patent work portal (agentweb)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/skill-server/agentweb
+ExecStart=/usr/bin/python3 /opt/skill-server/agentweb/server.py
+Restart=always
+RestartSec=3
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=append:/opt/skill-server/agentweb/service.log
+StandardError=append:/opt/skill-server/agentweb/service.err.log
+
+[Install]
+WantedBy=multi-user.target
