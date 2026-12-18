@@ -39,6 +39,7 @@ checks(){ local dir=$1 c=$2 p; p=$dir/$(repo_dir "$c")
 # 只做记录的文件（旧 skill-server、systemd 配置）：线上与 main 不一致时提示，需手工收进仓库
 record_check(){ local f live n=0
   while read -r f; do case $f in skill-server/*) live=$S/${f#skill-server/};; ops/systemd/*) live=/etc/systemd/system/${f#ops/systemd/};; *) continue;; esac
+    [ -L "$live" ] && [ "$(git -C "$R" show "main:$f")" = "$(readlink "$live")" ] && continue
     git -C "$R" show "main:$f" | cmp -s - "$live" || { echo "[记录] $f 与线上 $live 不一致"; n=1; }
   done < <(git -C "$R" ls-tree -r --name-only main skill-server ops)
   [ $n = 0 ] && echo "[记录] 旧 skill-server 与 systemd 配置：线上与仓库一致"; return 0; }
