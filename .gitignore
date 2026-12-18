@@ -33,3 +33,4 @@ config.json.bak*
 /agentweb/proofread_input_worker.py
 /agentweb/proofread_languages.py
 /agentweb/proofread_multilingual.py
+*_orig
