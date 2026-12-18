@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<!-- report-template 4col-v10：**双视图** —— 默认「修订清单」（卡片·三色高亮·一句话原因·按分档）
+     + 「段落对照」（原文/译文/修改后的译文/修改说明 四列 + 只显示有问题的段落）。
+     三色语义按**列**（原文=蓝 / 现译=红删除线 / 改后=绿），严重度改由行首色条 + 徽章承担；
+     左侧导航可收起（收起为 44px 窄栏，开关始终可达）。
+     数据字段见 scripts/build_review_data.py：reason_short（一句话原因）/ src_hl（原文列日文锚点）
+     / discovered_by + route_class（可信度旁证）。 v3.5.0：分档改为**只读数据层算好的 `tier`**
+     （A 内容错 / B 不统一·待取证 / C 不规范 / orig 原文缺陷），统计面板与卡片同源；
+     每张卡另带 error_level（Ⅰ/Ⅱ/Ⅲ）与 evidence（原文原句/译文本体）两枚徽章摊开定级依据。
+     v3.5.1：「改后」重建不出整句时不再伪造 —— 词对型（含「分别改为」）/ 整句改写型 /
+     省略号尾段型（「…X」只改尾部）三路各自成句，都不成立则明示「需人工改写」并附建议原文。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{REPORT_TITLE}}</title>
+<style>
+  :root {
+    --color-A: #d93025;
+    --color-A-bg: #fce8e6;
+    --color-A-border: #f5c6cb;
+    --color-B: #e37400;
+    --color-B-bg: #fef7e0;
+    --color-B-border: #feefc3;
+    --color-C: #1a73e8;
+    --color-C-bg: #e8f0fe;
+    --color-C-border: #d2e3fc;
+    --color-ok: #188038;
+    --sidebar-width: 340px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.7;
+    color: #202124;
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ====== Sidebar ====== */
+  .sidebar {
+    width: var(--sidebar-width);
+    min-width: var(--sidebar-width);
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    background: #f8f9fa;
+    border-right: 1px solid #dadce0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: width .18s ease, min-width .18s ease;
+  }
+
+  /* ====== 左侧导航的收起 / 展开 ====== */
+  /* 收起后**不整块消失**，而是留一条 44px 窄栏只放开关 —— 开关始终可达，
+     不会出现「收起来就再也展不开」。窄栏宽度＝9 + 26 + 9。 */
+  .sidebar-toggle {
+    position: absolute; top: 14px; right: 12px;
+    width: 26px; height: 26px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid #dadce0; border-radius: 6px;
+    background: #fff; color: #5f6368; cursor: pointer;
+    box-shadow: 0 1px 2px rgba(60, 64, 67, .10);
+    transition: background .15s;
+  }
+  .sidebar-toggle:hover { background: #e8eaed; color: #202124; }
+  .sidebar-toggle:focus-visible { outline: 2px solid var(--color-C); outline-offset: 1px; }
+  .sidebar-toggle svg { width: 13px; height: 13px; display: block;
+                        transition: transform .18s ease; }
+
+  body.sidebar-collapsed .sidebar { width: 44px; min-width: 44px; }
+  body.sidebar-collapsed .sidebar-stats,
+  body.sidebar-collapsed .sidebar-nav,
+  body.sidebar-collapsed .sidebar-header h2,
+  body.sidebar-collapsed .sidebar-header .case-no { display: none; }
+  body.sidebar-collapsed .sidebar-header { padding: 0; border-bottom: none; }
+  body.sidebar-collapsed .sidebar-toggle { left: 9px; right: auto; }
+  body.sidebar-collapsed .sidebar-toggle svg { transform: rotate(180deg); }
+  /* 收起侧栏的目的就是给正文腾地方，所以顺手把阅读宽度上限放开；
+     `.main` 本就是 `flex: 1`，去掉 960px 上限后才真的变宽（否则收起等于白收）。 */
+  body.sidebar-collapsed .main { max-width: none; }
+
+  .sidebar-header {
+    padding: 20px 44px 12px 16px;   /* 右侧留 44px 给收起开关，标题不会钻到按钮下面 */
+    border-bottom: 1px solid #dadce0;
+    flex-shrink: 0;
+  }
+
+  .sidebar-header h2 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #202124;
+  }
+
+  .sidebar-header .case-no {
+    font-size: 12px;
+    color: #5f6368;
+    margin-top: 4px;
+  }
+
+  .sidebar-stats {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #dadce0;
+    flex-shrink: 0;
+  }
+
+  .stat-chip {
+    flex: 1;
+    text-align: center;
+    padding: 8px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.15s;
+    border: 2px solid transparent;
+  }
+  .stat-chip:hover { transform: translateY(-1px); }
+  .stat-chip.active { border-color: #202124; }
+  .stat-chip .count { font-size: 24px; font-weight: 700; }
+  .stat-chip .label { font-size: 11px; color: #5f6368; margin-top: 2px; }
+
+  .stat-chip.level-A { background: var(--color-A-bg); }
+  .stat-chip.level-A .count { color: var(--color-A); }
+  .stat-chip.level-B { background: var(--color-B-bg); }
+  .stat-chip.level-B .count { color: var(--color-B); }
+  .stat-chip.level-C { background: var(--color-C-bg); }
+  .stat-chip.level-C .count { color: var(--color-C); }
+
+  .stat-chip.src-trans { background: #e8f0fe; }
+  .stat-chip.src-trans .count { color: #1a73e8; }
+  .stat-chip.src-orig { background: #fdf3f2; }
+  .stat-chip.src-orig .count { color: #c5221f; }
+
+  .badge-src-orig {
+    display: inline-block;
+    background: #c5221f;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 3px;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+
+  .sidebar-nav {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+
+  .nav-section {
+    padding: 0 16px;
+    margin-bottom: 8px;
+  }
+
+  .nav-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #5f6368;
+    letter-spacing: 0.5px;
+    padding: 8px 0 4px;
+    border-bottom: 1px solid #e8eaed;
+    margin-bottom: 6px;
+  }
+
+  .nav-item {
+    display: block;
+    padding: 6px 12px;
+    margin: 2px 0;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #3c4043;
+    transition: background 0.15s;
+    border-left: 3px solid transparent;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .nav-item:hover { background: #e8eaed; }
+  .nav-item.level-A { border-left-color: var(--color-A); }
+  .nav-item.level-B { border-left-color: var(--color-B); }
+  .nav-item.level-C { border-left-color: var(--color-C); }
+
+  .nav-item .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 6px;
+    text-transform: uppercase;
+  }
+  .badge-A { background: var(--color-A); color: white; }
+  .badge-B { background: var(--color-B); color: white; }
+  .badge-C { background: var(--color-C); color: white; }
+  /* v3.5.0：「原文缺陷」档用紫色，与 A/B/C 三色区分开 */
+  .badge-orig { background: #7c3aed; color: white; }
+
+  /* ====== Main Content ====== */
+  .main {
+    flex: 1;
+    padding: 32px 48px;
+    max-width: 960px;
+    overflow-y: auto;
+  }
+
+  .main-header {
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 2px solid #dadce0;
+  }
+
+  .main-header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+
+  .main-header .meta {
+    font-size: 12px;
+    color: #5f6368;
+  }
+
+  .section-block {
+    margin-bottom: 32px;
+  }
+
+  .section-block h2 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e8eaed;
+  }
+
+  .section-block h3 {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 16px 0 8px;
+    color: #3c4043;
+  }
+
+  /* ====== Paragraph Layout ====== */
+  .para-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 12px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    background: #fafafa;
+    border: 1px solid #e8eaed;
+    position: relative;
+  }
+
+  .para-pair.has-issue {
+    border-left: 4px solid var(--color-A);
+  }
+
+  .para-pair.has-issue.level-B { border-left-color: var(--color-B); }
+  .para-pair.has-issue.level-C { border-left-color: var(--color-C); }
+
+  .para-orig, .para-trans {
+    font-size: 13px;
+    line-height: 1.8;
+    /* 段内换行要真的换行。段落正文里本来就带单换行（「【背景技術】⏎半導体基板上に…」
+       这种小标题+正文），对齐把若干段并成一段后换行更多；HTML 默认会把换行折成空格，
+       于是「【図面の簡単な説明】【図１】…【図２】…」会挤成一整行没法读。
+       用 pre-line 而不是 pre-wrap：换行保留、仍然正常折行；全角空格（U+3000，
+       【図１】　… 后面那个）不属于可折叠空白，不受影响。 */
+    white-space: pre-line;
+  }
+
+  .para-orig {
+    color: #5f6368;
+    border-right: 1px dashed #dadce0;
+    padding-right: 12px;
+  }
+
+  .para-trans { padding-left: 4px; }
+
+  .para-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: #9aa0a6;
+    margin-bottom: 4px;
+  }
+
+  .para-no {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    background: #e8eaed;
+    color: #5f6368;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+
+  /* ====== Issue Annotations ====== */
+  .issue-list {
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: white;
+    border-radius: 6px;
+    border: 1px solid #e8eaed;
+  }
+
+  .issue-item {
+    padding: 6px 0;
+    border-bottom: 1px solid #f1f3f4;
+    font-size: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .issue-item:last-child { border-bottom: none; }
+
+  .issue-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .issue-content { flex: 1; }
+  .issue-suggestion {
+    font-size: 11px;
+    color: var(--color-B);
+    margin-top: 2px;
+  }
+
+  .issue-suggestion::before { content: "→ "; }
+
+  .type-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #e8f0fe;
+    color: #1967d2;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .source-badge {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #fce8e6;
+    color: #c5221f;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .issue-original { background: #fdf3f2; border-left: 3px solid #c5221f; padding-left: 6px; }
+
+  /* v3.5.0：分级的两个维度各出一枚徽章 —— 错误程度（Ⅰ/Ⅱ/Ⅲ）与证据强度。
+     级别字母（A/B/C）只说结果，这两枚说「凭什么」。 */
+  .etype-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #f3e8fd;
+    color: #7c3aed;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .evi-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #e6f4ea;
+    color: #137333;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .evi-badge.evi-weak { background: #fef7e0; color: #b06000; }
+
+  /* AI 核销标记（2026-09-23 新增）：脚本候选经模型逐条核实后的结论 */
+  .ai-badge-ok { background: #e6f4ea; color: #137333; }
+  .ai-badge-q { background: #fef7e0; color: #b06000; }
+  .issue-ai-reason {
+    font-size: 11px;
+    color: #5f6368;
+    margin-top: 2px;
+    line-height: 1.5;
+  }
+  .issue-ai-reason::before { content: "AI："; font-weight: 700; }
+  .issue-src-trans {
+    font-size: 11px;
+    margin-top: 4px;
+    background: #f8f9fa;
+    border-radius: 4px;
+    padding: 4px 6px;
+    line-height: 1.5;
+  }
+  .issue-src-trans .src { color: #5f6368; }
+  .issue-src-trans .trans { color: #3c4043; margin-top: 2px; border-top: 1px dashed #dadce0; padding-top: 2px; }
+
+  /* Highlighted text in paragraph */
+  /* ===== 三色高亮：颜色 = 列，不是严重度（v3.4.5 改） =====
+     旧实现按严重度着色（hl-A/hl-B/hl-C），于是「原文」列与「译文」列会各自出现
+     红/橙/蓝三种颜色，读者无法从颜色判断「这一列是哪一侧」，也分不清「红」是
+     「A 级」还是「译文有问题」。现改为：
+        原文列 = 蓝 · 译文列 = 红（删除线）· 修改后 = 绿
+     严重度改由行首色条（tr.lv-A/B/C 的 inset 阴影）与级别徽章承担，信息不丢。 */
+  .hl-src { background: #e8f0fe; color: #174ea6; border-bottom: 2px solid #1a73e8;
+            padding: 0 1px; border-radius: 2px; cursor: pointer; }
+  .hl-trans { background: #fce8e6; color: #a50e0e; border-bottom: 2px solid #d93025;
+              text-decoration: line-through; text-decoration-thickness: 1px;
+              padding: 0 1px; border-radius: 2px; cursor: pointer; }
+  /* 兼容旧数据里可能仍带的 hl-A/hl-B/hl-C 类名（不再生成，但别让它们裸奔） */
+  .hl-A, .hl-B, .hl-C { background: #fce8e6; padding: 0 1px; border-radius: 2px; cursor: pointer; }
+
+  /* Summary box */
+  .summary-box {
+    background: #f1f3f4;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+  }
+  .summary-box p { font-size: 13px; margin-bottom: 4px; }
+  .summary-box p:last-child { margin-bottom: 0; }
+
+  /* Claim card */
+  .claim-card {
+    background: white;
+    border: 1px solid #dadce0;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 12px;
+  }
+  .claim-card h4 {
+    font-size: 13px;
+    font-weight: 600;
+    color: #5f6368;
+    margin-bottom: 8px;
+  }
+  .claim-card .claim-text {
+    font-size: 13px;
+    line-height: 1.8;
+    padding: 8px 12px;
+    background: #fafafa;
+    border-radius: 6px;
+  }
+
+  /* Consistency report */
+  .consistency-item {
+    padding: 10px 14px;
+    margin-bottom: 6px;
+    border-radius: 6px;
+    background: white;
+    border: 1px solid #e8eaed;
+    font-size: 13px;
+  }
+
+  .consistency-item .term-pair {
+    font-weight: 600;
+    color: var(--color-B);
+  }
+
+  /* No issues */
+  .no-issues {
+    text-align: center;
+    color: var(--color-ok);
+    font-size: 14px;
+    padding: 20px;
+    font-weight: 600;
+  }
+
+  /* ====== Print ====== */
+  @media print {
+    body { display: block; }
+    .sidebar { display: none; }
+    .main { padding: 20px; max-width: none; }
+    .para-pair { break-inside: avoid; }
+    .section-block { break-after: page; }
+  }
+
+  /* ====== Responsive ====== */
+  @media (max-width: 900px) {
+    body { flex-direction: column; }
+    .sidebar {
+      width: 100%;
+      min-width: 100%;
+      height: auto;
+      /* 必须是 relative 而不是 static：开关是 absolute 子元素，若侧栏不再是定位基准，
+         它会跑去相对**整页**定位（看着碰巧没错，但语义是错的、一改布局就散）。 */
+      position: relative;
+      border-right: none;
+      border-bottom: 1px solid #dadce0;
+    }
+    .sidebar-nav { max-height: 300px; }
+    /* 竖排时收起：侧栏宽度已不是占用空间的方式，改由内容隐藏后塌陷高度来实现收起；
+       但 height:auto 会塌到 0 并把 absolute 的开关一起裁掉，故留出开关所需的最小高度。 */
+    body.sidebar-collapsed .sidebar { min-height: 54px; }
+    .main { padding: 20px; }
+    .para-pair { grid-template-columns: 1fr; }
+    .para-orig { border-right: none; border-bottom: 1px dashed #dadce0; padding-right: 0; padding-bottom: 8px; }
+  }
+  /* ====== 4 列对照表：原文 / 译文 / 修改后的译文 / 修改说明 ====== */
+  /* 表头不 sticky —— 上面的工具条已经是 sticky，两个都钉住会叠在一起。 */
+  .ptoolbar {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    padding: 10px 16px; margin: 0 0 18px;
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(60, 64, 67, .08);
+  }
+  .ptoolbar label { display: inline-flex; align-items: center; gap: 7px; font-size: 13px;
+                    cursor: pointer; user-select: none; }
+  .ptoolbar input[type=checkbox] { width: 15px; height: 15px; cursor: pointer; }
+  .ptoolbar .hint { font-size: 12px; color: #5f6368; }
+  .ptoolbar .hint b { color: #202124; font-weight: 600; }
+  .ptoolbar .legend { margin-left: auto; display: flex; align-items: center; gap: 6px;
+                      font-size: 12px; color: #5f6368; }
+  .ptoolbar .legend .swatch { display: inline-block; width: 13px; height: 13px;
+                              border-radius: 3px; vertical-align: -2px; }
+
+  .ptable { width: 100%; border-collapse: collapse; table-layout: fixed;
+            margin: 0 0 10px; background: #fff; }
+  .ptable th, .ptable td { border: 1px solid #e3e6ea; padding: 9px 11px; vertical-align: top; }
+  .ptable thead th {
+    background: #f1f3f4; font-size: 12px; font-weight: 600; color: #3c4043;
+    text-align: left; letter-spacing: .3px;
+  }
+  .ptable td { font-size: 13px; line-height: 1.75; white-space: pre-line;
+               word-break: break-word; }
+  /* 列宽：第 2 列「译文」与第 3 列「修改后的译文」必须等宽 —— 这两列是给人左右并排
+     逐行比对的，宽度不等会让换行位置不同、眼睛对不上行。原先 24% / 26%，改为各 25%。
+     合计仍为 100%：原文 24% + 译文 25% + 修改后的译文 25% + 修改说明 26%。
+     ⚠️ table-layout: fixed 下列宽只由 colgroup 决定，内容撑不开，故这里改的是唯一真源。 */
+  .ptable col.c-orig  { width: 24%; }
+  .ptable col.c-trans { width: 25%; }
+  .ptable col.c-fixed { width: 25%; }
+  .ptable col.c-note  { width: 26%; }
+
+  /* 行内胶囊：必须自带 line-height，否则会继承单元格的 1.75 把自己撑到 21px，
+     把行盒往下拖 2px —— 视觉上就是「原文」列比旁边两列低一点点。 */
+  .pt-no { display: inline-block; min-width: 32px; margin-right: 7px; padding: 1px 7px;
+           font-size: 11px; line-height: 1.35; font-weight: 600; color: #5f6368;
+           background: #eceff1; border-radius: 10px; white-space: nowrap;
+           vertical-align: 2px; }
+  .pt-cell-orig  { background: #fbfbfc; }
+  .pt-cell-fixed { background: #f7fbf8; }
+  .pt-cell-note  { background: #fffdf6; font-size: 12.5px; color: #3c4043; }
+  .pt-empty { color: #bdc1c6; }
+
+  /* 行首按最高严重度着色；用第一格的内阴影，避免 border-left 在 table 上跑版 */
+  .ptable tr.lv-A > td:first-child { box-shadow: inset 4px 0 0 var(--color-A); }
+  .ptable tr.lv-B > td:first-child { box-shadow: inset 4px 0 0 var(--color-B); }
+  .ptable tr.lv-C > td:first-child { box-shadow: inset 4px 0 0 var(--color-C); }
+  .ptable tr.lv-A td { background-color: #fffafa; }
+  .ptable tr.lv-B td { background-color: #fffdfa; }
+  .ptable tr.lv-C td { background-color: #fafcff; }
+
+  /* 「修改后的译文」列：只有正文，标记一律放第 4 列 —— 这样它与第 2 列「译文」
+     的正文顶边齐平，能并排逐行比对（块级标记会把正文整体压下一行）。 */
+  .fitem { margin: 0 0 10px; }
+  .fitem:last-child { margin-bottom: 0; }
+  .fitem-body { white-space: pre-line; }
+  .fitem-extra { margin-top: 7px; padding-top: 7px; border-top: 1px dashed #e3e6ea;
+                 font-size: 12.5px; color: #5f6368; line-height: 1.7; }
+  .fitem-extra .fi-k { color: #9aa0a6; font-weight: 600; }
+  .fitem-extra > div + div { margin-top: 5px; }
+  /* 「修改说明」列里每条说明：标记行（#号 + 级别 + 类型）+ 问题描述 */
+  .nitem { margin: 0 0 10px; padding-left: 2px; }
+  .nitem:last-child { margin-bottom: 0; }
+  .nitem-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+                margin-bottom: 3px; }
+  .nitem-idx { font-size: 11px; color: #9aa0a6; font-weight: 600; }
+  .nitem-text { line-height: 1.75; }
+
+  /* 「修改后译文」列的改动痕迹：绿底 + 加粗（三色中的绿） */
+  .diff-add { background: #ceead6; color: #0d652d; font-weight: 600;
+              border-bottom: 2px solid var(--color-ok);
+              border-radius: 2px; padding: 0 1px; }
+  .all-clear-tip { display: none; padding: 26px 16px; text-align: center;
+                   color: var(--color-ok); font-size: 14px; background: #f6fbf7;
+                   border: 1px dashed #b7e1c4; border-radius: 8px; }
+
+  /* ====== 视图切换：修订清单（默认）/ 段落对照（v3.4.5 新增） ======
+     用户 2026-09-29 明确要求「默认按三色高亮卡片式交付」。卡片视图按**分档**
+     组织（必须改 / 多路确认 B / 单源 B / 原文待确认 / 单语提示 / C 级规范），
+     每条一张卡：原文(蓝) / 现译(红) / 改后(绿) 三段对照 + 一句话原因。
+     段落对照视图保留原样，供逐段追溯。 */
+  .viewtabs { display: flex; gap: 6px; }
+  .viewtabs button {
+    font: inherit; font-size: 13px; padding: 5px 13px; cursor: pointer;
+    border: 1px solid #dadce0; border-radius: 6px; background: #fff; color: #3c4043;
+  }
+  .viewtabs button.on { background: #e8f0fe; border-color: #a8c7fa; color: #174ea6;
+                        font-weight: 600; }
+  body.view-list #report-sections { display: none; }
+  body:not(.view-list) #revision-view { display: none; }
+
+  .rvsec { margin: 0 0 26px; }
+  .rvsec > h2 { font-size: 17px; margin: 26px 0 4px; padding-left: 10px;
+                border-left: 4px solid #9aa0a6; }
+  .rvsec.rv-A > h2 { border-left-color: var(--color-A); }
+  .rvsec.rv-B > h2 { border-left-color: var(--color-B); }
+  .rvsec.rv-C > h2 { border-left-color: #adb5bd; }
+  .rvsec.rv-orig > h2 { border-left-color: #7c3aed; }
+  .rvsec .rv-cnt { display: inline-block; margin-left: 8px; font-size: 12.5px;
+                   font-weight: 400; color: #fff; background: #6b7280;
+                   border-radius: 10px; padding: 1px 9px; vertical-align: 2px; }
+  .rvsec .rv-intro { color: #5f6368; font-size: 13px; margin: 6px 0 12px;
+                     padding-left: 10px; line-height: 1.7; }
+  .rvcard { background: #fff; border: 1px solid #e3e6ea; border-left: 4px solid #cbd2d9;
+            border-radius: 8px; padding: 11px 15px; margin: 0 0 11px; }
+  .rvcard.lv-A { border-left-color: var(--color-A); }
+  .rvcard.lv-B { border-left-color: var(--color-B); }
+  .rvcard.lv-C { border-left-color: #adb5bd; }
+  .rvcard.lv-orig { border-left-color: #7c3aed; }
+  .rvhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+            font-size: 13px; margin-bottom: 8px; }
+  .rvhead .rv-idx { color: #9aa2ab; min-width: 15px; font-variant-numeric: tabular-nums; }
+  .rvhead .rv-loc { font-weight: 700; font-size: 14.5px; color: #202124; }
+  .rvhead .rv-who { color: #9aa2ab; font-size: 12px; margin-left: auto; }
+  .rvgrid { display: grid; grid-template-columns: 42px 1fr; }
+  .rvlab { font-size: 12px; color: #80868b; padding: 6px 0; letter-spacing: .4px; }
+  .rvcell { padding: 6px 10px; margin: 2px 0; border-radius: 5px; font-size: 13.5px;
+            line-height: 1.75; word-break: break-word; }
+  .rvcell.c-src { background: #eef4ff;
+                  font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo,
+                               "Noto Sans JP", sans-serif; }
+  .rvcell.c-old { background: #fff4f4; }
+  .rvcell.c-new { background: #f0fbf3; }
+  .rvcell .rv-na { color: #9aa2ab; font-size: 12.5px; }
+  /* v3.5.1：重建不出整句时，把建议原文一并给出（卡片视图原本无处可看） */
+  .rvcell .rv-sug { margin-top: 5px; padding: 5px 8px; border-radius: 4px;
+    background: #f7f8fa; border-left: 3px solid #d0a44c;
+    font-size: 12.5px; line-height: 1.65; color: #3c4043; }
+  .rvcell .rv-sug b { color: #9aa2ab; font-weight: 600; margin-right: 6px; }
+  .rvwhy { margin-top: 8px; padding-top: 7px; border-top: 1px dashed #e3e6ea;
+           font-size: 13px; color: #39414a; line-height: 1.75; }
+  .rvwhy b { color: #9aa2ab; font-weight: 600; margin-right: 8px; font-size: 12.5px; }
+  /* 修订清单视图：「原因」只放 42 字摘要，完整描述折进此处（v4.0.3） */
+  .rvwhy-more { margin-top: 3px; }
+  .rvwhy-more > summary { cursor: pointer; font-size: 12px; color: #80868b;
+                          list-style: none; }
+  .rvwhy-more > summary::before { content: "▸ "; }
+  .rvwhy-more[open] > summary::before { content: "▾ "; }
+  .rvwhy-more .nitem-text { font-size: 12.5px; color: #5f6368; margin-top: 3px;
+                            line-height: 1.75; }
+  .rvwarn { margin-top: 6px; background: #fff4e5; border: 1px solid #f2c98a;
+            color: #8a5300; border-radius: 5px; padding: 4px 9px; font-size: 12.5px; }
+  .rvempty { color: #80868b; font-size: 13.5px; padding-left: 10px; }
+
+  /* 「修改说明」列：简明原因（醒目一行）+ 完整描述折叠 */
+  .nitem-reason { line-height: 1.75; font-weight: 600; color: #202124; }
+  .nitem-more { margin-top: 4px; }
+  .nitem-more > summary { cursor: pointer; font-size: 12px; color: #80868b;
+                          list-style: none; }
+  .nitem-more > summary::before { content: "▸ "; }
+  .nitem-more[open] > summary::before { content: "▾ "; }
+  .nitem-more .nitem-text { font-size: 12.5px; color: #5f6368; margin-top: 3px; }
+
+  /* 工具条里的三色图例 */
+  .ptoolbar .legend .swatch.sw-src { background: #e8f0fe; border-bottom: 2px solid #1a73e8; }
+  .ptoolbar .legend .swatch.sw-trans { background: #fce8e6; border-bottom: 2px solid #d93025; }
+  .ptoolbar .legend .swatch.sw-new { background: #ceead6; border-bottom: 2px solid var(--color-ok); }
+
+</style>
+</head>
+<body>
+
+<!-- ====== Sidebar ====== -->
+<aside class="sidebar">
+  <button class="sidebar-toggle" id="sidebar-toggle" type="button"
+          title="收起左侧导航" aria-expanded="true" aria-controls="sidebar-nav"
+          onclick="toggleSidebar()">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="10.5,3 5.5,8 10.5,13"></polyline>
+    </svg>
+  </button>
+  <div class="sidebar-header">
+    <h2>{{REPORT_TITLE}}</h2>
+    <div class="case-no">{{CASE_NO}} · {{GENERATED_AT}}</div>
+  </div>
+  <div class="sidebar-stats">
+    <div class="stat-chip level-A" onclick="filterIssues('A')">
+      <div class="count" id="stat-A">0</div>
+      <div class="label">A · 内容错</div>
+    </div>
+    <div class="stat-chip level-B" onclick="filterIssues('B')">
+      <div class="count" id="stat-B">0</div>
+      <div class="label">B · 不统一</div>
+    </div>
+    <div class="stat-chip level-C" onclick="filterIssues('C')">
+      <div class="count" id="stat-C">0</div>
+      <div class="label">C · 不规范</div>
+    </div>
+    <div class="stat-chip" onclick="filterIssues('all')">
+      <div class="count" id="stat-all" style="color:#202124">0</div>
+      <div class="label">全部</div>
+    </div>
+  </div>
+  <div class="sidebar-stats">
+    <div class="stat-chip src-trans" onclick="setSourceFilter('translation')" title="点击筛选译文问题（再次点击恢复全部）">
+      <div class="count" id="stat-trans">0</div>
+      <div class="label">译文问题</div>
+    </div>
+    <div class="stat-chip src-orig" onclick="setSourceFilter('original')" title="点击筛选原文问题·待客户确认（再次点击恢复全部）">
+      <div class="count" id="stat-orig">0</div>
+      <div class="label">原文问题</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav" id="sidebar-nav">
+  </nav>
+</aside>
+
+<!-- ====== Main Content ====== -->
+<main class="main" id="main-content">
+  <div class="main-header">
+    <h1>{{REPORT_TITLE}}</h1>
+    <div class="meta">{{CASE_NO}} · 生成于 {{GENERATED_AT}}</div>
+    {{REVIEW_NOTE}}
+  </div>
+  <div class="ptoolbar">
+    <div class="viewtabs">
+      <button type="button" id="tab-list" onclick="setView('list')">修订清单</button>
+      <button type="button" id="tab-table" onclick="setView('table')">段落对照</button>
+    </div>
+    <label title="勾选后只保留有问题的段落/权项，其余行折叠起来">
+      <input type="checkbox" id="onlyIssues" onchange="applyOnlyIssues()">
+      <span>只显示有问题的段落</span>
+    </label>
+    <span class="hint">当前显示 <b id="shown-count">0</b> 行</span>
+    <span class="legend">原文<span class="swatch sw-src"></span>现译<span class="swatch sw-trans"></span>改后<span class="swatch sw-new"></span></span>
+  </div>
+  <div id="revision-view"></div>
+  <div id="report-sections"></div>
+</main>
+
+<script>
+// ===== Data Injection =====
+const REVIEW_DATA = {{REVIEW_DATA_JSON}};
+// 默认视图：list = 修订清单（卡片·三色高亮，用户 2026-09-29 指定的默认交付形态）
+//           table = 段落对照（4 列逐段比对，供追溯）
+const DEFAULT_VIEW = '{{DEFAULT_VIEW}}';
+
+/**
+ * v3.4.8：**默认不渲染「仅单语路发现」的条目**（`route_class == mono_hint` / 仅 M 一路）。
+ * 理由与文档原有口径一致 —— SKILL.md「展示门槛」一节本就写着「HTML 报告只渲染正文条目」，
+ * 此前实现把附录也一并渲染了；而这类条目只看中文得出（语体/指代/句式观察，无原文原句），
+ * 与「已坐实的 A 级」并列会稀释重点（用户 2026-09-29 要求：「这个默认不显示」）。
+ *
+ * v3.5.0：它**不再是一个档位**。新分级里这类条目按其错误程度正常参与定级（多为 Ⅲ → C），
+ * 此处只作**显示门槛**保留 —— 判据即 `isMonoOnly()`。实现上仍复用同一份数据。
+ *
+ * 需要查看时在地址后加 `?mono=1`（或 `#mono`）——**刻意不留可见开关**：
+ * 交付件要给客户看，多一个勾选框等于把这条门槛又摆回台面上。
+ */
+const SHOW_MONO = /mono/i.test(location.search) || /mono/i.test(location.hash);
+
+/**
+ * 收起 / 展开左侧导航。
+ * 纯视图开关：不改数据、不写 localStorage、不触发重新渲染 —— 所以不会影响报告内容，
+ * 刷新页面即回到默认的展开态（报告是一次性阅读的静态页，无需记住这个状态）。
+ */
+function toggleSidebar() {
+  const collapsed = document.body.classList.toggle('sidebar-collapsed');
+  const btn = document.getElementById('sidebar-toggle');
+  if (btn) {
+    btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    btn.title = collapsed ? '展开左侧导航' : '收起左侧导航';
+  }
+}
+
+// ===== Render =====
+function init() {
+  renderStats();
+  renderSidebar();
+  renderSections();
+  renderRevisionView();          // v3.4.5：修订清单（默认视图）
+  setView(DEFAULT_VIEW);
+  applyOnlyIssues();     // 初始化行数提示（默认不过滤）
+}
+
+function renderStats() {
+  const issues = collectAllIssues();
+  // v3.5.0：与卡片分档**同源** —— 都数 tier。此前这里数 level、卡片数 tier，
+  // 同一批条目被切两次，侧栏与卡片数字互不相等（233489 实测 A7 vs A5）。
+  const tierN = k => issues.filter(i => rvTier(i) === k).length;
+  document.getElementById('stat-A').textContent = tierN('A');
+  document.getElementById('stat-B').textContent = tierN('B');
+  document.getElementById('stat-C').textContent = tierN('C');
+  document.getElementById('stat-all').textContent = issues.length;
+  const trans = issues.filter(i => i.source !== 'original').length;
+  const orig = issues.filter(i => i.source === 'original').length;
+  document.getElementById('stat-trans').textContent = trans;
+  document.getElementById('stat-orig').textContent = orig;
+}
+
+function collectAllIssues() {
+  const all = [];
+  REVIEW_DATA.sections.forEach(s => {
+    if (s.paragraphs) {
+      s.paragraphs.forEach(p => {
+        (p.issues || []).forEach(i => {
+          i.section_id = s.id;
+          i.section_title = s.title;
+          i.para_no = p.para_no;
+          all.push(i);
+        });
+      });
+    }
+    if (s.claims) {
+      s.claims.forEach(c => {
+        (c.issues || []).forEach(i => {
+          i.section_id = s.id;
+          i.section_title = s.title;
+          i.claim_no = c.claim_no;
+          all.push(i);
+        });
+      });
+    }
+    if (s.consistency_items) {
+      s.consistency_items.forEach((ci, ciIdx) => {
+        (ci.issues || []).forEach((i, issIdx) => {
+          i.section_id = s.id;
+          i.section_title = s.title;
+          // 这类条目不在段/权项容器里，没有 para_no/claim_no 可定位 ——
+          // 给一个与 renderSections 同规则算出的锚点，否则左侧导航会渲染出
+          // 「权undefined」且点击无处可跳（2026-09-24 实测）。
+          i.anchor_id = `ci-${s.id}-${ciIdx}-${issIdx}`;
+          all.push(i);
+        });
+      });
+    }
+  });
+  return SHOW_MONO ? all : all.filter(i => !isMonoOnly(i));
+}
+
+/**
+ * v3.4.8：段落对照视图直接遍历 `REVIEW_DATA.sections`，不走 `collectAllIssues()`，
+ * 必须用**同一个** `visibleIssues()` 过滤，否则会出现「修订清单里没有、段落对照里却有」
+ * —— 那正是 v3.4.6 修过的「两条渲染路径口径不一致」缺陷的同一类。
+ * 判据只有一处（`isMonoOnly(i)`），两个视图共用。
+ */
+function visibleIssues(list) {
+  const arr = list || [];
+  return SHOW_MONO ? arr : arr.filter(i => !isMonoOnly(i));
+}
+
+function renderSidebar() {
+  const nav = document.getElementById('sidebar-nav');
+  const all = collectAllIssues();
+
+  // Group by section then level
+  const sections = {};
+  all.forEach(i => {
+    const sid = i.section_id;
+    if (!sections[sid]) sections[sid] = { title: i.section_title, items: [] };
+    sections[sid].items.push(i);
+  });
+
+  let html = '';
+  for (const [sid, sec] of Object.entries(sections)) {
+    html += `<div class="nav-section">`;
+    html += `<div class="nav-section-title">${sec.title} (${sec.items.length})</div>`;
+    sec.items.forEach((issue, idx) => {
+      // 位置标签三级回退：段号 → 权项号 → 未定位（锚到条目自身的 id）
+      const hasP = issue.para_no !== undefined && issue.para_no !== null && issue.para_no !== '';
+      const hasC = issue.claim_no !== undefined && issue.claim_no !== null && issue.claim_no !== '';
+      const target = hasP ? `spec-p${issue.para_no}`
+                          : (hasC ? `claim-c${issue.claim_no}` : (issue.anchor_id || ''));
+      const label = hasP ? `段${issue.para_no}` : (hasC ? `权${issue.claim_no}` : '未定位');
+      const preview = (issue.text || '').substring(0, 30);
+      const isOrig = issue.source === 'original';
+      // v3.5.0：筛选与徽章统一按 **tier**（A/B/C/orig）。原文缺陷不占 A/B/C 名额，
+      // 否则侧栏 A 的计数会含原文条目、与卡片对不上。
+      const tier = rvTier(issue);
+      html += `<a class="nav-item level-${tier}" data-target="${target}" data-level="${tier}" data-source="${isOrig ? 'original' : 'translation'}" onclick="scrollToIssue('${target}')">`;
+      html += (tier === 'orig')
+        ? `<span class="badge badge-orig">原文</span>`
+        : `<span class="badge badge-${issue.level}">${issue.level}</span>`;
+      html += `${label}: ${escapeHtml(preview)}`;
+      html += `</a>`;
+    });
+    html += `</div>`;
+  }
+
+  if (all.length === 0) {
+    html = `<div class="nav-section"><div class="no-issues">✅ 未发现问题</div></div>`;
+  }
+
+  nav.innerHTML = html;
+}
+
+function renderSections() {
+  const container = document.getElementById('report-sections');
+  let html = '';
+
+  REVIEW_DATA.sections.forEach(section => {
+    html += `<div class="section-block" id="section-${section.id}">`;
+    html += `<h2>${section.title}</h2>`;
+
+    if (section.summary) {
+      html += `<div class="summary-box"><p>${section.summary}</p></div>`;
+    }
+
+    // Render paragraphs (for spec review) —— 4 列对照表
+    if (section.paragraphs) {
+      html += renderParaTable(section, 'spec');
+      html += `<div class="all-clear-tip">本部分没有需要修改的段落</div>`;
+    }
+
+    // Render claims —— 同样 4 列
+    if (section.claims) {
+      html += renderClaimTable(section);
+      html += `<div class="all-clear-tip">本部分没有需要修改的权利要求</div>`;
+    }
+
+    // Render consistency items
+    if (section.consistency_items) {
+      section.consistency_items.forEach((ci, ciIdx) => {
+        html += `<div class="consistency-item">`;
+        if (ci.term_pair) {
+          html += `<span class="term-pair">${escapeHtml(ci.term_pair)}</span>`;
+        }
+        if (ci.description) {
+          html += `<p>${escapeHtml(ci.description)}</p>`;
+        }
+        if (ci.issues && ci.issues.length > 0) {
+          html += `<div class="issue-list">`;
+          ci.issues.forEach((i, issIdx) => {
+            html += renderIssueItem(i, null, `ci-${section.id}-${ciIdx}-${issIdx}`);
+          });
+          html += `</div>`;
+        }
+        html += `</div>`;
+      });
+    }
+
+    html += `</div>`;
+  });
+
+  container.innerHTML = html;
+}
+
+function getMaxLevel(issues) {
+  // v3.5.0：行首色条按 tier 取最重的一档（原文缺陷不计入 A/B/C）
+  if (issues.some(i => rvTier(i) === 'A')) return 'A';
+  if (issues.some(i => rvTier(i) === 'B')) return 'B';
+  return 'C';
+}
+
+// ===== 4 列对照表：原文 / 译文 / 修改后的译文 / 修改说明 =====
+// 段号/权项号做成原文列里的一个小标签，让「原文」稳稳落在第一列。
+const PT_HEAD = `<colgroup><col class="c-orig"><col class="c-trans"><col class="c-fixed"><col class="c-note"></colgroup>`
+  + `<thead><tr><th>原文</th><th>译文</th><th>修改后的译文</th><th>修改说明</th></tr></thead>`;
+
+function openRow(id, issues) {
+  const has = !!(issues && issues.length);
+  const lv = has ? getMaxLevel(issues) : '';
+  return `<tr id="${id}" data-has-issue="${has ? 1 : 0}"${has ? ` class="lv-${lv}"` : ''}>`;
+}
+
+function rowTail(issues, translation) {
+  const has = !!(issues && issues.length);
+  const fixed = has ? fixedCell(issues, translation) : `<span class="pt-empty">—</span>`;
+  const note = has ? issues.map(noteCell).join('') : `<span class="pt-empty">—</span>`;
+  return `<td class="pt-cell-fixed">${fixed}</td><td class="pt-cell-note">${note}</td></tr>`;
+}
+
+function renderParaTable(section, prefix) {
+  let h = `<table class="ptable">${PT_HEAD}<tbody>`;
+  section.paragraphs.forEach(p => {
+    const issues = visibleIssues(p.issues);
+    h += openRow(`${prefix}-p${p.para_no}`, issues);
+    h += `<td class="pt-cell-orig"><span class="pt-no">段 ${p.para_no}</span>`
+       + `${segHtml(p.original, issues, 'orig')}</td>`;
+    h += `<td>${segHtml(p.translation, issues, 'trans')}</td>`;
+    h += rowTail(issues, p.translation);
+  });
+  return h + `</tbody></table>`;
+}
+
+function renderClaimTable(section) {
+  let h = `<table class="ptable">${PT_HEAD}<tbody>`;
+  section.claims.forEach(c => {
+    const issues = visibleIssues(c.issues);
+    h += openRow(`claim-c${c.claim_no}`, issues);
+    h += `<td class="pt-cell-orig"><span class="pt-no">权 ${c.claim_no}</span>`
+       + `${segHtml(c.text, issues, 'orig')}</td>`;
+    h += `<td>${segHtml(c.translation, issues, 'trans')}</td>`;
+    h += rowTail(issues, c.translation);
+  });
+  return h + `</tbody></table>`;
+}
+
+/**
+ * 一条问题的标记组：#号 + 严重度 + 类型（+「原文问题」）。
+ * 这些标记**只出现在第 4 列（修改说明）**。原先它们作为块级元素排在第 3 列正文之前，
+ * 会把「修改后的译文」整体压下一行（实测 16px），导致它与第 2 列「译文」对不齐、
+ * 没法并排逐行比对（而第 1 列的「段N」是行内胶囊，不占额外行）。
+ */
+function badges(issue, k) {
+  // v3.5.0：徽章按 tier —— 原文缺陷档位固定显示「原文」，不印 A/B/C
+  const tier = rvTier(issue);
+  const lv = issue.level || 'C';
+  const skin = (tier === 'orig') ? 'orig' : lv;
+  const txt = (tier === 'orig') ? '原文' : escapeHtml(lv);
+  let h = `<span class="nitem-idx">#${k + 1}</span>`
+        + `<span class="issue-badge badge-${skin}">${txt}</span>`;
+  if (issue.type) h += `<span class="type-badge">${escapeHtml(issue.type)}</span>`;
+  if (tier === 'orig') h += `<span class="source-badge">原文问题</span>`;
+  return h;
+}
+
+/**
+ * 建议文本有两种形态，必须分开处理，否则会把指令当正文嵌进去：
+ *   ① 可直接替换的改写正文      → 套回译文原位
+ *   ② 动作指令（「向客户确认原文」「补回段落号，改为「…」」）→ 不能当正文，单列成说明
+ * 判据：先用引号切出可替换正文；再要求它与被替换片段有足够字面重叠、且不畸形地短。
+ *
+ * v3.4.5 修：旧实现无条件取**第一个**引号内容当 rep，于是「「离场」改为「外绘」」
+ * 这种写法会把**改前的旧词**当成改写正文套回去 —— 改后列反而显示旧词。
+ * 现先认 `「A」改为/→「B」` 取 B，认不出才退回原行为。
+ *
+ * v3.5.1 修：连接词只列了「应/需/可/宜/必须/直接」，漏了**分配型**连接词。
+ * 案号 233489【0036】的建议是「两处「组入」分别改为「内置」」—— 本可机械套用的词对，
+ * 因为「分别」不在表里，退化成「抓一个引号片段当改后」，卡片与段落两处都输出残段。
+ * 现补上 分别/统一/逐处/逐一/全部/均/各自/一一（都是明确的分配限定词，不会引入歧义；
+ * 刻意不补「或」——「删去「A」或改为「B」」是二选一指令，不是词对）。
+ */
+const FIX_PAIR = /[「『]([^」』]{1,90})[」』]\s*(?:(?:应|需|可|宜|必须|分别|统一|逐处|逐一|全部|均|各自|一一)\s*){0,3}(?:直接)?(?:改为|改作|应为|改成|更正为|替换为|统一为|→)\s*[「『]?([^」』；;。\n]{1,90})/;
+
+function planFix(i) {
+  const raw = (i.suggestion || '').trim();
+  if (!raw) return { rep: null, pre: '', whole: '', leadEll: false };
+  const pm = FIX_PAIR.exec(raw);
+  if (pm && pm[2].trim()) {
+    const r2 = pm[2].trim();
+    return { rep: r2.replace(/^[…\s]+|[…\s]+$/g, ''), pre: '', whole: raw,
+             leadEll: /^[…]/.test(r2) };
+  }
+  const q = raw.match(/[「『“]([^」』”]{4,})[」』”]/);
+  let rep, pre;
+  let leadEll = false;
+  if (q) {
+    rep = q[1].trim();
+    // v3.5.1：建议写成「…X」时，省略号是 AI 的**前文锚点**（前文不动、只改尾部），
+    // 不是单纯的截断标记。旧实现把它一律抹掉、再把 X 当整句正文，于是【0044】
+    // 的改后只剩目标片段，前缀「处理装置214具备…接口的」凭空消失。此处留痕。
+    leadEll = /^[…]/.test(rep);
+    pre = (raw.slice(0, q.index) + ' ' + raw.slice(q.index + q[0].length))
+      .replace(/\s+/g, ' ')
+      .replace(/\s+([，,、；;：:。.）)】」])/g, '$1')     // 引号摘走后留下的「改为 ，」这类空格
+      .replace(/^[\s，,、；;：:。.]+|[\s,、；;：:。.]+$/g, '')
+      .trim();
+  } else {
+    rep = raw; pre = '';
+  }
+  rep = rep.replace(/^[…\s]+|[…\s]+$/g, '').trim();   // 建议里的省略号是 AI 的截断标记，不是正文
+  return { rep: rep || null, pre: pre, whole: raw, leadEll: leadEll };
+}
+
+/**
+ * 从建议里解析**全部**「A」改为「B」词对。
+ *
+ * 一条建议常含多对，用「；」串起来 —— 案号 233489【0004】即
+ * 「「离场处理」改为「外绘处理」；「离场完毕的背景」改为「外绘完毕的背景」。」
+ * 只认第一对会漏掉后半句，正是这一条把「离场完毕的」留在了改后栏里。
+ */
+const FIX_PAIR_G = new RegExp(FIX_PAIR.source, 'g');
+
+function fixPairs(i) {
+  const raw = (i.suggestion || '').trim();
+  if (!raw) return [];
+  const out = [], seen = new Set();
+  FIX_PAIR_G.lastIndex = 0;
+  let m;
+  while ((m = FIX_PAIR_G.exec(raw)) !== null) {
+    const oldT = m[1].trim();
+    const repT = m[2].trim().replace(/^[…\s]+|[…\s]+$/g, '');
+    const key = oldT + '\u0000' + repT;
+    if (oldT && repT && oldT !== repT && !seen.has(key)) { seen.add(key); out.push({ old: oldT, rep: repT }); }
+    if (m.index === FIX_PAIR_G.lastIndex) FIX_PAIR_G.lastIndex++;   // 空匹配防死循环
+  }
+  return out;
+}
+
+/**
+ * 把词对逐条原地替换进译文。
+ * · 同一术语在一段里出现多次时**全部**替换（【0004】两处「离场处理」）；
+ * · 已被前一条占用的区间不再被后一条重复替换 —— 否则短词会把长词的替换结果切碎；
+ * · 命中了才计入 hitPairs，一处没找到的进 missed，供「未套用」提示，不硬凑。
+ *
+ * 返回 spans（在当前文本坐标下，按位置升序）与 spansNew（替换后新文本坐标），
+ * 让两个视图都能**按位置**着色，而不是靠「把新词当字符串全局找」。
+ */
+function applyWordPairs(text, pairs) {
+  const used = new Array(text.length).fill(false);
+  const spans = [], hitPairs = [], missed = [];
+  pairs.forEach(p => {
+    let hit = false, idx = text.indexOf(p.old);
+    while (idx >= 0) {
+      const e = idx + p.old.length;
+      let free = true;
+      for (let j = idx; j < e; j++) { if (used[j]) { free = false; break; } }
+      if (free) {
+        for (let j = idx; j < e; j++) used[j] = true;
+        spans.push({ s: idx, e: e, rep: p.rep });
+        hit = true;
+      }
+      idx = text.indexOf(p.old, idx + 1);
+    }
+    if (hit) hitPairs.push(p); else missed.push(p);
+  });
+  if (!spans.length) return { text: text, spans: [], spansNew: [], hitPairs: [], missed: missed, hits: 0 };
+
+  spans.sort((a, b) => a.s - b.s);
+  let out = '', cur = 0, delta = 0;
+  const spansNew = [];
+  spans.forEach(sp => {
+    out += text.slice(cur, sp.s) + sp.rep;
+    const s = sp.s - delta, e = s + sp.rep.length;
+    spansNew.push({ s: s, e: e, rep: sp.rep });
+    delta += (sp.e - sp.s) - sp.rep.length;
+    cur = sp.e;
+  });
+  out += text.slice(cur);
+  return { text: out, spans: spans, spansNew: spansNew, hitPairs: hitPairs, missed: missed, hits: spans.length };
+}
+
+/** 片段与候选正文的汉字重叠率（忽略标点空白）——太低的说明不是「同一处的改写」。 */
+function overlapRatio(frag, cand) {
+  const S = Array.from(frag).filter(c => !/[\s，。、；：！？（）()「」『』【】“”]/.test(c));
+  if (!S.length) return 0;
+  const T = new Set(Array.from(cand));
+  let hit = 0;
+  S.forEach(c => { if (T.has(c)) hit++; });
+  return hit / S.length;
+}
+
+/** 是否够格当「可直接替换的正文」。 */
+function usableRep(frag, rep) {
+  if (!frag || !rep) return false;
+  if (overlapRatio(frag, rep) < 0.5) return false;          // 「向客户确认原文」这类落在这一档
+  if (frag.length >= 20 && rep.length < frag.length * 0.3) return false;  // 长句被换成短语=指令，不是改写
+  return true;
+}
+
+/* ==========================================================================
+   v3.5.1：把「建议里的一段文字」与「本句的改写」区分开。
+   背景（用户 2026-09-30 反馈「4、5条的译文和修改译文有问题，不对应」）：
+   卡片视图此前没有「定位片段」这一步，直接把建议里的引号片段跟整句做前后缀归并，
+   于是「改后」栏输出一个与「现译」不成句的残段 ——
+     现译：处理装置214具备提供用于与学习完毕模型220的通信的接口的应用编程接口（…：API（201）。
+     改后：应用编程接口（Application Programming Interface：API）201。
+   同一个病在段落对照视图表现为**把整句换成了那个片段**（前缀被删掉）。
+   ========================================================================== */
+
+/** 两个字符串的最长公共子串长度。 */
+function lcsLen(a, b) {
+  if (!a || !b) return 0;
+  const A = Array.from(a), B = Array.from(b);
+  if (A.length * B.length > 60000) return 0;        // 防长文本开销
+  let prev = new Array(B.length + 1).fill(0), best = 0;
+  for (let i = 1; i <= A.length; i++) {
+    const cur = new Array(B.length + 1).fill(0);
+    for (let j = 1; j <= B.length; j++) {
+      if (A[i - 1] === B[j - 1]) {
+        cur[j] = prev[j - 1] + 1;
+        if (cur[j] > best) best = cur[j];
+      }
+    }
+    prev = cur;
+  }
+  return best;
+}
+
+/**
+ * 在建议里挑出「确实是**本句**改写」的候选正文；挑不出返回 null。
+ * 判据（前缀与公共子串满足其一，且**长度不得短于原句 60%**）：
+ *   A 与原句共享 ≥6 字前缀；B 与原句的最长公共子串 ≥ 原句一半长。
+ * · 长度比这一条是必需的：【0044】的建议里第二句引文「处理装置214还具备数据处理电路202，…」
+ *   与现译共享「处理装置214」6 字前缀，但它其实是**下一句**、篇幅只有现译的 0.37 —— 只看前缀
+ *   会把它当成本句改写，改后栏于是换成了另一句话。
+ * · 只按引号顺序取第一条也会踩坑：【0047】第一条引号是整句改写、最后一条才是词对，
+ *   而 FIX_PAIR 先命中词对，于是把更有用的整句改写丢掉了。
+ * · 带「…」前缀的候选在这里**跳过** —— 它是「只改尾部」，归 tailAnchorPos 处理。
+ */
+function pickRewrite(trans, suggestion) {
+  const raw = (suggestion || '').trim();
+  if (!trans || !raw) return null;
+  const cands = [];
+  const re = /[「『“]([^」』”]{4,})[」』”]/g; let m;
+  while ((m = re.exec(raw)) !== null) cands.push(m[1]);
+  if (!cands.length) cands.push(raw);
+  let best = null, bestScore = 0;
+  cands.forEach(c => {
+    if (/^[…]/.test(c.trim())) return;
+    const t = c.replace(/^[…\s]+|[…\s]+$/g, '').trim();
+    if (t.length < 6 || t.length < trans.length * 0.6) return;
+    let cp = 0;
+    while (cp < t.length && cp < trans.length && trans[cp] === t[cp]) cp++;
+    const lcs = lcsLen(trans, t);
+    const okA = cp >= 6;
+    const okB = lcs >= Math.max(8, Math.floor(trans.length * 0.5));
+    if (!okA && !okB) return;
+    const score = (okA ? cp : 0) + lcs * 2;
+    if (score > bestScore) { bestScore = score; best = t; }
+  });
+  return best;
+}
+
+/**
+ * 「…X」型建议的锚点：X 只替换尾部，前文照旧 → 返回 X 在 frag 里该被替换的起点。
+ * 找不到锚点（或锚点就在开头，等于没有「前文」）返回 -1，交由调用方如实标注「未套用」。
+ */
+function tailAnchorPos(frag, rep) {
+  if (!frag || !rep) return -1;
+  const max = Math.min(rep.length, 60);
+  for (let n = max; n >= 8; n--) {
+    const k = frag.indexOf(rep.slice(0, n));
+    if (k > 0) return k;
+  }
+  return -1;
+}
+
+/** 「…X」型建议：省略号表示「尾部的句读也一并保留」，X 里没写就补回原句的收尾标点。 */
+function tailPunctOf(orig, rep) {
+  const m = /[。！？；，、：]$/.exec(orig || '');
+  if (!m) return '';
+  return /[。！？；，、：]$/.test(rep || '') ? '' : m[0];
+}
+
+/**
+ * 在译文里定位「问题片段」，返回 [起, 止]；定位不到返回 null。
+ * 类目上受的约束：AI 摘出的片段与译文未必逐字相同 ——
+ *   · 空白不同（译文里换了行、多个空格）→ 用 \s* 逐字匹配兜住；
+ *   · 片段多带了段号（如「【0017】图4是…」，而译文该处没有段号）→ 摘掉段号再找。
+ * 这两类都实测出现过，不兜住就会白丢一条修改。
+ */
+function locate(text, frag) {
+  if (!frag || !text) return null;
+  let at = text.indexOf(frag);
+  if (at >= 0) return [at, at + frag.length];
+  if (frag.length <= 400) {
+    const pat = Array.from(frag)
+      .map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+    const m = new RegExp(pat).exec(text);
+    if (m) return [m.index, m.index + m[0].length];
+  }
+  const stripped = frag.replace(/^\s*[【\[]\s*[0-9０-９]{3,4}\s*[】\]]\s*/, '');
+  if (stripped && stripped !== frag) return locate(text, stripped);
+  return null;
+}
+
+/**
+ * 建议文本常把「片段前一个字词」也一起写进来（片段是「示意性地示出选择器400的…」，
+ * 建议却写成「图4是示意性地表示选择器40的…」）。直接替换会变成「图4是图4是…」，
+ * 所以在接缝两侧各做一次重叠消解，把重复的字去掉。
+ */
+function mergeOverlap(before, after, rep) {
+  let r = rep, max = Math.min(before.length, r.length, 12);
+  for (let n = max; n >= 2; n--) {
+    if (before.slice(-n) === r.slice(0, n)) { r = r.slice(n); break; }
+  }
+  max = Math.min(after.length, r.length, 12);
+  for (let n = max; n >= 2; n--) {
+    if (after.slice(0, n) === r.slice(-n)) { r = r.slice(0, r.length - n); break; }
+  }
+  return r;
+}
+
+/**
+ * 第 3 列：修改后的译文。
+ * 不是罗列改写片段 —— 而是把能套的建议**套回译文原位**，拼出整段改好的译文，
+ * 改动的字用 .diff-add 标出、并带 tooltip 指向第 4 列的 #k，可以直接对照采用。
+ * 套不上的不硬凑，单独列在下方，宁缺勿假。
+ */
+const SENT = '\u0001';   // 占位符：先摘出被替换处，免得后一条建议匹配到刚插进去的改写文本
+
+function fixedCell(issues, translation) {
+  const src = translation || '';
+  let text = src;
+  const slots = {}, pending = [];        // slots: sid -> {k, rep, pre}
+  let sid = 0;
+
+  issues.forEach((i, k) => {
+    const frag = i.trans_text || '';
+    const plan = planFix(i);
+
+    // ① 词对形态（「A」改为「B」，可多条）：在本段内就地换掉改前词。
+    //    v3.4.6 修：旧实现把**整句** trans_text 交给 usableRep 算汉字重叠率，而 FIX_PAIR
+    //    抽出的只是替换片段（「外绘处理」4 字），对长句必然 <0.5 → 这类建议**永远**落到
+    //    「未套用」，第 3 列原样照抄译文（案号 233489【0004】实测）。词对形态本就自带明确
+    //    的改前词，不需要重叠率兜底。
+    //    原文类问题（source==='original'）的建议说的是**原文**，不得套到译文上。
+    if (src && i.source !== 'original') {
+      const pairs = fixPairs(i);
+      if (pairs.length) {
+        const r = applyWordPairs(text, pairs);
+        if (r.hits) {
+          for (let n = r.spans.length - 1; n >= 0; n--) {   // 逆序回填槽位，坐标不受影响
+            const sp = r.spans[n], s = sid++;
+            slots[s] = { k: k, rep: sp.rep, pre: '' };
+            text = text.slice(0, sp.s) + SENT + s + SENT + text.slice(sp.e);
+          }
+          r.missed.forEach(p => pending.push({ k: k, text: `「${p.old}」改为「${p.rep}」`, rep: '' }));
+          return;
+        }
+      }
+    }
+
+    const spot = (src && plan.rep && usableRep(frag, plan.rep)) ? locate(text, frag) : null;
+    // v3.5.1：「…X」型建议只替换**尾部**，前文照旧。旧实现一律整段替换，【0044】于是
+    // 把「处理装置214具备…接口的」整个删掉、改后只剩一个目标片段。锚不上就不硬套，
+    // 落到下面的 pending，如实标「未套用，需人工处理」。
+    let from = null, repTxt = null;
+    if (spot) {
+      if (plan.leadEll) {
+        const anchor = tailAnchorPos(text.slice(spot[0], spot[1]), plan.rep);
+        if (anchor > 0) { from = spot[0] + anchor; repTxt = plan.rep; }
+      } else {
+        from = spot[0];
+        repTxt = mergeOverlap(text.slice(0, spot[0]), text.slice(spot[1]), plan.rep);
+      }
+    }
+    if (from !== null) {
+      const s = sid++;
+      slots[s] = { k: k, rep: repTxt, pre: plan.pre };
+      text = text.slice(0, from) + SENT + s + SENT + text.slice(spot[1]);
+      return;
+    }
+    const fallback = plan.whole;
+    if (fallback) pending.push({ k: k, text: fallback, rep: plan.rep });
+  });
+
+  let body;
+  if (!src) {
+    // 该段本来就没有译文：没有可替换处，建议本身就是待补的译文，直接整段给出
+    body = pending.map(p => `<span class="diff-add" title="#${p.k + 1}">`
+      + `${escapeHtml(p.rep || p.text)}</span>`).join('')
+      || `<span class="pt-empty">（该段无译文，亦未给出建议译文）</span>`;
+    pending.length = 0;          // 已当正文给出，不再重复成附注（④列另有问题描述）
+  } else {
+    let out = escapeHtml(text);
+    Object.keys(slots).forEach(sK => {
+      const a = slots[sK];
+      out = out.replace(new RegExp(SENT + sK + SENT, 'g'),
+        `<span class="diff-add" title="#${a.k + 1} ${escapeHtml(issues[a.k].type || '')}">`
+        + `${escapeHtml(a.rep)}</span>`);
+    });
+    body = `<div class="fitem-body">${out}</div>`;
+  }
+
+  const notes = Object.keys(slots).filter(sK => slots[sK].pre)
+    .map(sK => ({ k: slots[sK].k, text: slots[sK].pre, tag: '附注' }))
+    .concat(pending.map(p => ({ k: p.k, text: p.text, tag: '未套用' })));
+  let extra = '';
+  if (notes.length) {
+    extra = `<div class="fitem-extra">` + notes.map(n =>
+      `<div><span class="fi-k">#${n.k + 1}</span> ${escapeHtml(n.text)} `
+      + `<span class="fi-k">（${n.tag}${n.tag === '未套用' ? '，需人工处理' : ''}）</span></div>`).join('')
+      + `</div>`;
+  }
+
+  return `<div class="fitem">${body}${extra}</div>`;
+}
+
+/** 「修改说明」列：级别/类型标记 + **简明原因** + 完整描述（折叠）。
+ *
+ * v3.4.5：原因列此前直接铺 issue.text（完整问题描述，动辄数行），一张表读下来
+ * 抓不住重点。现由 build_review_data.py 预计算 reason_short（≤42 字）并优先展示，
+ * 完整描述折进「详情」，两者都不丢 —— 简洁与可追溯不是二选一。 */
+function noteCell(issue, k) {
+  let h = `<div class="nitem"><div class="nitem-head">${badges(issue, k)}</div>`;
+  const brief = issue.reason_short || issue.text || '';
+  const detail = issue.text || '';
+  if (brief) h += `<div class="nitem-reason">${escapeHtml(brief)}</div>`;
+  if (detail && detail !== brief) {
+    h += `<details class="nitem-more"><summary>详情</summary>`
+       + `<div class="nitem-text">${escapeHtml(detail)}</div></details>`;
+  }
+  if (issue.ai_reason) h += `<div class="issue-ai-reason">${escapeHtml(issue.ai_reason)}</div>`;
+  return h + `</div>`;
+}
+
+/**
+ * 原文/译文列：把该侧被指出的片段着色。
+ *
+ * v3.4.5 改了两件事：
+ *   ① **颜色 = 列，不是严重度** —— 原文列一律 hl-src（蓝），译文列一律 hl-trans
+ *      （红+删除线）。旧实现按级别上色（hl-A/hl-B/hl-C），同一列会出现三种颜色，
+ *      读者无法从颜色判断看的是哪一侧。
+ *   ② **原文列不再只对 source=original 着色** —— 译文类问题同样要在原文侧指出
+ *      「改的是哪个词」，锚点由 `issue.src_hl`（build_review_data.py 依术语表反查
+ *      + 描述里的日文引文算出，且必须真出现在 src_text 里）提供；取不到锚点时
+ *      source=original 退化为整句着色、译文类则不着色（不推测）。
+ * 另外：命中区间先合并再一次性拼装，避免「先替换的 span 把后一条锚点吃掉」。
+ */
+function segHtml(text, issues, side) {
+  if (!text) return `<span class="pt-empty">（空）</span>`;
+  const marks = [];
+  (issues || []).forEach(i => {
+    if (side === 'trans') {
+      if (i.trans_text) marks.push([i.trans_text, 'hl-trans']);
+    } else {
+      const anchors = (i.src_hl && i.src_hl.length)
+        ? i.src_hl
+        : (i.source === 'original' ? [i.src_text || ''] : []);
+      anchors.forEach(a => { if (a) marks.push([a, 'hl-src']); });
+    }
+  });
+  if (!marks.length) return escapeHtml(text);
+  return markText(text, marks);
+}
+
+/**
+ * 在纯文本上按 [[片段, 类名], …] 着色。
+ * 命中区间先全量收集、按位置排序并取并集，最后一次性拼装 ——
+ * 不能在已替换的 HTML 上继续正则替换（前一次的 span 会把后一条锚点吃掉）。
+ */
+function markText(text, marks) {
+  const hits = [];
+  marks.forEach(([frag, cls]) => {
+    if (!frag) return;
+    const pat = Array.from(frag)
+      .map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*');
+    let re;
+    try { re = new RegExp(pat, 'g'); } catch (e) { return; }
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      if (!m[0].length) break;
+      hits.push([m.index, m.index + m[0].length, cls]);
+      if (re.lastIndex <= m.index) re.lastIndex = m.index + 1;   // 空匹配防死循环
+    }
+  });
+  if (!hits.length) return escapeHtml(text);
+  hits.sort((a, b) => a[0] - b[0] || (b[1] - b[0]) - (a[1] - a[0]));
+  const merged = [];
+  hits.forEach(hh => {
+    const last = merged[merged.length - 1];
+    if (last && hh[0] < last[1]) { last[1] = Math.max(last[1], hh[1]); return; }
+    merged.push(hh.slice());
+  });
+  let out = '', pos = 0;
+  merged.forEach(([s, e, cls]) => {
+    out += escapeHtml(text.slice(pos, s));
+    out += `<span class="${cls}">${escapeHtml(text.slice(s, e))}</span>`;
+    pos = e;
+  });
+  return out + escapeHtml(text.slice(pos));
+}
+
+/** 「只显示有问题的段落」开关：折叠无问题行，并同步行数提示与空态提示。 */
+function applyOnlyIssues() {
+  const box = document.getElementById('onlyIssues');
+  const on = !!(box && box.checked);
+  let shown = 0, total = 0;
+  document.querySelectorAll('.ptable tbody tr').forEach(tr => {
+    total++;
+    const vis = !on || tr.dataset.hasIssue === '1';
+    tr.style.display = vis ? '' : 'none';
+    if (vis) shown++;
+  });
+  const cnt = document.getElementById('shown-count');
+  if (cnt) cnt.textContent = `${shown} / ${total}`;
+  document.querySelectorAll('.all-clear-tip').forEach(tip => {
+    const sec = tip.closest('.section-block');
+    const rows = sec ? sec.querySelectorAll('.ptable tbody tr') : [];
+    if (!rows.length) { tip.style.display = on ? '' : 'none'; return; }
+    const anyHas = Array.from(rows).some(tr => tr.dataset.hasIssue === '1');
+    tip.style.display = (on && !anyHas) ? '' : 'none';
+  });
+}
+
+function renderIssueItem(issue, refNo, anchorId) {
+  const ref = refNo || issue.para_no || '';
+  const isOriginal = issue.source === 'original';
+  const typeLabel = issue.type || '';
+  const idAttr = anchorId ? ` id="${anchorId}"` : '';
+  let html = `<div class="issue-item ${isOriginal ? 'issue-original' : ''}"${idAttr}>`;
+  // v3.5.0：徽章跟 tier 走，不跟 level 走。`原文缺陷` 类条目的 level 由规则算出，
+  // 必然落在 A/B/C 之一（如 err=Ⅰ 的引用基础缺失会算出 A），若直接印 level，
+  // 就会出现「档位是原文缺陷、徽章却写 A 级」的自相矛盾。
+  if (rvTier(issue) === 'orig') {
+    html += `<span class="issue-badge badge-orig">原文</span>`;
+  } else {
+    html += `<span class="issue-badge badge-${issue.level}">${issue.level}</span>`;
+  }
+  // v3.5.0：段落对照视图也摊开定级依据，与修订清单视图同一口径
+  if (issue.error_level) {
+    html += `<span class="etype-badge">${escapeHtml(issue.error_level)}`
+          + `${issue.error_level_label ? ' ' + escapeHtml(issue.error_level_label) : ''}</span>`;
+  }
+  if (issue.evidence) {
+    const weak = (issue.evidence !== '原文原句') ? ' evi-weak' : '';
+    html += `<span class="evi-badge${weak}">证据：${escapeHtml(issue.evidence)}</span>`;
+  }
+  if (typeLabel) {
+    html += `<span class="type-badge">${escapeHtml(typeLabel)}</span>`;
+  }
+  if (issue.ai === 'confirmed') {
+    html += `<span class="type-badge ai-badge-ok">AI 确认</span>`;
+  } else if (issue.ai === 'uncertain') {
+    html += `<span class="type-badge ai-badge-q">AI 存疑</span>`;
+  }
+  if (isOriginal) {
+    html += `<span class="source-badge">原文问题</span>`;
+  }
+  html += `<div class="issue-content">`;
+  html += `<div>${escapeHtml(issue.text)}</div>`;
+  if (issue.src_text && issue.trans_text) {
+    html += `<div class="issue-src-trans"><div class="src">原文：${escapeHtml(issue.src_text)}</div><div class="trans">译文：${escapeHtml(issue.trans_text)}</div></div>`;
+  }
+  if (issue.suggestion) {
+    html += `<div class="issue-suggestion">${escapeHtml(issue.suggestion)}</div>`;
+  }
+  if (issue.ai_reason) {
+    html += `<div class="issue-ai-reason">${escapeHtml(issue.ai_reason)}</div>`;
+  }
+  html += `</div>`;
+  html += `</div>`;
+  return html;
+}
+
+function scrollToIssue(id) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.style.boxShadow = '0 0 0 3px #1a73e8';
+    setTimeout(() => { el.style.boxShadow = ''; }, 2000);
+  }
+}
+
+let currentLevel = 'all';
+let currentSource = 'all';
+
+function filterIssues(level) {
+  currentLevel = level;
+  applyFilters();
+}
+
+function setSourceFilter(source) {
+  // 再次点击同一 source chip 时恢复全部
+  currentSource = (currentSource === source) ? 'all' : source;
+  applyFilters();
+}
+
+function applyFilters() {
+  // Active chip highlight (severity group + source group)
+  document.querySelectorAll('.sidebar-stats .stat-chip').forEach(c => {
+    const m = (c.getAttribute('onclick') || '').match(/'([^']+)'/);
+    if (!m) return;
+    const isSourceChip = c.classList.contains('src-trans') || c.classList.contains('src-orig');
+    if (isSourceChip) {
+      c.classList.toggle('active', currentSource !== 'all' && m[1] === currentSource);
+    } else {
+      c.classList.toggle('active', m[1] === currentLevel);
+    }
+  });
+
+  // Filter nav items by BOTH level and source
+  document.querySelectorAll('.nav-item').forEach(item => {
+    const okLevel = currentLevel === 'all' || item.dataset.level === currentLevel;
+    const okSource = currentSource === 'all' || (item.dataset.source || 'translation') === currentSource;
+    item.style.display = (okLevel && okSource) ? '' : 'none';
+  });
+
+  // Scroll to first visible nav item
+  const visible = Array.from(document.querySelectorAll('.nav-item')).find(i => i.style.display !== 'none');
+  if (visible) visible.scrollIntoView({ behavior: 'smooth' });
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+/* ==========================================================================
+   修订清单视图（默认）—— 卡片 + 三色高亮 + 一句话原因
+   用户 2026-09-29 明确要求：「默认按这种方式交付」。与「段落对照」视图共用同一份
+   issues 数据，只是换了组织方式：段落视图按**位置**排、用于逐段追溯；本视图按
+   **分档**排（A 内容错 / B 不统一·待取证 / C 不规范 / 原文缺陷），
+   用于「一眼看完要改哪些、改成什么」。
+
+   v3.5.0：档位改为**由数据层算好的 tier 字段**直接读取。
+   旧版在这里用 `rvTier()` 现场拆「level × source × 路径数」三套东西，于是同一批
+   条目被后端（侧栏按 level 统计）和前端（卡片按 tier 分档）**切了两次**，数字对不上
+   （案号 233489：侧栏 A 7 / B 17 / C 28，卡片 5 / 9 / 5 / 16 / 17）。
+   现在分级只有一处实现（scripts/build_review_data.py 的 grade_issue()），
+   侧栏统计与卡片分档共用同一个 tier 字段，两者必然相等。
+   ========================================================================== */
+
+const RV_TIERS = [
+  ['A', '一、A 级 · 内容错（已坐实）',
+        '译文记载的内容与原文不符，且附有<b>原文原句</b>。违背「忠实」义务，<b>建议全部改正</b>。', 'rv-A'],
+  ['B', '二、B 级 · 不统一 / 待取证',
+        '同一原文词或句式全文未统一处理（违背「一致」）；或内容有疑但<b>拿不出原文原句</b>，'
+        + '须回原文取证后再定。', 'rv-B'],
+  ['C', '三、C 级 · 不规范',
+        '内容与原文相符、表述也已统一，只是中文不合专利文体（语体、指代、标点、格式）。'
+        + '<b>可改可不改。</b>', 'rv-C'],
+  ['orig', '四、原文缺陷 · 不改译文',
+        '问题源自原文自身（用词不统一 / 笔误 / 编号矛盾 / 引用基础缺陷），译文已忠实还原。'
+        + '<b>不得据此修改译文</b>，仅建议向申请人确权。', 'rv-orig'],
+];
+
+/** 分档归属：直接读数据层算好的 `tier`。缺失时按 level 兜底（兼容旧数据）。 */
+function rvTier(i) {
+  if (i.tier) return i.tier;                    // v3.5.0 起由 build_review_data.py 写入
+  if (i.source === 'original') return 'orig';   // 旧数据兜底路径
+  if (i.level === 'A') return 'A';
+  if (i.level === 'B') return 'B';
+  return 'C';
+}
+
+/** 仅由单语路（M）发现 = 无原文佐证。v3.5.0 起**不再是分档**，只作默认显示门槛。 */
+function isMonoOnly(i) {
+  // v3.5.0 修复：先认「已被仲裁改判」的条目。
+  // 旧版 rvTier() 的判定顺序是 `source==='original'` 优先于 mono 门槛，因此
+  // 「仅 M 发现、但 B 仲裁把它改判为原文缺陷」的条目（案号 233489 实测 3 条：
+  // S040/S042/S047）是**进入交付**的。若把 mono 判据提前，这 3 条会被静默藏掉，
+  // 交付条数从 52 掉到 49。故此处必须保留 source 优先。
+  if (i.source === 'original') return false;
+  if (i.route_class === 'mono_hint') return true;
+  const by = i.discovered_by || [];
+  return by.length === 1 && by[0] === 'M';
+}
+
+
+function rvLoc(i) {
+  if (i.claim_no !== undefined && i.claim_no !== null && i.claim_no !== '') return `权${i.claim_no}`;
+  if (i.para_no !== undefined && i.para_no !== null && i.para_no !== '') {
+    return (typeof i.para_no === 'number') ? `【${String(i.para_no).padStart(4, '0')}】` : `${i.para_no}`;
+  }
+  return '';
+}
+
+/* v3.5.1：此处的旧函数 `fixPair()` 已删除 —— 它与段落对照视图的 `planFix()` 是重复实现，
+ * 且带有同一个缺陷（无条件把建议里第一个引号片段当改写正文）。现两个视图共用 `planFix()`，
+ * 「建议怎么解析」只有一处实现。 */
+
+/** 去掉公共前缀/后缀，返回 [改前起, 改前止, 改后起, 改后止]。 */
+function trimDiff(a, b) {
+  let p = 0;
+  const n = Math.min(a.length, b.length);
+  while (p < n && a[p] === b[p]) p++;
+  let s = 0;
+  while (s < n - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  return [p, a.length - s, p, b.length - s];
+}
+
+/** 卡的「原文」格：优先用 src_hl 锚点；原文类问题退化为整句。 */
+function rvSrc(i) {
+  const src = i.src_text || '';
+  if (!src) return `<span class="rv-na">（本条为译文层面问题，原文对照略）</span>`;
+  const anchors = (i.src_hl && i.src_hl.length)
+    ? i.src_hl : (i.source === 'original' ? [src] : []);
+  return anchors.length
+    ? markText(src, anchors.map(a => [a, 'hl-src']))
+    : escapeHtml(src);
+}
+
+/**
+ * 卡的「现译 / 改后」两格。
+ * v3.5.1：重建不出**整句**时不再伪造。旧实现把「建议里第一个引号片段」直接当前后缀归并的
+ * 目标，于是【0044】的改后只剩「应用编程接口（…：API）201。」，与现译不成句
+ * （用户 2026-09-30 反馈「4、5条的译文和修改译文有问题，不对应」）。现分四路，
+ * 前两路能机械重建整句，第三路按省略号锚点拼回尾部，都不成立就明示需人工改写。
+ */
+function rvFixed(i) {
+  const trans = i.trans_text || '';
+  const na = t => `<span class="rv-na">${t}</span>`;
+  const sugBlock = s => s
+    ? `<div class="rv-sug"><b>建议</b>${escapeHtml(s)}</div>` : '';
+  if (i.source === 'original') {
+    return { oldHtml: escapeHtml(trans) || na('（无对照句）'),
+             newHtml: na('不改译文（原文待确认）') };
+  }
+  // ① 明确的「A」改为「B」（可多条）：在现译里把改前词**全部**原位替换。
+  //    v3.4.6：旧实现只认第一对，于是【0004】的「离场完毕的背景」留在改后栏里；
+  //    现交由 fixPairs + applyWordPairs 统一处理，与段落对照视图同一口径。
+  const pairs = fixPairs(i);
+  if (pairs.length && trans) {
+    const r = applyWordPairs(trans, pairs);
+    if (r.hits) {
+      return {
+        oldHtml: markText(trans, r.hitPairs.map(p => [p.old, 'hl-trans'])),
+        newHtml: markText(r.text, r.hitPairs.map(p => [p.rep, 'diff-add'])),
+      };
+    }
+  }
+  // ② 整句改写：建议里确有**本句**的改写（与原句共享 ≥6 字前缀，或有 ≥50% 长的公共子串）
+  const rw = pickRewrite(trans, i.suggestion);
+  if (rw && trans) {
+    const [o1, o2, n1, n2] = trimDiff(trans, rw);
+    if (o1 === o2 && n1 === n2) return { oldHtml: escapeHtml(trans), newHtml: escapeHtml(rw) };
+    return {
+      oldHtml: escapeHtml(trans.slice(0, o1))
+             + `<span class="hl-trans">${escapeHtml(trans.slice(o1, o2))}</span>`
+             + escapeHtml(trans.slice(o2)),
+      newHtml: escapeHtml(rw.slice(0, n1))
+             + `<span class="diff-add">${escapeHtml(rw.slice(n1, n2))}</span>`
+             + escapeHtml(rw.slice(n2)),
+    };
+  }
+  // ③ 省略号尾段：「…X」= 前文不动、只改尾部 → 拼回整句
+  const plan = planFix(i);
+  if (plan.leadEll && plan.rep && trans) {
+    const k = tailAnchorPos(trans, plan.rep);
+    if (k > 0) {
+      const tail = plan.rep + tailPunctOf(trans, plan.rep);
+      return {
+        oldHtml: escapeHtml(trans.slice(0, k))
+               + `<span class="hl-trans">${escapeHtml(trans.slice(k))}</span>`,
+        newHtml: escapeHtml(trans.slice(0, k))
+               + `<span class="diff-add">${escapeHtml(tail)}</span>`,
+      };
+    }
+  }
+  // ④ 兜底：重建不出整句就**不伪造**。卡片视图原本不展示建议全文，故在此给出，
+  //    否则读者只剩一句「需人工改写」而无从下手。
+  if (!plan.rep) {
+    return { oldHtml: escapeHtml(trans) || na('（无对照句）'), newHtml: na('见修改原因') };
+  }
+  return { oldHtml: escapeHtml(trans) || na('（无对照句）'),
+           newHtml: na('需人工改写') + sugBlock(i.suggestion) };
+}
+
+function renderRevisionCard(i, k) {
+  const tier = rvTier(i);
+  const lv = i.level || 'C';
+  // v3.5.0：卡片左侧色条与级别徽章都以 tier 为准（原文缺陷档用紫色，不落 A/B/C）
+  const skin = (tier === 'orig') ? 'orig' : lv;
+  const loc = rvLoc(i);
+  const who = (i.discovered_by || []).join(' · ');
+  // 交叉一致性条目不在段/权项容器里，没有段号可定位，只有「检查项 + 建议」
+  const isCross = !i.src_text && !i.trans_text && !loc;
+  let h = `<article class="rvcard lv-${skin}" id="rv-${i.anchor_id || (loc ? loc.replace(/[^0-9A-Za-z]/g, '') : k)}">`;
+  h += `<div class="rvhead"><span class="rv-idx">${k}</span>`;
+  if (loc) h += `<span class="rv-loc">${escapeHtml(loc)}</span>`;
+  if (tier === 'orig') {
+    h += `<span class="issue-badge badge-orig">原文</span>`;
+  } else {
+    h += `<span class="issue-badge badge-${lv}">${lv} 级</span>`;
+  }
+  // v3.5.0：把定级依据摊开 —— 错误程度（Ⅰ/Ⅱ/Ⅲ）+ 是哪一档的证据。
+  if (i.error_level) {
+    h += `<span class="etype-badge">${escapeHtml(i.error_level)}`
+       + `${i.error_level_label ? ' ' + escapeHtml(i.error_level_label) : ''}</span>`;
+  }
+  if (i.evidence) {
+    const weak = (i.evidence !== '原文原句') ? ' evi-weak' : '';
+    h += `<span class="evi-badge${weak}">证据：${escapeHtml(i.evidence)}</span>`;
+  }
+  if (i.type) h += `<span class="type-badge">${escapeHtml(i.type)}</span>`;
+  if (i.source === 'original') h += `<span class="source-badge">原文问题</span>`;
+  if (who) h += `<span class="rv-who">${escapeHtml(who)} 发现</span>`;
+  h += `</div><div class="rvgrid">`;
+  if (isCross) {
+    h += `<div class="rvlab">检查项</div><div class="rvcell c-src">`
+       + `${escapeHtml(i.term_pair || '交叉一致性')}</div>`;
+    h += `<div class="rvlab">建议</div><div class="rvcell c-new">`
+       + `${escapeHtml(i.suggestion || '—')}</div>`;
+  } else {
+    const f = rvFixed(i);
+    h += `<div class="rvlab">原文</div><div class="rvcell c-src">${rvSrc(i)}</div>`;
+    h += `<div class="rvlab">现译</div><div class="rvcell c-old">${f.oldHtml}</div>`;
+    h += `<div class="rvlab">改后</div><div class="rvcell c-new">${f.newHtml}</div>`;
+  }
+  h += `</div>`;
+  const why = i.reason_short || i.text || '';
+  if (why) h += `<div class="rvwhy"><b>原因</b>${escapeHtml(why)}</div>`;
+  // v4.0.3：原因栏只放 ≤42 字摘要，完整描述在此折叠（此前修订清单视图无处可看全）
+  const whyFull = i.text || '';
+  if (whyFull && whyFull !== why) {
+    h += `<details class="rvwhy-more"><summary>详情</summary>`
+       + `<div class="nitem-text">${escapeHtml(whyFull)}</div></details>`;
+  }
+  return h + `</article>`;
+}
+
+function renderRevisionView() {
+  const box = document.getElementById('revision-view');
+  if (!box) return;
+  const all = collectAllIssues();
+  const byTier = {};
+  RV_TIERS.forEach(t => { byTier[t[0]] = []; });
+  all.forEach(i => {
+    const t = rvTier(i);
+    if (byTier[t]) byTier[t].push(i);
+  });
+  let html = '';
+  RV_TIERS.forEach(([key, title, intro, cls]) => {
+    const items = byTier[key] || [];
+    html += `<section class="rvsec ${cls}"><h2>${title}`
+          + `<span class="rv-cnt">${items.length}</span></h2>`;
+    if (intro) html += `<div class="rv-intro">${intro}</div>`;
+    if (!items.length) html += `<div class="rvempty">本档无条目。</div>`;
+    items.forEach((i, n) => { html += renderRevisionCard(i, n + 1); });
+    html += `</section>`;
+  });
+  box.innerHTML = html;
+}
+
+/** 视图切换：修订清单（默认）/ 段落对照。纯 CSS 开关，两视图都已在 DOM 里。 */
+function setView(v) {
+  if (v !== 'table') v = 'list';
+  document.body.classList.toggle('view-list', v === 'list');
+  const tl = document.getElementById('tab-list');
+  const tt = document.getElementById('tab-table');
+  if (tl) tl.classList.toggle('on', v === 'list');
+  if (tt) tt.classList.toggle('on', v === 'table');
+  const bar = document.querySelector('.ptoolbar label');
+  if (bar) bar.style.display = (v === 'table') ? '' : 'none';
+  const hint = document.querySelector('.ptoolbar .hint');
+  if (hint) hint.style.display = (v === 'table') ? '' : 'none';
+}
+
+// Boot
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
