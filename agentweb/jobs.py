@@ -72,6 +72,26 @@ class _Pool:
     def stop(self):
         with self.cv:self.stopping=True;self.cv.notify_all()
 
+
+def _bill_from_budget(tid, workdir):
+    """2026-12-02 计费补漏：任务异常失败时拿不到 outcome，按 state/budget.json 补记用量（只记增量，续跑不重复）。"""
+    try:
+        b = json.loads((Path(workdir) / 'state/budget.json').read_text())
+        row = db.task_get(tid); old = json.loads(row['result'] or '{}')
+        ti = int(b.get('tokens_in', 0) or 0); to = int(b.get('tokens_out', 0) or 0); ca = int(b.get('cache_tokens', 0) or 0)
+        calls = int(b.get('model_calls', 0) or 0) + int(b.get('sub_calls', 0) or 0)
+        import skill_runtime
+        cost = skill_runtime.compute_cost(pipes.CFG, ti, to, ca, model=pipes.CFG.get('model'))
+        di = max(0, ti - int(old.get('tokens_in', 0) or 0)); do = max(0, to - int(old.get('tokens_out', 0) or 0))
+        dc = max(0, cost - float(row['cost'] or 0)); dn = max(0, calls - int(old.get('model_calls', 0) or 0))
+        if not (di or do):
+            return
+        old.update(tokens_in=ti, tokens_out=to, cache_tokens=ca, model_calls=calls, cost=cost)
+        db.task_update(tid, result=json.dumps(old, ensure_ascii=False), tokens=ti + to, cost=cost)
+        db.usage_add(row['username'], tid, row['kind'], di, do, dc, 'failed', calls=dn)
+    except Exception:
+        pass
+
 def _runner_factory(work_root,submit=None):
     def run(tid,workdir):
         if not db.task_transition(tid,'queued','running',started=db.now()):return
@@ -92,9 +112,9 @@ def _runner_factory(work_root,submit=None):
                 changed=db.task_transition(tid,'running',status,finished=finished,result=json.dumps(out,ensure_ascii=False),tokens=ti+to,cost=cost,error=str(out.get('error') or '')[:500])
                 if not changed and db.task_get(tid)['status']=='canceled':
                     out.pop('pending',None);db.task_update(tid,result=json.dumps(out,ensure_ascii=False),tokens=ti+to,cost=cost)
-            if di or do:db.usage_add(row['username'],tid,row['kind'],di,do,dc,out.get('note',''))
+            if di or do:db.usage_add(row['username'],tid,row['kind'],di,do,dc,out.get('note',''),calls=max(0,int(out.get('model_calls') or 0)-int(old.get('model_calls',0) or 0)))
             # 校对页转来的任务不需要对话框：遇确认点自动应答并重新排队（最多 6 次）。
-            if status=='paused' and params.get('auto_continue') and out.get('pending') and submit:
+            if status=='paused' and params.get('auto_continue') and params.get('skill_id')!='terminology-upload' and out.get('pending') and not out['pending'].get('must_ask') and submit:
                 pending=out['pending'];tries=int(params.get('_auto_continue_count') or 0)
                 if tries<6 and pending.get('digest'):
                     params['_auto_continue_count']=tries+1
@@ -104,10 +124,10 @@ def _runner_factory(work_root,submit=None):
                         log('自动应答确认点 %d：%s' % (tries+1,(pending.get('question') or '')[:40].replace('\n',' ')))
                         submit(tid,row['kind'])
         except pipes.UserError as e:
-            db.task_transition(tid,'running','failed',error=str(e)[:500],finished=db.now());log('任务失败：'+str(e)[:300])
+            db.task_transition(tid,'running','failed',error=str(e)[:500],finished=db.now());log('任务失败：'+str(e)[:300]);_bill_from_budget(tid,workdir)
         except Exception as e:
             # Keep input, model keys, provider response bodies and tracebacks out of logs.
-            db.task_transition(tid,'running','failed',error='运行失败：'+type(e).__name__,finished=db.now());log('运行失败类型：'+type(e).__name__)
+            db.task_transition(tid,'running','failed',error='运行失败：'+type(e).__name__,finished=db.now());log('运行失败类型：'+type(e).__name__);_bill_from_budget(tid,workdir)
     return run
 
 class Jobs:
@@ -125,7 +145,10 @@ class Jobs:
         self.light=_Pool('light',int(cfg.get('light_workers',4)),runner,root)
         self.agent=_Pool('agent',agent_workers,runner,root,_MemoryAdmission(minimum_mb,reserve_mb));self.root=Path(root)
         # Fail interrupted work honestly; durable paused SDK tasks remain resumable.
+        # 2026-12-02 计费补漏-重启中断：重启中断的任务也按账本补记已发生的用量
+        _interrupted=[r['id'] for r in db.q("SELECT id FROM tasks WHERE status='running'")]
         db.x("UPDATE tasks SET status='failed',error='服务重启中断任务，请重新提交',finished=? WHERE status='running'",(db.now(),))
+        for _tid in _interrupted:_bill_from_budget(_tid,self.root/_tid if hasattr(self,'root') else Path(root)/_tid)
         holder['jobs']=self
         for r in db.q("SELECT id,kind FROM tasks WHERE status='queued' ORDER BY created") :self.submit(r['id'],r['kind'])
     def submit(self,tid,kind):

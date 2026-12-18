@@ -53,7 +53,16 @@ def main():
 
         biblio = {}
         for i in range(0, len(pns), BATCH):
-            biblio.update(bibliography_batch(pns[i:i + BATCH]))
+            chunk = pns[i:i + BATCH]
+            try:
+                biblio.update(bibliography_batch(chunk))
+            except ApiError:
+                # 一个成员号不被接受时不连累整个同族：逐个重取，取不到的保留号码、日期留空
+                for pn in chunk:
+                    try:
+                        biblio.update(bibliography_batch([pn]))
+                    except ApiError as e1:
+                        print(f"⚠️ {pn} 著录项目取不到（{e1}），已保留号码", file=sys.stderr)
     except ApiError as e:
         print(f"中止: {e}", file=sys.stderr)
         sys.exit(2)

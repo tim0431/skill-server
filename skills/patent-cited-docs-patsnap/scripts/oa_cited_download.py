@@ -210,11 +210,11 @@ def identify_cited_docs(text: str):
             # 表格区结束：下一节标题（如“6.审查的结论性意见”）
             if "结论性意见" in line or re.match(r"^\s*\d{1,2}\s*[.．]", line):
                 break
-            hm = re.match(r"^\s*(\d{1,2})\s+(\S.*)$", line)
+            hm = re.match(r"^\s*(\d{1,2})(?:\s+(\S.*))?\s*$", line)
             if hm:
                 if cur_num is not None:
                     entries.append((cur_num, " ".join(cur_lines)))
-                cur_num, cur_lines = hm.group(1), [hm.group(2)]
+                cur_num, cur_lines = hm.group(1), ([hm.group(2)] if hm.group(2) else [])
             elif cur_num is not None and line.strip():
                 cur_lines.append(line.strip())  # 折行内容并入当前条目
         if cur_num is not None:
@@ -241,7 +241,7 @@ def identify_cited_docs(text: str):
     sr = re.search(r"检\s*索\s*报\s*告", body_zone)
     if sr:
         body_zone = body_zone[: sr.start()]
-    for m in re.finditer(r"对比文件\s*(\d{1,2})\s*[（(]\s*" + PN_RE + r"\s*[）)]", body_zone):
+    for m in re.finditer(r"对比文件\s*(\d{1,2})\s*[（(]\s*" + PN_RE + r"\s*[）)，,；;]", body_zone):
         num, pn = m.group(1), normalize_pn(m.group(2))
         if valid_pn(pn):
             label = f"D{num}"

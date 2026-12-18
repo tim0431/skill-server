@@ -58,6 +58,16 @@ CREATE INDEX IF NOT EXISTS idx_feedbacks_task ON feedbacks(task_id);
 """
 
 
+
+def _cost(price, ti, to, cache=0):
+    """2026-12-02 计费补漏：按配置里的峰谷 + 缓存三档计价；旧字段 in_cny_per_mtok 读不到导致费用恒为 0。"""
+    try:
+        import skill_runtime
+        return skill_runtime.compute_cost({'price': price or {}}, ti, to, cache)
+    except Exception:
+        p = price or {}
+        return round(ti / 1e6 * float(p.get('in_cny_per_mtok', 0)) + to / 1e6 * float(p.get('out_cny_per_mtok', 0)), 4)
+
 def init_db():
     for stmt in SCHEMA.split(';'):
         if stmt.strip():
@@ -759,7 +769,7 @@ def apply_memory(items, roots, fid, task_id, skill_id):
                     existing = mpath.read_text(encoding='utf-8')
                 except OSError:
                     existing = ''
-                keys = [_key(re.sub(r'^- \[[^\]]*\]\s*(\[反馈\]\s*)?', '', ln).split('（反馈 ')[0])
+                keys = [_key(re.sub(r'^- \[[^\]]*\]\s*(\[[^\]]*\]\s*)?', '', ln).split('（反馈 ')[0])
                         for ln in existing.splitlines() if ln.startswith('- [')]
                 lines = []
                 for m in rules:
@@ -767,7 +777,8 @@ def apply_memory(items, roots, fid, task_id, skill_id):
                     if any(k == e or (len(k) > 8 and difflib.SequenceMatcher(None, k, e).ratio() >= 0.85) for e in keys):
                         continue
                     keys.append(k)
-                    line = '- [%s] [反馈] %s%s' % (time.strftime('%Y-%m-%d'), m['text'], tag)
+                    line = '- [%s] [%s·定稿·已确认] %s%s' % (time.strftime('%Y-%m-%d'), '偏好' if scope == 'user' else '要求',
+                                                         m['text'], tag)
                     lines.append(line)
                     written.append({'kind': 'rule', 'scope': scope, 'line': line,
                                     'label': '%s规则：%s' % ('本案' if scope == 'case' else '个人', m['text'])})
@@ -1016,7 +1027,7 @@ def run(env, fid, src):
     (d / 'diff.json').write_text(json.dumps({'stats': stats, 'changes': changes}, ensure_ascii=False), encoding='utf-8')
     ti = int(usage.get('prompt_tokens') or 0)
     to = int(usage.get('completion_tokens') or 0)
-    cost = round(ti / 1e6 * float(env.price.get('in_cny_per_mtok', 0)) + to / 1e6 * float(env.price.get('out_cny_per_mtok', 0)), 4)
+    cost = _cost(env.price, ti, to, int(usage.get('prompt_cache_hit_tokens') or 0))
     if ti or to:
         db.usage_add(row['username'], row['task_id'], 'feedback', ti, to, cost, 'feedback=' + fid)
     result = {'summary': summary['summary'], 'changes': summary['changes'], 'stats': stats,

@@ -37,15 +37,31 @@ CN_FUNCTION_WORDS = {
 def split_claims(text):
     """分割中文权利要求文本"""
     # 匹配 "权利要求X" 或 "权X" 或 独立行数字
+    # 只认行首的权项起点；正文里的「如权利要求1所述」是引用，不是新的一项。
+    # 编号须从 1 起逐项递增（取最长的一串），说明书里别的编号列表不会被当成权项。
     patterns = [
-        re.compile(r'权利要求\s*(\d+)'),
-        re.compile(r'权\s*(\d+)'),
-        re.compile(r'^\s*(\d+)[\.\、\)）]\s', re.MULTILINE),
+        re.compile(r'^[ \t\u3000]*[\[【［]\s*权利要求\s*(\d+)\s*[\]】］][ \t\u3000]*', re.MULTILINE),
+        re.compile(r'^[ \t\u3000]*(\d+)\s*[\.\、．\)）][ \t\u3000]*', re.MULTILINE),
+        re.compile(r'^[ \t\u3000]*权利要求\s*(\d+)\s*[\.\、．:：][ \t\u3000]*', re.MULTILINE),
     ]
 
     for pat in patterns:
-        parts = pat.split(text)
-        if len(parts) > 2:
+        seqs, cur = [], []
+        for m in pat.finditer(text):
+            n = int(m.group(1))
+            if n == 1:
+                cur = [m]
+                seqs.append(cur)
+            elif cur and n == int(cur[-1].group(1)) + 1:
+                cur.append(m)
+        best = max(seqs, key=len) if seqs else []
+        if best:
+            ends = [mm.start() for mm in best[1:]]
+            _tail = re.search(r'^[ \t\u3000]*(?:[\[【［]\s*)?(?:说明书|技术领域|摘要|说明书摘要)', text[best[-1].end():], re.MULTILINE)
+            ends.append(best[-1].end() + _tail.start() if _tail else len(text))
+            parts = ['']
+            for mm, e in zip(best, ends):
+                parts += [mm.group(1), text[mm.end():e]]
             claims = []
             # parts: [前导, num1, text1, num2, text2, ...]
             for i in range(1, len(parts), 2):

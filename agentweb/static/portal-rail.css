@@ -18,21 +18,21 @@ html[data-portal-rail-desktop="closed"] body>header,html[data-portal-rail-deskto
 /* 我的任务：所有带左侧栏的页面统一常驻（与工作台首页同一套观感） */
 .rail .rail-tasks{margin-top:16px;padding-top:13px;border-top:1px solid var(--pt-line,#e0e7f4);display:flex;flex-direction:column;max-height:calc(100vh - 330px);min-height:0}
 .rail .rail-tasks[hidden]{display:none!important}
-.rail .rail-tasks-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 10px 8px;color:#93a0b6;font-size:10px;letter-spacing:.4px}
-.rail .rail-tasks-head b{font-size:10px;font-weight:600;color:#73809a;letter-spacing:.6px}
+.rail .rail-tasks-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 10px 8px;color:#93a0b6;font-size:11px;letter-spacing:.4px}
+.rail .rail-tasks-head b{font-size:11px;font-weight:600;color:#73809a;letter-spacing:.6px}
 .rail .rail-task-list{overflow:auto;display:flex;flex-direction:column;gap:2px;padding-right:3px}
 .rail .rail-task{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:11px;color:#5b6a83;text-align:left;cursor:pointer}
 .rail .rail-task:hover{background:#f3f6fd}
 .rail .rail-task.on{background:#eef2ff;color:var(--pt-main,#4059df);font-weight:600}
-.rail .rail-task .rt-dot{width:5px;height:5px;border-radius:50%;flex:none;background:#9aa5b7}
-.rail .rail-task[data-status=running] .rt-dot,.rail .rail-task[data-status=queued] .rt-dot{background:#6981c2}
-.rail .rail-task[data-status=done] .rt-dot{background:#4f9175}
-.rail .rail-task[data-status=paused] .rt-dot{background:#be9b62}
-.rail .rail-task[data-status=failed] .rt-dot{background:#c0747c}
-.rail .rail-task[data-status=blocked] .rt-dot{background:#b49a6f}
+.rail .rail-task .rt-dot{width:5px;height:5px;border-radius:50%;flex:none;background:#8792a8}
+.rail .rail-task[data-status=running] .rt-dot,.rail .rail-task[data-status=queued] .rt-dot{background:#3366e0}
+.rail .rail-task[data-status=done] .rt-dot{background:#1f9d63}
+.rail .rail-task[data-status=paused] .rt-dot{background:#e8a317}
+.rail .rail-task[data-status=failed] .rt-dot{background:#dc3d47}
+.rail .rail-task[data-status=blocked] .rt-dot{background:#9b59d0}
 .rail .rail-task .rt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rail .rail-task .rt-time{flex:none;font-size:9px;color:#a4aec1;font-variant-numeric:tabular-nums}
-.rail .rail-task-empty{margin:2px 10px;color:#a4aec1;font-size:10px;line-height:1.7}
+.rail .rail-task .rt-time{flex:none;font-size:11px;color:#a4aec1;font-variant-numeric:tabular-nums}
+.rail .rail-task-empty{margin:2px 10px;color:#a4aec1;font-size:11px;line-height:1.7}
 @media(max-width:900px){.rail .rail-tasks{display:none!important}}
 
 /* 侧栏尺寸与标签统一到工作台首页那一套（窄屏沿用各页原有响应式规则） */
@@ -43,10 +43,82 @@ html[data-portal-rail-desktop="closed"] body>header,html[data-portal-rail-deskto
  .rail .brand-icon svg{width:20px;height:20px;stroke:currentColor}
  .rail .brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px;color:var(--ink,#18243a)}
  .rail .rail-nav{display:flex;flex-direction:column;gap:7px}
- .rail .rail-link{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:10px;font-size:12px;color:#7b88a0}
+ .rail .rail-link{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:10px;font-size:13px;color:#7b88a0}
  .rail .rail-link.on{background:#eef2ff;color:var(--primary,#4059df);font-weight:600}
  .rail .rail-link:hover{background:#f5f7fb}
  .rail .rail-link.on:hover{background:#e9eeff}
  .rail .rail-link svg{width:17px;height:17px;flex:none}
  .rail .rail-section{display:none}
 }
+
+/* 侧栏右边缘拖拽调宽（宽屏） */
+.portal-rail-resizer{display:none}
+@media(min-width:851px){
+ .rail .portal-rail-resizer{display:block;position:absolute;top:0;right:-4px;width:8px;height:100%;cursor:col-resize;z-index:2;touch-action:none}
+ .rail .portal-rail-resizer::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background .15s}
+ .rail .portal-rail-resizer:hover::after,.rail .portal-rail-resizer:focus-visible::after,html.portal-rail-resizing .rail .portal-rail-resizer::after{background:var(--pt-main,#4059df)}
+ .rail .portal-rail-resizer:focus-visible{outline:none}
+ html.portal-rail-resizing,html.portal-rail-resizing *{cursor:col-resize!important;user-select:none!important}
+}
+/* rail-font-unify: 字体、行高与首页一致 */
+@media(min-width:851px){.rail{line-height:normal;letter-spacing:.15px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}.rail .rail-link{line-height:normal}.rail .brand .brand-word{line-height:normal}}
+
+/* rail-shared: 左侧栏唯一规格（所有页面共用，页面内的侧栏样式不再生效）。断点、尺寸以工作台首页为准；颜色仍交给主题。 */
+html:root{--rail:212px}
+html:root body{--rail:inherit}
+@media(max-width:1100px){html:root{--rail:178px}}
+@media(max-width:850px){html:root{--rail:72px}}
+@media(max-width:650px){html:root{--rail:0px}}
+html:root[data-portal-rail-desktop="closed"]{--rail:0px}
+@media(min-width:651px){
+ html:root body>aside.rail{width:var(--rail);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;box-sizing:border-box;padding:30px 19px 22px!important;font-size:15px;line-height:normal;letter-spacing:.15px}
+ html:root body>aside.rail .brand{display:flex;align-items:center;gap:10px;margin:0 8px 46px;text-decoration:none}
+ html:root body>aside.rail .brand-icon{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center}
+ html:root body>aside.rail .brand-icon svg{width:20px;height:20px}
+ html:root body>aside.rail .brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px;line-height:normal;white-space:nowrap}
+ html:root body>aside.rail .rail-nav{display:flex;flex-direction:column;gap:7px;margin:0}
+ html:root body>aside.rail .rail-link{display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:13px 14px;border-radius:10px;font-size:13px;line-height:normal;min-width:0;text-decoration:none}
+ html:root body>aside.rail .rail-link.on{font-weight:600}
+ html:root body>aside.rail .rail-link svg{width:17px;height:17px;flex:none}
+ html:root body>aside.rail .rail-link span{display:inline}
+ html:root body>aside.rail .brand>div:last-child{display:block}
+}
+@media(min-width:651px) and (max-width:1100px){
+ html:root body>aside.rail{padding:26px 12px!important}
+ html:root body>aside.rail .brand{margin:0 8px 36px}
+ html:root body>aside.rail .brand-word{font-size:15px;letter-spacing:0}
+}
+@media(min-width:651px) and (max-width:850px){
+ html:root body>aside.rail{padding:24px 13px!important}
+ html:root body>aside.rail .brand{margin:0 6px 35px}
+ html:root body>aside.rail .brand-icon{width:33px;height:33px}
+ html:root body>aside.rail .brand>div:last-child,html:root body>aside.rail .rail-link span,html:root body>aside.rail .rail-section,html:root body>aside.rail .rail-note,html:root body>aside.rail .rail-foot{display:none}
+ html:root body>aside.rail .rail-link{justify-content:center;padding:14px 10px}
+}
+
+/* 桌面端收起侧栏：完全隐藏（共享块的 display 规则优先级更高，这里需要同等以上的优先级覆盖） */
+html:root[data-portal-rail-desktop="closed"]:not([data-portal-rail-mobile="open"]) body>aside.rail{display:none!important}
+html:root body>aside.rail .rail-link svg{width:17px;height:17px;flex:none}
+
+/* 最近任务：第一行技能名，第二行案号 */
+html:root body>aside.rail .rail-task{align-items:flex-start}
+html:root body>aside.rail .rail-task .rt-dot{margin-top:6px}
+html:root body>aside.rail .rail-task .rt-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+html:root body>aside.rail .rail-task .rt-main .rt-name{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html:root body>aside.rail .rail-task .rt-case{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;font-weight:400;color:var(--muted,#98a2b5);opacity:.85}
+html:root body>aside.rail .rail-task .rt-time{line-height:1.5}
+
+html:root body>aside.rail .rail-task{line-height:1.45}
+html:root body>aside.rail .rail-task .rt-main{line-height:1.45}
+html:root body>aside.rail .rail-task{flex:none;height:auto}
+/* 站内提醒弹窗 */
+.rail-notice{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,23,42,.4);animation:railNoticeIn .16s ease-out}
+.rail-notice-box{width:min(440px,100%);padding:24px;border:1px solid var(--pt-line,#e3e8f2);border-radius:12px;background:var(--pt-panel,#fff);color:var(--pt-ink,#1f2a44);box-shadow:0 16px 40px rgba(15,23,42,.18)}
+.rail-notice-box h3{margin:0 0 8px;font-size:16px;font-weight:600}
+.rail-notice-box p{margin:0 0 24px;font-size:14px;line-height:1.7;color:var(--pt-muted,#4a5874);white-space:pre-line}
+.rail-notice-act{display:flex;justify-content:flex-end;gap:8px}
+.rail-notice-act button{height:32px;padding:0 16px;border:1px solid var(--pt-line,#d5dbe8);border-radius:8px;background:var(--pt-panel,#fff);color:var(--pt-ink,#1f2a44);font:inherit;font-size:13px;cursor:pointer}
+.rail-notice-act button:hover{filter:brightness(.97)}
+.rail-notice-act .rail-notice-primary{border-color:var(--pt-main,#4059df);background:var(--pt-main,#4059df);color:#fff}
+.rail-notice-act .rail-notice-primary:hover{filter:brightness(1.08)}
+@keyframes railNoticeIn{from{opacity:0}to{opacity:1}}

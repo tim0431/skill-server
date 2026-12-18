@@ -145,6 +145,37 @@ def normalize_number(country, number):
 
 
 
+_FAIL_MSG = '情報が取得できませんでした'
+
+
+def unavailable_families(output_dir, families):
+    """照会画面で書類一覧が「情報が取得できませんでした」になった対象国（OPD 側の一時的な取得失敗）。"""
+    p = Path(output_dir) / 'document_list_expanded.txt'
+    if not p.is_file():
+        return []
+    targets = {f.strip().upper() for f in (families or '').split(',') if f.strip()}
+    text = p.read_text(encoding='utf-8', errors='replace')
+    failed = []
+    for block in re.split(r'\n(?=[A-Z]{2}\t[A-Z]{2}\.)', text)[1:]:
+        cc = block[:2]
+        if targets and cc not in targets:
+            continue
+        if _FAIL_MSG in block and not re.search(r'^\t\d{4}-\d{2}-\d{2}\t', block, re.M) and cc not in failed:
+            failed.append(cc)
+    return failed
+
+
+def mark_unavailable(output_dir, failed):
+    p = Path(output_dir) / 'download_report.json'
+    try:
+        import json
+        data = json.loads(p.read_text(encoding='utf-8'))
+        data['unavailableFamilies'] = failed
+        p.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+    except (OSError, ValueError) as e:
+        print('WARNING: could not mark unavailable families:', e)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description='Download patent examination documents from J-PlatPat OPD'
@@ -246,6 +277,20 @@ def main():
 
     print('Running:', ' '.join(cmd))
     result = subprocess.run(cmd, env=env)
+
+    # OPD は同族ごとの書類一覧を個別に取りに行き、一時的に「情報が取得できませんでした」になることがある
+    # （bb388d：EP だけ取得失敗、数分後の再照会では 42 件取得）。照会のみのときは一度だけ照会し直す。
+    if result.returncode == 0:
+        failed = unavailable_families(output_dir, args.families)
+        if failed and args.dry_run:
+            print('OPD document list unavailable for', ','.join(failed), '- retrying once')
+            import time
+            time.sleep(5)
+            result = subprocess.run(cmd, env=env)
+            failed = unavailable_families(output_dir, args.families) if result.returncode == 0 else failed
+        if failed and result.returncode == 0:
+            print('OPD document list still unavailable for', ','.join(failed))
+            mark_unavailable(output_dir, failed)
 
 
     if result.returncode != 0:

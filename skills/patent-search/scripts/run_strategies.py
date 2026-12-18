@@ -28,6 +28,20 @@ EXECUTABLE_TYPES = {"keyword", "keyword_balance", "keyword_proximity", "keyword_
                     "assignee", "inventor", "semantic"}
 IDEAL_LO, IDEAL_HI = 20, 200
 MAX_PROGRESSIVE_RUNS = 12  # 块组合 count 上限，防积分浪费
+RETRY_WAITS = (10, 30)  # v1.2.3：单条检索偶发失败（如供应商非严格成功）自动重试
+
+
+def search_r(*a, **k):
+    last = None
+    for w in (0,) + RETRY_WAITS:
+        if w:
+            time.sleep(w)
+        try:
+            return search(*a, **k)
+        except Exception as e:  # 受控通道抛出的异常类型不固定
+            last = e
+            print(f"  ⚠️ 检索失败（第 {((0,) + RETRY_WAITS).index(w) + 1} 次）: {e}", file=sys.stderr)
+    raise ApiError(str(last))
 
 
 def verdict(n):
@@ -106,13 +120,13 @@ def main():
                                  "patent_id": r.get("patent_id")} for r in rows]
                 audit["hits_shown"] += len(rows)
                 continue
-            total, _ = search(q, limit=1)
+            total, _ = search_r(q, limit=1)
             rec = {"id": sid, "route": st.get("route"), "type": stype,
                    "query": q, "count": total, "verdict": verdict(total)}
             # 召回探针
             if seeds:
                 probe_q = f"PN:({' OR '.join(seeds)}) AND ({q})"
-                _, hits = search(probe_q, limit=50)
+                _, hits = search_r(probe_q, limit=50)
                 hit_pns = [normalize_pubno(h.get("pn")) for h in hits]
                 rec["seeds_hit"] = [s for s in seeds if s in hit_pns]
                 for s in rec["seeds_hit"]:
@@ -120,7 +134,7 @@ def main():
             audit["strategies"].append(rec)
             # --fetch：拉取题录供 S5
             if args.fetch and rec["verdict"] in ("ideal", "too_many"):
-                _, rows = search(q, limit=args.top)
+                _, rows = search_r(q, limit=args.top)
                 fetched[sid] = [{"pn": normalize_pubno(r.get("pn")), "title": r.get("title"),
                                  "pbdt": r.get("pbdt"), "apdt": r.get("apdt"),
                                  "assignee": r.get("current_assignee"),
@@ -133,17 +147,38 @@ def main():
         for bl in bs.get("blocks", []):
             if not bl.get("query") or runs >= MAX_PROGRESSIVE_RUNS:
                 continue
-            total, _ = search(bl["query"], limit=1)
-            audit["blocked_search"]["blocks"].append(
-                {"id": bl["id"], "role": bl.get("role"), "count": total, "query": bl["query"]})
             runs += 1
+            try:
+                total, _ = search_r(bl["query"], limit=1)
+                audit["blocked_search"]["blocks"].append(
+                    {"id": bl["id"], "role": bl.get("role"), "count": total, "query": bl["query"]})
+            except Exception as e:
+                audit["blocked_search"]["blocks"].append(
+                    {"id": bl["id"], "role": bl.get("role"), "count": None,
+                     "query": bl["query"], "error": str(e)})
         for q in bs.get("progressive_queries", []):
             if runs >= MAX_PROGRESSIVE_RUNS:
                 break
-            total, _ = search(q, limit=1)
-            audit["blocked_search"]["progressive"].append(
-                {"query": q, "count": total, "verdict": verdict(total)})
             runs += 1
+            try:
+                total, _ = search_r(q, limit=1)
+                audit["blocked_search"]["progressive"].append(
+                    {"query": q, "count": total, "verdict": verdict(total)})
+            except Exception as e:
+                audit["blocked_search"]["progressive"].append(
+                    {"query": q, "count": None, "verdict": "error", "error": str(e)})
+        # IPC 反向校准（S1，v1.2.3）：每个初判分类组 AND 主题词取 top20 题录，供 LLM 判定吻合与否
+        for cal in spec.get("ipc_calibration", []) or []:
+            try:
+                total, rows = search_r(cal["query"], limit=20)
+                audit.setdefault("ipc_calibration", []).append(
+                    {"ipc": cal.get("ipc"), "query": cal["query"], "count": total,
+                     "top_titles": [{"pn": normalize_pubno(r.get("pn")), "title": r.get("title")}
+                                    for r in (rows or [])]})
+                audit["hits_shown"] += len(rows or [])
+            except Exception as e:
+                audit.setdefault("ipc_calibration", []).append(
+                    {"ipc": cal.get("ipc"), "query": cal["query"], "error": str(e)})
     except ApiError as e:
         print(f"中止（按 §4.2 纪律）: {e}", file=sys.stderr)
         audit["aborted"] = str(e)

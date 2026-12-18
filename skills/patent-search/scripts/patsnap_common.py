@@ -185,12 +185,14 @@ def extract_dates(bd, pn=""):
 
 
 def compose_pn(country, doc_number, kind):
-    """country+doc_number+kind → 公开号。美国公开号（A 类）补前导 0：年4位+序列7位共11位；B 类授权号不补。"""
+    """country+doc_number+kind → 公开号。
+    美国申请公开（2001 年起，A1/A2/A9）是「年 4 位 + 序列 7 位」共 11 位，接口有时给成年+6 位，在年份后补 0；
+    2001 年前的美国授权专利种类代码也是 A，但号码就是 7 位（如 US4980239A），不能补零。"""
     c = (country or "").upper()
     n = str(doc_number or "").strip()
     k = (kind or "").upper()
-    if c == "US" and k.startswith("A") and len(n) < 11 and n.isdigit():
-        n = n.zfill(11)
+    if c == "US" and k[:1] == "A" and n.isdigit() and len(n) == 10 and n[:2] in ("20", "19"):
+        n = n[:4] + "0" + n[4:]
     return f"{c}{n}{k}"
 
 

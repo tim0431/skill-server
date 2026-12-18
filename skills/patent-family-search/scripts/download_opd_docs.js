@@ -228,17 +228,26 @@ function downloadFile(fileUrl, destPath, timeoutMs = 120000) {
 }
 
 
+const USED_FILENAMES = new Set();
+
 async function downloadDocument(context, link, docInfo, outputDir) {
   try {
     const country = docInfo.family || 'XX';
     const dateClean = (docInfo.date || 'nodate').replace(/-/g, '');
     const displayName = getDisplayName(docInfo.name, country);
-    const filenameBase = `${country}_${dateClean}_${safeName(displayName)}`;
+    let filenameBase = `${country}_${dateClean}_${safeName(displayName)}`;
+    // 同一次运行里同日同名的文书（EP 常见）各存一份：第二份起加 _2、_3
+    if (USED_FILENAMES.has(filenameBase)) {
+      let k = 2;
+      while (USED_FILENAMES.has(`${filenameBase}_${k}`)) k++;
+      filenameBase = `${filenameBase}_${k}`;
+    }
+    USED_FILENAMES.add(filenameBase);
     // 既に取得済みならスキップ（--include で後から追加取得する際の重複を防ぐ）
     const existing = path.join(outputDir, `${filenameBase}.pdf`);
     if (fs.existsSync(existing) && fs.statSync(existing).size > 1000) {
       log(`  Skipped (already exists): ${filenameBase}.pdf`);
-      return fs.statSync(existing).size;
+      return { success: true, type: 'pdf', filename: `${filenameBase}.pdf`, size: fs.statSync(existing).size, skipped: true };
     }
     log(`  Downloading ${country}: ${filenameBase}...`);
 
@@ -247,8 +256,14 @@ async function downloadDocument(context, link, docInfo, outputDir) {
       context.waitForEvent('page', { timeout: 30000 }),
       link.click()
     ]);
-    await viewerPage.waitForLoadState('networkidle');
-    await sleep(3000);
+    // 不等 networkidle（该站有持续后台请求，实测每件白等 10 秒以上）：等 PDF 嵌入元素出现即可，最多 20 秒。
+    await viewerPage.waitForLoadState('domcontentloaded').catch(() => {});
+    await viewerPage.waitForFunction(() => {
+      const e = document.querySelector('embed#h0400_imgPdfObj');
+      return !!(e && e.src) || /\.pdf(\?|$)/.test(location.href);
+    }, null, { timeout: 20000, polling: 300 }).catch(async () => {
+      await viewerPage.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
+    });
 
 
     // 尝试多种方式获取 PDF URL
@@ -313,6 +328,14 @@ function isFinalDispositionDocument(docName, country) {
       { pattern: /rule\s+71\s*\(3\)/i, status: 'intended-to-grant', label: 'Rule 71(3) EPC' },
       { pattern: /decision\s+to\s+refuse/i, status: 'refused', label: 'Decision to refuse' },
     ],
+    KR: [
+      { pattern: /decision\s+on\s+registration|decision\s+to\s+grant/i, status: 'granted', label: 'Written Decision on Registration' },
+      { pattern: /decision\s+(?:on|of)\s+rejection|decision\s+to\s+reject|decision\s+of\s+refusal/i, status: 'rejected', label: 'Decision of Rejection' },
+    ],
+    CN: [
+      { pattern: /notification\s+to\s+grant|授予发明专利权通知/i, status: 'granted', label: 'Notification to Grant Patent Right' },
+      { pattern: /decision\s+(?:of|on)\s+rejection|驳回决定/i, status: 'rejected', label: 'Decision of Rejection' },
+    ],
   };
 
 
@@ -327,6 +350,9 @@ function isFinalDispositionDocument(docName, country) {
 
 
 let includeRegexes = [];
+
+
+const US_CLAIMS_REPLY_RE = /amendment\/request\s+for\s+reconsideration|response\s+after\s+final|amendment\s+submitted\/entered\s+with\s+filing|response\s+to\s+election\s*\/\s*restriction/i;
 
 
 function matchesInclude(docName) {
@@ -401,11 +427,9 @@ function isWantedDocument(docName, country) {
     /request\s+for\s+correction\/amendment\s+of\s+the\s+text\s+proposed\s+for\s+grant/i,
     /request\s+for\s+correction\s+of\s+the\s+text\s+proposed\s+for\s+grant/i,
     /letter\s+accompanying\s+subsequently\s+filed\s+items/i,
-    /amended\s+claims\s+with\s+annotations/i,
     /amended\s+description\s+with\s+annotations/i,
     /amended\s+claims\s+filed\s+after\s+receipt\s+of\s+\(european\)\s+search\s+report/i,
     /amended\s+description\s+filed\s+after\s+receipt\s+of\s+\(european\)\s+search\s+report/i,
-    /amendments?\s+received\s+before\s+examination/i,
     /request\s+for\s+correction\s+of\s+the\s+text\s+proposed\s+for\s+grant/i,
     /filing\s+of\s+the\s+translations\s+of\s+the\s+claims/i,
     /french\s+translation\s+of\s+claims/i,
@@ -431,6 +455,11 @@ function isWantedDocument(docName, country) {
     /communication\s+regarding\s+the\s+transmission\s+of\s+the\s+european\s+search\s+report/i,
     // EP 答复（仅针对审查意见的修改）
     /amended\s+claims\s*$/i, /amended\s+description\s*$/i,
+    // Amendments received before examination 实为针对检索意见的答复意见书；标记版权利要求显示修改处
+    /amendments?\s+received\s+before\s+examination/i, /amended\s+claims\s+with\s+annotations/i,
+    /reply\s+to\s+communication\s+from\s+the\s+examining\s+division/i,
+    // EP 实审通知书（Art.94(3)）
+    /communication\s+from\s+the\s+examining\s+division/i, /^annex\s+to\s+the\s+communication\s*$/i,
     // EP 复审
     /notice\s+of\s+appeal/i, /grounds\s+of\s+appeal/i,
     // JP 通知书（仅官方通知书）
@@ -441,6 +470,11 @@ function isWantedDocument(docName, country) {
     /検索報告書/i,
     // JP 答复（仅针对通知书的答复）
     /意見書/i, /補正書/i, /審判請求/i, /審決/i,
+    // KR 通知书 / 答复
+    /request\s+for\s+the\s+submission\s+of\s+an\s+opinion/i,
+    /notification\s+of\s+reason\s+for\s+refusal/i,
+    /^written\s+opinion\b/i,
+    /amendment\s+including\s+specification/i,
     // CN 通知书
     /first\s+notice\s+of\s+examination\s+opinion/i,
     /审查意见通知/i, /驳回决定/i, /授予专利权通知/i,
@@ -479,8 +513,10 @@ function docCategory(docName, country) {
   //   isWantedDocument 的 keepPatterns 明确把它算作要下载的「答复」。
   //   若归 other，会出现「带★却显示灰色」——筛选一开就被自己藏掉。
   if (/意見書|上申書|応答書|審判請求書/.test(n) ||
+      /^written\s+opinion\b/i.test(n) ||
       /amendment\s*\/\s*request\s+for\s+reconsideration/i.test(n) ||
       /reply\s+to\s+communication/i.test(n) ||
+      /amendments?\s+received\s+before\s+examination/i.test(n) ||
       /applicant\s+arguments|remarks|response\s+after\s+final|observations|written\s+submission|arguments/i.test(n)) {
     return 'response';
   }
@@ -498,6 +534,7 @@ function docCategory(docName, country) {
 
   // ③ 通知书 / 官方文书
   if (/拒絶理由|拒絶査定|特許査定|審決|登録異議|検索報告書|審査前置移管通知/.test(n) ||
+      /submission\s+of\s+an\s+opinion|reason\s+for\s+refusal/i.test(n) ||
       /rejection|requirement|advisory|quayle|search\s+report|search\s+opinion|communication|notification|invitation|summons|decision|notice|reminder|examination|report/i.test(n)) {
     return 'office';
   }
@@ -802,14 +839,20 @@ async function run(options) {
     let globalDocIndex = 0;
     for (const family of families) {
       const isSelected = selectedFamilySet.has(family.family);
+      // US 答复书只有修改说明，完整权项在同日（同一申请）提交的「Claims」里，一并下载
+      const usReplyKeys = family.family === 'US'
+        ? new Set(family.docs.filter(d => US_CLAIMS_REPLY_RE.test(d.name || '')).map(d => (d.appNo || '') + '|' + d.date))
+        : null;
       for (const doc of family.docs) {
         const finalDisp = isFinalDispositionDocument(doc.name, family.family);
+        const usPairedClaims = !!usReplyKeys && /^claims\s*$/i.test((doc.name || '').trim()) &&
+                               usReplyKeys.has((doc.appNo || '') + '|' + doc.date);
         // wanted 与「本次是否选中该国」解耦：先照会后下载的两步流程里，
         // 第一步需要知道每个国家「如果下载能拿到几件」。
         const appExcluded = !!doc.appNo && excludeApps.has(doc.appNo);
         const wanted = !finalDisp && !appExcluded &&
-                       (isWantedDocument(doc.name, family.family) || matchesInclude(doc.name));
-        const category = docCategory(doc.name, family.family);
+                       (isWantedDocument(doc.name, family.family) || usPairedClaims || matchesInclude(doc.name));
+        const category = usPairedClaims ? 'amendment' : docCategory(doc.name, family.family);
         const rec = {
           family: family.family,
           name: doc.name,
@@ -841,11 +884,11 @@ async function run(options) {
             rec.wanted = true;
             rec.candidate = true;
             rec.skipped = false;
-            candidateDocs.push({ ...doc, family: family.family, linkIndex: globalDocIndex });
+            candidateDocs.push({ ...doc, family: family.family, linkIndex: globalDocIndex, _rec: rec });
           }
           report.documents.push(rec);
         } else if (isSelected && wanted) {
-          candidateDocs.push({ ...doc, family: family.family, linkIndex: globalDocIndex });
+          candidateDocs.push({ ...doc, family: family.family, linkIndex: globalDocIndex, _rec: rec });
           report.documents.push(rec);
         } else {
           report.documents.push(rec);
@@ -891,11 +934,29 @@ async function run(options) {
 
 
     // 按记录的 linkIndex 下载，确保每个候选文件对应正确的原文链接
+    // 下载结果写回收集阶段的那条记录（同族、文书名、日期都在上面），不再另起一条：
+    // 另起的那条没有 family/name，分析脚本认不出，而原记录又一直停在 downloaded:false。
+    const recordResult = (doc, res) => {
+      const ok = !!(res && res.success);
+      const rec = doc._rec || { family: doc.family, name: doc.name, date: doc.date };
+      Object.assign(rec, {
+        success: ok,
+        downloaded: ok,                      // 本地已有该文书的文件（含先前已下载、本次跳过的）
+        already_present: ok && !!res.skipped,
+        filename: ok ? res.filename : (rec.filename || ''),
+        type: ok ? res.type : rec.type,
+        size: ok ? res.size : rec.size,
+        appNo: doc.appNo || rec.appNo || '',
+        docName: doc.name || '',
+      });
+      if (ok) delete rec.error; else rec.error = (res && res.error) || 'download failed';
+      if (!doc._rec) report.documents.push(rec);
+    };
     let downloaded = 0;
     for (const doc of docsToDownload) {
       if (doc.linkIndex >= links.length) {
         log(`  Warning: link index ${doc.linkIndex} out of range (${links.length}). Skipping ${doc.name}.`);
-        report.documents.push({ family: doc.family, name: doc.name, date: doc.date, downloaded: false, error: 'Link index out of range' });
+        recordResult(doc, { success: false, error: 'Link index out of range' });
         continue;
       }
       const link = links[doc.linkIndex];
@@ -905,10 +966,10 @@ async function run(options) {
         res.appNo = doc.appNo || '';
         res.docName = doc.name || '';
       }
-      report.documents.push(res);
+      recordResult(doc, res && typeof res === 'object' ? res : { success: false, error: 'download failed' });
       downloaded++;
-      // 反爬：文档之间间隔 3 秒
-      if (downloaded < docsToDownload.length) await sleep(3000);
+      // 反爬：文档之间间隔 1.5 秒
+      if (downloaded < docsToDownload.length) await sleep(1500);
     }
 
 

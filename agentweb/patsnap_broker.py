@@ -11,7 +11,7 @@ HERE=pathlib.Path(__file__).resolve().parent
 PRIVATE=HERE/'patsnap-private'
 CONFIG=pathlib.Path('/opt/skill-server/skills/patsnap-search/config.json')
 SUPPORTED=api._FULL_SKILLS | api._DETAIL_SKILLS
-MAX_CALLS=120
+MAX_CALLS=300
 CONFIRM='确认调用'
 # 技能脚本可走的操作：检索类全部 + 著录/同族/法律状态。
 # 权利要求、说明书、PDF 仍只走逐次确认路径（体积大、易被判为文献原文传播）。

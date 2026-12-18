@@ -14,7 +14,7 @@
     margin:0; min-height:100vh; background:var(--bg); color:var(--navy);
     font-family:-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
                 "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
-    font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
+    font-size:15px; line-height:1.6; -webkit-font-smoothing:antialiased;
   }
   .shell {
     min-height:100vh; min-height:100svh; display:grid; place-items:center;
@@ -26,11 +26,11 @@
     box-shadow:0 10px 40px rgba(30,49,84,.045);
   }
   form { width:100%; margin:0; }
-  form h2 { margin:0 0 28px; font-size:24px; line-height:1.4; font-weight:600; letter-spacing:-.02em; }
+  form h2 { margin:0 0 28px; font-size:26px; line-height:1.4; font-weight:600; letter-spacing:-.02em; }
   .field { margin-top:20px; }
-  .field label { display:block; margin-bottom:8px; font-size:12px; font-weight:500; color:#4a5a72; }
+  .field label { display:block; margin-bottom:8px; font-size:13px; font-weight:500; color:#4a5a72; }
   input {
-    width:100%; height:46px; padding:0 14px; font-family:inherit; font-size:14px;
+    width:100%; height:46px; padding:0 14px; font-family:inherit; font-size:15px;
     color:var(--navy); background:#fcfdff; border:1px solid var(--border);
     border-radius:10px; outline:none; transition:border-color .16s ease, box-shadow .16s ease;
   }
@@ -40,12 +40,12 @@
   .pw input { padding-right:66px; }
   .pw-btn {
     position:absolute; right:6px; top:50%; transform:translateY(-50%);
-    height:32px; padding:0 10px; font-family:inherit; font-size:11.5px;
+    height:32px; padding:0 10px; font-family:inherit; font-size:11px;
     color:var(--slate); background:transparent; border:0; border-radius:7px; cursor:pointer;
   }
   .pw-btn:hover { background:var(--soft); color:var(--navy); }
   #btn {
-    width:100%; height:46px; margin-top:26px; font-family:inherit; font-size:14px;
+    width:100%; height:46px; margin-top:26px; font-family:inherit; font-size:15px;
     font-weight:600; color:#fff; background:linear-gradient(145deg,#526bea,#4059df);
     border:0; border-radius:10px; cursor:pointer; box-shadow:0 5px 12px rgba(64,89,223,.12);
     transition:background .16s ease, transform .1s ease;
@@ -53,39 +53,39 @@
   #btn:hover { background:var(--primary-dark); }
   #btn:active { transform:translateY(1px); }
   .login-page #btn:disabled { background:#b9c4f5; box-shadow:none; cursor:default; transform:none; }
-  .err { margin-top:12px; font-size:12px; color:#b42318; }
+  .err { margin-top:12px; font-size:13px; color:#b42318; }
   .err:empty { display:none; }
   button:focus-visible { outline:2px solid var(--primary); outline-offset:3px; }
   @media (max-width:480px) {
     .shell { padding:28px 20px; }
     .pane { padding:30px 25px; border-radius:18px; }
-    input { font-size:16px; }
-    form h2 { font-size:23px; }
+    input { font-size:15px; }
+    form h2 { font-size:20px; }
   }
 </style>
 <style id="ui-v21-refinement">/* UI 2.1 — visual refinement, no changes to workflow */
 :root{--primary:#4059df;--muted:#68758d;--line:#e5eaf2}
-.workspace-page{font-size:14px;letter-spacing:.01em}
+.workspace-page{font-size:15px;letter-spacing:.01em}
 .workspace-page .rail{padding-top:28px}
 .workspace-page .brand-icon{background:linear-gradient(155deg,#5974f3,#4059df);box-shadow:0 4px 12px #4059df24}
 .workspace-page .brand-word{letter-spacing:-.35px}
 .workspace-page .brand-sub{color:#6c7891;letter-spacing:1.4px}
-.workspace-page .rail-section{color:#73809a;font-size:10px}
+.workspace-page .rail-section{color:#73809a;font-size:11px}
 .workspace-page .rail-link{font-size:13px;color:#606f87}
 .workspace-page .rail-link.on{color:#4059df}
 .workspace-page .rail-note{background:#f8faff;border-color:#e4eaf6}
-.workspace-page .rail-note b{font-size:12px;color:#4b5a74}
+.workspace-page .rail-note b{font-size:13px;color:#4b5a74}
 .workspace-page .rail-note p{font-size:11px;color:#72819a}
-.workspace-page .rail-foot{color:#748099;font-size:9px}
+.workspace-page .rail-foot{color:#748099;font-size:11px}
 .workspace-page header{height:68px}
-.workspace-page .breadcrumb{color:#6b7890;font-size:12px}
+.workspace-page .breadcrumb{color:#6b7890;font-size:13px}
 .workspace-page .header-tag{color:#63728c;background:#fbfcff}
-.workspace-page .who,.workspace-page .link{font-size:12px;color:#586880}
+.workspace-page .who,.workspace-page .link{font-size:13px;color:#586880}
 .workspace-page .avatar{width:30px;height:30px;font-size:11px}
 .workspace-page main{padding-top:30px}
 .workspace-page .page-hero{margin-bottom:24px}
-.workspace-page .eyebrow{color:#617496;font-size:10px;letter-spacing:1.8px}
-.workspace-page .page-hero h1{font-size:29px;letter-spacing:-.8px;font-weight:650;margin:7px 0 10px;color:#1e2b43}
+.workspace-page .eyebrow{color:#617496;font-size:11px;letter-spacing:1.8px}
+.workspace-page .page-hero h1{font-size:26px;letter-spacing:-.8px;font-weight:650;margin:7px 0 10px;color:#1e2b43}
 .workspace-page .page-hero p{font-size:13px;color:#64758d}
 .workspace-page .hero-meta{color:#6b7e9e;font-size:11px}
 .workspace-page .kinds{padding:5px;gap:5px;background:#eaf0f8;max-width:592px}
@@ -96,39 +96,39 @@
 .workspace-page .panel,.workspace-page .list{box-shadow:0 5px 16px #1d315104;border-color:#e2e8f1}
 .workspace-page .panel-bar{padding:20px 25px}
 .workspace-page .panel-bar h2,.workspace-page .list h2{font-size:15px;letter-spacing:.1px}
-.workspace-page .panel-bar .eyebrow{font-size:9px;color:#7486a4;letter-spacing:1.3px}
+.workspace-page .panel-bar .eyebrow{font-size:11px;color:#7486a4;letter-spacing:1.3px}
 .workspace-page .steps{color:#6f7f98;font-size:11px;gap:14px}
-.workspace-page .step i{font-size:9px;width:19px;height:19px}
+.workspace-page .step i{font-size:11px;width:19px;height:19px}
 .workspace-page .field-heading b{font-size:13px;color:#3c4e6a}
-.workspace-page .field-heading span{font-size:9px;color:#6b7d9d}
-.workspace-page .fld label{font-size:12px;color:#53657f}
-.workspace-page input[type=text],.workspace-page select,.workspace-page textarea{font-size:14px;background:#fcfdff}
+.workspace-page .field-heading span{font-size:11px;color:#6b7d9d}
+.workspace-page .fld label{font-size:13px;color:#53657f}
+.workspace-page input[type=text],.workspace-page select,.workspace-page textarea{font-size:15px;background:#fcfdff}
 .workspace-page input::placeholder,.workspace-page textarea::placeholder{color:#73819a;opacity:1;font-size:13px}
-.workspace-page .skill-left #sk-search{font-size:12px;background-color:#f7f9fd;color:#52667f}
+.workspace-page .skill-left #sk-search{font-size:13px;background-color:#f7f9fd;color:#52667f}
 .workspace-page .skill-list{max-height:388px;scrollbar-width:thin}
 .workspace-page .sk-item{padding:12px 10px;gap:11px;border-radius:10px}
 .workspace-page .sk-item .sk-text b{font-size:13px;color:#53617b;font-weight:500;margin-bottom:5px}
-.workspace-page .sk-item .sk-text span{font-size:9px;color:#6f7b91;line-height:1.4;letter-spacing:-.15px}
+.workspace-page .sk-item .sk-text span{font-size:11px;color:#6f7b91;line-height:1.4;letter-spacing:-.15px}
 .workspace-page .sk-item.on{background:#eef2ff;border-color:#d8e1ff;box-shadow:inset 2px 0 0 #7185ef}
 .workspace-page .sk-item.on .sk-text b{color:#4059df}
 .workspace-page .sk-icon{width:34px;height:34px;border-radius:9px;background:#f5f8ff;border-color:#e2e8f6}
 .workspace-page .sk-icon svg{width:18px;height:18px;color:#7a8baa}
 .workspace-page .sk-item.on .sk-icon svg{color:#4963dc}
 .workspace-page .sk-check{color:#4059df}
-.workspace-page #sk-count{font-size:10px;color:#657791;line-height:1.7}
+.workspace-page #sk-count{font-size:11px;color:#657791;line-height:1.7}
 .workspace-page .skill-detail{background:linear-gradient(115deg,#f6f8ff,#fcfdff);border:1px solid #dfe6f9;padding:18px 20px}
-.workspace-page .sk-head b{font-size:14px;color:#3a4d71}
-.workspace-page .sk-desc{font-size:12px;color:#667891;line-height:1.8}
+.workspace-page .sk-head b{font-size:15px;color:#3a4d71}
+.workspace-page .sk-desc{font-size:13px;color:#667891;line-height:1.8}
 .workspace-page .skill-detail summary{font-size:11px;color:#647aaa;line-height:1.6}
-.workspace-page .ver{font-size:9px;color:#5971a4;background:#e9efff}
+.workspace-page .ver{font-size:11px;color:#5971a4;background:#e9efff}
 .workspace-page .sk-label{color:#4e6385;font-size:11px}
-.workspace-page .caps{color:#647791;font-size:12px;line-height:1.85}
-.workspace-page .case-field input{font-size:12px}
-.workspace-page .req-counter{font-size:10px;color:#687b98}
+.workspace-page .caps{color:#647791;font-size:13px;line-height:1.85}
+.workspace-page .case-field input{font-size:13px}
+.workspace-page .req-counter{font-size:11px;color:#687b98}
 .workspace-page .request-field textarea{min-height:162px;line-height:1.9;padding:15px 17px;background:#fcfdff}
 .workspace-page .upload-zone{border-color:#cbd5e8;padding:17px 20px;min-height:88px;background:#fafcff}
-.workspace-page .upload-zone b{font-size:12px;color:#546b8f;letter-spacing:.1px}
-.workspace-page .upload-zone span{font-size:10px;color:#6e819f;line-height:1.7}
+.workspace-page .upload-zone b{font-size:13px;color:#546b8f;letter-spacing:.1px}
+.workspace-page .upload-zone span{font-size:11px;color:#6e819f;line-height:1.7}
 .workspace-page .upload-zone svg{width:26px;height:26px;color:#7593c6}
 .workspace-page .notice{font-size:11px;color:#677b97;line-height:1.8}
 .workspace-page .notice svg{margin-top:2px;color:#7891b6}
@@ -142,11 +142,11 @@
 .workspace-page .task-filter.on{color:#4059df;background:#eef2ff}
 .workspace-page #refreshTasks{width:30px;height:30px;color:#647d9e}
 .workspace-page .table-wrap th{font-size:11px;color:#6e809c;padding-top:13px;padding-bottom:13px;background:#f9fbfe;font-weight:500}
-.workspace-page .table-wrap td{font-size:12px;color:#536780;padding-top:17px;padding-bottom:17px}
+.workspace-page .table-wrap td{font-size:13px;color:#536780;padding-top:17px;padding-bottom:17px}
 .workspace-page .table-wrap td.mono{font-size:11px;color:#6f819d}
 .workspace-page .name-cell{color:#3d5272;font-weight:500}
-.workspace-page .sub{font-size:10px;color:#6c7f9b}
-.workspace-page .chip{font-size:10px;line-height:1.5;padding:4px 8px;font-weight:500}
+.workspace-page .sub{font-size:11px;color:#6c7f9b}
+.workspace-page .chip{font-size:11px;line-height:1.5;padding:4px 8px;font-weight:500}
 .workspace-page .s-done{color:#327453;background:#edf7f1}
 .workspace-page .s-running{color:#4267b1;background:#edf3ff}
 .workspace-page .s-paused,.workspace-page .s-blocked{color:#986d25;background:#fff6e7}
@@ -154,21 +154,21 @@
 .workspace-page .s-queued,.workspace-page .s-canceled{color:#62748f;background:#f0f3f8}
 .workspace-page .ops button{font-size:11px;height:29px;color:#5d7394;border-color:#dde5f2}
 .workspace-page .ops button.danger-ghost{color:#a25767;border-color:#eddae0}
-.workspace-page .list-footer{font-size:10px;color:#72829b}
-.workspace-page .page-foot{color:#78869e;font-size:9px}
-.workspace-page .empty{color:#6c7f9b;font-size:12px}
-.workspace-page .meta{font-size:12px}
+.workspace-page .list-footer{font-size:11px;color:#72829b}
+.workspace-page .page-foot{color:#78869e;font-size:11px}
+.workspace-page .empty{color:#6c7f9b;font-size:13px}
+.workspace-page .meta{font-size:13px}
 .workspace-page .meta-item span{color:#6b7d99}
 .workspace-page .meta-item b{color:#4a6082}
 .workspace-page .stat span{color:#667d9f;font-size:11px}
 .workspace-page .stat b{color:#48608c;font-variant-numeric:tabular-nums}
 .workspace-page .qbox{font-size:13px;color:#5b739b}
-.workspace-page .sec h3{color:#5f7699;font-size:12px}
+.workspace-page .sec h3{color:#5f7699;font-size:13px}
 .workspace-page .log{color:#5e7494;font-size:11px}
-.login-page .eyebrow{color:#6b7b95;font-size:10px}
+.login-page .eyebrow{color:#6b7b95;font-size:11px}
 .login-page .wordmark span{color:#6b7b95}
 .login-page .sub,.login-page .lede{color:#65738c}
-.login-page .points span{color:#65758e;font-size:12px;line-height:1.85}
+.login-page .points span{color:#65758e;font-size:13px;line-height:1.85}
 .login-page .points b{color:#34465f;font-size:13px}
 .login-page .brand-foot{color:#73829b;letter-spacing:1.2px}
 .login-page .note{color:#64748c;font-size:11px;line-height:1.9;border:1px solid #e6ebf5;background:#f8faff}
@@ -180,24 +180,24 @@
 .login-page .pw-btn{color:#6c7d98;font-size:11px}
 .admin-page .eyebrow{color:#6a7d9b}
 .admin-page .lead,.admin-page .page-head p,.admin-page .page-head .intro{color:#667891}
-.admin-page .card .k{color:#657997;font-size:12px}
+.admin-page .card .k{color:#657997;font-size:13px}
 .admin-page .card .s{color:#6d7f9b;font-size:11px}
-.admin-page .card b{color:#304561;font-variant-numeric:tabular-nums;font-size:28px}
+.admin-page .card b{color:#304561;font-variant-numeric:tabular-nums;font-size:26px}
 .admin-page .panel-head h2{font-size:15px;color:#344a67}
 .admin-page th{font-size:11px;color:#657a98;background:#fafcff}
-.admin-page td{font-size:12px;color:#4a607e}
+.admin-page td{font-size:13px;color:#4a607e}
 .admin-page td.mono{font-size:11px;color:#677b99}
 .admin-page input:not([type=checkbox]){background:#fcfdff;border-color:#dee6f2;font-size:13px}
 .admin-page input::placeholder{color:#73829a}
-.admin-page .foot-hint,.admin-page .foot{font-size:10px;color:#72829b;line-height:1.9}
-@media(max-width:1100px){.workspace-page .steps{font-size:10px}.workspace-page .sk-item .sk-text b{font-size:12px}.workspace-page .sk-item .sk-text span{font-size:8px}}
+.admin-page .foot-hint,.admin-page .foot{font-size:11px;color:#72829b;line-height:1.9}
+@media(max-width:1100px){.workspace-page .steps{font-size:11px}.workspace-page .sk-item .sk-text b{font-size:13px}.workspace-page .sk-item .sk-text span{font-size:11px}}
 @media(max-width:850px){.workspace-page .steps{display:none}.workspace-page .page-hero h1{font-size:26px}}
 @media(max-width:650px){
  .workspace-page header{height:60px;padding:0 17px;gap:9px}
- .workspace-page .who,.workspace-page .link{font-size:10px}
- .workspace-page .breadcrumb{font-size:10px;gap:8px}
- .workspace-page .page-hero h1{font-size:24px}
- .workspace-page .page-hero p{font-size:12px;line-height:1.9}
+ .workspace-page .who,.workspace-page .link{font-size:11px}
+ .workspace-page .breadcrumb{font-size:11px;gap:8px}
+ .workspace-page .page-hero h1{font-size:26px}
+ .workspace-page .page-hero p{font-size:13px;line-height:1.9}
  .workspace-page .kind{padding:10px 7px}.workspace-page .kind b{font-size:11px}
  .workspace-page .skill-list{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-height:213px}
  .workspace-page .sk-item{padding:10px 8px;gap:8px}
@@ -208,15 +208,15 @@
  .workspace-page .sk-check{display:none}
  .workspace-page .skill-detail{padding:15px 16px}.workspace-page .sk-head b{font-size:13px}
  .workspace-page .panel-bar{padding:17px}.workspace-page .panel>.actions{padding:16px 17px}
- .workspace-page .panel>.actions #hint{font-size:10px}.workspace-page .notice{font-size:10px}
- .workspace-page .upload-zone{padding:14px 16px}.workspace-page .upload-zone span{font-size:9px}
- .workspace-page #submit{width:100%;height:44px}.workspace-page .page-foot{font-size:8px}
- .workspace-page .task-filter{padding:0 8px}.workspace-page .stat span{font-size:9px}
+ .workspace-page .panel>.actions #hint{font-size:11px}.workspace-page .notice{font-size:11px}
+ .workspace-page .upload-zone{padding:14px 16px}.workspace-page .upload-zone span{font-size:11px}
+ .workspace-page #submit{width:100%;height:44px}.workspace-page .page-foot{font-size:11px}
+ .workspace-page .task-filter{padding:0 8px}.workspace-page .stat span{font-size:11px}
  .workspace-page .request-field textarea{min-height:147px}
 }
 </style>
 <style id="login-notice-style">
-  .notice{margin:0 0 18px;padding:11px 14px;font-size:12px;line-height:1.7;color:#1a7f52;background:#eef8f2;border:1px solid #cfe9da;border-radius:10px}
+  .notice{margin:0 0 18px;padding:11px 14px;font-size:13px;line-height:1.7;color:#1a7f52;background:#eef8f2;border:1px solid #cfe9da;border-radius:10px}
   .notice[hidden]{display:none}
 </style>
 </head>

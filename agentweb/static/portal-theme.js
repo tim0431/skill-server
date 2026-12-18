@@ -10,7 +10,8 @@
     {id:'celadon', name:'青瓷', detail:'深青侧栏 · 护眼'},
     {id:'sand', name:'暖砂', detail:'深棕侧栏 · 质感'},
     {id:'night', name:'暗夜', detail:'深色模式'},
-    {id:'indigo', name:'和风靛蓝', detail:'靛蓝侧栏 · 和风'}
+    {id:'indigo', name:'和风靛蓝', detail:'靛蓝侧栏 · 和风'},
+    {id:'apple', name:'苹果', detail:'毛玻璃 · 系统字体'}
   ];
   const backgrounds = [
     {id:'none', name:'无背景', detail:'纯色'},

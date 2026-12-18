@@ -285,8 +285,16 @@ def check_terms(stmt, doc, draft_freq, locked):
                     'suggest': f'全文改为「{rule["source"]}」',
                 })
 
+    meta_spans = [(m.start(), m.end()) for w in META for m in re.finditer(re.escape(w), sent)]
+
+    def straddles_meta(ng):
+        # 与陈述用语（记载/申请/该段…）部分重叠的 n-gram 是跨词拼接，不是术语
+        pos = [m.start() for m in re.finditer('(?=%s)' % re.escape(ng), sent)]
+        return bool(pos) and all(any(s < p + len(ng) and p < e and not (s <= p and p + len(ng) <= e)
+                                     for s, e in meta_spans) for p in pos)
+
     for ng in sorted(all_ngrams(sent)):
-        if not termish(ng) or doc.has(ng):
+        if not termish(ng) or doc.has(ng) or straddles_meta(ng):
             continue
         # 换词：同长度、同位置一字之差，原文该词稳定出现且草稿从未用原文词。
         # 只认草稿里的**系统性**用词（≥2 次）：单次出现多为跨词拼接（「罩盖响」取自

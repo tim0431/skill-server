@@ -1,6 +1,6 @@
 ---
 name: aat-qa-denoise
-version: "1.0.0"
+version: "1.0.1"
 description: 对 AAT 平台导出的 QA 检查结果 JSON 进行去噪（准确率优先，宁可漏滤不可错判），输出可一键回导 AAT 的去噪 JSON（仅将高置信噪声置 ignored=true，不改译文）与精简已忽略噪声清单 HTML 报告。触发词：AAT QA去噪、QA去噪、消除QA噪声、AAT QA。
 ---
 
@@ -25,8 +25,8 @@ description: 对 AAT 平台导出的 QA 检查结果 JSON 进行去噪（准确�
 使用 `run_shell` 运行 `/skills/aat-qa-denoise/scripts/prefilter_and_cluster.py`（输入文件位于 `in/`，如 `in/file1.json`）：
 
 ```bash
-mkdir -p work out
-python3 /skills/aat-qa-denoise/scripts/prefilter_and_cluster.py "in/file1.json" -o work/stage0_result.json
+mkdir -p out/work  # 任务根目录不可写，过程文件放 out/work/（不列入交付件）
+python3 /skills/aat-qa-denoise/scripts/prefilter_and_cluster.py "in/file1.json" -o out/work/stage0_result.json
 ```
 
 如存在用户/团队额外白名单，追加 `--extra-whitelist "<白名单路径>"`。
@@ -38,7 +38,7 @@ python3 /skills/aat-qa-denoise/scripts/prefilter_and_cluster.py "in/file1.json" 
 
 ### 第二步：AI 批量语义复核（Stage 1）
 
-读取 `work/stage0_result.json` 中的 `llm_clusters` 和 `llm_singles`（若条目较多，按每批 20–30 个词对簇分批或派子代理并行处理）。
+读取 `out/work/stage0_result.json` 中的 `llm_clusters` 和 `llm_singles`（若条目较多，按每批 20–30 个词对簇分批或派子代理并行处理）。
 
 对每个 `cluster` 给出判定 `decision`（三选一，**严格遵守准确率优先：有任何不确定就保留 `must_fix` 或 `term_confirm`**）：
 - **`noise`**（标为噪声，`ignored: true`）：
@@ -51,7 +51,7 @@ python3 /skills/aat-qa-denoise/scripts/prefilter_and_cluster.py "in/file1.json" 
   - 真正的漏译（如权利要求主题名称缺失、技术特征遗漏）、错译、案內术语不一致（如 `チャック工程` 一处译「夹持工序」他处译「吸盘工序」）、异体字不统一（如「其它」vs「其他」）、权利要求书实词重复、英文拼写存疑（如 `chein`）、漏数字/符号/括号。
   - 若同一词对簇中大多数为噪声但个别句段属于真问题，必须在该簇的 `overrides` 中单独将该 `warning_id` 标为 `must_fix`！
 
-将判定结果写入 `work/llm_decisions.json`（可通过 `run_shell` 落盘，避免污染 `out/`），格式如下：
+将判定结果写入 `out/work/llm_decisions.json`（用 `run_shell` 落盘；`write_file` 不能写 .py 等脚本，`out/work/` 下的过程文件不列入交付件），格式如下：
 
 ```json
 {
@@ -81,8 +81,8 @@ python3 /skills/aat-qa-denoise/scripts/prefilter_and_cluster.py "in/file1.json" 
 
 ```bash
 python3 /skills/aat-qa-denoise/scripts/finalize_qa.py "in/file1.json" \
-  --stage0 work/stage0_result.json \
-  --decisions work/llm_decisions.json \
+  --stage0 out/work/stage0_result.json \
+  --decisions out/work/llm_decisions.json \
   --out-html "out/<stem>_qa_report.html"
 ```
 
@@ -96,7 +96,7 @@ python3 /skills/aat-qa-denoise/scripts/finalize_qa.py "in/file1.json" \
 当校对员在 AAT 中复核完去噪 JSON 并重新导出终版 JSON 后，可运行 `/skills/aat-qa-denoise/scripts/diff_feedback.py` 按稳定的 `warning_id` 做 diff：
 
 ```bash
-python3 /skills/aat-qa-denoise/scripts/diff_feedback.py "out/<stem>_denoised.json" "<人工终版QA_JSON>" -o work/feedback_diff.json
+python3 /skills/aat-qa-denoise/scripts/diff_feedback.py "out/<stem>_denoised.json" "<人工终版QA_JSON>" -o out/work/feedback_diff.json
 ```
 
 - 统计噪声去除率（NRR）与真问题漏判率（FNR）；

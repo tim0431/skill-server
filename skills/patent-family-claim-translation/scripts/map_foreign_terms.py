@@ -288,17 +288,26 @@ def split_paragraphs(text, is_japanese=False):
         # 日文：匹配 【０００１】 或 【0001】
         pattern = re.compile(r'【([０-９0-9]+)】\s*')
     else:
-        # 中文：匹配 【0001】
-        pattern = re.compile(r'【(\d+)】\s*')
+        # 中文/英文：匹配 【0001】，以及 EP/US 说明书的 [0001]（方括号只认 4 位，免得吃掉 [1] 之类引用）
+        pattern = re.compile(r'(?:【([0-9０-９]+)】|[\[［]([0-9０-９]{4})[\]］])\s*')
 
     paras = {}
-    parts = pattern.split(text)
+    if not is_japanese:
+        parts = [text[:0]]
+        _ms = list(pattern.finditer(text))
+        if _ms:
+            parts = [text[:_ms[0].start()]]
+            for _i, _m in enumerate(_ms):
+                _end = _ms[_i + 1].start() if _i + 1 < len(_ms) else len(text)
+                parts += [_m.group(1) or _m.group(2), text[_m.end():_end]]
+    else:
+        parts = pattern.split(text)
     # parts[0] = 标题前的文本，parts[1]=段落号, parts[2]=段落内容, ...
     for i in range(1, len(parts), 2):
         para_num = parts[i]
         para_text = parts[i+1] if i+1 < len(parts) else ''
         # 日文全角数字转换
-        if is_japanese:
+        if True:
             para_num = para_num.translate(str.maketrans(
                 '０１２３４５６７８９', '0123456789'))
         para_num = str(int(para_num)).zfill(4)

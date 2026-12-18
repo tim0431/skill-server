@@ -128,8 +128,17 @@ def init(path):
         _CONN.execute("PRAGMA synchronous=NORMAL")
         _CONN.executescript(SCHEMA)
         _migrate_users()
+        _migrate_usage()
         _CONN.commit()
     return _CONN
+
+
+def _migrate_usage():
+    # 2026-12-02 计费补漏：记账行带模型调用次数，管理页不再把「记账条数」当调用次数
+    have = {r["name"] for r in _CONN.execute("PRAGMA table_info(usage)").fetchall()}
+    if "calls" not in have:
+        _CONN.execute("ALTER TABLE usage ADD COLUMN calls INTEGER NOT NULL DEFAULT 0")
+        _CONN.commit()
 
 
 def _migrate_users():
@@ -660,31 +669,31 @@ def task_transition(tid,old,new,**kw):
 
 # ---------------------------------------------------------------- 用量
 
-def usage_add(username, task_id, kind, tokens_in, tokens_out, cost, note=""):
-    return x("INSERT INTO usage(ts,username,task_id,kind,tokens_in,tokens_out,cost,note) "
-             "VALUES(?,?,?,?,?,?,?,?)",
-             (now(), username, task_id, kind, int(tokens_in), int(tokens_out), float(cost), note))
+def usage_add(username, task_id, kind, tokens_in, tokens_out, cost, note="", calls=0):
+    return x("INSERT INTO usage(ts,username,task_id,kind,tokens_in,tokens_out,cost,note,calls) "
+             "VALUES(?,?,?,?,?,?,?,?,?)",
+             (now(), username, task_id, kind, int(tokens_in), int(tokens_out), float(cost), note, int(calls or 0)))
 
 
 def usage_sum(day=None):
     if day:
         return one("SELECT COALESCE(SUM(tokens_in),0) AS ti, COALESCE(SUM(tokens_out),0) AS to_, "
-                   "COALESCE(SUM(cost),0) AS cost, COUNT(*) AS n FROM usage WHERE ts LIKE ?",
+                   "COALESCE(SUM(cost),0) AS cost, COUNT(*) AS n, COALESCE(SUM(calls),0) AS calls FROM usage WHERE ts LIKE ?",
                    (day + "%",))
     return one("SELECT COALESCE(SUM(tokens_in),0) AS ti, COALESCE(SUM(tokens_out),0) AS to_, "
-               "COALESCE(SUM(cost),0) AS cost, COUNT(*) AS n FROM usage")
+               "COALESCE(SUM(cost),0) AS cost, COUNT(*) AS n, COALESCE(SUM(calls),0) AS calls FROM usage")
 
 
 def usage_by_user(day=None):
     if day:
         return q("SELECT username, SUM(tokens_in) AS ti, SUM(tokens_out) AS to_, "
-                 "SUM(cost) AS cost, COUNT(*) AS n FROM usage WHERE ts LIKE ? "
+                 "SUM(cost) AS cost, COUNT(*) AS n, COALESCE(SUM(calls),0) AS calls FROM usage WHERE ts LIKE ? "
                  "GROUP BY username ORDER BY cost DESC", (day + "%",))
     return q("SELECT username, SUM(tokens_in) AS ti, SUM(tokens_out) AS to_, "
-             "SUM(cost) AS cost, COUNT(*) AS n FROM usage GROUP BY username ORDER BY cost DESC")
+             "SUM(cost) AS cost, COUNT(*) AS n, COALESCE(SUM(calls),0) AS calls FROM usage GROUP BY username ORDER BY cost DESC")
 
 
 def usage_daily(days=30):
     return q("SELECT substr(ts,1,10) AS d, SUM(tokens_in) AS ti, SUM(tokens_out) AS to_, "
-             "SUM(cost) AS cost, COUNT(*) AS n FROM usage GROUP BY d ORDER BY d DESC LIMIT ?",
+             "SUM(cost) AS cost, COUNT(*) AS n, COALESCE(SUM(calls),0) AS calls FROM usage GROUP BY d ORDER BY d DESC LIMIT ?",
              (days,))

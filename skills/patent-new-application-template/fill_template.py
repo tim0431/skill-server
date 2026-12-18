@@ -165,7 +165,7 @@ def norm_parts(parts):
             at_line_start = True
             continue
         if item[0] == 't' and at_line_start:
-            parts[idx] = ('t', item[1].strip().lstrip('\u3000').lstrip(' '), item[2])
+            parts[idx] = ('t', item[1].lstrip(), item[2])  # 只去行首空白；run 尾部的 preserve 空格（「1 雾化容器」）要保留
             at_line_start = False
     return parts
 
@@ -231,7 +231,7 @@ def split_para_at_br(p_el):
             if c.tag != qn('w:pPr'):
                 new_p.remove(c)
         for c in seg:
-            new_p.append(c)
+            new_p.append(copy.deepcopy(c))
         result.append(new_p)
     return result
 
@@ -251,6 +251,12 @@ def _is_structural_line(ts):
             or bool(_TITLE_MARK_RE.match(ts)) or bool(_CLAIM_MARK_RE.match(ts)))
 
 
+def _claim_run(lines):
+    """软换行段里同时有「1、一种…」与「2、根据/如…」：整组权利要求塞在一个段落里。"""
+    return (any(re.match(r'^[1１]\s*[、.．]\s*(一种|一个|一款)', x) for x in lines)
+            and any(re.match(r'^[2２]\s*[、.．]\s*(根据|如|按照|一种|一个|一款)', x) for x in lines))
+
+
 def expand_soft_break_paras(body):
     """整篇（或整节）塞在一个段落里、行间全是软换行的源稿：
     只要某段按软换行拆出的某一行是章节/标题标记，就把该段按软换行拆成多段再解析。
@@ -259,8 +265,8 @@ def expand_soft_break_paras(body):
     for child in body.iterchildren():
         if child.tag == qn('w:p') and child.find('.//' + qn('w:br')) is not None:
             segs = split_para_at_br(child)
-            if len(segs) > 1 and any(_is_structural_line(get_text(sp).strip())
-                                     for sp in segs):
+            _lines = [get_text(sp).strip() for sp in segs]
+            if len(segs) > 1 and (any(_is_structural_line(x) for x in _lines) or _claim_run(_lines)):
                 out.extend(segs)
                 continue
         out.append(child)
@@ -289,6 +295,8 @@ def split_copy_para_by_br(p_el):
     # 按 br run 分段（br run 本身丢弃）
     segs = [[]]
     for child in list(p_el):
+        if child.tag == qn('w:pPr'):
+            continue  # 段落属性每个新段都从 deepcopy 继承，不能随第一段搬走
         if child.tag == qn('w:r') and child.find(qn('w:br')) is not None:
             segs.append([])
             continue
@@ -315,7 +323,7 @@ def split_copy_para_by_br(p_el):
                 continue
             new_p.remove(c)
         for c in seg:
-            new_p.append(c)
+            new_p.append(copy.deepcopy(c))
         result.append(new_p)
     return result if result else [p_el]
 
@@ -385,8 +393,32 @@ def parse_source(src):
         (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('摘要', '说明书摘要', '说明书摘要书')
         for c in children if c.tag.split('}')[-1] == 'p')
 
+    # 源稿无「权利要求书」标记时：取最后一个「1、一种…」（或独占一段的「1、」+ 下段「一种…」）作为权利要求区起点
+    _has_claims_mark = any(
+        _is_claims_heading(get_text(c).strip()) or _claims_heading_inline(get_text(c).strip())
+        or (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('权利要求书', '权利要求', '权利请求书', '权利要求の範囲')
+        for c in children if c.tag.split('}')[-1] == 'p')
+    _fb_claim_el = None
+    if not _has_claims_mark:
+        _ps = [c for c in children if c.tag.split('}')[-1] == 'p']
+        for _i, _c in enumerate(_ps):
+            _m = re.match(r'^[1１]\s*[、.．]\s*(.*)$', get_text(_c).strip())
+            if not _m:
+                continue
+            _rest = _m.group(1)
+            if not _rest:
+                _rest = next((get_text(x).strip() for x in _ps[_i + 1:] if get_text(x).strip()), '')
+            if re.match(r'^(一种|一个|一款)', _rest):
+                _fb_claim_el = _c
+
     for child in children:
         tag = child.tag.split('}')[-1]
+
+        if child is _fb_claim_el and zone == 'body':
+            # 权利要求排在正文之前、又没有摘要标记：此前收集的前置段落（摘要正文、选择图说明）归入摘要
+            if current is None and not _has_abs_mark and not abstract and preamble:
+                abstract.extend(preamble); del preamble[:]
+            zone = 'claims'; pending_claim_no = None; blank_run = 0
 
         if tag == 'tbl':
             # 表格块（保留到对应 zone）
@@ -461,6 +493,13 @@ def parse_source(src):
             blank_run = 0
             block = ('copy', copy.deepcopy(p))
             if zone == 'claims':
+                # 含公式图的权项段整段深拷贝，也要把「1.」统一成「1、」
+                for _t in block[1].iter(qn('w:t')):
+                    if (_t.text or '').strip():
+                        _m1 = re.match(r'^(\s*[0-9]+)\s*[.．](?![0-9０-９])\s*', _t.text)
+                        if _m1:
+                            _t.text = _m1.group(1) + '、' + _t.text[_m1.end():]
+                        break
                 claims.append(block)
             elif zone == 'abstract':
                 abstract.append(block)
@@ -481,6 +520,13 @@ def parse_source(src):
         # (a) 连续空段之后出现正文、且无待加序号、且非数字序号开头 → 摘要
         # (b) 无空段直接衔接（摘要紧跟在最后一条权利要求之后）→ 正文以摘要惯用语开头（本发明/本申请/本公开）
         # ⚠️ 例外：若该段自带数字序号（"1、"开头），说明仍是权利要求（源文件可能用空段分隔权利要求），不切摘要
+        # 独占一段的「N、」：编号并入下一段
+        if zone == 'claims' and pending_claim_no is None:
+            _mn = re.match(r'^([0-9０-９]+)\s*[、.．]$', ts)
+            if _mn:
+                pending_claim_no = fullwidth_digits_to_halfwidth(_mn.group(1))
+                blank_run = 0
+                continue
         if zone == 'claims' and not _has_abs_mark and pending_claim_no is None and not re.match(r'^\d+\s*[、.．]', ts):
             is_abstract = (blank_run > 0) or bool(re.match(r'^(本发明|本申请|本公开|本实施方式|实施方式涉及)', ts))
             if is_abstract:
@@ -511,6 +557,15 @@ def parse_source(src):
                         if mm:
                             parts[pi] = ('t', fullwidth_digits_to_halfwidth(mm.group(0)) + t[mm.end():], item[2])
                         break
+            # 「1.一种…」「1. 一种…」与其余条的「N、」统一（「1.5mm」这类小数不动）
+            if block[0] == 'para':
+                parts = block[1]
+                for pi, item in enumerate(parts):
+                    if item[0] == 't' and item[1].strip():
+                        _m1 = re.match(r'^(\s*[0-9]+)\s*[.．](?![0-9０-９])\s*', item[1])
+                        if _m1:
+                            parts[pi] = ('t', _m1.group(1) + '、' + item[1][_m1.end():], item[2])
+                        break
             # 加权利要求序号：由 [权利要求N]/[技术方案N] 标记带入
             # 已有序号判断：首文本可能被拆成多个 run（如「1」+「、一种…」），只取首个**非空**文本判断是否以数字开头
             if block[0] == 'para' and pending_claim_no is not None:
@@ -534,7 +589,8 @@ def parse_source(src):
         elif zone == 'body':
             # 技术领域之前的正文：若无 [发明名称]/发明的名称 标记，首个非空段落视为纯文本发明名称；
             # 其余（关联申请/优先权声明等）收集为前置内容，填充时置于「技术领域」之前
-            if not inv_title:
+            # 句子（以句号结尾）或超长段落不是发明名称（如摘要排在最前、又无发明名称标记）
+            if not inv_title and len(ts) <= 60 and not ts.endswith(('。', '.', '．')):
                 inv_title = ts
             else:
                 preamble.append(block)

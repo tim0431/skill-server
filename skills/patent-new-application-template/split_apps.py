@@ -38,28 +38,64 @@ LEVEL1 = {
     '[具体实施方式]', '[详细的说明]', '[实施方式]', '[概要]',
 }
 PRE_MARKERS = {'参照关联申请', '关联申请', '相关申请的参照', '関連出願の参照'}
-ABSTRACT_MARKERS = {'摘要', '说明书摘要', '[摘要]', '[文件名]摘要', '要約'}
+ABSTRACT_MARKERS = {'摘要', '说明书摘要', '[摘要]', '[文件名]摘要', '[文档名]摘要', '要約'}
+# 文件名式章节标记：[文件名]说明书 / [文档名]说明书 / 【書類名】明細書
+FILE_MARK_RE = re.compile(r'^(?:[\[［](?:文件名|文档名|文件名称)[\]］]|【書類名】)')
 FIG_RE = re.compile(r'^\[?\s*选择图(\s*[、,，:：]\s*|\s*)')
 TITLE_MAX_LEN = 40
 # 发明名称段通常会直接跟「参照关联申请」或首个一级标题「技术领域」
 FIRST_HEADINGS = {'技术领域', '[技术领域]'}
+# 正文一级标题（去括号/空白后比较）：新一件申请之前，上一件必须已出现过正文
+BODY_HEADS = {'技术领域', '背景技术', '发明内容', '附图说明', '具体实施方式', '实施方式',
+              '详细的说明', '技術分野', '背景技術', '発明の概要', '発明を実施するための形態'}
+# 文件内章节名（「[文件名] 权利要求书」等）不是发明名称
+SECTION_NAMES = {'权利要求书', '权利要求', '说明书', '说明书附图', '附图', '摘要附图',
+                 '说明书摘要', '摘要', '特許請求の範囲', '明細書', '要約書', '図面'}
 
 
 def get_text(el):
     return ''.join(t.text or '' for t in el.findall('.//' + W + 't'))
 
 
+def _norm(t):
+    return re.sub(r'\s+', '', t or '')
+
+
+def _bare(t):
+    return re.sub(r'^[\[【［]|[\]】］]$', '', _norm(t))
+
+
 def locate_boundaries(children, texts):
     """返回各件申请起始段的索引（0-based），首件恒为 0。"""
     starts = []
     seen_abstract = False
+    body_since = False  # 自上一个起点以来是否出现过正文一级标题
+    first_sec = None  # 首件的第一个文件名标记（说明书/摘要…）
     for i, t in enumerate(texts):
         if not t:
             continue
-        if t in ABSTRACT_MARKERS:
+        tn = _norm(t)
+        if _bare(t) in BODY_HEADS:
+            body_since = True
+        if FILE_MARK_RE.match(tn):
+            _sec = FILE_MARK_RE.sub('', tn)
+            # 「[文件名] 摘要 → 权利要求书 → 说明书」式排版：后一件以自己的「[文件名] 摘要」开头；
+            # 「[文档名]说明书 → 权利要求书 → 摘要」式排版：后一件以自己的「[文档名]说明书」开头。
+            # 即：首件第一个文件名标记在正文之后再次出现 → 新的一件
+            if first_sec is None:
+                first_sec = _sec
+            elif body_since and seen_abstract and _sec == first_sec:
+                starts.append((i, t, '文件名标记重复'))
+                body_since = False
+            if '摘要' in tn or '要約' in tn:
+                seen_abstract = True
+            continue
+        if tn in ABSTRACT_MARKERS or _bare(t) in ('摘要', '说明书摘要', '要約'):
             seen_abstract = True
             continue
-        if not seen_abstract:
+        if not seen_abstract or not body_since:
+            continue
+        if _bare(t) in SECTION_NAMES:
             continue
         if len(t) > TITLE_MAX_LEN or t in LEVEL1 or t in PRE_MARKERS:
             continue
@@ -82,6 +118,7 @@ def locate_boundaries(children, texts):
         by_fig = bool(FIG_RE.match(prev))
         if by_head or by_fig:
             starts.append((i, t, '后续标题' if by_head else '前有选择图'))
+            body_since = False
 
     result = [0]
     reasons = []
@@ -114,7 +151,8 @@ def split_docx(src, out_dir):
     starts, reasons = locate_boundaries(content, texts)
     print(f'检测到 {len(starts)} 件申请')
     for n, s in enumerate(starts):
-        title = texts[s] if texts[s] else '(无标题)'
+        e = starts[n + 1] if n + 1 < len(starts) else len(content)
+        title = seg_title(texts, s, e) or (texts[s][:40] if texts[s] else '(无标题)')
         print(f'  第{n + 1}件: 段{s + 1}  {title}')
     for idx, title, why in reasons:
         print(f'  切分点 段{idx + 1}  「{title}」  依据: {why}')
@@ -124,13 +162,25 @@ def split_docx(src, out_dir):
     for n, s in enumerate(starts):
         e = starts[n + 1] if n + 1 < len(starts) else len(content)
         seg = [k for k in range(s, e)]
-        title = texts[s] if texts[s] else f'app{n + 1:02d}'
+        title = seg_title(texts, s, e) or f'app{n + 1:02d}'
         safe = re.sub(r'[\\/:*?"<>|\s]+', '', title)[:30]
         out = os.path.join(out_dir, f'{n + 1:02d}_{safe}.docx')
         write_subset(src, out, set(seg), sect_pr)
         outs.append(out)
         print(f'  已生成: {out}')
     return outs
+
+
+def seg_title(texts, s, e):
+    """该件的发明名称：优先「[发明名称] X」，否则起始段（去掉 [..] 前缀、不超过标题长度、不是句子）。"""
+    for k in range(s, e):
+        m = re.match(r'^\s*[\[【［]\s*(?:发明名称|発明の名称)\s*[\]】］]\s*(.+)$', texts[k] or '')
+        if m and m.group(1).strip():
+            return m.group(1).strip()
+    t = re.sub(r'^\s*[\[【［][^\]】］]*[\]】］]\s*', '', texts[s] or '').strip()
+    if t and len(t) <= TITLE_MAX_LEN and not t.endswith(('。', '.', '．')) and _bare(t) not in SECTION_NAMES:
+        return t
+    return ''
 
 
 def write_subset(src, out, keep_idx, sect_pr):

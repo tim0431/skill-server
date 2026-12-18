@@ -89,7 +89,7 @@ CITE_RE = re.compile(
     r'\s*(?:段(?:落)?)?'
     r'(?:[（(][^（()）\n]{0,40}[)）])?'
     r'(?:中|内|所)?'
-    r'(?:记载|公开|描述|说明|教导|披露|揭示|指出)?'
+    r'(?:记载|载|公开|描述|说明|教导|披露|揭示|指出)?'
     r'(?:了|的|的是)?'
     r'\s*[:：]?\s*'
     r'[“"「『\'‘]'
@@ -119,13 +119,49 @@ def read_text(path: Path) -> str:
         raise InputError(f'无法读取文件 {path}: {exc}') from exc
 
 
+# 智慧芽等全文抓取常把若干段并成一行：「…available as BYK ™[0262]T410 is…」。
+# 行内段号满足以下全部条件才视为段首并在此断行：文档本身有行首段号、该号未作为行首段号出现、
+# 前面不是「paragraph / 段 / 参照 / and / ~ / 、」这类交叉引用语境。
+_XREF_BEFORE = re.compile(
+    r'(?i)(?:paragraphs?|paras?\.?|段落?|参见|参照|如|见|見|see|in|and|or|to|至|和|及|与|或|[~～\-–、,，])' + SP + r'*$')
+
+
+def _split_inline_heads(lines):
+    heads = set()
+    for line in lines:
+        m = LINE_PARA_RE.match(line)
+        if m:
+            heads.add(int(m.group(1)))
+    if not heads:
+        return lines
+    out = []
+    for line in lines:
+        lead = LINE_PARA_RE.match(line)
+        start = lead.end() if lead else 0
+        cuts = []
+        for m in re.finditer(MARK_CAP, line):
+            if m.start() < start:
+                continue
+            n = int(m.group(1))
+            if n in heads or _XREF_BEFORE.search(line[:m.start()]):
+                continue
+            heads.add(n)
+            cuts.append(m.start())
+        prev = 0
+        for c in cuts:
+            out.append(line[prev:c])
+            prev = c
+        out.append(line[prev:])
+    return out
+
+
 def parse_source(raw: str):
     """按真实行首段号切分。返回 (paras, duplicates)。
 
     paras: {int 段号: {'raw': 段文本, 'norm': 归一化段文本}}
     duplicates: 重复出现的段号列表（非空表示源文档结构异常）
     """
-    lines = raw.splitlines()
+    lines = _split_inline_heads(raw.splitlines())
     entries = []
     for i, line in enumerate(lines):
         m = LINE_PARA_RE.match(line)
@@ -319,7 +355,7 @@ def scan_citations(text: str):
     for m in PARA_INLINE_RE.finditer(text):
         if any(s <= m.start() < e for s, e in spans):
             continue
-        tail = text[m.end():m.end() + 80]
+        tail = text[m.end():m.end() + 440]
         j = next((i for i, ch in enumerate(tail) if ch in QUOTE_OPEN), -1)
         if j < 0 or not CONNECTOR_RE.match(tail[:j]):
             continue  # 正文交叉引用等，非引用指纹

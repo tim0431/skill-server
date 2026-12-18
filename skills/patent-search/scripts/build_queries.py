@@ -136,8 +136,9 @@ def main():
         add("cls_jp", 2, "classification_jp", with_date(q, cutoff, scenario))
 
     # 路3 引文（当前套餐 degraded，占位防误跑）
-    add("cit_1", 3, "citation", "seed 引文网络（前向/后向/二级，走 Google Patents 兜底）",
-        scope="citation", status="degraded")
+    add("cit_1", 3, "citation",
+        "后向引文：verify_docs 输出每件 cited_patents（著录 reference_cited），取前 5 件候选的后向引文去重后再 verify_docs；前向引文（被引）当前套餐不可用",
+        scope="citation", status="required")
 
     # 路4 申请人/发明人
     for a in (spec.get("assignees") or []):
@@ -185,12 +186,17 @@ def main():
         blocked_search["progressive_queries"] = [
             with_date(q, cutoff, scenario) for q in progressive]
 
+    ipc_cal = []
+    for g in (topic.get("ipc") or []):
+        ipc_cal.append({"ipc": g, "query": with_date(
+            f"IPC:({g}) AND {or_group('TACD_ALL', topic_zh)}" if topic_zh else f"IPC:({g})", cutoff, scenario)})
     out = {
         "scenario": scenario,
         "cutoff_date": cutoff,
         "seeds": spec.get("seeds") or [],
         "strategies": strategies,
         "blocked_search": blocked_search,
+        "ipc_calibration": ipc_cal,
         "_builder": "build_queries.py v1.1.0（检索式由脚本组装，禁止手改；改输入重跑）",
     }
     payload = json.dumps(out, ensure_ascii=False, indent=2)

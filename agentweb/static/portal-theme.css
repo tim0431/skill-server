@@ -92,6 +92,25 @@ button.portal-theme-x{display:grid;place-items:center;width:36px;min-width:36px;
 :root[data-portal-theme]:not([data-portal-theme="blue"])[data-portal-theme="night"] :is(.notice){background-color:#1d3328;border-color:#2b4d3b;color:#a6e3c0}
 :root[data-portal-theme]:not([data-portal-theme="blue"])[data-portal-theme="night"] :is(.alert,.errbox,.warn,.notice,.message) :is(button,a){color:inherit}
 
+/* ---- 苹果：参照 Apple HIG（系统字体、毛玻璃、无边框卡片、胶囊按钮）---- */
+:root[data-portal-theme="apple"],[data-swatch="apple"]{--pt-bg:#f5f5f7;--pt-panel:#fff;--pt-tint:#fbfbfd;--pt-ink:#1d1d1f;--pt-muted:#6e6e73;--pt-line:#e5e5ea;--pt-main:#0071e3;--pt-strong:#0062c4;--pt-soft:#e8f1fd;--pt-focus:#5ea4ee}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue","Segoe UI",system-ui,sans-serif;letter-spacing:-.006em;-webkit-font-smoothing:antialiased}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) :is(h1,h2,.page-title,.gallery-title){letter-spacing:-.02em}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) body>header{background:rgb(255 255 255/.72);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-color:rgb(0 0 0/.08)}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) body>aside.rail{background:rgb(246 246 248/.82);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-color:rgb(0 0 0/.08)}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) body>aside.rail .rail-link{border-radius:8px}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) body>aside.rail .rail-link.on{background:rgb(0 0 0/.06);color:var(--pt-ink);border-color:transparent}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) body>aside.rail .rail-link:not(.on):hover{background:rgb(0 0 0/.04);border-color:transparent}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) :is(.workspace-page .skill-card,.work-panel,.card,.panel,.list,.form-panel,.gallery-search){border-color:transparent;border-radius:18px;box-shadow:0 1px 2px rgb(0 0 0/.04),0 4px 16px rgb(0 0 0/.04)}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) .workspace-page .skill-card:hover{background:var(--pt-panel);border-color:transparent;box-shadow:0 2px 6px rgb(0 0 0/.04),0 12px 32px rgb(0 0 0/.08)}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) :is(.card-icon,.skill-icon){background:var(--pt-soft);color:var(--pt-main)}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) .brand-icon{background:var(--pt-main);color:#fff;border-radius:9px}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) :is(.submit,button.primary,.btn-primary,button[type=submit]){border-radius:980px}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) :is(input:not([type=file],[type=radio],[type=checkbox]),textarea,select){border-radius:10px;border-color:#d2d2d7}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) :is(.upload,.upload-zone,.reference-upload,.file-row,.detail-panel){border-radius:14px}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) .rail-notice-box{border:0;border-radius:18px;background:rgb(255 255 255/.86);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 4px 12px rgb(0 0 0/.06),0 24px 64px rgb(0 0 0/.14)}
+:root[data-portal-theme="apple"]:not([data-portal-theme="blue"]) .rail-notice-act button{border-radius:980px}
+
 /* ---- 背景层 ---- */
 #portal-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 #portal-bg:empty{display:block}

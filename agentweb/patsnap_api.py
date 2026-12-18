@@ -18,11 +18,16 @@ __all__ = ["validate_request", "fingerprint", "question", "execute"]
 
 _MAX_JSON = 2 * 1024 * 1024
 _MAX_PDF = 25 * 1024 * 1024
-_FULL_SKILLS = frozenset({"patsnap-search", "patent-search"})
+_FULL_SKILLS = frozenset({"patsnap-search", "patent-search",
+                             "patent-wo-fulltext-export",  # 2026-11-27：WO 全文导出需按号 search + claims/description
+                             "patent-office-action"})  # 2026-12-15：OA 需按申请号查公开号、补检对比文件
 _DETAIL_SKILLS = frozenset({
-    "patent-family-search", "patent-office-action",
+    "patent-family-search",
     "patent-family-claim-translation", "patent-cited-docs-patsnap",
 })
+# 2026-11-28：同族检索输入申请号时须先换成公开号，只放行 APN:(申请号) 检索。
+_APN_SEARCH_SKILLS = frozenset({"patent-family-search"})
+_APN_ONLY = re.compile(r"APN:\([0-9A-Za-z]+\)")
 _ENDPOINTS = {
     "search": ("POST", "/search/patent/query-search-patent/v2"),
     "semantic": ("POST", "/search/patent/semantic-search-patent/v2"),
@@ -43,7 +48,7 @@ _LABELS = {
 _ERRORS = {
     "SKILL": "技能无权使用此智慧芽操作",
     "REQUEST": "智慧芽请求结构或参数无效",
-    "PN": "公开号无效；详情接口只接受带种类代码的公开号，申请号请先用 search 的 AP=(申请号) 查出公开号",
+    "PN": "公开号无效；详情接口只接受带种类代码的公开号，申请号请先用 search 的 APN:(申请号) 查出公开号",
     "KEY": "父进程智慧芽密钥缺失或格式无效",
     "TRANSPORT": "智慧芽网络调用失败，地址、响应正文和凭据已隐藏",
     "JSON": "智慧芽响应不是有效的限长 JSON",
@@ -61,7 +66,7 @@ _RELATED_OPS = frozenset({"claims", "description", "pdf"})
 # 申请号检索（2026-11-22）：智慧芽 AP 字段支持申请号，此前只放行公开号是门户自己的限制。
 # 只识别明确的申请号写法，避免把「不带种类代码的公开号」误当申请号。
 _APN_PATTERNS = (
-    re.compile(r"^\s*AP\s*[:=]\s*(.+?)\s*$", re.I),
+    re.compile(r"^\s*AP(?:NO|N)?\s*[:=]\s*(.+?)\s*$", re.I),
     re.compile(r"^\s*([0-9]{8,12})\s*\.\s*[0-9Xx]\s*$"),
     re.compile(r"^\s*([A-Za-z]{2})\s*([0-9]{4})\s*-?\s*([0-9]{6})\s*$"),
     re.compile(r"^\s*([0-9]{4})\s*-\s*([0-9]{6})\s*$"),
@@ -69,37 +74,38 @@ _APN_PATTERNS = (
     # 原先 12 位纯数字（如 202310946638）四个模式全不匹配 → 被当成公开号去查 PN，
     # 必然 0 条；用户以为「纯数字就能查到」，实际根本没走申请号字段。
     re.compile(r"^\s*([0-9]{10,13})\s*$"),
-    re.compile(r"^\s*([A-Za-z]{2})\s*([0-9]{10,13})\s*$"),
+    re.compile(r"^\s*([A-Za-z]{2})\s*([0-9]{10,13})\s*(?:\.\s*[0-9Xx])?\s*$"),
 )
 
 
 def _ap_query(text):
-    """把申请号写法归一成 AP=(...) 检索表达式；不是申请号则返回 None。"""
+    """把申请号写法归一成 APN:(...) 检索表达式；不是申请号则返回 None。"""
     if not isinstance(text, str):
         return None
     raw = text.strip()
+    raw = re.sub(r"^\s*特願\s*", "JP", raw)
     m = _APN_PATTERNS[0].match(raw)
     if m:
         body = re.sub(r"[^0-9A-Za-z]", "", m.group(1))
-        return "AP=(" + body + ")" if body else None
+        return "APN:(" + body + ")" if body else None
     m = _APN_PATTERNS[1].match(raw)
     if m:
-        return "AP=(" + m.group(1) + ")"
+        return "APN:(" + m.group(1) + ")"
     m = _APN_PATTERNS[2].match(raw)
     if m:
-        return "AP=(" + (m.group(1) + m.group(2) + m.group(3)).upper() + ")"
+        return "APN:(" + (m.group(1) + m.group(2) + m.group(3)).upper() + ")"
     m = _APN_PATTERNS[3].match(raw)
     if m:
-        return "AP=(" + m.group(1) + m.group(2) + ")"
+        return "APN:(" + m.group(1) + m.group(2) + ")"
     m = _APN_PATTERNS[4].match(raw)          # 纯 10~13 位数字
     if m:
-        return "AP=(" + m.group(1) + ")"
+        return "APN:(" + m.group(1) + ")"
     m = _APN_PATTERNS[5].match(raw)          # 国别码 + 10~13 位数字
     if m:
         # 中国申请号在智慧芽里用纯数字检索命中率最高（带 CN 前缀常返回 0 条）；
         # 其他国家仍需国别前缀（JP/US 的申请号在库里不带前缀会撞号）。
         cc, body = m.group(1).upper(), m.group(2)
-        return "AP=(" + (body if cc == "CN" else cc + body) + ")"
+        return "APN:(" + (body if cc == "CN" else cc + body) + ")"
     return None
 
 
@@ -156,12 +162,13 @@ def _normalize(request):
         _fail("REQUEST")
     fields = set(params)
     if operation == "search":
-        required = {"query_text", "offset", "limit"}
-        if not required <= fields or fields - required - {"stemming", "collapse_type"}:
+        # offset 是翻页起点，不写即从第 0 条起；工具文档也没把它列为必填
+        required = {"query_text", "limit"}
+        if not required <= fields or fields - required - {"offset", "stemming", "collapse_type"}:
             _fail("REQUEST")
         out = {
             "query_text": _text(params["query_text"]),
-            "offset": _integer(params["offset"], 0, 19980),
+            "offset": _integer(params.get("offset", 0), 0, 19980),
             "limit": _integer(params["limit"], 1, 100),
         }
         if out["offset"] + out["limit"] > 20000:
@@ -180,12 +187,12 @@ def _normalize(request):
         if target is not None:
             out["query_text"] = "PN: " + target
     elif operation == "semantic":
-        required = {"text", "offset", "limit"}
-        if not required <= fields or fields - required - _DATES:
+        required = {"text", "limit"}
+        if not required <= fields or fields - required - {"offset"} - _DATES:
             _fail("REQUEST")
         out = {
             "text": _text(params["text"]),
-            "offset": _integer(params["offset"], 0, 980),
+            "offset": _integer(params.get("offset", 0), 0, 980),
             "limit": _integer(params["limit"], 1, 1000),
         }
         if out["offset"] + out["limit"] > 1000:
@@ -219,7 +226,10 @@ def validate_request(sid, request):
         _fail("SKILL")
     normalized = _normalize(request)
     if sid in _DETAIL_SKILLS and normalized["operation"] in {"search", "semantic"}:
-        _fail("SKILL")
+        apn_only = (sid in _APN_SEARCH_SKILLS and normalized["operation"] == "search"
+                    and _APN_ONLY.fullmatch(normalized["params"]["query_text"]))
+        if not apn_only:
+            _fail("SKILL")
     return normalized
 
 

@@ -156,3 +156,146 @@ def run(tid,params,work,cfg,log):
     if not current or current['status']=='canceled':outcome.update(status='canceled',files=[],error='任务已取消');outcome.pop('pending',None)
     log('对比文件进程结束：'+outcome['status'])
     return outcome
+
+
+# ---- 单件下载（2026-12：上传后只列清单，点哪篇下载哪篇）
+_ITEM_LOCKS={};_ITEM_GUARD=threading.Lock();_RUNNING={}
+_ITEM_STATUS=('success','not_found','download_failed','no_pdf','failed')
+
+def list_mode(row):
+    try:params=json.loads(row['params'] or '{}')
+    except (ValueError,TypeError):return False
+    return params.get('skill_id')==SID and params.get('workflow')=='cited_download' and not params.get('resume') and row['status']=='done'
+
+def _list_state(work):
+    try:ident=json.loads(read_regular(work/'state/identification.json',512*1024))
+    except (OSError,ValueError):return None
+    if not isinstance(ident,dict) or ident.get('mode')!='list' or not isinstance(ident.get('cited'),list):return None
+    try:items=json.loads(read_regular(work/'state/items.json',512*1024))
+    except (OSError,ValueError):items={}
+    return ident,(items if isinstance(items,dict) else {})
+
+def _work(row,cfg):
+    root=pathlib.Path(cfg['work_root']).resolve();work=(root/row['id']).resolve()
+    if work.parent!=root or not re.fullmatch(r'[0-9a-f]{16}',row['id']):raise SafeError('任务目录无效')
+    return work
+
+def items_view(row,cfg):
+    if not row or not list_mode(row):return {'list':False}
+    st=_list_state(_work(row,cfg))
+    if not st:return {'list':False}
+    ident,items=st;rows=[]
+    for c in ident['cited']:
+        if not isinstance(c,dict):continue
+        it=items.get(c.get('label')) or {}
+        rows.append({'label':c.get('label',''),'pn':c.get('pn',''),'country':str(c.get('pn',''))[:2],'source':c.get('source',''),
+                     'status':it.get('status','pending'),'file':it.get('file',''),'jp_family':it.get('jp_family',[]),
+                     'no_jp':it.get('no_jp',''),'error':it.get('error',''),'at':it.get('at','')})
+    return {'list':True,'case_number':ident.get('case_number',''),'cited':rows,
+            'non_patent_refs':ident.get('non_patent_refs',[]),'busy':_RUNNING.get(row['id'],'')}
+
+def _pdf_ok(p):
+    try:
+        if p.is_symlink() or not p.is_file() or p.stat().st_size>25*1024*1024:return False
+        with p.open('rb') as f:return f.read(5)==b'%PDF-'
+    except OSError:return False
+
+def _tlog(work,msg):
+    try:
+        with (work/'run.log').open('a',encoding='utf-8') as f:f.write('['+time.strftime('%H:%M:%S')+'] '+msg+'\n')
+    except OSError:pass
+
+def _register(tid,work,items):
+    import db
+    row=db.task_get(tid)
+    try:res=json.loads(row['result'] or '{}')
+    except (ValueError,TypeError):res={}
+    keep=[f for f in res.get('files',[]) if isinstance(f,dict) and not str(f.get('name','')).endswith('.pdf')]
+    pdfs=[]
+    for label in sorted(items,key=lambda x:int(x[1:]) if x[1:].isdigit() else 999):
+        it=items[label]
+        for name in ([it['file']] if it.get('file') else [])+[j['file'] for j in it.get('jp_family',[])]:
+            p=work/'out'/name
+            if _pdf_ok(p):pdfs.append({'name':name,'size':p.stat().st_size})
+    res['files']=keep+pdfs
+    db.task_update(tid,result=json.dumps(res,ensure_ascii=False))
+
+def _download_locked(row,label,want,ident,cfg):
+    import db
+    tid=row['id'];work=_work(row,cfg);case=ident.get('case_number','')
+    prefix=archive_prefix(case,tid);head=prefix+'-'+label+'-';expected=canonical_pn(want['pn'])
+    config=json.loads(read_regular(CONFIG,64*1024))
+    if config.get('base_url','https://connect.zhihuiya.com').rstrip('/')!='https://connect.zhihuiya.com' or not isinstance(config.get('api_key'),str) or not config['api_key']:raise SafeError('智慧芽服务配置无效')
+    attempt=secrets.token_hex(12)
+    payload={'attempt':attempt,'work':str(work),'source':None,'options':{'case_number':case,'cited':[]},'resume':None,'item':{'label':label},'api_key':config['api_key']}
+    (work/'state/item_outcome.json').unlink(missing_ok=True)
+    env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8','HOME':str(work),'TMPDIR':str(work/'state'),'PYTHONDONTWRITEBYTECODE':'1'}
+    argv=['/usr/bin/setpriv','--reuid=65534','--regid=65534','--clear-groups','--no-new-privs','/usr/bin/python3','-I','-B',str(HERE/'cited_worker.py')]
+    _tlog(work,'单件下载 '+label+' '+want['pn']+'：开始（只调用智慧芽，不调用模型）')
+    proc=subprocess.Popen(argv,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,cwd=work,env=env,start_new_session=True,text=True)
+    proc.stdin.write(json.dumps(payload,ensure_ascii=False));proc.stdin.close();payload.pop('api_key',None)
+    try:proc.wait(timeout=300)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid,signal.SIGTERM)
+        try:proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:os.killpg(proc.pid,signal.SIGKILL);proc.wait()
+        raise SafeError('下载超时，可稍后重试')
+    try:outcome=json.loads(read_regular(work/'state/item_outcome.json',512*1024))
+    except (OSError,ValueError):raise SafeError('下载进程结果无效')
+    if outcome.get('attempt')!=attempt:raise SafeError('下载进程结果无效')
+    entry=outcome.get('item') if isinstance(outcome.get('item'),dict) else {}
+    rec={'status':'failed','file':'','jp_family':[],'no_jp':'','error':str(outcome.get('error') or '')[:200],'at':time.strftime('%Y-%m-%d %H:%M:%S'),'api_calls':outcome.get('api_calls',0)}
+    if entry.get('label')==label:
+        try:same=canonical_pn(entry.get('pn',''))==expected
+        except SafeError:same=False
+        if not same:raise SafeError('下载结果公开号错配')
+        st=entry.get('status');rec['status']=st if st in _ITEM_STATUS else 'failed'
+        if st=='success':
+            f=entry.get('file','')
+            try:ok=isinstance(f,str) and f.startswith(head) and f.endswith('.pdf') and canonical_pn(f[len(head):-4])==expected and _pdf_ok(work/'out'/f)
+            except SafeError:ok=False
+            if not ok:rec.update(status='failed',error='本体文件未通过核验')
+            else:rec['file']=f
+        for jp in entry.get('jp_family') or []:
+            pn=jp.get('pn','') if isinstance(jp,dict) else ''
+            if isinstance(pn,str) and re.fullmatch(r'(?:JP|JPWO|WO)\d{4,14}A[12]?',pn) and jp.get('file')==head+'日文同族-'+pn+'.pdf' and _pdf_ok(work/'out'/jp['file']):
+                rec['jp_family'].append({'pn':pn,'file':jp['file']})
+        nj=[x.get('reason','') for x in outcome.get('no_jp_family') or [] if isinstance(x,dict)]
+        rec['no_jp']=str(nj[0])[:200] if nj else ''
+        if not rec['error'] and rec['status']!='success':
+            rec['error']={'not_found':'智慧芽未检索到该公开号','download_failed':'本体下载失败','no_pdf':'智慧芽没有该文献的PDF'}.get(rec['status'],'下载失败')
+    verified={rec['file']}|{j['file'] for j in rec['jp_family']}
+    for p in (work/'out').glob(head+'*.pdf'):
+        if p.name not in verified:p.unlink(missing_ok=True)
+    st=_list_state(work);items=st[1] if st else {}
+    items[label]=rec;store(work/'state/items.json',items)
+    _register(tid,work,items)
+    _tlog(work,'单件下载 '+label+'：'+rec['status']+('；日文同族 '+'、'.join(j['pn'] for j in rec['jp_family']) if rec['jp_family'] else '')+('；'+rec['error'] if rec['error'] else '')+'；API调用 '+str(rec['api_calls'])+' 次')
+    return rec
+
+def start_item(row,label,cfg):
+    if not isinstance(label,str) or not re.fullmatch(r'D[1-9][0-9]?',label):raise SafeError('编号无效')
+    if not row or not list_mode(row):raise SafeError('该任务不支持单件下载')
+    work=_work(row,cfg);st=_list_state(work)
+    if not st:raise SafeError('识别清单缺失')
+    ident,items=st
+    want=next((c for c in ident['cited'] if isinstance(c,dict) and c.get('label')==label),None)
+    if not want:raise SafeError('清单中没有该对比文件')
+    prev=items.get(label) or {}
+    if prev.get('status')=='success' and _pdf_ok(work/'out'/prev.get('file','')):raise SafeError('这篇已经下载过，直接点文件链接即可')
+    tid=row['id']
+    with _ITEM_GUARD:lock=_ITEM_LOCKS.setdefault(tid,threading.Lock())
+    if not lock.acquire(blocking=False):raise SafeError('这件任务有一篇正在下载，请稍候再点')
+    _RUNNING[tid]=label
+    def go():
+        try:_download_locked(row,label,want,ident,cfg)
+        except Exception as e:
+            msg=str(e) if isinstance(e,SafeError) else '下载失败，请稍后重试'
+            try:
+                cur=_list_state(work);its=cur[1] if cur else {}
+                its[label]={'status':'failed','file':'','jp_family':[],'no_jp':'','error':msg[:200],'at':time.strftime('%Y-%m-%d %H:%M:%S')}
+                store(work/'state/items.json',its);_tlog(work,'单件下载 '+label+'：失败；'+msg)
+            except Exception:pass
+        finally:
+            _RUNNING.pop(tid,None);lock.release()
+    threading.Thread(target=go,daemon=True,name='cited-item-'+tid).start()

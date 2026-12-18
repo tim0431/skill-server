@@ -30,6 +30,7 @@ import skill_runtime
 import feedback  # noqa: E402
 import task_reports  # noqa: E402
 import platform_issues  # noqa: E402
+import user_notices  # noqa: E402
 import memory_dream  # noqa: E402
 import selfcheck  # noqa: E402
 sys.dont_write_bytecode = True
@@ -326,6 +327,33 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(403, "需要管理员权限")
                 return self._serve_static("admin.html")
 
+            if p == "/api/terms":
+                # 2026-12-09：个人术语（定稿学习 terms.json + 导入 terms.import.json），只读、分页检索
+                _u = self._session_user()
+                if not _u:
+                    return self._err(401, "未登录")
+                _mdir = Path(CFG.get("mem_root") or (Path(CFG["work_root"]).parent / "users")) / re.sub(r"[^0-9A-Za-z_-]", "", _u["username"])[:40]
+                _qs = self._query()
+                _q = (_qs.get("q") or [""])[0].strip()[:100]
+                _og = (_qs.get("origin") or ["all"])[0]
+                try: _off = max(0, int((_qs.get("offset") or ["0"])[0]))
+                except ValueError: _off = 0
+                try: _lim = min(200, max(1, int((_qs.get("limit") or ["50"])[0])))
+                except ValueError: _lim = 50
+                _learn = feedback.load_terms(_mdir / "terms.json")
+                _imp = feedback.load_terms(_mdir / "terms.import.json")
+                _rows = []
+                if _og in ("all", "learned"):
+                    _rows += [{"source": t["source"], "target": t["target"], "origin": "learned", "dir": t.get("dir") or "", "updated": t.get("updated", "")}
+                              for t in sorted(_learn, key=lambda t: str(t.get("updated") or ""), reverse=True)]
+                if _og in ("all", "import"):
+                    _rows += [{"source": t["source"], "target": t["target"], "origin": "import", "dir": t.get("dir") or "",
+                               "alt": [str(a) for a in (t.get("alt") or []) if a][:5]} for t in _imp]
+                if _q:
+                    _rows = [r for r in _rows if _q in str(r["source"]) or _q in str(r["target"]) or any(_q in a for a in r.get("alt") or [])]
+                return self._json({"ok": True, "total": len(_rows), "learned": len(_learn), "imported": len(_imp),
+                                   "offset": _off, "limit": _lim, "items": _rows[_off:_off + _lim]})
+
             if p == "/api/memory":
                 # 个人记忆（users/{账号}/memory.md）：查看与编辑
                 _u = self._session_user()
@@ -393,6 +421,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "user": u["username"], "role": u["role"],
                                    "display_name": u["display_name"] or "",
                                    "must_change": self._must_change(u),
+                                   "notices": user_notices.unread(u["username"]),
                                    "kinds": [{"id": k, "label": v["label"], "desc": v["desc"],
                                               "fields": v["fields"], "heavy": v["heavy"]}
                                              for k, v in pipes.KINDS.items()
@@ -590,6 +619,11 @@ class Handler(BaseHTTPRequestHandler):
 
             if p == "/api/me/password":
                 return self._change_password(u)
+
+            if p == "/api/me/notices/read":
+                body = self._read_json()
+                nid = str(body.get("id") or "") if isinstance(body, dict) else ""
+                return self._json({"ok": user_notices.mark_read(u["username"], nid)})
 
             if p == "/api/tasks":
                 return self._create_task(u)
@@ -815,6 +849,61 @@ class Handler(BaseHTTPRequestHandler):
             m = re.match(r"^/api/feedback/([0-9a-f]{16})/(choose|undo)$", p)
             if m:
                 return self._feedback_action(u, m.group(1), m.group(2))
+
+            if p == "/api/terms":
+                # 2026-12-09：个人术语编辑/删除（记忆 terms.json 按原文；导入 terms.import.json 按原文+方向）
+                _b = self._read_json(4 * 1024 * 1024)
+                if not isinstance(_b, dict):
+                    return self._err(400, "参数无效")
+                _act = str(_b.get("action") or "")
+                _items = _b.get("items") if isinstance(_b.get("items"), list) else []
+                _items = [i for i in _items if isinstance(i, dict) and i.get("origin") in ("learned", "import") and str(i.get("source") or "")][:5000]
+                if _act not in ("update", "delete") or not _items:
+                    return self._err(400, "参数无效")
+                _mdir = Path(CFG.get("mem_root") or (Path(CFG["work_root"]).parent / "users")) / re.sub(r"[^0-9A-Za-z_-]", "", u["username"])[:40]
+                _files = {"learned": _mdir / "terms.json", "import": _mdir / "terms.import.json"}
+                _key = lambda og, t: (str(t.get("source") or ""),) if og == "learned" else (str(t.get("source") or ""), str(t.get("dir") or ""))
+                if _act == "update":
+                    _it = _items[0]
+                    _ns = str(_b.get("source") or "").strip()
+                    _nt = str(_b.get("target") or "").strip()
+                    _na = [a.strip() for a in re.split(r"[／/;；|]", str(_b.get("alt") or "")) if a.strip() and a.strip() != _nt][:5]
+                    if not _ns or not _nt or len(_ns) > 200 or len(_nt) > 300:
+                        return self._err(400, "原文和译文均须填写（原文≤200字，译文≤300字）")
+                _changed = 0
+                with feedback._MEM_LOCK:
+                    for _og in ("learned", "import"):
+                        _mine = [i for i in _items if i["origin"] == _og]
+                        _fp = _files[_og]
+                        if not _mine or not _fp.exists():
+                            continue
+                        try:
+                            _doc = json.loads(_fp.read_text(encoding="utf-8"))
+                        except (OSError, ValueError):
+                            return self._err(500, "术语文件读取失败")
+                        if not isinstance(_doc, dict) or not isinstance(_doc.get("terms"), list):
+                            return self._err(500, "术语文件格式无效")
+                        _tl = _doc["terms"]
+                        _want = {_key(_og, i) for i in _mine}
+                        if _act == "delete":
+                            _keep = [t for t in _tl if not (isinstance(t, dict) and _key(_og, t) in _want)]
+                            _changed += len(_tl) - len(_keep)
+                            _doc["terms"] = _keep
+                        else:
+                            _cur = next((t for t in _tl if isinstance(t, dict) and _key(_og, t) in _want), None)
+                            if _cur is None:
+                                return self._err(404, "术语不存在或已被修改，请刷新")
+                            _nk = _key(_og, dict(_cur, source=_ns))
+                            if _nk != _key(_og, _cur) and any(isinstance(t, dict) and t is not _cur and _key(_og, t) == _nk for t in _tl):
+                                return self._err(409, "已存在相同原文的术语")
+                            _cur["source"], _cur["target"] = _ns, _nt
+                            if _og == "import":
+                                _cur["alt"] = _na
+                            _cur["updated"] = time.strftime("%Y-%m-%d %H:%M:%S")
+                            _cur["edited"] = True
+                            _changed += 1
+                        feedback._atomic_write(_fp, json.dumps(_doc, ensure_ascii=False, indent=1))
+                return self._json({"ok": True, "changed": _changed})
 
             if p == "/api/memory":
                 _b = self._read_json(4 * 1024 * 1024)
@@ -1171,16 +1260,17 @@ class Handler(BaseHTTPRequestHandler):
                  + ('按 SKILL.md 快速模式执行（预扫描→briefing→A2→B 交叉仲裁→C 抽样审计；不切 A1 批次、不跑 A1、M 和跨段汇总遍）；'
                     if mode=='fast' else
                     '按 SKILL.md 完整执行（对齐→分批 A1 逐对裁决→A2 briefing→M 单语通读→B 交叉仲裁→C 抽样审计）；'
-                    '分批必须按 _pair_batch_index_*.json 用 parallel_subagents 一次性并发提交，不得自行细分；') +
+                    'A1/A2/M 一律用 review_paths(action=start→collect) 按 _pair_batch_index_*.json 一次性并发跑完全部批次，B 用 review_b，不要用 parallel_subagents 或自行细分；') +
                  '最后生成自包含 HTML 报告到 out/。')
         newbody={'kind':'skill','skill_id':'patent-proofreading','case_no':case,'request':request,'files':mapped,
-                 'proofread_options':{'mode':mode,'scope':scope,'repeat':int(body.get('repeat') or 1)}}
+                 'proofread_options':{'mode':mode,'scope':scope,'repeat':int(body.get('repeat') or 1)},
+                 **({'use_personal_terms':False} if body.get('use_personal_terms') is False else {})}
         return self._create_skill_task(u,newbody)
 
     def _apply_chat_setting(self,params):
         """按管理员对该技能的设置决定是否保留对话框；关闭时连确认点也自动应答。"""
         sid=params.get('skill_id') or ''
-        if sid and not db.skill_chat_enabled(sid):params['auto_continue']=True
+        if sid and sid!='terminology-upload' and not db.skill_chat_enabled(sid):params['auto_continue']=True  # 术语导入须由用户本人确认，不自动应答
         return params
 
     def _create_skill_task(self,u,body):
@@ -1192,7 +1282,7 @@ class Handler(BaseHTTPRequestHandler):
                 name=f.get('name','')
                 if not isinstance(name,str) or not _SAFE_NAME.fullmatch(name) or name in ('.','..'):raise ValueError('文件名非法')
                 suffix=Path(name).suffix.lower()
-                if suffix not in ('.txt','.md','.json','.csv','.docx','.doc','.pdf','.xml','.png','.jpg','.jpeg','.tif','.tiff','.bmp'):raise ValueError('支持txt/md/json/csv/docx/doc/pdf/xml及png/jpg/tif图片；扫描PDF与图片会自动OCR')
+                if suffix not in ('.txt','.md','.json','.csv','.docx','.doc','.pdf','.xml','.png','.jpg','.jpeg','.tif','.tiff','.bmp') and not (suffix in ('.xlsx','.tsv') and body.get('skill_id')=='terminology-upload'):raise ValueError('支持txt/md/json/csv/docx/doc/pdf/xml及png/jpg/tif图片；扫描PDF与图片会自动OCR')
                 raw=base64_decode(f.get('b64',''));total+=len(raw)
                 if params.get('workflow')=='cited_download' and not raw:raise ValueError('不能上传空通知书')
                 if len(raw)>20*1024*1024 or total>25*1024*1024:raise ValueError('单文件最多20MB，附件合计最多25MB')
@@ -1466,7 +1556,8 @@ class Handler(BaseHTTPRequestHandler):
             out['scope'] = params.get('scope', 'full')
         if r['kind'] in ('skill','oa'):
             params=json.loads(r['params'] or '{}');out['skill_id']=params.get('skill_id','patent-office-action' if r['kind']=='oa' else '')
-            if params.get('auto_continue'):out['no_chat']=True
+            if params.get('auto_continue') and not (r['status']=='paused' and (res.get('pending') or {}).get('must_ask')):out['no_chat']=True
+            if params.get('use_personal_terms') is False:out['use_personal_terms']=False
             for _k in ('skill_version','skill_sha256','model'):
                 if res.get(_k):out[_k]=res.get(_k)[:120]
             _po=params.get('proofread_options')
@@ -1984,7 +2075,8 @@ def _family_opd_counts(workdir):
         if isinstance(d, dict) and d.get('candidate') and d.get('family'):
             k = str(d['family']).upper()
             counts[k] = counts.get(k, 0) + 1
-    return {'counts': counts, 'total': sum(counts.values())}
+    unavailable = [str(f).upper() for f in (data.get('unavailableFamilies') or []) if str(f).strip()]
+    return {'counts': counts, 'total': sum(counts.values()), 'unavailable': unavailable}
 
 
 def _family_country_zips(workdir):

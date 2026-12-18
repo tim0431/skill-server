@@ -1,0 +1,156 @@
+{
+  "_note": "关键步骤声明。判定依据只有三类证据：shell 命令内容、工具调用次数、out/ 下文件名。可选步骤（optional）缺失不判失败。",
+  "patent-proofreading": [
+    {
+      "id": "prescan",
+      "label": "预扫描",
+      "cmd_re": "python3[^\\n;|&]*run_prescan\\.py"
+    },
+    {
+      "id": "terms",
+      "label": "术语提取",
+      "cmd": [
+        "extract_terms",
+        "term_"
+      ],
+      "optional": true
+    },
+    {
+      "id": "align",
+      "label": "段对对齐",
+      "cmd_re": "python3[^\\n;|&]*align_paragraphs\\.py"
+    },
+    {
+      "id": "split",
+      "label": "分批",
+      "cmd_re": "python3[^\\n;|&]*split_pair_batches\\.py"
+    },
+    {
+      "id": "a1",
+      "label": "A1 逐对裁决",
+      "tool": "review_paths",
+      "min": 1
+    },
+    {
+      "id": "a2",
+      "label": "A2 逐条核证",
+      "tool": "review_paths",
+      "min": 2
+    },
+    {
+      "id": "m",
+      "label": "M 单语通读",
+      "tool": "review_paths",
+      "min": 3
+    },
+    {
+      "id": "b",
+      "label": "B 交叉仲裁",
+      "tool": "review_b"
+    },
+    {
+      "id": "c",
+      "label": "C 抽样审计",
+      "tool": "review_c"
+    },
+    {
+      "id": "rank",
+      "label": "六栏排序（rank_issues）",
+      "file": [
+        "_ranking.json"
+      ],
+      "cmd_re": "python3[^\\n;|&]*rank_issues\\.py"
+    },
+    {
+      "id": "review_data",
+      "label": "报告数据（build_review_data）",
+      "file": [
+        "_review_data.json"
+      ],
+      "cmd_re": "python3[^\\n;|&]*build_review_data\\.py"
+    },
+    {
+      "id": "html",
+      "label": "模板化 HTML（generate_html_report）",
+      "cmd_re": "python3[^\\n;|&]*generate_html_report\\.py"
+    },
+    {
+      "id": "coverage",
+      "label": "覆盖率校验（verify_coverage）",
+      "cmd_re": "python3[^\\n;|&]*verify_coverage\\.py"
+    }
+  ],
+  "patent-family-search": [
+    {
+      "id": "seed",
+      "label": "写入种子文件",
+      "file": [
+        "family_opd_input.txt"
+      ]
+    },
+    {
+      "id": "patsnap",
+      "label": "智慧芽检索",
+      "tool": "patsnap_call"
+    },
+    {
+      "id": "family",
+      "label": "同族映射",
+      "cmd": [
+        "family_opd",
+        "family_resolve"
+      ]
+    },
+    {
+      "id": "list",
+      "label": "同族一览",
+      "file": [
+        "同族一覧.md"
+      ],
+      "optional": true
+    }
+  ],
+  "patent-drawing-translate": [
+    {
+      "id": "extract",
+      "label": "附图文字提取",
+      "cmd": [
+        "extract_drawing_text"
+      ],
+      "optional": true
+    },
+    {
+      "id": "table",
+      "label": "对照表输出",
+      "file": [
+        "附图文字对照表.md",
+        "result.md"
+      ]
+    }
+  ],
+  "patent-office-action": [
+    {
+      "id": "oa_read",
+      "label": "读取 OA 通知书",
+      "cmd": [
+        "parse_document",
+        "read_file"
+      ]
+    },
+    {
+      "id": "claims",
+      "label": "权利要求拆分",
+      "cmd": [
+        "split_claims"
+      ],
+      "optional": true
+    },
+    {
+      "id": "report",
+      "label": "输出对比与要点",
+      "file": [
+        "result.md"
+      ]
+    }
+  ]
+}

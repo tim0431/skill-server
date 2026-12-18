@@ -11,7 +11,7 @@ _CACHE={};_LOCK=threading.Lock()
 LIMITATIONS={
  'outlook-local-archive':'依赖用户本机 Outlook；服务器未接入本机执行端。',
  'skill-feedback':'仅可整理反馈草稿；自动上传和全案卷上报未开放。',
- 'terminology-upload':'仅可整理术语及冲突；个人密钥绑定和写入接口未开放。',
+ 'terminology-upload':'用 import_personal_terms 读取上传的术语表（csv/tsv/txt/xlsx），预览新增、重复、冲突，经用户确认后写入本账号个人术语（导入来源）；不改记忆术语和案件术语，不写其他账号；不使用外部 key 或 /api/glossary。',
  'patsnap-search':'可经逐次确认使用共享智慧芽检索及读取专利资料；不开放浏览器。',
  'patent-search':'可直接使用共享智慧芽表达式检索、语义检索、著录（含后向引文）、同族和说明书全文；前向引文不可用；不开放浏览器。',
  'patent-family-search':'专属同族入口保持原检索流程；通用任务可经逐次确认补查智慧芽同族及文献资料，不提供表达式或语义检索。',
@@ -40,7 +40,7 @@ DEFAULT_NAMES={
  'patent-family-search':'同族资料分析','patent-search':'现有技术检索',
  'patsnap-search':'智慧芽资料处理','patent-cited-docs-patsnap':'OA 对比文件整理',
  'patent-drawing-translate':'附图文字翻译','patent-new-application-template':'新申请模板整理',
- 'super-markdown':'文档文本转换','terminology-upload':'个人术语整理',
+ 'super-markdown':'文档文本转换','terminology-upload':'个人术语导入',
  'skill-feedback':'技能反馈草稿','outlook-local-archive':'Outlook 邮件归档'}
 
 def catalog(cfg,refresh=False,include_disabled=False,apply_portal_state=True,order_state=None):
@@ -104,8 +104,10 @@ def validate_request(body,cfg):
                            '也不要在交付里提示人工复核（在来源字段标注 OCR 即可）。\n\n'
                            + result['request'])
     # 校对页转来的任务：流程固定，不需要对话框；遇确认点由后台自动应答。
-    if body.get('auto_continue') is True:result['auto_continue']=True
+    if body.get('auto_continue') is True and body.get('skill_id')!='terminology-upload':result['auto_continue']=True
     if isinstance(body.get('proofread_options'),dict):result['proofread_options']=body['proofread_options']
+    # 2026-12-09：工作面板「采用个人术语表」开关，默认采用；只有明确关闭才记 False。
+    if body.get('use_personal_terms') is False:result['use_personal_terms']=False
     workflow=body.get('workflow')
     if workflow=='cited_download' and sid=='patent-cited-docs-patsnap':
         import cited_runtime
@@ -286,7 +288,7 @@ def run(tid,params,work,cfg,log):
     try:_user=(db.task_get(tid) or {}).get('username') or ''
     except Exception:_user=''
     payload={'attempt':attempt,'work':str(work),'skill':skill,'user':_user,'case':params.get('case_no') or '','request':params['request'],'followup':_follow,'attachments':params.get('attachments',[]),
-             'resume':params.get('resume'),'proofread_options':params.get('proofread_options') or {},'llm':{k:c[k] for k in ('model','key','base')},'limits':worker_limits(params['skill_id'])}
+             'resume':params.get('resume'),'proofread_options':params.get('proofread_options') or {},'use_personal_terms':params.get('use_personal_terms') is not False,'llm':{k:c[k] for k in ('model','key','base')},'limits':worker_limits(params['skill_id'])}
     env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8','HOME':str(work),'TMPDIR':str(work/'out'),'PYTHONDONTWRITEBYTECODE':'1','LANGSMITH_TRACING':'false','LANGCHAIN_TRACING_V2':'false',
          'PLAYWRIGHT_BROWSERS_PATH':'/opt/skill-server/ms-playwright'}
     if secret_key:

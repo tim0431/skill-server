@@ -78,6 +78,7 @@ _FINAL_DOC_RE = re.compile(
     r'Notice of Allowance|Issue Notification|eGrant|Patent Issued|'
     r'Decision to grant|Decision to refuse|Decision of Rejection|'
     r'Final Rejection|'
+    r'Decision on Registration|Decision to Reject|Decision of Refusal|Notification to Grant|'
     r'特許査定|拒絶査定|審決|'
     r'International Preliminary Report|国際予備報告')
 
@@ -788,10 +789,11 @@ _OA_HINTS = ('拒絶理由通知書', 'Non-Final', 'Final Rejection', 'Office Ac
              '審査意見通知書', 'First notice of examination', 'Communication pursuant')
 
 
-def summary_lines(rows_by_cc, fo, docs_by_fam):
+def summary_lines(rows_by_cc, fo, docs_by_fam, unavailable=()):
     """同族状態小結（SKILL.md 模板）：本願の対応〜出願（全角号）は、…。
 
-    有 finalOutcomes 才用「既に…登録」，否则按是否有 OA 分「審査中（有 OA）/審査中」。
+    有 finalOutcomes 才用「既に…」（granted/issued＝登録，allowed＝Notice of Allowance，intended-to-grant＝EP 付与予定），
+    否则按是否有 OA 分「審査中（有 OA）/審査中」。
     不臆测「XX 起」之类的日期定性。
     """
     lines = []
@@ -807,13 +809,22 @@ def summary_lines(rows_by_cc, fo, docs_by_fam):
         date = outcome.get('date') or ''
         label = outcome.get('label') or '登録'
         reg = apps[0].get('reg_no') or ''
-        if status in ('granted', 'grant', 'egrant'):
+        if status in ('granted', 'grant', 'egrant', 'issued'):
             if reg:
                 body = f'既に{label}（{date}）により登録されています（{_fw(reg)}）。'
             else:
                 body = f'既に{label}（{date}）を受けています（{_fw(pub)}）。'
+        elif status == 'allowed':
+            body = f'既に{label}（{date}）を受けています。'
+        elif status == 'intended-to-grant':
+            body = f'既に特許付与予定の通知（{label}、{date}）を受けています。'
         elif status in ('rejected', 'refused'):
             body = '拒絶査定されています。'
+        elif reg:
+            # OPD に最終処分の書類が無くても、同族リストに B/C 系の登録番号があれば登録済み
+            body = f'既に登録されています（{_fw(reg)}）。'
+        elif cc in unavailable:
+            body = 'OPD から書類情報を取得できなかったため、審査状況は未確認です。'
         else:
             oa_dates = [d.get('date') or '' for d in (docs_by_fam.get(cc) or [])
                         if any(h in (d.get('name') or '') for h in _OA_HINTS)]
@@ -870,7 +881,7 @@ def build_report(report, families, cn_pub, notices, responses,
     _docs_by_cc = {}
     for cc, docs in (doc_lists or {}).items():
         _docs_by_cc[cc] = docs
-    _sum = summary_lines(_rows_by_cc, _fo, _docs_by_cc)
+    _sum = summary_lines(_rows_by_cc, _fo, _docs_by_cc, report.get('unavailableFamilies') or ())
     if _sum:
         L.append('## 0. 同族状態小結')
         L.append('')
@@ -961,7 +972,21 @@ def build_report(report, families, cn_pub, notices, responses,
     L.append('## 3. 審査書類の要旨')
     L.append('')
     if not notices and not responses:
-        L.append('（審査書類 PDF 未取得。`--docs-dir` にダウンロード済み PDF を置くと自動解析されます）')
+        _pdfs = sorted(p.name for p in docs_dir.glob('*.pdf')) if docs_dir and docs_dir.is_dir() else []
+        try:
+            import pypdf  # noqa: F401
+            _have_pypdf = True
+        except Exception:
+            _have_pypdf = False
+        if not _pdfs:
+            L.append('（審査書類 PDF 未取得。`--docs-dir` にダウンロード済み PDF を置くと自動解析されます）')
+        elif not _have_pypdf:
+            L.append('（審査書類 PDF %d 件はダウンロード済みだが、実行環境に pypdf が無く解析できませんでした。pypdf のある python3 で再実行してください）' % len(_pdfs))
+        else:
+            L.append('（ダウンロード済み PDF は自動解析の対象外の書類のみ（自動解析は JP 拒絶理由通知書・意見書・手続補正書）。以下は原文を直接確認してください）')
+            L.append('')
+            for _n in _pdfs:
+                L.append('- %s' % _n)
         L.append('')
     for cc, notice_list in notices.items():
         # 同一国に複数の拒絶理由通知書（一次審査・中間処理…）があり得るため、全件を列挙する
@@ -1125,6 +1150,8 @@ def main():
     if not rep_path.exists():
         sys.exit(f'ERROR: report not found: {rep_path}')
     report = json.loads(rep_path.read_text(encoding='utf-8'))
+    # 旧版下载脚本在「已存在跳过」时把文件大小（整数）写进 documents，这类非对象记录一律丢弃
+    report['documents'] = [d for d in (report.get('documents') or []) if isinstance(d, dict)]
     docs_dir = Path(args.docs_dir) if args.docs_dir else rep_path.parent
 
     families = {'count': None, 'queried': None, 'rows': []}

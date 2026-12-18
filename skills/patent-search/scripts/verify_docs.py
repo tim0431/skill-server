@@ -106,6 +106,10 @@ def main():
             "assignee": row.get("current_assignee") or "",
             "dates": dates,
             "cutoff_check": cutoff_check(dates, cutoff),
+            "cited_patents": [
+                f"{c.get('country', '')}{c.get('doc_number', '')}{'' if c.get('kind') in (None, '', '-') else c.get('kind')}"
+                for c in ((bd.get("reference_cited") or {}).get("cited_patents") or [])
+                if c.get("doc_number")][:50],
         })
 
     result = {

@@ -4,7 +4,7 @@ sys.dont_write_bytecode=True
 import contextlib,hashlib,html,http.client,importlib.util,ipaddress,json,os,pathlib,re,resource,socket,ssl,time,types,urllib.parse,zipfile
 HERE=pathlib.Path(__file__).resolve().parent
 SKILL=pathlib.Path('/opt/skill-server/skills/patent-cited-docs-patsnap')
-SCRIPT_HASH='9a47c883307657f383ef90d64e63070b6c7596d2098726799d5292e2c1c9024e'
+SCRIPT_HASH='e40b6348f0f966d1e21fff1e39b1ce480575a7ade23023ca3cc3086d1c81c53a'
 API_HOST='connect.zhihuiya.com'
 MAX_PDF=25*1024*1024
 MAX_TOTAL=60*1024*1024
@@ -29,7 +29,7 @@ def normalize_pn(value):
     # 种类代码不只 A/B：实用新型（CN…U / JP…U）、旧实用新型（Y）与外观设计（S）
     # 同样是有效公开号。此前只认 [AB]，导致实用新型在检索结果里被判「公开号错配」，
     # 也无法查其著录项目（2026-11-22 JP3165840U 实例）。
-    if not re.fullmatch(r'(?:[A-Z]{2}|JPWO)\d{4,14}[ABUYS][0-9]?',pn) or pn[:2] not in COUNTRIES:raise SafeError('公开号格式无效')
+    if not re.fullmatch(r'(?:[A-Z]{2}|JPWO)\d{4,14}[A-Z][0-9]?',pn) or pn[:2] not in COUNTRIES:raise SafeError('公开号格式无效')
     return pn
 
 def canonical_pn(value):
@@ -174,7 +174,7 @@ def configure(module,key,out,report):
     module.PatSnap.search_patent_id=exact
     def download(url,path,retries=3):
         path=pathlib.Path(path)
-        if path.parent!=out or path.name!=str(path.name) or not re.fullmatch(r'(?:[0-9]{6}|任务-[0-9a-f]{16})-D[1-9][0-9]?-(?:日文同族-)?(?:[A-Z]{2}|JPWO)\d{4,14}[ABUYS][0-9]?\.pdf',path.name):raise SafeError('下载文件名非法')
+        if path.parent!=out or path.name!=str(path.name) or not re.fullmatch(r'(?:[0-9]{6}|任务-[0-9a-f]{16})-D[1-9][0-9]?-(?:日文同族-)?(?:[A-Z]{2}|JPWO)\d{4,14}[A-Z][0-9]?\.pdf',path.name):raise SafeError('下载文件名非法')
         existing=sum(p.stat().st_size for p in out.glob('*.pdf'))
         if existing>=MAX_TOTAL:raise SafeError('本次下载总量已达上限')
         stage=path.with_suffix('.partial')
@@ -204,10 +204,30 @@ def main():
     data=json.load(sys.stdin);attempt=data['attempt'];work=pathlib.Path(data['work']).resolve();out=work/'out';state=work/'state'
     result={'status':'failed','error':'下载进程未完成','files':[]}
     try:
-        if work.parent!=pathlib.Path('/opt/skill-server/agentweb/work') or not re.fullmatch(r'[0-9a-f]{16}',work.name):raise SafeError('任务目录无效')
+        if work.parent!=HERE/'work' or not re.fullmatch(r'[0-9a-f]{16}',work.name):raise SafeError('任务目录无效')
         resource.setrlimit(resource.RLIMIT_AS,(768*1024*1024,768*1024*1024));resource.setrlimit(resource.RLIMIT_CPU,(180,180));resource.setrlimit(resource.RLIMIT_FSIZE,(70*1024*1024,70*1024*1024))
-        module=load_skill();options=data['options'];resume=data.get('resume')
-        if not resume:
+        module=load_skill();options=data['options'];resume=data.get('resume');item=data.get('item')
+        if item:
+            # 单件下载：只为清单中的这一篇调用智慧芽（本体＋日文同族）。
+            ident=json.loads((state/'identification.json').read_text(encoding='utf-8'))
+            want=item.get('label') if isinstance(item,dict) else None
+            row=next((r for r in ident.get('cited',[]) if isinstance(r,dict) and r.get('label')==want),None)
+            if not row:raise SafeError('清单中没有该对比文件')
+            row=validate_cited([row])[0];case=ident.get('case_number','')
+            if not isinstance(case,str) or (case and not re.fullmatch(r'[0-9]{6}',case)):raise SafeError('案号无效')
+            prefix=archive_prefix(case,work.name);key=data.get('api_key')
+            if not isinstance(key,str) or not key:raise SafeError('服务器智慧芽配置缺失')
+            report={'results':[],'no_jp_family':[],'identity_checks':[],'download_errors':[]}
+            session=configure(module,key,out,report);ps=module.PatSnap(key);err=''
+            with open(os.devnull,'w') as sink,contextlib.redirect_stdout(sink),contextlib.redirect_stderr(sink):
+                try:module.process_one(ps,row['label'],row['pn'],prefix,out,True,report,row.get('source','manual'))
+                except SafeError as e:err=str(e)
+                except Exception:err='原下载脚本异常'
+            entry=next((r for r in report['results'] if r.get('label')==row['label']),None) or {'label':row['label'],'pn':row['pn'],'status':'failed','file':'','jp_family':[]}
+            result={'status':'done' if entry.get('status')=='success' and not err else 'failed','item':entry,'error':err,
+                    'no_jp_family':[x for x in report.get('no_jp_family',[]) if isinstance(x,dict) and x.get('label')==row['label']],
+                    'download_errors':report['download_errors'],'api_calls':session.calls}
+        elif not resume:
             cited=validate_cited(options.get('cited',[]),True);nonpatent=[]
             if data.get('source'):
                 spec=importlib.util.spec_from_file_location('portal_parse',HERE/'skillflow_parse.py');parser=importlib.util.module_from_spec(spec);spec.loader.exec_module(parser)
@@ -218,9 +238,10 @@ def main():
             case=options.get('case_number','')
             question='请核对对比文件编号和公开号；案号可留空（填写须为6位数字），可增删清单。确认后才使用共享智慧芽套餐下载本体及日文同族。非专利文献需人工获取。'
             pending={'interrupt_id':'cited-confirm-v1','question':question,'cited':cited,'non_patent_refs':nonpatent,'case_number':case}
+            pending['mode']='list'
             dump(state/'identification.json',pending)
             dump(out/'identified_refs.json',pending)
-            result={'status':'paused','pending':pending,'error':''}
+            result={'status':'done','error':''}
         else:
             if resume.get('interrupt_id')!='cited-confirm-v1':raise SafeError('确认标识无效')
             case,cited=confirmed(resume['response']);original=json.loads((state/'identification.json').read_text())
@@ -258,10 +279,11 @@ def main():
                 for p in sorted(out.iterdir()):
                     if p.suffix in ('.pdf','.json','.html') and p.name!='identified_refs.json':archive.write(p,p.name)
             result={'status':'done' if report['failed']==0 and not report.get('aborted') else 'failed','error':'' if report['failed']==0 and not report.get('aborted') else '部分对比文件未下载成功，详见报告；已核验的文件保留。','api_usage':report['api_usage']}
-        result['files']=[{'name':p.name,'size':p.stat().st_size} for p in sorted(out.iterdir()) if p.is_file() and not p.is_symlink() and p.suffix in ('.pdf','.json','.html','.zip')]
+        if item:result['files']=[]
+        else:result['files']=[{'name':p.name,'size':p.stat().st_size} for p in sorted(out.iterdir()) if p.is_file() and not p.is_symlink() and p.suffix in ('.pdf','.json','.html','.zip')]
     except SafeError as e:result={'status':'failed','error':str(e),'files':[]}
     except Exception:result={'status':'failed','error':'下载执行失败，未核验产物不会交付','files':[]}
     finally:
         result.update(attempt=attempt,tokens_in=0,tokens_out=0,cost=0,note='deterministic-cited-download; provider cost unknown')
-        dump(state/'outcome.json',result)
+        dump(state/('item_outcome.json' if data.get('item') else 'outcome.json'),result)
 if __name__=='__main__':main()

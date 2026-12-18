@@ -90,7 +90,14 @@ SKIP_PATTERNS = [
 
 
 def load_api_key() -> str:
-    for p in CONFIG_CANDIDATES:
+    # 门户任务：父进程把凭据放在任务级 PATSNAP_CONFIG 文件与 PATSNAP_API_KEY 环境变量里
+    key = os.environ.get("PATSNAP_API_KEY", "").strip()
+    if key:
+        return key
+    candidates = list(CONFIG_CANDIDATES)
+    if os.environ.get("PATSNAP_CONFIG"):
+        candidates.insert(0, Path(os.environ["PATSNAP_CONFIG"]))
+    for p in candidates:
         if p.exists():
             try:
                 key = json.loads(p.read_text(encoding="utf-8")).get("api_key", "").strip()

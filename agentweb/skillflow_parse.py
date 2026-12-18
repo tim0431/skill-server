@@ -278,6 +278,22 @@ def _decode_text(data):
 # ---------------------------------------------------------------------------
 # 通用结果结构
 # ---------------------------------------------------------------------------
+def _pdf_running_lines(page_texts):
+    """页眉页脚：≥3 页且 ≥60% 有文本页的首尾 5 行内反复出现的行（数字归一后比较）；【…】标记行不算。"""
+    pages = [[(i, l) for i, l in enumerate(t.splitlines(), 1) if l.strip()] for t in page_texts]
+    textp = [p for p in pages if p]
+    if len(textp) < 3:
+        return set()
+    key = lambda s: re.sub(r'[0-9０-９]+', '#', re.sub(r'\s+', '', s))
+    cnt = {}
+    for p in textp:
+        for k in {key(l) for _, l in p[:5] + p[-5:]}:
+            cnt[k] = cnt.get(k, 0) + 1
+    need = max(3, -(-len(textp) * 6 // 10))
+    hot = {k for k, v in cnt.items() if v >= need and not k.startswith('【') and len(k) <= 40}
+    return {(pno, i) for pno, p in enumerate(pages, 1) for i, l in p[:5] + p[-5:] if key(l) in hot}
+
+
 def _seg(index, locator, text):
     return {'id': 's%04d' % index, 'locator': locator, 'text': text}
 
@@ -375,15 +391,18 @@ def _parse_pdf(data):
         doc.close()
 
     empty_pages = [i + 1 for i, t in enumerate(page_texts) if not t.strip()]
+    running = _pdf_running_lines(page_texts)
     segments = []
     for pno, page_text in enumerate(page_texts, 1):
         if pno in empty_pages:
             continue
         for lno, line in enumerate(page_text.splitlines(), 1):
-            if line.strip():
+            if line.strip() and (pno, lno) not in running:
                 segments.append(_seg(len(segments) + 1, 'p%d:L%d' % (pno, lno), line))
 
     warnings = ['PDF 文本按页提取，locator 形如 p{页}:L{行}']
+    if running:
+        warnings.append('已去除 %d 行页眉页脚（各页首尾重复出现的行）' % len(running))
     limits = _limits(input_bytes=len(data), pdf_pages=pages)
     payload = {
         'encoding': 'pdf-text',
@@ -433,7 +452,8 @@ def _check_docx_zip(zf):
             ratio = info.file_size / info.compress_size
             if ratio > max_ratio:
                 max_ratio = ratio
-            if info.file_size >= _DOCX_RATIO_MIN_SIZE and ratio > MAX_DOCX_RATIO:
+            if (info.file_size >= _DOCX_RATIO_MIN_SIZE and ratio > MAX_DOCX_RATIO
+                    and not info.filename.startswith('word/media/')):
                 raise ParseFailure(
                     'docx_zip_bomb',
                     'DOCX 条目 %s 压缩比 %.0f 超过上限 %d（疑似炸包）'
@@ -477,6 +497,17 @@ def _run_vert(run):
     return va.get(W + 'val')
 
 
+def _run_text(run):
+    """run 内文本；软换行 w:br / w:cr 记为换行，否则「comprising:」与下一行正文会粘连。"""
+    out = []
+    for el in run.iter():
+        if el.tag == W + 't':
+            out.append(el.text or '')
+        elif el.tag in (W + 'br', W + 'cr'):
+            out.append('\n')
+    return ''.join(out)
+
+
 def _para_text(paragraph, locator, conversions):
     """段落文本；上下标转换为 ^{x} / _{x} 并记录转换。"""
     out, buf, mode = [], [], None
@@ -496,7 +527,7 @@ def _para_text(paragraph, locator, conversions):
         del buf[:]
 
     for run in _iter_runs(paragraph):
-        text = ''.join(t.text or '' for t in run.iter(W + 't'))
+        text = _run_text(run)
         if not text:
             continue
         vert = _run_vert(run)

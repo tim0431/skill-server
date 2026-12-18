@@ -1,22 +1,39 @@
 ---
 name: patent-family-search
-version: "2.3.3"
-description: 输入任意的专利号（中/日/美/欧），自动判断申请号/公开号（申请号提示重输），通过 J-PlatPat OPD 查询并下载 JP/US/EP 同族的审查文件；OPD 失败或无数据时回落智慧芽 API 兜底路径（P048 海外审查文件）。支持简单模式（现状）和复杂模式（自动分析外国审查经过、生成日文審査経緯报告）。v2.1.0 起，引例的「同一文献／同一ファミリー」判定升级为三级判定（含同族映射 family_map），不再单靠文献号字符串比对。v2.2.0 起，新增 `build_family_report.py`，把照会结果与已下载的 OA PDF 自动整理成一份 `同族一覧.md`（同族構成・各国審査経過・拒絶理由の引用関係・補正/意見書の要旨・引例対応表）。v2.2.2 起修复 JP 庁 PDF 的 RKSJ 文字化け（要旨節が空になる不具合）。v2.2.3 起修复同族一覧の番号表記（JP の登録番号行が拾えず「—」になる／US 公開番号の流水号ゼロ埋め欠落）。v2.2.4 起优化 OPD 照会速度与稳定性：去掉门户页 `waitUntil:'networkidle'` 长等待（该站有持续后台请求，实测白等 20 秒以上）、新增 `--profile-dir` 复用持久化 Chromium profile（`/p0000` 冷加载 16~36 秒 → 热 profile 约 2~4 秒）、书类一览展开改为「长度收敛等待」替代逐个按钮固定 1.5 秒、结果页改为等目标元素就绪；并新增反爬限流识别——结果页出现「キャプチャ認証」图形验证码时显式报错，不再被误判为「0 件」。`--profile-dir` 为**实验性开关，默认关闭**：复用持久化 profile 虽能把 `/p0000` 从冷加载 16~36 秒降到约 2~4 秒，但实测复用该 profile 后会被 J-PlatPat 下发验证码，且标记会随 profile 持久保存，风险大于收益。v2.2.5 起，`download_report.json` 的每一条文书记录都带上 `category`（office=通知书／response=意见陈述／amendment=修改·补正／other）与 `wanted`（是否属于要下载的通知书+答复），且**不再因未选中该国而丢弃候选记录** —— 这样「先照会看清单、再决定下哪些国家」的两步流程才有依据；同时修正了 `patsnap_fallback.py` 的检索请求体（字段名应为 `query_text` 且字段码需带括号，原 `{"q": "PN: xxx"}` 写法会返回 68300004），并新增 `resolve_by_apno()` 支持申请号→公开号。v2.2.6 起修正 `category` 的 5 处误判（前端「只看通知书／答复／修改」筛选会受其影响）：① 申请人侧请求书原被 ③ 的 `examination`／`審判請求` 抓成 office —— `出願審査請求書（Request for Examination）`、`審判請求書（Written Request for Trial and Appeal）`、`Request for substantive examination` 现归 **other**；② EPO 的 `Reply to communication from the Examining Division` 是申请人答复，现归 **response**（原 office）；③ EPO 程序性通知 `Reminder period for payment of examination fee/designation fee and correction of deficiencies in Written Opinion/amendment` 现归 **office**（原被 `/amend/i` 误抓成 amendment）。归纳出的判定纪律：**发文人是申请人 ⇒ 不得归 office**；官方「命令・提醒」类名称里即使含 補正/amendment，也须先于 amendment 规则判定。v2.2.7 起把 `審判請求書（Written Request for Trial and Appeal）` 从 other 改判 **response**：`isWantedDocument` 的 keepPatterns 本就把「審判請求」算作要下载的答复，归 other 会出现「带★却显示灰色」——前端「只看通知书／答复／修改」一开就把自己藏掉。由此再得一条纪律：**凡 `isWantedDocument` 判为可下载的书类，`docCategory` 不得返回 other**（现以 `xcheck.js` 交叉检查两者，当前 117 条书类 0 矛盾）。v2.2.8 起修复 `同族一覧.md` 只载最后一份拒絶理由通知書的缺陷：同一国多次 OA（一次審査＋中間処理）时全件按通知日顺序列示，第 1 回的引用文献不再丢失。v2.2.9 起修复书类一览展开按钮因「元素在视口外」点击失败（每按钮空等 60 秒、且可能漏掉该同族全部文书）——先 `scrollIntoViewIfNeeded()`，仍失败则退化为 DOM 直击 `el.click()`。v2.2.10 起把全部输出的专利号统一为**无符号**的「国代码＋号码＋文献种类代码」表记（`特願2024-502358` → `JP2024502358A`、`18/555,545` → `US202218555545A`、`PCT/JP2022/007839` → `JP2022007839W`、`特許第7534838号` → `JP7534838B2`、`WO2023/162123` → `WO2023162123A1`），新增「号码表记规则」章并重写 `pretty_docnum()`；日语同族状态小结亦去除斜杠（`（ＵＳ２０２４０２０４５４２Ａ１）`）。输入侧仍宽容受理带符号写法。v2.3.0 起修复 `同族一覧.md` 的两处误标：① EP 的检索报告公开号（如 `EP4659957A4`）被误当作登録番号并打 ✅（现按种别码分流：A 系并入公开号列、B/C 系才计登録番号）；② OPD 書類グループ「最終処分」标签被直接当作最终处分（实测 EP 的 `Annex to the communication` 也带此标签，会误报「最終処分」），现须书类名本身属最终处分才采用。v2.3.1 起修复「同一国多个申请被去重」的缺陷并支持强制下载附加书类：① `build_family_report.py` 原按「仅国代码」去重（`if not any(r['cc'] == cc …)`），分割出愿・继续出愿场景下同国多件只剩第一件——实测 CN107533923B 案例 JP 有 3 件、US 有 4 件、CN 有 2 件，报告只输出 5 行；现改为 `cc + app_no` 双重去重（仅排除真正重复的同一申请），国别段落改为按出现顺序列出该国全部申请及其各自公开号・登録号，同国多件时另标「対象出願」；② `jplatpat_opd.py` 与 `download_opd_docs.js` 新增 `--include`（正则列表，逗号分隔）强制下载默认被跳过规则排除的书类，如 `面接記録`、`応答記録`、`List of references cited`、`First notice of examination opinion`；③ `download_opd_docs.js` 同步加 `matchesInclude()` 参与 `wanted` 判定，并在下载前检查同目录同名 PDF 已存在且大于 1000 字节则跳过，避免 `--include` 补取时重复下载。v2.3.2 起合并 2.3.1 期间并行开发、此前各只存在于一侧的两组改动：① `--include-final` 开关——`isWantedDocument` 首行对最终処分文书一律 `return false`，致審判請求案件拿不到拒絶査定正文，开启后把拒絶査定／特許査定一并下载（默认仍只记录结果不下载），并把 `検索報告書` 补入 keepPatterns（内含登録調査機関实际提示的引例，原被「仅通知书+答复」规则挡掉）；② TW 公开・登録番号表记——`TW.I853542.B` 这类含英字接头的号码原被解析正则 `^[A-Z]{2}\.\d+\.` 丢弃，现改 `^[A-Z]{2}\.[0-9A-Z]+\.` 解析，并用前缀还原为 `TWI853542B`。全平台兼容（macOS / Windows）。v2.4.2 起支持「不含分案」：新增 `--exclude-apps`，按申请号排除书类（解析层从同族头部取申请号，文书逐条带 `appNo`）。v2.3.3 起识别「照会服务维护停止」：停服期间 J-PlatPat 会把照会结果页重定向到静态页 `/mainte.html`，该页只有「メンテナンス情報／本機能は現在サービスを停止しております」，既不含「該当するデータ」也无任何书类，原实现被「0 件」分支吞掉，输出成 `Found 0 candidate documents`，看起来就像该号码无数据（2026-11-23 CN115842053 实测：官网公告 11/20 20:00〜11/24 09:00 JST 停止検索・照会・OPD 服务）。现改为在「0 件」判定之前先判 `/mainte.html` 与「サービスを停止」，置 `blocked=true, maintenance=true` 并给出公告查询链接；**维护期一律不得报「无数据」**，也不得据此改号码或换国别重试。
+version: "2.5.0"
+description: 输入任意的专利号（中/日/美/欧），自动判断申请号/公开号（申请号自动经智慧芽换成公开号），通过 J-PlatPat OPD 查询并下载 JP/US/EP 同族的审查文件；OPD 失败或无数据时回落智慧芽 API 兜底路径（P048 海外审查文件）。版本沿革见 references/changelog.md。
 ---
 
 # J-PlatPat OPD 审查文件下载工具
+
+## 门户执行速查（门户内必读，优先于下文）
+
+**默认只照会，不下载。** 用户在结果页勾选地区点「确认下载」后，门户会另发一条消息（如「请补充下载下列同族的审查文件：JP、US」），那时才下载。
+
+| 阶段 | 工具调用（按顺序，一次到位） |
+|---|---|
+| 照会 | ① `write_file` 写 `out/query.txt`，首行「国别 号码」（如 `CN 117767246A`）② `run_checked_script` action=`family_opd`, file=`out/query.txt`，**不传 keywords**＝只查清单（dry-run）③ action=`family_report` 生成 `out/同族一覧.md` ④ 回复后结束 |
+| 照会 0 件时（「情報が取得できませんでした」/ファミリー件数 0，且不是维护停止） | ⑤ `patsnap_call` operation=`family`，params `{"patent_number":"带种别码的公开号"}` 取同族成员 ⑥ 对 JP/US/EP 成员各调一次 `legal_status`（同一轮并行）⑦ 有 JP/US/EP 成员时，取其中一个号码（优先 JP，其次 US、EP）改写 `out/query.txt` 后再 `family_opd` 照会**一次**（不传 keywords）；有数据就重跑 `family_report`，仍 0 件就停止照会 ⑧ 同族表按智慧芽数据填写，表前写明「同族来自智慧芽（OPD 无数据）」，授权号/状态取自 `legal_status`。`family`/`legal_status` 的 params **只写** `patent_number`，加 `offset`/`limit` 会被拒；不要用 search 查公开号（本技能只允许 `APN:` 检索）。`patsnap_call` 只返回文件名，数据在 `out/patsnap-family-*.json`、`out/patsnap-legal-status-*.json`，**必须读文件再填表**，文件里有数据就不能写「未取得」 |
+| 下载（收到下载消息后） | action=`family_opd`, file=`out/query.txt`, **keywords=所选国别**（如 `JP,US`）→ action=`family_report` → 回复后结束 |
+| 重新照会（收到「请重新照会」消息后） | action=`family_opd`, file=`out/query.txt`，**不传 keywords** → action=`family_report` → 按新结果更新同族表、候选文件数和小结后结束 |
+
+- **书类信息未取得**：`out/download_report.json` 有 `unavailableFamilies`（如 `["EP"]`）时，表示 OPD 这次没取到该地区的书类清单（脚本已自动重试一次），不代表没有书类；回复里写明「EP 书类信息未取得，可在结果页点『重新照会』」，不要据此写「審査中」或「无审查书类」。
+- **路径**：所有文件参数都用任务目录相对路径 `out/xxx`、`in/xxx`；不要写 `/out`、`./out`、绝对路径，也不要省略 `out/`（如 `out/download_report.json`）。
+- **只用上表动作**；不要自写抓取脚本，不要逐个国别/号码反复照会——一次照会就能看到全部同族；查询国 0 件时按上表「照会 0 件时」一行用智慧芽兜底，最多再照会一次，不要逐个号码试。
+- 申请号先用 `patsnap_call` search，`query_text`=`APN:(申请号)`，带 `offset:0`、`limit`；不能用 `AP=`。
+- 照会阶段**不要** OCR、不要做複雑模式（family_map / family_analysis），也不要 `request_input` 询问是否下载；只有用户明确要求审查经过分析时才做。
+- 需要读 PDF 内容时：先 `run_shell` 执行 `pdftotext -layout out/xxx.pdf -`（JP 文书通常有文字层）；输出为空才 `ocr_image`，且同一轮**并行**发起所有页面的 OCR，不要一页一轮。
+- **回复格式**（结果页按此解析）：先按「同族状态日语小结」模板给 2~3 行「本願の対応〜出願（…）は、…。」，再给同族表，表头固定 `| 国 | 申请号 | 申请日 | 公开号 | 授权号/状态 |`，最后一行写「候选文件数：JP n 件、US n 件、EP n 件」（取自 `out/download_report.json`）。
 
 ## 案件记忆与个人偏好（门户）
 
 > 仅在专利工作门户执行、且可用工具含 `remember` 时适用；本地或其他环境运行时忽略本节。
 
 - 系统提示中的【本案记忆】【个人偏好记忆】是以往任务的沉淀，只作参考；与本次材料或用户本次明示要求冲突时以本次为准，不得当作本次事实直接抄录。
-- 任务收尾、输出最终结果前，检查本次是否产生了下列可复用结论；有则每条调用一次 `remember`，没有就不调用：
+- 写入条件、格式和不写的内容以系统提示中的【记忆写入规则】为准；本节只列本技能可记的内容。任务收尾、输出最终结果前检查一次，有符合的结论才调用 `remember`，一次一个结论：
   - `scope="case"`（本案，同案号的后续任务可见）：本案同族构成（各国申请号/公开号对应）、经用户纠正的号码识别结论、已确认 OPD 无数据须走兜底路径的国家；
   - `scope="user"`（本人，跨案件生效）：偏好的模式（简单/复杂）与报告格式。
-- 每条 ≤300 字，写结论不写过程，开头带案号或对象（下例中尖括号为占位符，须换成真实值），例如：
-  `remember("<案号>：JP 同族为 <申请号>／<公开号>，US 无同族（用户确认）", scope="case")`
-- 不要记：一次性的中间结果、可从材料直接读到的事实、未经用户确认的推测、密钥或账号等敏感信息；已在【本案记忆】中出现的结论不重复记。
+- 例：`remember("<案号>：JP 同族为 <申请号>／<公开号>，US 无同族", scope="case", kind="决定", source="用户确认")`
 - 返回 `no case id` 表示本任务未填案号：本案级结论改在最终结果中提示用户补填案号，个人偏好仍可用 `scope="user"`；不要反复重试。
 
 ## 概述
@@ -181,11 +198,11 @@ J-PlatPat OPD 照会支持以下国别：
 
 #### 🔍 第A-0步：自动判断「申请号 vs 公开号」
 
-> ⚠️ **核心规则**：本技能查同族依赖**公开号**。用户输入编号后，**必须先自动判断是申请号还是公开号**；若判断为**申请号**，**必须提醒用户重新输入公开号**，不得直接用于查询。
+> ⚠️ **核心规则**：本技能查同族依赖**公开号**。用户输入编号后，**必须先自动判断是申请号还是公开号**；若判断为**申请号**，**不要让用户重输，先按下文「输入申请号时的处理」用智慧芽换成公开号，再继续查询**；只有换号失败才请用户提供公开号。
 
 接收用户输入的专利号后，先去掉国别前缀（`CN/US/JP/EP/WO`）和 `,`、`-`、`/`、空格等分隔符，得到数字本体，再按以下规则自动判断编号类型：
 
-| 国别 | 公开号特征（✅ 继续查询） | 申请号特征（🚫 提醒重输） | 判定依据 |
+| 国别 | 公开号特征（✅ 继续查询） | 申请号特征（🔁 先换号） | 判定依据 |
 |------|--------------------------|--------------------------|---------|
 | CN | 9位数字 + 文献代码，如 `102822194A` | 12位数字 + 校验位，如 `201110012018.X` | 数字位数 = 9 → 公开号；= 12~13（含 `.X`）→ 申请号 |
 | US | 11位数字 + `A1/B1/B2`，如 `20230090527A1` | 8位数字（或 `17/664989`），如 `17664989` | 数字位数 = 11 → 公开号；= 8 → 申请号 |
@@ -193,17 +210,15 @@ J-PlatPat OPD 照会支持以下国别：
 | JP | 10位数字 + `A/B`，如 `2023045254A`（特開/特表） | 10位纯数字，如 `2021153547`（特願） | 末尾有 `A/B` → 公开号；纯数字 → 申请号 |
 | WO | `WO` + 4位年份 + 流水号 + `A1`，如 `WO2023017846A1` | `PCT/` 前缀，如 `PCT/CN2023/123456` | `WO`+数字 → 公开号；`PCT/` → 申请号 |
 
-**判定为「申请号」时的提醒话术**（必须输出，随后停止并等待用户重新输入，不得继续查询）：
+**判定为「申请号」时**：不要停下等用户重输，直接按「输入申请号时的处理」换号——门户里调 `patsnap_call` 的 search，`query_text` 写 `APN:(申请号)` 并给齐 `offset`/`limit`（本技能只允许这一种检索）；WorkBuddy 本机用 patsnap-search 技能检索。换号后在回复开头写明「申请号 → 公开号」及依据。只有检索为 0 条或无法检索时，才输出：
 
 ```
-⚠️ 检测到您输入的是「申请号」：{原始输入}
-
-本技能查同族需要「公开号」，请提供该专利的「公开号」后重新输入。
+⚠️ 未能把申请号 {原始输入} 换成公开号（{原因}），请提供该专利的「公开号」后重新输入。
 ```
 
 **特殊情况**：
-- **JP 纯10位数字**：无法 100% 区分申请号与公开号（两者均为「年份4位+流水号6位」）。若用户输入的公开号省略了末尾 `A/B`，请提醒用户补全字母后再判断；否则按申请号处理并提醒。
-- **用户只输入纯数字（无国别前缀）**：先人工询问属于哪个国家，再套用上表判断。
+- **JP 纯10位数字**：无法 100% 区分申请号与公开号（两者均为「年份4位+流水号6位」）。先按申请号换号；0 条时再把它当公开号 `JP{10位}A` 用 `simple_bibliography` 核实；都查不到才请用户确认。
+- **用户只输入纯数字（无国别前缀）**：门户任务以表单所选「受理地区」为国别；本机使用且没有国别信息时才询问。
 - **输入已是公开号（含文献代码）**：正常进入第 A-1 步解析。
 
 #### 第A-1步：解析号码（仅公开号）
@@ -419,6 +434,7 @@ python3 scripts/jplatpat_opd.py \
 - `Amendment/Request for Reconsideration-After Non-Final Rejection` — 对非最终驳回的修改/请求重审
 - `Response After Final Action` — 最终驳回后的答复
 - `Applicant Arguments/Remarks Made in an Amendment` — 意见陈述
+- `Claims`（与上面的答复或 `Response to Election / Restriction Filed` 同一申请、同日提交的）— 修改后的完整权项（答复书只写修改说明，看不到权项全文）
 
 **复审**：
 - `Appeal Brief` — 上诉理由书
@@ -435,12 +451,16 @@ python3 scripts/jplatpat_opd.py \
 - `Supplementary European search report` — 补充检索报告
 - `Decision to refuse` — 驳回决定
 - `Communication regarding the transmission of the European search report` — 检索报告传送通知
+- `Communication from the Examining Division` / `Annex to the communication` — 实审通知书（Art.94(3)）及其附件
 
 **最终审查结果**（只报告，不下载）：
 - `Communication about intention to grant` / `Rule 71(3)` — 授权意向通知（状态：intended-to-grant）
 - `Decision to grant a European patent` — 授权决定（状态：granted）
 
 **申请人答复**（仅针对审查意见的修改）：
+- `Amendments received before examination` — 针对检索意见的答复意见书（代理人函件，含修改说明和意见）
+- `Reply to communication from the Examining Division` — 针对实审通知书的答复
+- `Amended claims with annotations` — 标出修改处的权利要求
 - `Amended claims` — 修改的权利要求
 - `Amended description` — 修改的说明书
 
@@ -448,7 +468,7 @@ python3 scripts/jplatpat_opd.py \
 - `Notice of appeal` — 上诉通知
 - `Grounds of appeal` — 上诉理由
 
-> 不下载：审查前修改（Amendments received before examination）、答复说明函（Letter accompanying）、权利要求翻译、授权文本清样（Text intended for grant）等行政文件。
+> 不下载：修改后权利要求/说明书的清洁版（Amended ... filed after receipt of (European) search report）、说明书标记版（Amended description with annotations）、提交清单（Letter accompanying）、权利要求翻译、授权文本清样（Text intended for grant）等行政文件。
 
 ### 🇯🇵 日本（JPO）
 
@@ -578,48 +598,6 @@ python3 scripts/jplatpat_opd.py \
 
 > 注：为加快执行速度和减少磁盘占用，调试用的截图和 HTML 文件不再保存，只保留 PDF 和报告文件。
 
-## 快速开始
-
-### 命令行用法（跳过前置流程，直接下载）
-
-```bash
-# 推荐：一次查询下载多个同族，所有文件保存到同一目录（JP 日文命名，US/EP 英文命名）
-python3 scripts/jplatpat_opd.py --country CN --number 117897278 --output ./OPD_download --families JP,US,EP
-
-# 单独下载某个同族（同样保存到指定目录）
-python3 scripts/jplatpat_opd.py --country JP --number 2023045254 --output ./OPD_download
-
-# 照会／下载完成后，生成同族一覧.md（v2.2.0・推奨）
-python3 scripts/build_family_report.py \
-  --report   ./OPD_download/download_report.json \
-  --docs-dir ./OPD_download \
-  --case-id  183380-JPHOM \
-  --output   "./OPD_download/183380-同族一覧.md"
-```
-
-> 💡 `--families` を省略すると **查询国だけ**が対象になり、外国の書類は
-> 「Found 0 candidate documents after filtering」となって全部スキップされる。
-> 外国の審査ファイルを落とすときは必ず `--families JP,US` のように明示すること。
-
-### 脚本参数
-
-| 参数 | 必填 | 说明 | 默认值 |
-|------|------|------|--------|
-| `--country` | 是 | 国别代码：JP/US/EP/WO/CN/KR/AU/CA/IN/NZ/TW/IL | - |
-| `--exclude-apps` | 否 | 逗号分隔申请号（如 `JP2022196778A,JP2022196779A`）：这些申请的**全部书类不下载**。用于用户选择「不含分案」 | 空（不排除） |
-| `--number` | 是 | 公开号/申请号（不含国别代码，或含国别代码的完整号码） | - |
-| `--output` | 是 | 输出目录 | - |
-| `--families` | 否 | 要下载的同族国家，逗号分隔，如 `JP,US,EP`。为空则仅下载 `--country` 指定的查询国 | `--country` 指定国 |
-| `--max-docs` | 否 | 每个同族最大下载文件数，默认 50 | 50 |
-| `--timeout` | 否 | 页面加载超时毫秒数 | 60000 |
-| `--max-retries` | 否 | 关键操作失败时的重试次数 | 3 |
-| `--dry-run` | 否 | 仅检索文档列表，不实际下载 | false |
-| `--mode` | 否 | 输出模式：`simple`（默认，现状）或 `complex`（日文审查经过报告） | simple |
-| `--oa-file` | 否 | 复杂模式下需要用户上传的 CN OA 文件路径（.docx） | - |
-| `--headless` | 否 | 是否无头模式，默认 true | true |
-
-> 注：JP 文件使用日文命名，US/EP 文件使用英文命名。
-
 ## 失败模式与恢复
 
 | 失败场景 | 触发条件 | 一线恢复动作 | 仍失败时的兜底 |
@@ -719,10 +697,10 @@ python3 scripts/patsnap_fallback.py \
 1. 调工具 `patsnap_call`，参数：
 
    ```json
-   {"operation":"search","params_json":"{\"query_text\":\"AP:(CN202280035896A)\",\"offset\":0,\"limit\":10}"}
+   {"operation":"search","params_json":"{\"query_text\":\"APN:(CN202280035896)\",\"offset\":0,\"limit\":10}"}
    ```
 
-   `patsnap_call` 的 search 必须给齐 `query_text` / `offset` / `limit` 三个字段（缺一即被拒）；`query_text` 写成 `AP=(申请号)`，不加 offset 会直接报「请求结构或参数无效」。
+   `patsnap_call` 的 search 必须给齐 `query_text` / `offset` / `limit` 三个字段（缺一即被拒）；`query_text` 写成 `APN:(申请号)`，不加 offset 会直接报「请求结构或参数无效」。
 2. 从返回结果里取带种类代码的**公开号**（`pn`，如 `CN117296027A`）。
    一个申请号可能有多个公开号（公开文本 A / 授权文本 B）：取同国、`pbdt` 最早的公开文本，
    并在回复里列出全部候选、说明取了哪个。
@@ -737,7 +715,7 @@ python3 scripts/patsnap_fallback.py \
 
 | 动作 | 入参 | 关键约束 |
 |---|---|---|
-| `family_opd` | `file`（首行「国别 号码」）、**`keywords`＝要下载的同族国别** | **只传 `--country` 时仅下载查询国**。要 US/EP 的文书，必须在 `keywords` 里写（如 `US` 或 `JP,US,EP`），否则会出现「同族画面明明有 US 66 件，却一件也下不到」 |
+| `family_opd` | `file`（`out/query.txt`，首行「国别 号码」）、`keywords`＝要下载的同族国别 | **不传 keywords＝只照会（dry-run），不下载任何文件**；传 `JP,US,EP` 等才下载所列国别。只有用户在结果页点「确认下载」（门户发来下载消息）后才传 keywords |
 | `family_report` | 无 | 生成 `out/同族一覧.md` |
 | `family_map` / `family_analysis` | 见动作说明 | 先 map 后 analysis |
 
@@ -750,7 +728,7 @@ python3 scripts/patsnap_fallback.py \
 
 | 检查点 | 触发时机 | 必须确认的内容 |
 |--------|----------|----------------|
-| 🔴 CHECKPOINT 0 | 前置流程（OPD 查询结果后） | 告知用户查询结果，询问是否下载或换同族。**提问正文必须先按「同族状态日语小结」模板原样给出 2~3 行小结**（全角号码、逐行「本願の対応〜出願（…）は、…。」），再接同族表与选项；不得用自撰摘要或散文代替小结 |
+| 🔴 CHECKPOINT 0 | 前置流程（OPD 查询结果后） | 门户内：不调用 `request_input`，直接按「门户执行速查」回复后结束，由结果页的「确认下载」承担确认；本地 CLI：告知用户查询结果，询问是否下载或换同族。**提问正文必须先按「同族状态日语小结」模板原样给出 2~3 行小结**（全角号码、逐行「本願の対応〜出願（…）は、…。」），再接同族表与选项；不得用自撰摘要或散文代替小结 |
 | 🔴 CHECKPOINT 1 | 确认下载国家与号码后（脚本执行前） | 目标国家、号码、输出目录是否正确 |
 | 🔴 CHECKPOINT 2 | 检索到文档列表后 | 文档数量（总文档数 vs 筛选后下载数），是否继续下载 |
 | 🔴 CHECKPOINT 3 | 下载完成后 | 若下载数 ≤ 3 且总文档数远超下载数，解释原因并询问是否全部重新下载 |
@@ -1085,140 +1063,6 @@ python3 scripts/jplatpat_opd.py --country EP --number 2023XXXXXX --output ./EP20
 - 如果只有 DE 成员而无 EP 成员，请改用：
   - DPMA: https://register.dpma.de/DPMAregister/pat/experte
   - Espacenet: https://worldwide.espacenet.com/
-
-## 故障排除
-
-### 问题 1：J-PlatPat 返回「該当するデータがありません」
-
-- 检查号码是否输入正确，并确保已去掉末尾的文献种类代码（A1/A2/B1/B2等）
-- 检查是否选择了正确的国别
-- 对于 US 公开号，使用纯数字公开号（去掉 A1 等后缀），例如 `US20240176972A1` 应输入 `20240176972`
-- 对于 JP 申请号，使用纯数字格式
-- 该专利在 J-PlatPat OPD 中无数据是正常现象，J-PlatPat 主要收录 JP/US/EP 审查文件
-
-### 问题 2：OPD 中无数据怎么办？
-
-- 如实告知用户"该号码在 J-PlatPat OPD 中无数据"
-- 询问用户是否有 JP/US/EP 同族的号码可以查询
-- 用户提供后，用新号码重新 dry-run 再确认
-
-### 问题 3：下载失败或超时
-
-- 增加页面超时：`--timeout 90000`
-- 增加重试次数：`--max-retries 5`
-- 使用 dry-run 先检查文档列表：`--dry-run`
-- 关闭无头模式排查： `--headless false`
-- 检查网络连接和 J-PlatPat 网站状态
-
-### 问题 4：PDF URL 无法获取
-
-- 某些文档可能为文本形式而非 PDF
-- 脚本会保存 viewer 页面 HTML 供人工检查
-- 单个文件失败不会影响其他文件下载
-
-### 问题 5：`同族一覧.md` 的某个节写成「（未取得）」（v2.2.0）
-
-| 未取得的节 | 原因 | 处理 |
-|------------|------|------|
-| 発明名称・出願人 等 | 没传 `--cn-pdf`，或该 PDF 首页文本层缺失 | 传 CN 公开公報 PDF；扫描件先 OCR |
-| 1. 同族構成 | 没找到 `document_list_expanded.txt` | 用 `--expanded` 明确指定 |
-| 3. 審査書類の要旨 | `--docs-dir` 里没有 `JP_YYYYMMDD_拒絶理由通知書.pdf` 形式の PDF | 先下载审查文件；文件名格式必须为 `<CC>_<YYYYMMDD>_<種別>.pdf` |
-| 3. 審査書類の要旨（**空欄**） | JP 庁 PDF が RKSJ CMap（`90ms-RKSJ-H`）で、抽出テキストが `\x8b\x91…` のように化けていた。**v2.2.2 で自動復元済み** | それでも空なら `--docs-dir` の PDF にテキスト層があるか確認（スキャン画像なら OCR が必要） |
-| 4. 引例対応 | 没传 `--case-dir`，或文件夹里没有 `*-D<n>-*.pdf` | 传案件文件夹路径 |
-
-> 抽不出来时**不要手写数值**。先确认上面 4 项，再重跑。
-
-### 问题 6：OPD 脚本跑完不退出（结果已落盘）
-
-`jplatpat_opd.py` 在写出结果文件后，进程有时不会自行结束（浏览器 close 挂起）。
-- **结果文件是完整的**，可以正常读取使用。
-- 用外部超时/后台任务方式调用，落盘后手动结束即可。
-- 判定依据：`document_list_expanded.txt` / `download_report.json` 已生成且内容完整。
-
-## 脚本说明
-
-### `scripts/jplatpat_opd.py`
-
-Python 入口脚本，负责：
-- 解析命令行参数
-- 验证国别支持性
-- 调用 Node.js 下载脚本
-- 整理输出文件
-
-### `scripts/download_opd_docs.js`
-
-Node.js + Playwright 核心自动化脚本，负责：
-- 浏览器操作
-- 文档列表提取
-- PDF 下载
-
-### `scripts/generate_family_analysis.py` 🆕
-
-Python 分析脚本（复杂模式专用），负责：
-- 解析 CN OA 文件提取引例信息
-- 分析下载的外国审查通知书 PDF
-- 对照 CN 引例与外国引用
-- 生成日文「本願の対応する外国出願の審査経緯について」报告
-
-### `scripts/build_family_report.py` 🆕 (v2.2.0)
-
-同族一覧レポート生成脚本。照会／下载の出力から `同族一覧.md` を作る。
-詳細・引数・運用ルールは「同族一覧レポート（v2.2.0）」章を参照。
-
-主な内部関数（他スクリプトからも import 可）：
-
-| 関数 | 作用 |
-|------|------|
-| `parse_family_table(text)` | `document_list_expanded.txt` → 同族構成表（国別の出願/公開/登録番号） |
-| `parse_document_lists(text)` | 同 → 国別書類一覧（**全同族分**。`--families` で絞られない） |
-| `parse_cn_pub(pdf)` | CN 公開公報 PDF → 著録事項（名称/出願人/発明者/優先権） |
-| `parse_refusal_notice(text)` | 日文拒絶理由通知書 → 適用条文・審査官・**請求項別引用関係**・**引用文献等一覧** |
-| `parse_response_docs(texts)` | 意見書／補正書 → 提出日・**補正の説明**・**相違点の主張** |
-| `jp_doc_number(s)` / `jp_doc_numbers(s)` | 日文文献表記 → 比較用番号（昭/平/令 を西暦換算） |
-| `doc_numbers_from_name(name)` | ファイル名から文献番号を抽出（案件番号・D 番号は拾わない） |
-| `pretty_docnum(raw, cc, role)` | `JP.2021071730.A` → `JP2021071730A`（無記号の「国コード＋番号＋種別コード」。v2.2.10 以降。`特願2021-071730` 等の記号付き表記は廃止） |
-| `scan_case_dir` / `match_case_refs` | 引例ファイル ↔ 引用文献番号の突き合わせ |
-
-⚠️ 日文 PDF は全角で組まれる。正規化は NFKC を通すため、
-`＜引用文献等一覧＞` は `<引用文献等一覧>`、`［相違点］` は `[相違点]` になる。
-**パターンを書くときは半角・全角の両方を受けること。**
-
-### `scripts/patsnap_fallback.py` 🆕 (v1.8.0)
-
-Python 兜底脚本（OPD 失败时使用），负责：
-- P002 检索：公开号 → patent_id
-- P014 同族成员列表（可选 `--family`）
-- P048 海外审查文件清单（自动翻页，limit 固定 10）
-- 按与主路径一致的默认规则筛选并下载 PDF
-- 生成 `download_report.json`（含 `finalOutcomes` 和 `cost_calls` 计费统计）
-
-## 依赖
-
-- Python 3.9+
-- Node.js 18+
-- Playwright（通过 `npm install playwright` 安装）
-- pymupdf（用于复杂模式 PDF 文本提取）
-- 同族一覧レポート（v2.2.0）：`pypdf`（PDF テキスト抽出）。**`pymupdf` ではなく `pypdf` を使う**
-  （テキスト抽出のみで十分かつ軽量。`pip install pypdf`）
-- requests（兜底路径 API 调用）
-- 智慧芽 API Key（兜底路径用，读取本 skill `config.json` 或 patsnap-search skill 的 `config.json`）
-
-> ⚠️ **浏览器安装（版本错配坑）**：本 skill 自带 `node_modules/playwright-core`，
-> 必须用**该自带版本**对应的 Chromium 构建号，否则报
-> `Executable doesn't exist ... chromium_headless_shell-<rev>`。
-> 若启动报此错，用 skill 自带 cli 补装（而非全局 playwright）：
-> ```bash
-> node <skill>/node_modules/playwright-core/cli.js install chromium
-> ```
-
-## 平台兼容性
-
-本 skill 同时支持 **macOS** 和 **Windows**：
-
-- `jplatpat_opd.py`：通过 `shutil.which` 动态查找 Node.js，通过相对路径定位 `node_modules`
-- `download_opd_docs.js`：使用 Node.js 原生 `https` 模块下载 PDF（不依赖系统命令如 `curl`）
-- `generate_family_analysis.py`：全部使用 `pathlib.Path` / `os.path.join` 处理路径
-- 可通过环境变量 `WORKBUDDY_NODE_ROOT` 自定义 Node.js 安装根目录
 
 ## 反爬与限速
 

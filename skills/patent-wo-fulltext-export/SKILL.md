@@ -1,0 +1,138 @@
+---
+name: patent-wo-fulltext-export
+description: 输入国际公开号（WO 号）或国际公开文本 PDF，自动取回发明名称、摘要、权利要求、说明书，拼成一份 Word 文档。数据源优先智慧芽，取不到时用 J-PlatPat OPD 核对号码与同族。不做翻译、不做 OCR、不修改原文。
+version: 1.0.0
+---
+
+# 国际公开全文导出
+
+## 何时用
+
+用户给出 **WO 公开号**（如 `WO2023162123A1`）或一份**国际公开文本 PDF**，要一份包含
+「发明名称 / 摘要 / 权利要求 / 说明书」的 Word 文档。
+
+不做的事：
+- 不翻译（原文照录）
+- 不排版成公开文本版式（只分四节）
+- 不补写、不删节、不"整理"原文
+- 不做 OCR（PDF 无文字层时直说）
+
+## 输入形态
+
+| 输入 | 处理 |
+|---|---|
+| `WO2023162123A1` / `WO 2023 162123 A1` / `WO2023/162123` | 归一到 `WO2023162123A1` |
+| 一份 PDF | 先 `python3 scripts/extract_number.py -f 文件.pdf` 提取 WO 号；提取不到就读 PDF 正文前两页人工判读，仍无则停下问用户 |
+
+**号码规则**：WO 号 = `WO` + 4 位年份 + 6 位流水 + 种类代码（A1/A2/A3）。种类代码是号码的一部分，
+不能省略也不能猜；缺种类代码时先用 `search` 按 `PN=(WO2023162123)` 查一次拿全的。
+
+## 流程
+
+### Step 1 · 归一号码
+
+```bash
+python3 scripts/normalize_number.py "用户输入"
+# 输出 JSON: {"ok":true,"pn":"WO2023162123A1","warnings":[...]}
+```
+
+`ok:false` 时按返回的 `reason` 停下问用户，不要自己补位。
+
+### Step 2 · 取著录项与摘要（智慧芽）
+
+```
+patsnap_call("search", '{"query_text":"PN=(WO2023162123A1)","offset":0,"limit":5}')
+```
+
+**实测（2026-11-27，WO2019021802A1）**：`query_text` 写 `PN=(WO2019021802A1)` 时接口返回
+「未返回严格成功状态」；改写**裸号** `WO2019021802A1` 即成功（1 条，`pn_verified:true`）。
+所以**优先传裸号**，`PN=(...)` 只作兜底。若两者都空，再用 `simple_bibliography` 按 PN 取著录项与摘要。
+
+从结果里取：`title`（发明名称）、`abstract`（摘要）、`application_number`、`applicants`、`publication_date`。
+
+**字段名可能不同**（`abstract` / `abstract_text` / `abstracts`），按实际返回取，取不到记为空并
+在报告里写明「该库未返回摘要」。不要用模型记忆补摘要。
+
+### Step 3 · 取权利要求与说明书
+
+```
+patsnap_call("claims",       '{"patent_number":"WO2023162123A1"}')
+patsnap_call("description",  '{"patent_number":"WO2023162123A1"}')
+```
+
+两者都按公开号取**全文**。返回若被截断（末尾出现 `...` 或 `truncated:true`），
+记录下来并在报告里标注「说明书/权利要求可能不完整（接口返回 N 字符）」。
+
+### Step 4 · 智慧芽取不到时（兜底）
+
+```
+family_opd(file=out/wo_input.txt, keywords=WO)   # 确认号码存在、拿同族
+```
+
+- OPD 有该 WO 号 → 说明号码对，但 OPD 不给公开文本全文 → 报告写明「智慧芽未取到全文，OPD 确认号码存在但无文本通道」
+- OPD 也没有 → 号码很可能错，停下问用户，不要试探其他号码
+
+### Step 5 · 生成 Word（必须用脚本）
+
+```bash
+python3 scripts/build_docx.py \
+    --number WO2023162123A1 \
+    --data out/fulltext.json \
+    -o out/WO2023162123A1-全文.docx
+```
+
+**关键：四部分原样存放库返回的 HTML 片段，不要预先清理标签。**
+`<sub>/<sup>` 是化学式与单位（Al_x Ga_y In_1-x-y As_z P_1-z、m^2、cm^1/2）的唯一载体，
+`<table>` 是表格，`<img>` 是附图/公式图——先删掉它们，Word 里就再也还原不出来。
+去标签、转上下标、建表格全部由 `build_docx.py` 负责。
+
+`out/fulltext.json` 结构（claims / description 里保留原始 HTML）：
+
+```json
+{
+  "number": "WO2023162123A1",
+  "title": "…",
+  "abstract": "…",
+  "claims": "…",
+  "description": "…",
+  "meta": {"applicants": ["…"], "publication_date": "2023-08-31", "source": "patsnap"}
+}
+```
+
+**禁止手写 python-docx 代码**。脚本负责字体、标题层级、段落编号保留、表格宽度。
+手写的文档在门户里会被标为「未走规范管线」。
+
+## 输出
+
+| 文件 | 说明 |
+|---|---|
+| `out/{WO号}-全文.docx` | 主交付：发明名称 + 公开号 + 摘要 + 权利要求 + 说明书，**只有专利正文** |
+| `out/result.md` | 取到了什么、缺什么、每节字数、数据源（说明只写在这里，不进 Word） |
+
+**Word 里禁止出现**：数据源名称、「原文照录」「未取到」之类说明、模型自己写的注释、
+申请人/公开日等着录项（除非用户明确要）。文档里除了专利正文，只保留发明名称与公开号两行。
+
+`result.md` 必须写清：四部分各自是否取到、来源（智慧芽/OPD）、字符数、是否可能被截断。
+
+## 判定「完成」的标准
+
+| 项 | 必须 |
+|---|---|
+| 发明名称 | 非空 |
+| 摘要 | 非空，或明确写「该库未返回摘要」 |
+| 权利要求 | 非空且含 `1.`（或 `1．`）起首的权项编号 |
+| 说明书 | 非空且 ≥ 500 字符（低于此值大概率只拿到片段，要标注） |
+| Word | 由 `build_docx.py` 生成，文件 > 10 KB |
+| 上下标 | 化学式下标、单位上标在 Word 里仍是 sub/sup（不是压平的 `AlxGay`） |
+| 表格 | 原文有表格时，Word 里是表格而非一行文字 |
+
+任一项缺失：任务标 `blocked`，在 `result.md` 与错误信息里写清缺哪项、为什么，不要用「已完成」糊过去。
+
+## 常见失败与处理
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| `search` 返回 0 条 | 号码错 / 库未收录 | 用 OPD 核对；仍无 → 停下问用户 |
+| `claims`/`description` 报「须含种类代码」 | PN 少了 A1/A2 | 回 Step 1 补种类代码 |
+| 返回内容含大量 `&lt;` 等实体 | 库返回的是 HTML 片段 | 用脚本去标签（`build_docx.py` 已处理），不要手工改 |
+| PDF 抽不出文字 | 扫描件 | 报 blocked，说明需要先 OCR，不要自行 OCR |

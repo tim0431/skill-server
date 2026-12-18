@@ -132,10 +132,35 @@ def _walk_tokens(obj):
     return ti, to
 
 
-def _cost(ti, to):
-    p = CFG.get("price") or {}
-    return round(ti / 1e6 * float(p.get("in_cny_per_mtok", 0)) +
-                 to / 1e6 * float(p.get("out_cny_per_mtok", 0)), 4)
+def _is_peak(at=None):
+    """DeepSeek 峰谷判定：工作日 9-12、14-18 为高峰，周末与其余时段为低谷。"""
+    t = time.localtime(at) if at else time.localtime()
+    if t.tm_wday >= 5:
+        return False
+    return (9 <= t.tm_hour < 12) or (14 <= t.tm_hour < 18)
+
+
+def compute_cost(cfg, ti, to, cache=0, at=None, model=None):
+    """按峰谷 + 缓存三档算费用（元）。
+
+    DeepSeek 缓存命中价是未命中的 1/30，同一份 prompt 反复调用的任务（校对类）
+    命中率很高，用固定单价会把成本高估数倍。旧结构（in_cny_per_mtok）仍兼容。
+    """
+    p = (cfg.get('price') if isinstance(cfg, dict) else None) or {}
+    if 'in_cny_per_mtok' in p:
+        return round(int(ti) / 1e6 * float(p.get('in_cny_per_mtok', 0)) +
+                     int(to) / 1e6 * float(p.get('out_cny_per_mtok', 0)), 4)
+    tier = p.get(model or (cfg.get('model') if isinstance(cfg, dict) else None) or 'deepseek-flash') \
+        or p.get('deepseek-flash') or {}
+    rate = tier.get('peak' if _is_peak(at) else 'offpeak') or {}
+    c = max(0, min(int(cache), int(ti)))
+    return round((int(ti) - c) / 1e6 * float(rate.get('cache_miss', 0)) +
+                 c / 1e6 * float(rate.get('cache_hit', 0)) +
+                 int(to) / 1e6 * float(rate.get('out', 0)), 4)
+
+
+def _cost(ti, to, cache=0):
+    return compute_cost(CFG, ti, to, cache, model=CFG.get("model"))
 
 
 def _b64(p: Path):
@@ -632,8 +657,18 @@ def _run_oa(tid,params,workdir,log):
     if _refs:
         _req+=('\n另附相关资料 %d 份：%s —— 需要时可调用 parse_document / read_file 查阅，'
                '引用其内容时须给出文件名与原文片段，不得凭印象引用。' % (len(_refs), '、'.join(_refs)))
+    # 2026-11-27：原先 request 是写死的，用户除了传文件什么都不能提。
+    _note=str(params.get('note') or '').strip()
+    if _note:
+        _req+='\n\n补充说明（用户填写，优先于上面的通用要求）：'+_note[:2000]
     converted={**params,'skill_id':'patent-office-action','request':_req,'attachments':_atts}
-    return _run_skill(tid,converted,workdir,log)
+    _res=_run_skill(tid,converted,workdir,log)
+    # 2026-11-27（用户要求）：OA 任务不自动判定结束。结果出来就停在「待收尾」，
+    # 用户点「结束任务」才真正结束；期间可以继续追问。
+    if isinstance(_res,dict) and _res.get('status')=='done' and not _res.get('pending'):
+        _res['status']='paused'
+        _res['pending']={'question':'结果已生成。可以继续追问，或点「结束任务」收尾。','kind':'oa_finished'}
+    return _res
 
 DISPATCH = {
     'skill':_run_skill,
