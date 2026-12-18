@@ -24,7 +24,7 @@ filter_for(){ local c=$1 f=$STATE/filter.$c
 export_rev(){ rm -rf "$2"; mkdir -p "$2"; git -C "$R" archive "$1" | tar -x -C "$2"; }
 last_rev(){ cat "$STATE/$1/$2.rev" 2>/dev/null || git -C "$R" rev-parse "$1-20261218-import"; }
 # $1 源 $2 目标：列出让目标与源一致需要改动的文件
-diff_list(){ mkdir -p "$1"; rsync -rcn --delete --out-format='%i %n' --filter="merge $(filter_for "$3")" "$1/" "$2/" | grep -v '/$' | sed -e 's/^\*deleting /  删除 /' -e 's/^[^ ]* /  /' || true; }
+diff_list(){ mkdir -p "$1"; rsync -rlcn --delete --out-format='%i %n' --filter="merge $(filter_for "$3")" "$1/" "$2/" | grep -v '/$' | sed -e 's/^\*deleting /  删除 /' -e 's/^[^ ]* /  /' || true; }
 
 drift(){ local env=$1 c=$2 tmp d; local last; last=$(last_rev "$env" "$c")
   tmp=$(mktemp -d); export_rev "$last" "$tmp"
