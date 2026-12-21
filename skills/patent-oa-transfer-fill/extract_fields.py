@@ -84,12 +84,9 @@ def extract_oa(oa_path):
     joined = strip_spaces(full)  # 去空格便于正则
 
     # 申请号（通知书头：申请号：202210960573.3）
-    m = re.search(r'申请号[：:](\d{8,})\.?\d*', joined)
-    oa['申请号'] = m.group(1) if m else ''
-    # 带小数点的完整申请号
-    m2 = re.search(r'申请号[：:](\d{8,}\.\d)', joined)
-    if m2:
-        oa['申请号'] = m2.group(1)
+    # 5a7d：校验位可能是 X（202311570235.X），也可能不带点（202311570235X）
+    m = re.search(r'申请号[：:](\d{8,}(?:[.．][0-9Xx]|[Xx])?)', joined)
+    oa['申请号'] = m.group(1).replace('．', '.').upper() if m else ''
 
     # 发文日
     m = re.search(r'发文日[：:](\d{4})年(\d{1,2})月(\d{1,2})日', joined)
@@ -143,7 +140,8 @@ def extract_oa(oa_path):
     # 结论性意见：只取「6.审查的结论性意见」段（避免与正文逐项分析重复）
     oa['结论性意见'] = []
     seg = ''
-    mseg = re.search(r'6\.?审查的结论性意见(.+?)7\.?基于上述结论性意见', joined)
+    # 6090：序号后可能是半角「.」或全角「．」
+    mseg = re.search(r'6[.．]?审查的结论性意见(.+?)7[.．]?基于上述结论性意见', joined)
     if mseg:
         seg = mseg.group(1)
     else:
@@ -179,6 +177,20 @@ def extract_oa(oa_path):
             '理由': '多重引用',
             '类别': '细则',
         })
+
+    # 6090：同一法条、同一理由、权利要求集合相同（「1-3、6、8」与「1、2、3、6、8」）只留一条
+    def _claim_set(x):
+        out = set()
+        for a, b in re.findall(r'(\d+)\s*(?:[-～~至到]\s*(\d+))?', x or ''):
+            a = int(a); b = int(b) if b else a
+            out.update(range(a, b + 1) if 0 <= b - a < 500 else (a, b))
+        return frozenset(out)
+    _seen = set(); _uniq = []
+    for it in oa['结论性意见']:
+        k = (it['法条'], it['理由'], _claim_set(it['权利要求']))
+        if k not in _seen:
+            _seen.add(k); _uniq.append(it)
+    oa['结论性意见'] = _uniq
 
     # 审查员（中文姓名 2-3 字）
     m = re.search(r'审查员[：:]([\u4e00-\u9fa5]{2,4}?)(?=联系电话|电话|审查部门|[^\u4e00-\u9fa5]|$)', joined)
@@ -230,7 +242,8 @@ def extract_info(info_path):
     info['代理人'] = m.group(1) if m else ''
 
     # 客户名称可能跨两行（如 "… CORPORATION\nIntellectual Property Dept."），合并到行尾
-    m = re.search(r'客户名称[：:]\s*([^\n]+(?:\n[^\n]+)?)', joined)
+    # 080a：下一行是「街区地址:」「电话:」这类标签行时不并入
+    m = re.search(r'客户名称[：:][ \t]*([^\n]+(?:\n(?![ \t\u3000]*(?:[\u4e00-\u9fa5]{2,6}|TEL|FAX|Tel|Fax|E-?mail)[ \t]*[：:])[^\n]+)?)', joined)
     info['客户名称'] = re.sub(r'\s*\n\s*', ' ', m.group(1)).strip() if m else ''
 
     info['日文发明名称'] = field('日文发明名称')

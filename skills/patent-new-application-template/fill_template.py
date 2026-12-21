@@ -74,7 +74,13 @@ LEVEL1_TARGET = {
 def _level1_key(ts):
     """全角【技术领域】按半角 [技术领域] 查 LEVEL1_TARGET。"""
     m = re.match(r'^【([^】]{1,16})】$', ts)
-    return '[' + m.group(1) + ']' if m else ts
+    k = '[' + m.group(1) + ']' if m else ts
+    if k not in LEVEL1_TARGET:
+        # 71e8：「用于实施本发明的方式」「用于实施本发明の方式」按「用于实施发明的方式」查
+        k2 = k.replace('本发明', '发明').replace('の', '的')
+        if k2 in LEVEL1_TARGET:
+            return k2
+    return k
 LEVEL1_ORDER = ["技术领域", "背景技术", "发明内容", "附图说明", "具体实施方式"]
 
 # 二级标题（正文不加粗，仅作识别）
@@ -487,6 +493,9 @@ def parse_source(src):
         # （此前只认 '[发明名称]' 与「发明的名称：」，带方括号的「[发明的名称：…]」整串被当正文带入标题位）
         _t = re.match(r'^[\[【]?\s*(?:中文)?(?:发明|発明)(?:的|の)?名称\s*[\]】、，,:：]?\s*(.+)$', ts)
         if _t:
+            # e25f：摘要排在文首、又没有摘要标记：发明名称标记之前收集的段落归入摘要
+            if zone == 'body' and current is None and preamble and not abstract and not _has_abs_mark:
+                abstract.extend(preamble); del preamble[:]
             inv_title = re.sub(r'^[、，,:：\]】\s]+', '', _t.group(1)).strip('[]【】 ').strip() or inv_title
             continue
         if ts.strip('[]【】 ') in ('发明名称', '发明的名称', '発明の名称', '中文发明名称'):
