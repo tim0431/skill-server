@@ -65,6 +65,9 @@ LEVEL1_TARGET = {
     "附图简要说明": "附图说明", "[附图简要说明]": "附图说明",
     "附图的简要说明": "附图说明", "[附图的简要说明]": "附图说明",
     "实施发明的方式": "具体实施方式", "[实施发明的方式]": "具体实施方式",
+    # 8395：台湾体例
+    "先前技术": "背景技术", "[先前技术]": "背景技术",
+    "图式简单说明": "附图说明", "[图式简单说明]": "附图说明",
 }
 
 
@@ -188,7 +191,7 @@ def split_parts_by_br(parts):
 
 def _is_soft_br(el):
     return (el.tag == qn('w:br')
-            and el.get(qn('w:type')) in (None, 'textWrapping'))
+            and el.get(qn('w:type')) in (None, 'textWrapping', 'page', 'column'))
 
 
 def split_para_at_br(p_el):
@@ -236,10 +239,10 @@ def split_para_at_br(p_el):
     return result
 
 
-_TITLE_MARK_RE = re.compile(r'^[\[【]\s*(?:发明|発明)(?:的|の)?名称')
+_TITLE_MARK_RE = re.compile(r'^[\[【]\s*(?:中文)?(?:发明|発明)(?:的|の)?名称')
 _CLAIM_MARK_RE = re.compile(r'^[\[【](?:权利要求|技术方案)\s*(\d*)\s*[\]】]\s*(\d*)$')
 _ZONE_HEADS = ('说明书', '权利要求书', '权利要求', '权利请求书', '权利要求の範囲',
-               '摘要', '说明书摘要', '说明书摘要书', '附图', '说明书附图')
+               '摘要', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract', '附图', '说明书附图')
 
 
 def _is_structural_line(ts):
@@ -359,13 +362,24 @@ def is_bracket_heading(s):
 # 1. 解析源文件
 # 块结构：('para', parts) 纯文本段落 / ('copy', p_el) 含图段落 / ('tbl', tbl_el) 表格
 # ============================================================
+UNREF_IMAGES = []
+
+
 def collect_image_map(doc):
-    """收集源文件所有图片 rId -> blob"""
+    """收集正文实际引用的图片 rId -> blob。
+    9c90：rels 里登记了、正文却没有引用的图片不计入、也不带入成品，单独记在 UNREF_IMAGES。"""
+    body = doc.element.body
+    refs = {b.get(qn('r:embed')) for b in body.iter(qn('a:blip'))}
+    refs |= {n.get(qn('r:id')) for n in body.iter() if n.tag.split('}')[-1] == 'imagedata'}
     img_map = {}
+    del UNREF_IMAGES[:]
     for rid, rel in doc.part.rels.items():
         # 外链图片（TargetMode=External）没有 target_part，读取会抛 ValueError；跳过
         if 'image' in rel.reltype and not rel.is_external:
-            img_map[rid] = rel.target_part.blob
+            if rid in refs:
+                img_map[rid] = rel.target_part.blob
+            else:
+                UNREF_IMAGES.append(rid)
     return img_map
 
 
@@ -390,7 +404,7 @@ def parse_source(src):
     children = expand_soft_break_paras(body)
 
     _has_abs_mark = any(
-        (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('摘要', '说明书摘要', '说明书摘要书')
+        (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('摘要', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract')
         for c in children if c.tag.split('}')[-1] == 'p')
 
     # 源稿无「权利要求书」标记时：取最后一个「1、一种…」（或独占一段的「1、」+ 下段「一种…」）作为权利要求区起点
@@ -410,6 +424,16 @@ def parse_source(src):
                 _rest = next((get_text(x).strip() for x in _ps[_i + 1:] if get_text(x).strip()), '')
             if re.match(r'^(一种|一个|一款)', _rest):
                 _fb_claim_el = _c
+        if _fb_claim_el is None:
+            # 1ca9：「1.火力发电系统」不以「一种」开头：取第一条「N.根据/如权利要求1…」之前最后一个「1.」段
+            _dep = next((_i for _i, _c in enumerate(_ps) if re.match(
+                r'^[0-9０-９]+\s*[、.．]\s*(?:根据|如|按照|依据)?\s*权利要求\s*[1１](?![0-9０-９])',
+                get_text(_c).strip())), None)
+            if _dep is not None:
+                _one = [_i for _i in range(_dep)
+                        if re.match(r'^[1１]\s*[、.．](?![0-9０-９])', get_text(_ps[_i]).strip())]
+                if _one:
+                    _fb_claim_el = _ps[_one[-1]]
 
     for child in children:
         tag = child.tag.split('}')[-1]
@@ -455,17 +479,17 @@ def parse_source(src):
             zone = 'claims'; pending_claim_no = None
             claims.append(('para', [('t', _inline, None)]))
             continue
-        if _h in ('摘要', '说明书摘要', '说明书摘要书'):
+        if _h in ('摘要', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract'):
             zone = 'abstract'; continue
         if _h in ('附图', '说明书附图'):
             zone = 'figures'; continue
         # 发明名称：兼容 [发明名称]xxx / [发明的名称：xxx] / 发明的名称：xxx / 【発明の名称】xxx
         # （此前只认 '[发明名称]' 与「发明的名称：」，带方括号的「[发明的名称：…]」整串被当正文带入标题位）
-        _t = re.match(r'^[\[【]?\s*(?:发明|発明)(?:的|の)?名称\s*[\]】、，,:：]?\s*(.+)$', ts)
+        _t = re.match(r'^[\[【]?\s*(?:中文)?(?:发明|発明)(?:的|の)?名称\s*[\]】、，,:：]?\s*(.+)$', ts)
         if _t:
             inv_title = re.sub(r'^[、，,:：\]】\s]+', '', _t.group(1)).strip('[]【】 ').strip() or inv_title
             continue
-        if ts.strip('[]【】 ') in ('发明名称', '发明的名称', '発明の名称'):
+        if ts.strip('[]【】 ') in ('发明名称', '发明的名称', '発明の名称', '中文发明名称'):
             continue        # 只有标记无名称，丢弃该段
 
         # 一级标题
@@ -990,6 +1014,8 @@ if __name__ == '__main__':
     print("权利要求:", len(claims), "块")
     print("摘要块数:", len(abstract))
     print("图片数:", len(img_map))
+    if UNREF_IMAGES:
+        print("[提示] 源文件包里另有 %d 张图片正文没有引用（%s），未带入成品" % (len(UNREF_IMAGES), ', '.join(UNREF_IMAGES)))
     out = fill_template(inv_title, sections, claims, abstract, preamble, img_map, TPL, OUT)
     if IMG_FAILED:
         print("[警告] %d 张图片未能复制（%s），成品对应位置需人工补图" % (len(IMG_FAILED), ', '.join(sorted(set(IMG_FAILED)))))

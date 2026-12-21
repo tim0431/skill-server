@@ -66,7 +66,7 @@ patsnap_call("description",  '{"patent_number":"WO2023162123A1"}')
 ### Step 4 · 智慧芽取不到时（兜底）
 
 ```
-family_opd(file=out/wo_input.txt, keywords=WO)   # 确认号码存在、拿同族
+family_opd(file=out/wo_input.txt)   # 首行写「WO 2023162123」；不带 keywords＝只照会不下载，确认号码存在、拿同族
 ```
 
 - OPD 有该 WO 号 → 说明号码对，但 OPD 不给公开文本全文 → 报告写明「智慧芽未取到全文，OPD 确认号码存在但无文本通道」
