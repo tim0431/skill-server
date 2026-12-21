@@ -91,6 +91,9 @@ def _ap_query(text):
     m = _APN_PATTERNS[1].match(raw)
     if m:
         return "APN:(" + m.group(1) + ")"
+    # 70b3：WO2026079183 这类 WO 号是公开号（PCT 申请号写作 PCT/JP2023/012345），不按申请号检索
+    if re.match(r"^\s*WO\s*[0-9]", raw, re.I):
+        return None
     m = _APN_PATTERNS[2].match(raw)
     if m:
         return "APN:(" + (m.group(1) + m.group(2) + m.group(3)).upper() + ")"
@@ -105,6 +108,8 @@ def _ap_query(text):
         # 中国申请号在智慧芽里用纯数字检索命中率最高（带 CN 前缀常返回 0 条）；
         # 其他国家仍需国别前缀（JP/US 的申请号在库里不带前缀会撞号）。
         cc, body = m.group(1).upper(), m.group(2)
+        if cc == "US" and len(body) == 11 and body.startswith("20"):
+            return None                      # US20200105539：美国公开号写法
         return "APN:(" + (body if cc == "CN" else cc + body) + ")"
     return None
 

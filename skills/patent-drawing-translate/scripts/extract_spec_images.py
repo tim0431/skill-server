@@ -11,7 +11,10 @@ import io
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unicodedata
 
 from PIL import Image
@@ -47,11 +50,79 @@ def save(blob_or_img, outdir, label, used, source, items):
                   "tall": h > 1.3 * w, "source": source})
 
 
+def vector_kind(blob):
+    """EMF/WMF 矢量图（Pillow 在 Linux 上读不了）：返回 'EMF' / 'WMF'，否则 None。"""
+    if len(blob) > 44 and blob[:4] == b"\x01\x00\x00\x00" and blob[40:44] == b" EMF":
+        return "EMF"
+    if blob[:4] in (b"\xd7\xcd\xc6\x9a", b"\x01\x00\x09\x00", b"\x02\x00\x09\x00"):
+        return "WMF"
+    return None
+
+
+def render_vector_runs(src, runs):
+    """a7f0：把含 EMF/WMF 的 run 放进只剩这些图的副本 docx（每页一张），LibreOffice 转 PDF 后逐页渲染、裁掉白边。
+    返回 (images, error)；images 与 runs 一一对应。"""
+    import copy
+    from docx import Document
+    from docx.oxml.ns import qn
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        return [None] * len(runs), "服务器没有 LibreOffice"
+    doc = Document(src)
+    body = doc.element.body
+    sect = body.find(qn("w:sectPr"))
+    for c in list(body):
+        if c is not sect:
+            body.remove(c)
+    for k, r in enumerate(runs):
+        p = body.makeelement(qn("w:p"), {})
+        p.append(copy.deepcopy(r))
+        if k + 1 < len(runs):
+            br_r = p.makeelement(qn("w:r"), {})
+            br_r.append(br_r.makeelement(qn("w:br"), {qn("w:type"): "page"}))
+            p.append(br_r)
+        if sect is not None:
+            sect.addprevious(p)
+        else:
+            body.append(p)
+    tmp = tempfile.mkdtemp(prefix="spec_img_")
+    try:
+        docx_path = os.path.join(tmp, "vector.docx")
+        doc.save(docx_path)
+        cmd = [soffice, "-env:UserInstallation=file://" + os.path.join(tmp, "profile"),
+               "--headless", "--convert-to", "pdf", "--outdir", tmp, docx_path]
+        try:
+            subprocess.run(cmd, capture_output=True, timeout=180, env=dict(os.environ, HOME=tmp))
+        except subprocess.TimeoutExpired:
+            return [None] * len(runs), "LibreOffice 转换超时"
+        pdf_path = os.path.join(tmp, "vector.pdf")
+        if not os.path.isfile(pdf_path):
+            return [None] * len(runs), "LibreOffice 转 PDF 失败"
+        import fitz
+        from PIL import ImageChops
+        pdf = fitz.open(pdf_path)
+        if len(pdf) != len(runs):
+            return [None] * len(runs), f"转出的 PDF 有 {len(pdf)} 页，与 {len(runs)} 张图对不上"
+        out = []
+        for page in pdf:
+            im = Image.open(io.BytesIO(page.get_pixmap(dpi=300).tobytes("png"))).convert("RGB")
+            bbox = ImageChops.difference(im, Image.new("RGB", im.size, "white")).getbbox()
+            if not bbox:
+                out.append(None)
+                continue
+            x0, y0, x1, y1 = bbox
+            pad = 10
+            out.append(im.crop((max(0, x0 - pad), max(0, y0 - pad), min(im.width, x1 + pad), min(im.height, y1 + pad))))
+        return out, "转换后是空白页"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def from_docx(src, outdir):
     from docx import Document
     from docx.oxml.ns import qn
     doc = Document(src)
-    items, used, current = [], {}, None
+    items, used, current, pending = [], {}, None, []
     for i, par in enumerate(doc.paragraphs):
         lab = label_of(par.text)
         if lab:
@@ -65,8 +136,27 @@ def from_docx(src, outdir):
             continue
         for b in blips:
             part = doc.part.related_parts.get(b.get(qn("r:embed")))
-            if part is not None:
-                save(part.blob, outdir, current, used, f"docx 第{i}段", items)
+            if part is None:
+                continue
+            kind = vector_kind(part.blob)
+            if kind:
+                r = b
+                while r is not None and r.tag != qn("w:r"):
+                    r = r.getparent()
+                if r is not None:
+                    pending.append((len(items), current, f"docx 第{i}段", r, kind))
+                    items.append(None)
+                    continue
+            save(part.blob, outdir, current, used, f"docx 第{i}段", items)
+    if pending:
+        imgs, err = render_vector_runs(src, [x[3] for x in pending])
+        for (pos, label, source, _, kind), im in zip(pending, imgs):
+            one = []
+            if im is not None:
+                save(im, outdir, label, used, f"{source}（{kind} 矢量图经 LibreOffice 转换）", one)
+            else:
+                one.append({"label": label, "file": None, "source": source, "error": f"{kind} 矢量图无法转换：{err}"})
+            items[pos] = one[0]
     return items
 
 
