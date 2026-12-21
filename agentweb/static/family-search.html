@@ -23,7 +23,7 @@ input[type=text],select{width:100%;height:44px;background:#fcfdff;border:1px sol
    行间距与首页不一致；padding 也差 2px。 */
 .rail{padding:28px 19px 22px !important}
 .rail-nav{display:flex;flex-direction:column;gap:7px}
-.rail-link{font-size:13px;line-height:1.42;color:#7b88a0;padding:13px 14px}
+.rail-link{font-size:13px;line-height:1.42;color:#4f5f78;padding:13px 14px}
 .rail-link.on{color:var(--primary);background:#eef2ff;font-weight:600}
 .rail-link:hover{background:#f5f7fb}
 .rail-link.on:hover{background:#e9eeff}
@@ -52,12 +52,12 @@ function uiText(value){
 </header>
 <main>
   <section class="hero"><h1 id="skill-title">同族检索与资料下载</h1></section>
-  <div class="load-status" id="load-status" role="status"><span id="load-text">正在核对登录状态与技能可用性…</span><button type="button" class="ghost" id="retry" hidden>重试</button></div>
+  <div class="load-status" id="load-status" role="status"><span id="load-text">正在加载…</span><button type="button" class="ghost" id="retry" hidden>重试</button></div>
   <div class="layout">
     <form class="work-panel" id="family-form" novalidate>
       <fieldset id="editor" disabled>
         <section class="step-section">
-          <div class="section-title"><span class="step-num">01</span><h3>受理地区与号码</h3><small>公开号优先</small></div>
+          <div class="section-title"><span class="step-num">01</span><h2>受理地区与号码</h2><small>公开号优先</small></div>
           <div class="query-row">
             <div class="field">
               <label for="country">受理地区 <span class="required">必填</span></label>
@@ -75,9 +75,14 @@ function uiText(value){
               <div class="hint" id="number-hint" style="margin-top:7px">两种都可填：公开号如 CN108931308B；申请号填纯数字即可（如 202280035896，带 CN 前缀也认），系统按申请号字段直接检索，命中后再取公开号与同族。公开号优先。日本号码请带文献种类代码，如 JP2023045254A；该代码属于号码的一部分，不能省略，本页按输入原样提交，不会推断、补全或还原。</div>
             </div>
           </div>
+          <div class="field" style="margin-top:14px">
+            <label for="oa-file">从审查意见通知书识别申请号 <span class="optional">选填</span></label>
+            <input type="file" id="oa-file" accept=".pdf,.docx" aria-describedby="oa-hint" style="font-size:13px">
+            <div class="hint" id="oa-hint" style="margin-top:7px">上传中国审查意见通知书 / 复审通知书（PDF 或 Word），自动把申请号填进上面的号码栏。只读取文件里的文字，不保存文件。</div>
+          </div>
         </section>
         <section class="step-section">
-          <div class="section-title"><span class="step-num">02</span><h3>案号</h3><small>6 位数字 · 选填</small></div>
+          <div class="section-title"><span class="step-num">02</span><h2>案号</h2><small>6 位数字 · 选填</small></div>
           <div class="field"><label for="case-no">案号 <span class="optional">选填</span></label><input type="text" id="case-no" maxlength="6" inputmode="numeric" placeholder="6 位数字" autocomplete="off" aria-describedby="case-hint"><div class="hint" id="case-hint" style="margin-top:7px">填写后结果会关联到该案件；留空不影响提交。</div></div>
         </section>
         <div class="action-area"><div class="action-row"><button class="submit" id="submit" type="submit">提交 <span aria-hidden="true">→</span></button></div></div>
@@ -116,7 +121,7 @@ async function availability(){
 async function boot(){
   if(BOOTING || BUSY)return;
   showError('');BOOTING=true;READY=false;$('editor').disabled=true;$('retry').hidden=true;
-  $('load-status').hidden=false;$('load-status').classList.remove('error');$('load-text').textContent='正在核对登录状态与技能可用性…';
+  $('load-status').hidden=false;$('load-status').classList.remove('error');$('load-text').textContent='正在加载…';
   try{
     const me=await api('/api/me');
     $('who').textContent=(me.display_name || me.user || '')+(me.role==='admin'?'（管理员）':'');
@@ -172,6 +177,23 @@ async function submit(event){
   }
 }
 function dirty(){return !!($('number').value.trim() || $('case-no').value.trim());}
+function fileBase64(file){
+  return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]||'');r.onerror=()=>reject(new Error('读取文件失败，请重新选择。'));r.readAsDataURL(file);});
+}
+$('oa-file').addEventListener('change',async()=>{
+  const input=$('oa-file'), hint=$('oa-hint'), file=input.files[0];
+  if(!file)return;
+  hint.style.color='';
+  if(file.size>20*1024*1024){hint.textContent='通知书需小于 20 MB。';hint.style.color='#a33b3b';input.value='';return;}
+  hint.textContent='正在识别申请号…';
+  try{
+    const d=await api('/api/family/oa-number',{name:file.name,data:await fileBase64(file)});
+    $('country').value=d.country||'CN';$('country').dispatchEvent(new Event('change'));
+    $('number').value=d.app_no;
+    hint.textContent='已识别申请号 '+d.app_full+(d.title?'（'+d.title+'）':'')+'，已填入号码栏，请核对后提交。';
+  }catch(e){hint.textContent=e.message||'识别失败，请手工填写号码。';hint.style.color='#a33b3b';}
+  finally{input.value='';}
+});
 $('country').addEventListener('change',()=>{const text=PLACEHOLDER[$('country').value];if(text)$('number').placeholder=text;});
 $('family-form').addEventListener('submit',submit);
 $('retry').addEventListener('click',boot);
@@ -188,9 +210,55 @@ window.addEventListener('beforeunload',e=>{if(!SUBMITTED && dirty()){e.preventDe
 window.addEventListener('pageshow',e=>{if(e.persisted)boot();});
 boot();
 </script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=11">
-<link rel="stylesheet" href="/static/portal-polish.css?v=3">
+<link rel="stylesheet" href="/static/portal-rail.css?v=12">
+<link rel="stylesheet" href="/static/portal-polish.css?v=4">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
+<style id="skill-panel-polish">
+/* Impeccable Operate-mode refinement: WCAG AA contrast, >=12px readable text, unified headings, night theme support */
+aside.rail .rail-link{color:#4f5f78}
+header .breadcrumb,header .breadcrumb a,header .breadcrumb strong,header .breadcrumb span{color:#46556d;font-size:13px}
+.section-title h2{margin:0;font-size:15px;font-weight:600;color:var(--pt-ink,#18243a)}
+.section-title small,.field-hint,.hint,.help,.note,.file-summary,.file-meta,.load-status,.upload p,.upload span,.sub,.lede,.page-hero p{font-size:12px!important;color:#52627a!important}
+.field-label,.fld label,label.field-label{font-size:13px;color:#2c3d59}
+.step-num{font-size:12px!important;color:#3248bd!important}
+.mode-btn,.ghost,button.ghost{font-size:12.5px;color:#3b4b63}
+.mode-btn:hover,.ghost:hover,button.ghost:hover{color:#2b41a8!important}
+input::placeholder,textarea::placeholder{color:#5c6b82!important;opacity:1}
+.table-wrap{padding:4px 0}
+.table-wrap th{font-size:12px;color:#47566e}
+.table-wrap td{font-size:13px;color:var(--pt-ink,#24344f);font-variant-numeric:tabular-nums}
+:root[data-portal-theme="night"] aside.rail .rail-link{color:#b6c0d4}
+:root[data-portal-theme="night"] header .breadcrumb,
+:root[data-portal-theme="night"] header .breadcrumb a,
+:root[data-portal-theme="night"] header .breadcrumb strong{color:#c9d3e6}
+:root[data-portal-theme="night"] .section-title h2,
+:root[data-portal-theme="night"] .section-title h3,
+:root[data-portal-theme="night"] .field-label,
+:root[data-portal-theme="night"] .fld label{color:#e2e8f5}
+:root[data-portal-theme="night"] .section-title small,
+:root[data-portal-theme="night"] .field-hint,
+:root[data-portal-theme="night"] .hint,
+:root[data-portal-theme="night"] .help,
+:root[data-portal-theme="night"] .note,
+:root[data-portal-theme="night"] .file-summary,
+:root[data-portal-theme="night"] .file-meta,
+:root[data-portal-theme="night"] .load-status,
+:root[data-portal-theme="night"] .upload p,
+:root[data-portal-theme="night"] .upload span{color:#a8b3c7!important}
+:root[data-portal-theme="night"] .card,
+:root[data-portal-theme="night"] .panel,
+:root[data-portal-theme="night"] .upload,
+:root[data-portal-theme="night"] .drop,
+:root[data-portal-theme="night"] .mode-tabs{background:var(--pt-panel,#161b26);border-color:var(--pt-line,#2a3345)}
+:root[data-portal-theme="night"] input:not([type=checkbox]):not([type=radio]),
+:root[data-portal-theme="night"] textarea,
+:root[data-portal-theme="night"] select{background:#111622;color:#e6ecf8;border-color:#2c364a}
+:root[data-portal-theme="night"] input::placeholder,
+:root[data-portal-theme="night"] textarea::placeholder{color:#9aa6bc!important}
+:root[data-portal-theme="night"] .mode-btn,
+:root[data-portal-theme="night"] .ghost,
+:root[data-portal-theme="night"] button.ghost{color:#cbd5e8;border-color:#2e394f}
+</style>
 </body>
 </html>

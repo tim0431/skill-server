@@ -463,7 +463,7 @@ body.admin-page>.rail .brand-icon{width:34px;height:34px;display:grid;place-item
 body.admin-page>.rail .brand-icon svg{width:20px;height:20px}
 body.admin-page>.rail .brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px;white-space:nowrap}
 body.admin-page>.rail .rail-nav{display:flex;flex-direction:column;gap:7px}
-body.admin-page>.rail .rail-link{display:flex;align-items:center;gap:12px;border-radius:10px;padding:13px 14px;color:#7b88a0;font-size:13px;text-decoration:none}
+body.admin-page>.rail .rail-link{display:flex;align-items:center;gap:12px;border-radius:10px;padding:13px 14px;color:#4f5f78;font-size:13px;text-decoration:none}
 body.admin-page>.rail .rail-link svg{width:18px;height:18px;flex:none}
 body.admin-page>.rail .rail-link.on{background:#eef2ff;color:#4059df;font-weight:600}
 body.admin-page>.rail .rail-link:hover{background:#f5f7fb}
@@ -483,8 +483,8 @@ body.admin-page>main{margin-left:var(--rail);max-width:none;padding:30px clamp(2
 @media(max-width:950px){body.admin-page{--rail:72px}body.admin-page>.rail{padding:24px 13px}body.admin-page>.rail .brand{margin:0 6px 32px}body.admin-page>.rail .brand>div:last-child,body.admin-page>.rail .rail-link span{display:none}body.admin-page>.rail .rail-link{justify-content:center;padding:14px 10px}}
 @media(max-width:650px){body.admin-page{--rail:0px}body.admin-page>.rail{display:none}body.admin-page>header.portal-top{height:59px;padding:0 17px;gap:8px}body.admin-page>header.portal-top .breadcrumb{font-size:11px;gap:7px}body.admin-page>header.portal-top .who{max-width:74px;font-size:11px}body.admin-page>header.portal-top .avatar{display:none}body.admin-page>header.portal-top .header-link{font-size:11px}body.admin-page>main{padding:24px 16px}}
 </style>
-<link rel="stylesheet" href="/static/portal-rail.css?v=11">
-<link rel="stylesheet" href="/static/portal-polish.css?v=3">
+<link rel="stylesheet" href="/static/portal-rail.css?v=12">
+<link rel="stylesheet" href="/static/portal-polish.css?v=4">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <style id="task-report-style">
@@ -548,10 +548,9 @@ body.admin-page>main{margin-left:var(--rail);max-width:none;padding:30px clamp(2
 });</script>
 
 <main>
-  <section class="page-head">
-    
+  <section class="page-head admin-head-row">
     <h1>管理控制台</h1>
-    
+    <button type="button" class="ghost" id="admin-refresh-all">刷新数据</button>
   </section>
 
   <nav class="seg" aria-label="管理分区">
@@ -587,23 +586,25 @@ body.admin-page>main{margin-left:var(--rail);max-width:none;padding:30px clamp(2
 
   <section class="panel" id="proofread-panel">
     <div class="panel-head">
-      <div><h2>校对建议采纳率（来自定稿反馈）</h2><span class="hint" id="pfSum"></span></div>
+      <div><h2>校对建议采纳率</h2><span class="hint" id="pfSum"></span></div>
     </div>
+    <div class="subtable-cap">按建议类别</div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>建议类别</th><th style="width:56px">条数</th><th style="width:64px">已采纳</th><th style="width:96px">部分/改法不同</th>
-        <th style="width:64px">未采纳</th><th style="width:72px">无法判断</th><th style="width:100px">采纳率</th><th>未采纳示例</th></tr></thead>
+        <thead><tr><th>建议类别</th><th style="width:64px">条数</th><th style="width:72px">已采纳</th><th style="width:104px">部分/改法不同</th>
+        <th style="width:72px">未采纳</th><th style="width:76px">无法判断</th><th style="width:104px">采纳率</th><th>未采纳示例</th></tr></thead>
         <tbody id="pfCat"><tr><td colspan="8" class="hint">加载中…</td></tr></tbody>
       </table>
     </div>
+    <div class="subtable-cap">按级别</div>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>级别</th><th style="width:56px">条数</th><th style="width:64px">已采纳</th><th style="width:96px">部分/改法不同</th>
-        <th style="width:64px">未采纳</th><th style="width:72px">无法判断</th><th style="width:100px">采纳率</th><th></th></tr></thead>
+        <thead><tr><th>级别</th><th style="width:64px">条数</th><th style="width:72px">已采纳</th><th style="width:104px">部分/改法不同</th>
+        <th style="width:72px">未采纳</th><th style="width:76px">无法判断</th><th style="width:104px">采纳率</th><th></th></tr></thead>
         <tbody id="pfTier"></tbody>
       </table>
     </div>
-    <div class="hint" style="padding:10px 18px 14px">采纳率 = 已采纳 ÷（条数 − 无法判断），括号内含「部分/改法不同」。判定靠文字比对，个别条目可能判错；样本少时仅供参考。</div>
+    <div class="hint" style="padding:12px 20px 16px">采纳率 = 已采纳 ÷（条数 − 无法判断），括号内含部分采纳。</div>
   </section>
 
   <details class="audit" id="audit-box">
@@ -654,13 +655,14 @@ body.admin-page>main{margin-left:var(--rail);max-width:none;padding:30px clamp(2
           <option value="inactive">停用</option>
         </select>
         <button class="ghost" id="users-refresh" type="button">刷新</button>
+        <button class="primary-sm" id="toggle-create-user" type="button" aria-expanded="false" aria-controls="create-user-box">+ 新建账号</button>
       </div>
     </div>
 
-    <div class="create-box">
+    <div class="create-box" id="create-user-box" hidden>
       <div class="create-head">
         <b>新建个人账号</b>
-        <p>账号使用小写拼音；初始密码为 8 位字母数字，首次登录必须修改。密码只在此处生成与交付。</p>
+        <p>小写拼音账号，8 位初始密码，首次登录须改密。</p>
       </div>
       <div class="create-grid">
         <div class="fld"><label for="nu-name">中文姓名</label><input id="nu-name" maxlength="40" autocomplete="off" placeholder="例如 张伟"></div>
@@ -820,7 +822,7 @@ body.admin-page>main{margin-left:var(--rail);max-width:none;padding:30px clamp(2
   <div class="modal-body">
     <h3 id="reset-title">重置密码</h3>
     <p class="modal-sub" id="reset-sub"></p>
-    <p class="hint">确认后系统生成新的 8 位随机密码，仅修改该账号；其全部登录会话立即失效，下次登录必须修改密码。该账号的任务与历史结果不受影响。</p>
+    <p class="hint">将生成新的 8 位随机密码并立即踢出该账号当前登录，历史任务不受影响。</p>
     <p class="err" id="reset-err" role="status" aria-live="polite"></p>
     <div class="modal-actions">
       <button type="button" class="ghost" id="reset-cancel">取消</button>
@@ -1893,6 +1895,111 @@ document.getElementById('pi-dialog').addEventListener('click', async e => {
   } catch (err) { b.disabled = false; piMsg(err.message || '操作失败'); }
 });
 loadIssues();
+</script>
+<style id="admin-console-polish">
+/* Impeccable Operate-mode refinement for Admin Console */
+body.admin-page .admin-head-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+body.admin-page .admin-head-row h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.01em;color:var(--pt-ink,#18243a)}
+body.admin-page>header.portal-top .breadcrumb,
+body.admin-page>header.portal-top .breadcrumb strong,
+body.admin-page>header.portal-top .breadcrumb a{color:#46556d;font-size:13px}
+:root[data-portal-theme="night"] body.admin-page>header.portal-top .breadcrumb,
+:root[data-portal-theme="night"] body.admin-page>header.portal-top .breadcrumb strong{color:#c9d3e6}
+
+/* Segmented navigation bar: cleaner, higher contrast, wider for 6 tabs */
+body.admin-page .seg{display:inline-flex;gap:4px;margin:20px 0 18px;padding:4px;background:var(--pt-tint,#e9eef7);border:1px solid var(--pt-line,#dde4f0);border-radius:12px;max-width:100%;width:auto;flex-wrap:wrap}
+body.admin-page .seg-btn{flex:0 0 auto;min-width:96px;height:34px;padding:0 14px;font-size:13px;font-weight:500;color:#47566e;border-radius:8px}
+body.admin-page .seg-btn:hover{color:var(--pt-main,#3248bd);background:#ffffff88}
+body.admin-page .seg-btn.on{color:var(--pt-strong,#2b41a8);background:var(--pt-panel,#fff);font-weight:600;box-shadow:0 1px 3px #0f172a12}
+body.admin-page .seg-btn.on::before{display:none!important;content:none!important}
+:root[data-portal-theme="night"] body.admin-page .seg-btn{color:#b6c0d4}
+:root[data-portal-theme="night"] body.admin-page .seg-btn.on{color:#e6ecff}
+
+/* KPI cards: clearer hierarchy & WCAG AA contrast */
+body.admin-page .cards{margin:0 0 18px;gap:14px}
+body.admin-page .card{background:var(--pt-panel,#fff);border-color:var(--pt-line,#dfe6f1);padding:18px 20px;box-shadow:0 1px 2px #0f172a08}
+body.admin-page .card .k{margin:0 0 8px;font-size:13px;font-weight:500;color:#4f5f78}
+body.admin-page .card b{font-size:26px;font-weight:650;color:var(--pt-ink,#18243a);font-variant-numeric:tabular-nums}
+body.admin-page .card .s{margin-top:8px;font-size:12px;color:#52627a}
+:root[data-portal-theme="night"] body.admin-page .card .k,
+:root[data-portal-theme="night"] body.admin-page .card .s{color:#aeb8cc}
+
+/* Panels & tables: readable headers, tabular numerals, WCAG AA hints */
+body.admin-page .panel,body.admin-page .audit{background:var(--pt-panel,#fff);border-color:var(--pt-line,#dfe6f1);box-shadow:0 1px 2px #0f172a08}
+body.admin-page .panel-head{align-items:center;padding:16px 20px;border-bottom-color:var(--pt-line,#eaeff7)}
+body.admin-page .panel-head h2{margin:0;font-size:15.5px;font-weight:600;color:var(--pt-ink,#18243a)}
+body.admin-page .panel-head .hint{display:inline-block;margin-top:3px;font-size:12px;color:#52627a}
+body.admin-page .subtable-cap{padding:12px 20px 6px;font-size:12.5px;font-weight:600;color:#47566e;background:var(--pt-tint,#f9fbfe);border-bottom:1px solid var(--pt-line,#eef2f8)}
+body.admin-page th{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:#47566e;background:var(--pt-tint,#f8fafd);padding:11px 18px;border-bottom:1px solid var(--pt-line,#e6ecf5)}
+body.admin-page td{font-size:13px;color:var(--pt-ink,#24344f);padding:12px 18px;border-bottom-color:var(--pt-line,#eef2f8);font-variant-numeric:tabular-nums}
+body.admin-page td.mono,body.admin-page .mono{font-size:12px;color:#4f5f78}
+body.admin-page .hint,body.admin-page .u-id,body.admin-page .u-sub,body.admin-page .done-mark,body.admin-page .pager .pg-info{font-size:12px;color:#52627a}
+body.admin-page #skill-list .skill-id,body.admin-page #skill-list .skill-limits,body.admin-page .pi-sub{font-size:12px;color:#52627a}
+body.admin-page button.ghost,body.admin-page .pager button,body.admin-page .ghost-link{font-size:12px;color:#3b4b63;border-color:var(--pt-line,#d8e0ee)}
+body.admin-page .primary-sm{height:36px;padding:0 14px;border:0;border-radius:9px;background:var(--pt-main,#4059df);color:#fff;font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;transition:background .15s}
+body.admin-page .primary-sm:hover{background:#3248bd}
+
+/* Unified form controls in collapsible create-user drawer */
+body.admin-page .create-box[hidden]{display:none}
+body.admin-page .create-box{padding:16px 20px 14px;background:var(--pt-tint,#f8faff);border-bottom:1px solid var(--pt-line,#e4eaf5)}
+body.admin-page .create-head p{font-size:12px;color:#52627a;margin:4px 0 12px}
+body.admin-page .fld label{font-size:12px;font-weight:500;color:#47566e}
+body.admin-page .fld select{padding:0 12px;font-family:inherit;font-size:13px;color:var(--pt-ink,#18243a);background:var(--pt-panel,#fff);border:1px solid var(--pt-line,#dce4f2);border-radius:10px;outline:none;cursor:pointer}
+body.admin-page .fld select:focus{border-color:var(--pt-main,#4059df);box-shadow:0 0 0 3px rgba(64,89,223,.12)}
+body.admin-page input::placeholder{color:#5c6b82;opacity:1}
+
+:root[data-portal-theme="night"] body.admin-page .subtable-cap,
+:root[data-portal-theme="night"] body.admin-page th{color:#b6c0d4}
+:root[data-portal-theme="night"] body.admin-page .hint,
+:root[data-portal-theme="night"] body.admin-page .u-id,
+:root[data-portal-theme="night"] body.admin-page .u-sub,
+:root[data-portal-theme="night"] body.admin-page .mono{color:#9faac0}
+:root[data-portal-theme="night"] body.admin-page button.ghost,
+:root[data-portal-theme="night"] body.admin-page .pager button{color:#d3dcf0}
+</style>
+<script id="admin-console-polish-js">
+(() => {
+  const toggleBtn = document.getElementById('toggle-create-user');
+  const createBox = document.getElementById('create-user-box');
+  if (toggleBtn && createBox) {
+    toggleBtn.addEventListener('click', () => {
+      const open = createBox.hidden;
+      createBox.hidden = !open;
+      toggleBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      toggleBtn.textContent = open ? '收起新建' : '+ 新建账号';
+      if (open) {
+        const first = document.getElementById('nu-name');
+        if (first) first.focus();
+      }
+    });
+  }
+  const refreshAll = document.getElementById('admin-refresh-all');
+  if (refreshAll) {
+    refreshAll.addEventListener('click', () => {
+      const active = document.querySelector('.seg-btn.on');
+      const v = active ? active.dataset.view : 'overview';
+      if (v === 'users') document.getElementById('users-refresh')?.click();
+      else if (v === 'tasks') document.getElementById('at-refresh')?.click();
+      else if (v === 'skills') document.getElementById('skill-refresh')?.click();
+      else if (v === 'reports') document.getElementById('rep-refresh')?.click();
+      else if (v === 'issues') document.getElementById('pi-refresh')?.click();
+      else location.reload();
+    });
+  }
+  // Persist active tab in URL hash
+  const valid = new Set(['overview','users','tasks','skills','reports','issues']);
+  document.querySelectorAll('.seg-btn[data-view]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.view;
+      if (valid.has(v)) history.replaceState(null, '', '#' + v);
+    });
+  });
+  const initTab = (location.hash || '').replace(/^#/, '');
+  if (valid.has(initTab) && initTab !== 'overview') {
+    const btn = document.querySelector('.seg-btn[data-view="' + initTab + '"]');
+    if (btn) btn.click();
+  }
+})();
 </script>
 </body>
 </html>

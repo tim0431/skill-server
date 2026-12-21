@@ -39,7 +39,7 @@ table.cited input{height:36px}.mini{padding:6px 11px;font-size:12px}.ghost{backg
    行间距与首页不一致；padding 也差 2px。 */
 .rail{padding:28px 19px 22px !important}
 .rail-nav{display:flex;flex-direction:column;gap:7px}
-.rail-link{font-size:13px;line-height:1.42;color:#7b88a0;padding:13px 14px}
+.rail-link{font-size:13px;line-height:1.42;color:#4f5f78;padding:13px 14px}
 .rail-link.on{color:var(--primary);background:#eef2ff;font-weight:600}
 .rail-link:hover{background:#f5f7fb}
 .rail-link.on:hover{background:#e9eeff}
@@ -72,7 +72,7 @@ function uiText(value){
 
   <form class="work-panel" id="upload-form" hidden novalidate>
     <section class="step-section">
-      <div class="section-title"><span class="step-num">01</span><h3>上传材料</h3></div>
+      <div class="section-title"><span class="step-num">01</span><h2>上传材料</h2></div>
       <div class="grid2">
         <div class="field"><label for="f-oa">OA 通知书 <span class="required">必填</span></label><label class="drop" data-drop><input type="file" id="f-oa" accept=".pdf,.docx"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
         <div class="field"><label for="f-info">案件信息列表 <span class="optional">选填</span></label><label class="drop" data-drop><input type="file" id="f-info" accept=".pdf,.docx,.txt"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
@@ -89,7 +89,7 @@ function uiText(value){
     <div class="status-line" id="task-status"></div>
     <form id="confirm-form" hidden novalidate>
       <section class="step-section">
-        <div class="section-title"><span class="step-num">S1</span><h3>确认解析结果</h3></div>
+        <div class="section-title"><span class="step-num">S1</span><h2>确认解析结果</h2></div>
         <div id="warns"></div>
         <div class="grid2">
           <div class="field"><label>申请号 <span class="required">必填</span></label><input type="text" data-f="申请号" maxlength="20"></div>
@@ -223,9 +223,56 @@ async function poll(){
 })();
 $('logout').addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'X-CSRF':'1'}});}finally{location.href='/login';}});
 </script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=11">
-<link rel="stylesheet" href="/static/portal-polish.css?v=3">
+<link rel="stylesheet" href="/static/portal-rail.css?v=12">
+<link rel="stylesheet" href="/static/portal-polish.css?v=4">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
+<style id="skill-panel-polish">
+/* Impeccable Operate-mode refinement: WCAG AA contrast, >=12px readable text, unified headings, night theme support */
+aside.rail .rail-link{color:#4f5f78}
+header .breadcrumb,header .breadcrumb a,header .breadcrumb strong,header .breadcrumb span{color:#46556d;font-size:13px}
+.section-title h2{margin:0;font-size:15px;font-weight:600;color:var(--pt-ink,#18243a)}
+.section-title small,.field-hint,.hint,.help,.note,.file-summary,.file-meta,.load-status,.upload p,.upload span,.sub,.lede,.page-hero p{font-size:12px!important;color:#52627a!important}
+.field-label,.fld label,label.field-label{font-size:13px;color:#2c3d59}
+.step-num{font-size:12px!important;color:#3248bd!important}
+.mode-btn,.ghost,button.ghost{font-size:12.5px;color:#3b4b63}
+.mode-btn:hover,.ghost:hover,button.ghost:hover{color:#2b41a8!important}
+input::placeholder,textarea::placeholder{color:#5c6b82!important;opacity:1}
+.table-wrap{padding:4px 8px}
+main p{font-size:12.5px}
+.table-wrap th{font-size:12px;color:#47566e}
+.table-wrap td{font-size:13px;color:var(--pt-ink,#24344f);font-variant-numeric:tabular-nums}
+:root[data-portal-theme="night"] aside.rail .rail-link{color:#b6c0d4}
+:root[data-portal-theme="night"] header .breadcrumb,
+:root[data-portal-theme="night"] header .breadcrumb a,
+:root[data-portal-theme="night"] header .breadcrumb strong{color:#c9d3e6}
+:root[data-portal-theme="night"] .section-title h2,
+:root[data-portal-theme="night"] .section-title h3,
+:root[data-portal-theme="night"] .field-label,
+:root[data-portal-theme="night"] .fld label{color:#e2e8f5}
+:root[data-portal-theme="night"] .section-title small,
+:root[data-portal-theme="night"] .field-hint,
+:root[data-portal-theme="night"] .hint,
+:root[data-portal-theme="night"] .help,
+:root[data-portal-theme="night"] .note,
+:root[data-portal-theme="night"] .file-summary,
+:root[data-portal-theme="night"] .file-meta,
+:root[data-portal-theme="night"] .load-status,
+:root[data-portal-theme="night"] .upload p,
+:root[data-portal-theme="night"] .upload span{color:#a8b3c7!important}
+:root[data-portal-theme="night"] .card,
+:root[data-portal-theme="night"] .panel,
+:root[data-portal-theme="night"] .upload,
+:root[data-portal-theme="night"] .drop,
+:root[data-portal-theme="night"] .mode-tabs{background:var(--pt-panel,#161b26);border-color:var(--pt-line,#2a3345)}
+:root[data-portal-theme="night"] input:not([type=checkbox]):not([type=radio]),
+:root[data-portal-theme="night"] textarea,
+:root[data-portal-theme="night"] select{background:#111622;color:#e6ecf8;border-color:#2c364a}
+:root[data-portal-theme="night"] input::placeholder,
+:root[data-portal-theme="night"] textarea::placeholder{color:#9aa6bc!important}
+:root[data-portal-theme="night"] .mode-btn,
+:root[data-portal-theme="night"] .ghost,
+:root[data-portal-theme="night"] button.ghost{color:#cbd5e8;border-color:#2e394f}
+</style>
 </body>
 </html>

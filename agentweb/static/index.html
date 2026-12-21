@@ -714,7 +714,9 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
 
   <nav class="mobile-nav" aria-label="工作空间页面"><button type="button" class="on" data-view="home">全部技能</button><button type="button" data-view="tasks">我的任务</button></nav>
   <section id="skill-home" aria-labelledby="galleryTitle">
-    <div class="gallery-toolbar"><div class="gallery-heading"><h2 id="galleryTitle" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">全部技能</h2><span class="gallery-count" id="galleryCount">加载中</span></div><label class="gallery-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="gallery-search" type="text" aria-label="搜索首页技能" placeholder="搜索技能名称或用途…" autocomplete="off"></label></div>
+    <div id="home-active-bar" class="home-active-bar" hidden aria-live="polite"></div>
+    <div class="gallery-toolbar"><div class="gallery-heading"><h2 id="galleryTitle" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">全部技能</h2><span class="gallery-count" id="galleryCount">加载中</span></div><label class="gallery-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="gallery-search" type="text" aria-label="搜索首页技能" placeholder="搜索技能名称或用途…" autocomplete="off"><kbd class="search-kbd" id="gallery-search-kbd" aria-hidden="true">/</kbd><button type="button" class="search-clear" id="gallery-search-clear" aria-label="清空搜索" hidden>×</button></label></div>
+    <div class="home-stage-pills" id="home-stage-pills" role="tablist" aria-label="按阶段筛选"></div>
     <div class="gallery-loading" id="galleryError" role="status" hidden></div>
     <div class="skill-grid skill-groups" id="skill-grid"><div class="gallery-empty">正在加载技能…</div></div>
   </section>
@@ -734,7 +736,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
   <section class="oa-task-view" id="oa-task-view" hidden aria-live="polite">
     <button class="oa-task-back" id="oa-task-back" type="button">← 任务列表</button>
     <div class="oa-task-top">
-      <div class="oa-task-top-main"><div class="eyebrow" id="oa-task-eyebrow">任务详情</div><h2 id="oa-task-title">任务详情</h2><span class="chip" id="oa-task-state"></span><button type="button" class="ghost" id="oa-task-rename" hidden style="margin-top:6px;padding:3px 10px;font-size:13px;border-radius:6px;cursor:pointer">修改名称</button><button type="button" id="oa-task-report" hidden>反馈问题</button><button class="danger mini" id="oa-task-cancel" type="button" style="display:none">结束任务</button><div class="oa-task-meta" id="oa-task-meta"></div></div>
+      <div class="oa-task-top-main"><div class="eyebrow" id="oa-task-eyebrow">任务详情</div><h2 id="oa-task-title">任务详情</h2><span class="chip" id="oa-task-state"></span><button type="button" class="ghost mini td-head-btn" id="oa-task-rename" hidden>修改名称</button><button type="button" class="ghost mini td-head-btn" id="oa-task-report" hidden>反馈问题</button><button class="danger mini td-head-btn" id="oa-task-cancel" type="button" style="display:none">结束任务</button><div class="oa-task-meta" id="oa-task-meta"></div></div>
       <div class="oa-task-stats td-stats" id="oa-task-progress"></div>
       <div id="oa-task-error" class="oa-task-error" hidden></div>
       <section class="td-files-sec" aria-label="产物下载"><h3>产物下载</h3><div class="oa-task-files" id="oa-task-files"></div>
@@ -751,7 +753,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
     <div class="alert" id="oa-task-alert" style="display:none"></div>
     <div class="task-embed" id="oa-task-embed" hidden><iframe id="oa-task-frame" title="同族分析" src="about:blank"></iframe></div>
     <section class="oa-task-card" id="family-summary" hidden>
-      <h3>同族小结</h3>
+      <h3 style="display:flex;align-items:center;gap:6px">小结<button type="button" class="oa-chat-copy" id="fam-copy" hidden>复制</button></h3>
       <p class="fam-note" id="fam-note"></p>
       <div class="fam-table-wrap" id="fam-table-wrap" hidden>
         <table><thead><tr><th scope="col">国</th><th scope="col">申请号</th><th scope="col">申请日</th><th scope="col">授权号</th></tr></thead>
@@ -762,7 +764,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
       <h3 style="margin-top:16px" id="fam-dl-title">下载审查文件</h3>
       <div class="fam-regions" id="fam-regions"></div>
       <label class="fam-opt"><input type="checkbox" id="fam-div" checked>
-        <span>包含分案（同国同申请日的多件申请）</span></label>
+        <span>包含分案</span></label>
       <p class="fam-foot" id="fam-div-hint" hidden></p>
       <div class="fam-actions">
         <button type="button" id="fam-submit" disabled>确认下载</button>
@@ -773,20 +775,20 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
 
     <section class="oa-task-card oa-conversation" id="oa-conversation" aria-labelledby="oa-conversation-title">
       <h3 id="oa-conversation-title">与任务对话 · 确认与补充</h3>
-      <p class="oa-task-idle" id="oa-conversation-status">任务状态正在加载…</p>
+      <p class="oa-task-idle" id="oa-conversation-status">加载中…</p>
       <div class="oa-chat-error" id="oa-chat-error" role="status" hidden></div>
-      <div class="oa-chat-error" id="oa-degraded" role="status" hidden style="border-color:#f0e2cd;background:#fffaf3;color:#8a6224"></div>
-      <details id="oa-process" hidden style="margin:10px 24px 0;padding:10px 14px;border:1px solid #e2e8f1;border-radius:10px;background:#fafbfe">
-        <summary id="oa-process-sum" style="cursor:pointer;font-size:13px;color:#53657f"></summary>
-        <div id="oa-process-body" style="margin-top:8px;font-size:13px;line-height:1.9;color:#5b6c85"></div>
+      <div class="oa-chat-error oa-degraded-box" id="oa-degraded" role="status" hidden></div>
+      <details id="oa-process" class="oa-process-box" hidden>
+        <summary id="oa-process-sum"></summary>
+        <div id="oa-process-body"></div>
       </details>
       <div class="oa-chat-history" id="oa-chat-history" role="log" aria-label="本次任务聊天记录" aria-live="polite" aria-relevant="additions text" hidden></div>
-      <div class="oa-question" id="oa-task-question">正在读取任务问题…</div>
+      <div class="oa-question" id="oa-task-question">加载中…</div>
       <div id="oa-task-reply">
         <div id="oa-chat-files-box" hidden style="margin:0 0 10px">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <label class="cited-add" for="oa-chat-file" style="cursor:pointer">＋ 添加附件</label>
-            <span class="hint" style="font-size:11px">也可把文件直接拖到这里 · 最多 5 份 · 单份 ≤20 MB · 合计 ≤28 MB · 回复或追问时一并提交</span>
+            <span class="hint td-chat-hint">支持拖拽 · 最多 5 份，单份 ≤20 MB（合计 ≤28 MB）</span>
           </div>
           <input type="file" id="oa-chat-file" multiple accept=".docx,.doc,.pdf,.txt,.md,.csv,.xlsx,.xls,.png,.jpg,.jpeg" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden">
           <div class="file-list" id="oa-chat-file-list" style="margin-top:8px"></div>
@@ -798,7 +800,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
     <section class="oa-task-card" id="d-cited-sec" style="display:none" aria-labelledby="d-cited-title">
       <h3 id="d-cited-title">审查意见对比文件确认</h3>
       <div class="qbox" id="d-cited-question" style="display:none"></div>
-      <p class="cited-note" id="d-cited-note">请核对识别结果：可修改 D 编号与公开号、增删行。确认后会下载每篇本体及日文同族，下载接口按量计费。</p>
+      <p class="cited-note" id="d-cited-note">核对并可增删 D 编号与公开号；确认后下载本体及日文同族（按量计费）。</p>
       <div class="cited-table" id="d-cited-table">
         <div class="cited-head"><span>D 编号</span><span>公开号</span><span>操作</span></div>
         <div id="d-cited-rows"></div>
@@ -816,14 +818,14 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
         <ul id="d-cited-nonpatent-list"></ul>
       </div>
       <div class="cited-actions">
-        <button type="button" class="cited-submit" id="d-cited-submit">确认并开始下载（使用共享套餐）</button>
+        <button type="button" class="cited-submit" id="d-cited-submit">确认并开始下载</button>
         <span class="err" id="d-cited-err" role="alert"></span>
       </div>
     </section>
     <section class="oa-task-card" id="d-cited-list" hidden aria-labelledby="d-cited-list-title">
       <h3 id="d-cited-list-title">对比文件清单</h3>
-      <p class="cited-note">点「下载」才会调用智慧芽（按量计费），只下载这一篇的本体及日文同族；没点的不下载、不计费。</p>
-      <table class="cited-list-table"><thead><tr><th>D 编号</th><th>公开号</th><th>国别</th><th>来源</th><th>文件</th><th>操作</th></tr></thead><tbody id="d-cited-list-rows"></tbody></table>
+      <p class="cited-note">点「下载」才调用智慧芽计费，仅下载对应本体及日文同族。</p>
+      <div class="table-wrap"><table class="cited-list-table"><thead><tr><th>D 编号</th><th>公开号</th><th>国别</th><th>来源</th><th>文件</th><th>操作</th></tr></thead><tbody id="d-cited-list-rows"></tbody></table></div>
       <div class="cited-nonpatent" id="d-cited-list-np" hidden><b>非专利文献 · 需人工获取</b><ul id="d-cited-list-np-ul"></ul></div>
       <div id="d-cited-list-err" role="alert"></div>
     </section>
@@ -847,7 +849,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
       <div class="hint" id="memoryMsg" style="font-size:11px;margin-top:8px"></div>
       <label class="mem-upload" for="memoryFile">
         <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
-        <div><b>上传记忆文件</b><span>MD / TXT / CSV / JSON · 最多 3 个 · 单个 ≤2 兆字节 · 内容逐行追加</span></div>
+        <div><b>上传记忆文件</b><span>MD / TXT / CSV / JSON · 最多 3 个 · 单个 ≤2 MB · 逐行追加</span></div>
         <input type="file" id="memoryFile" accept=".md,.txt,.csv,.json" multiple aria-label="上传记忆文件">
       </label>
       <div style="margin-top:20px">
@@ -997,25 +999,25 @@ const KIND_LABEL = {proofread: '翻译校对', family: '检索同族', oa: '审�
 /** 校对已切到技能通道，展示口径仍按「翻译校对」处理 */
 function effKind(t){return (t && (t.origin_kind || (String(t.skill_id||'')==='patent-proofreading'?'proofread':''))) || String((t&&t.kind)||'');}
 const SKILL_UI = {
-  'patent-formal-review':['专利形式审查','FR','针对撰写案的形式问题审查工具'],
-  'patent-office-action':['OA 答复辅助','OA','OA辅助工具，分步式提供OA意见'],
-  'patent-writing':['专利交底书撰写','PW','分段式撰写辅助工具，用户交互确认推进'],
-  'patent-proofreading':['专利译文校对','QC','译文校对工具，支持中、日、英、德语相互校对'],
-  'aat-qa-denoise':['QA去噪','QA','消除AAT QA噪声'],
-  'patent-oa-translation':['审查意见翻译','TR','OA翻译工具，仅需输入OA通知书'],
-  'patent-oa-transfer-fill':['Comment模版','CM','转OA模板填写工具'],
-  'patent-wo-fulltext-export':['国际公开全文导出','WO','按 WO 号取回发明名称、摘要、权利要求、说明书，拼成 Word 文档'],
-  'patent-family-claim-translation':['同族权利要求翻译','CL','针对同族/分案的翻译工具，确保与参考文档（同族/母案）的术语、表述一致性'],
-  'patent-family-search':['同族资料分析','FM','同族审查经过调查、下载、分析工具，需输入CN公开号'],
-  'patent-search':['现有技术检索','SE','支持检索式检索以及语义检索'],
-  'patsnap-search':['智慧芽资料处理','PS','检索专利及查询文献资料，调用前需确认'],
-  'patent-cited-docs-patsnap':['OA 对比文件下载','CD','对比文件下载工具，仅需输入OA通知书'],
-  'patent-drawing-translate':['附图文字翻译','DT','附图 PDF + 说明书日文原文 + 中文译文，三件齐才出差异核校'],
-  'patent-new-application-template':['新申请模板整理','TM','新申请模板转档工具，例如将Aipatent生成的无格式文档转档为规定模板'],
-  'super-markdown':['文档文本转换','MD','解析文本、DOCX 正文和文本 PDF'],
-  'terminology-upload':['个人术语导入','TE','预览术语冲突，确认后写入个人术语'],
-  'skill-feedback':['技能反馈草稿','FB','整理使用反馈；自动上传尚未开放'],
-  'outlook-local-archive':['Outlook 邮件归档','OL','需要本机执行端，当前服务器未接入']
+  'patent-formal-review':['专利形式审查','FR','检查申请文件的格式与形式缺陷'],
+  'patent-office-action':['OA 答复辅助','OA','分步梳理答复思路'],
+  'patent-writing':['专利交底书撰写','PW','根据交底书逐段起草申请文件'],
+  'patent-proofreading':['专利译文校对','QC','中、日、英、德译文对照校对'],
+  'aat-qa-denoise':['QA去噪','QA','过滤 AAT QA 报告中的误报'],
+  'patent-oa-translation':['审查意见翻译','TR','上传 OA 通知书直接翻译'],
+  'patent-oa-transfer-fill':['Comment模版','CM','按审查意见填写转 OA 模板'],
+  'patent-wo-fulltext-export':['国际公开全文导出','WO','按 WO 号导出全文并整理成 Word'],
+  'patent-family-claim-translation':['同族权利要求翻译','CL','对照同族或母案翻译权利要求'],
+  'patent-family-search':['同族资料分析','FM','查同族审查经过并下载文件'],
+  'patent-search':['现有技术检索','SE','按检索式或语义查现有技术'],
+  'patsnap-search':['智慧芽资料处理','PS','查智慧芽专利与文献（调用前确认）'],
+  'patent-cited-docs-patsnap':['OA 对比文件下载','CD','自动下载引用的对比文件'],
+  'patent-drawing-translate':['附图文字翻译','DT','翻译附图文字'],
+  'patent-new-application-template':['新申请模板整理','TM','把无格式初稿整理成新申请规定模板'],
+  'super-markdown':['文档文本转换','MD','把 DOCX 或 PDF 转成纯文本'],
+  'terminology-upload':['个人术语导入','TE','导入个人术语表（冲突项先确认）'],
+  'skill-feedback':['技能反馈草稿','FB','整理使用反馈草稿（暂不自动上传）'],
+  'outlook-local-archive':['Outlook 邮件归档','OL','暂不可用']
 };
 const SKILL_MATERIALS = {
   'patent-drawing-translate': [
@@ -1071,13 +1073,35 @@ function skillIcon(id) {
     review:'<path d="m9 12 2 2 4-4"/><rect x="5" y="3" width="14" height="18" rx="3"/>',
     writing:'<path d="m4 20 4-1 12-12-3-3L5 16l-1 4Zm10-13 3 3"/>',
     translate:'<path d="M3 5h12M9 3v2M6 8c1 4 4 6 7 7M12 5c0 5-4 9-8 10M14 20l4-10 4 10M16 16h4"/>',
+    drawing:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-4.5-4.5L7 20"/>',
+    denoise:'<path d="M4 5h16l-6.2 7.2v5.3l-3.6 1.5v-6.8L4 5Z"/>',
+    template:'<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 9h16M10 9v12"/>',
+    download:'<path d="M12 3v12m-4-4 4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+    oasuite:'<path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z"/><path d="m4 12 8 4.5 8-4.5M4 16.5 12 21l8-4.5"/>',
+    memory:'<path d="M12 3a5 5 0 0 0-5 5v2a3 3 0 0 0 0 6v3a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3a3 3 0 0 0 0-6V8a5 5 0 0 0-5-5Z"/><path d="M12 8v8"/>',
+    final:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M9 15l2 2 4-4"/>',
     search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
     document:'<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10l-7-7ZM13 3v7h7M8 14h8M8 17h5"/>',
     family:'<rect x="8" y="2" width="8" height="5" rx="1.5"/><rect x="2" y="17" width="8" height="5" rx="1.5"/><rect x="14" y="17" width="8" height="5" rx="1.5"/><path d="M12 7v5M6 17v-5h12v5"/>',
     feedback:'<path d="M21 14a3 3 0 0 1-3 3H9l-5 4V6a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v8ZM8 8h9M8 12h5"/>',
     mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 7 9-7"/>'
   };
-  const group = id.includes('archive') ? 'mail' : id.includes('feedback') ? 'feedback' : id.includes('translation') || id.includes('translate') ? 'translate' : id.includes('family') ? 'family' : id.includes('search') ? 'search' : id.includes('writing') ? 'writing' : id.includes('review') || id.includes('proofreading') || id.includes('action') ? 'review' : 'document';
+  const sid = String(id || '');
+  const group = sid === 'oasuite' ? 'oasuite'
+    : sid === 'memory-upload' ? 'memory'
+    : sid === 'final-upload' ? 'final'
+    : sid.includes('drawing') ? 'drawing'
+    : sid.includes('denoise') ? 'denoise'
+    : sid.includes('template') || sid.includes('transfer-fill') ? 'template'
+    : sid.includes('cited-docs') || sid.includes('export') ? 'download'
+    : sid.includes('archive') ? 'mail'
+    : sid.includes('feedback') ? 'feedback'
+    : sid.includes('translation') || sid.includes('translate') ? 'translate'
+    : sid.includes('family') ? 'family'
+    : sid.includes('search') ? 'search'
+    : sid.includes('writing') ? 'writing'
+    : sid.includes('review') || sid.includes('proofreading') || sid.includes('action') ? 'review'
+    : 'document';
   return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + shapes[group] + '</svg>';
 }
 const KIND_DESC = {
@@ -1116,7 +1140,7 @@ const SKILL_PAGES = Object.freeze({
 let ME = null, KINDS = [], CUR = null, TIMER = null, LOADING = false, LOAD_PENDING = false;
 let SKILLS = [], SKILLS_LOADED = false, SKILL_LOADING = false, SKILL_ERR = '';
 let SKILL_Q = '', SKILL_SEL = '', SKILL_FILES = [];
-let HOME_Q = '', WORKSPACE_VIEW = 'home';
+let HOME_Q = '', HOME_STAGE = 'all', WORKSPACE_VIEW = 'home';
 let DETAIL_ID = null, DETAIL_TASK = null, DETAIL_SEQ = 0;
 let INTERNAL_DIALOG_CLOSES = 0;
 let RESUMING_ID = null;
@@ -1217,8 +1241,8 @@ function fmtSize(n) {
   n = Number(n);
   if (!isFinite(n) || n < 0) n = 0;
   if (n < 1024) return n + ' 字节';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + ' 千字节';
-  return (n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' 兆字节';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + ' KB';
+  return (n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MB';
 }
 
 function fmtTime(s) {
@@ -1454,7 +1478,7 @@ function showWorkspaceView(view, scroll = true) {
   hero.querySelector('h1').textContent = view === 'home' ? '全部技能' : view === 'oa-task' ? '任务详情' : view === 'tasks' ? '我的任务' : '新建任务';
   const _gs = document.querySelector('.gallery-search');
   if (_gs) { if (_gs.parentElement !== hero) hero.appendChild(_gs); _gs.style.display = view === 'home' ? '' : 'none'; }
-  
+  renderHomeActiveBar(TASK_ROWS);
   if (view === 'home') renderSkillHome();
   if (scroll) window.scrollTo({top:0, behavior:'instant'});
 }
@@ -1472,6 +1496,9 @@ function renderSkillHome() {
   const grid = document.getElementById('skill-grid');
   const count = document.getElementById('galleryCount');
   const error = document.getElementById('galleryError');
+  const pillsBox = document.getElementById('home-stage-pills');
+  const clrBtn = document.getElementById('gallery-search-clear');
+  const kbdHint = document.getElementById('gallery-search-kbd');
   if (!grid) return;
   error.hidden = !SKILL_ERR;
   error.textContent = SKILL_ERR ? '技能加载失败：' + SKILL_ERR + '。' : '';
@@ -1483,63 +1510,76 @@ function renderSkillHome() {
   grid.setAttribute('aria-busy', SKILL_LOADING ? 'true' : 'false');
   if (!SKILLS.length) {
     count.textContent = SKILL_LOADING ? '加载中' : SKILL_ERR ? '加载失败' : '0 个技能';
+    if (pillsBox) pillsBox.innerHTML = '';
     grid.innerHTML = '<div class="gallery-empty">' + (SKILL_LOADING ? '正在加载技能…' : SKILL_ERR ? '暂时无法获取技能列表' : '暂无已启用的技能') + '</div>';
     return;
   }
   const q = HOME_Q.trim().toLowerCase();
+  if (clrBtn) clrBtn.hidden = !q;
+  if (kbdHint) kbdHint.hidden = !!q;
   const list = SKILLS.filter(s => !q || [s.id,s.name,...skillUi(s.id),s.description,s.capabilities,s.limitations].some(v => textOf(v).toLowerCase().includes(q)));
-  count.textContent = q ? list.length + ' / ' + SKILLS.length + ' 个技能' : SKILLS.length + ' 个技能';
+  const matchOaSuite = !q || '一站式oa审查意见comment同族答复打包'.includes(q);
+  const matchMem = !q || '上传记忆我的记忆个人偏好术语自动注入memory'.includes(q);
+  const matchFinal = !q || '上传定稿比对门户产物术语写法偏好记忆feedback'.includes(q);
+  const extraCount = (matchOaSuite ? 1 : 0) + (matchMem ? 1 : 0) + (matchFinal ? 1 : 0);
+  count.textContent = q ? (list.length + extraCount) + ' / ' + (SKILLS.length + 3) + ' 个入口' : (SKILLS.length + 3) + ' 个入口';
+
+  if (pillsBox) {
+    const allCounts = {};
+    HOME_STAGES.forEach(st => { allCounts[st.id] = SKILLS.filter(s => homeStageId(s.id) === st.id).length; });
+    allCounts.oa = (allCounts.oa || 0) + 1;
+    allCounts.other = (allCounts.other || 0) + 2;
+    const totalAll = Object.values(allCounts).reduce((a, b) => a + b, 0);
+    const activeStage = q ? 'all' : HOME_STAGE;
+    pillsBox.innerHTML = [{id: 'all', title: '全部', n: totalAll}].concat(
+      HOME_STAGES.map(st => ({id: st.id, title: st.title, n: allCounts[st.id] || 0})).filter(x => x.n > 0)
+    ).map(item =>
+      '<button type="button" class="stage-pill' + (activeStage === item.id ? ' on' : '') + '" role="tab" aria-selected="' + String(activeStage === item.id) + '" data-home-stage="' + esc(item.id) + '">' +
+      esc(item.title) + '<span class="stage-pill-n">' + item.n + '</span></button>'
+    ).join('');
+  }
+
   const renderCard = s => {
     const ui = skillUi(s.id);
     const local = s.id === 'outlook-local-archive';
-    return '<button type="button" class="skill-card" data-home-sid="' + esc(s.id) + '" aria-label="打开' + esc(ui[0]) + '">' +
+    return '<button type="button" class="skill-card' + (local ? ' is-unavailable' : '') + '" data-home-sid="' + esc(s.id) + '" aria-label="' + (local ? esc(ui[0]) + '（本机执行端未接入）' : '打开' + esc(ui[0])) + '">' +
       '<span class="card-top"><span class="card-icon">' + skillIcon(s.id) + '</span></span>' +
       '<span class="card-title">' + esc(ui[0]) + '</span><span class="card-desc">' + esc(SKILL_UI[s.id] ? ui[2] : uiText(s.description) || ui[2]) + '</span>' +
-      '<span class="card-bottom"><span class="' + (local ? 'local-limit' : '') + '">' + (local ? '本机执行端未接入' : '打开') + '</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
+      '<span class="card-bottom"><span class="' + (local ? 'local-limit' : '') + '">' + (local ? '本机未接入' : '打开') + '</span>' +
+      (local ? '' : '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>') +
+      '</span></button>';
   };
-  // 记忆入口卡片（纯卡片；由下方逻辑并入「其他」阶段，不再另起 section）
+  const _oaSuiteCard = '<button type="button" class="skill-card" data-oasuite-entry="1" aria-label="打开一站式 OA">' +
+    '<span class="card-top"><span class="card-icon">' + skillIcon('oasuite') + '</span></span>' +
+    '<span class="card-title">一站式 OA</span><span class="card-desc">一次做完同族、答复分析和 Comment</span>' +
+    '<span class="card-bottom"><span>打开</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
   const _memCard = '<button type="button" class="skill-card" data-memory-entry="1" aria-label="打开我的记忆">' +
     '<span class="card-top"><span class="card-icon">' + skillIcon('memory-upload') + '</span></span>' +
-    '<span class="card-title">上传记忆</span><span class="card-desc">维护个人偏好记忆：查看、编辑或上传文件，任务开始时自动注入</span>' +
+    '<span class="card-title">上传记忆</span><span class="card-desc">保存个人术语和写法偏好</span>' +
     '<span class="card-bottom"><span>打开</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
   const _finalCard = '<button type="button" class="skill-card" data-final-entry="1" aria-label="上传定稿">' +
-    '<span class="card-top"><span class="card-icon">' + skillIcon('memory-upload') + '</span></span>' +
-    '<span class="card-title">上传定稿</span><span class="card-desc">传回改好的定稿，自动比对门户产物，把术语和写法偏好记进记忆</span>' +
+    '<span class="card-top"><span class="card-icon">' + skillIcon('final-upload') + '</span></span>' +
+    '<span class="card-title">上传定稿</span><span class="card-desc">自动学习你的修改习惯</span>' +
     '<span class="card-bottom"><span>上传定稿</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>';
-  grid.innerHTML = list.length ? HOME_STAGES.map((stage, index) => {
+
+  const stageFilter = q ? 'all' : HOME_STAGE;
+  const sections = HOME_STAGES.map((stage, index) => {
+    if (stageFilter !== 'all' && stage.id !== stageFilter) return '';
     const members = list.filter(s => homeStageId(s.id) === stage.id);
-    if (!members.length) return '';
+    const cardsHtml = [];
+    if (stage.id === 'oa' && matchOaSuite) cardsHtml.push(_oaSuiteCard);
+    members.forEach(s => cardsHtml.push(renderCard(s)));
+    if (stage.id === 'other') {
+      if (matchMem) cardsHtml.push(_memCard);
+      if (matchFinal) cardsHtml.push(_finalCard);
+    }
+    if (!cardsHtml.length) return '';
     const titleId = 'home-stage-title-' + stage.id;
     return '<section class="skill-stage" data-stage="' + stage.id + '" aria-labelledby="' + titleId + '">' +
-      '<div class="stage-heading"><h3 id="' + titleId + '"><span class="stage-number" aria-hidden="true">' + String(index + 1).padStart(2, '0') + '</span>' + stage.title + '</h3><span class="stage-count">' + members.length + ' 个技能</span></div>' +
-      '<div class="skill-grid stage-grid">' + members.map(renderCard).join('') + '</div></section>';
-  }).join('') : '<div class="gallery-empty">没有匹配的技能，请换一个关键词。</div>';
-  // 一站式 OA 入口卡片：放在「审查意见阶段」首位（非技能目录项，由门户编排子任务）
-  if (!q || '一站式oa审查意见comment同族答复'.includes(q)) {
-    const _oaGrid = grid.querySelector('[data-stage="oa"] .stage-grid');
-    if (_oaGrid) {
-      _oaGrid.insertAdjacentHTML('afterbegin', '<button type="button" class="skill-card" data-oasuite-entry="1" aria-label="打开一站式 OA">' +
-        '<span class="card-top"><span class="card-icon">' + skillIcon('patent-office-action') + '</span></span>' +
-        '<span class="card-title">一站式 OA</span><span class="card-desc">上传 OA 通知书，确认对比文件后并行完成同族照会、答复分析和 Comment，一键打包</span>' +
-        '<span class="card-bottom"><span>打开</span><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></button>');
-    }
-  }
-  // 「其他」分类：把记忆卡片并入该阶段的 grid（不另起 section，否则会出现两个「04 其他」）
-  if (!q) {
-    const _other = grid.querySelector('[data-stage="other"]');
-    const _target = _other && _other.querySelector('.stage-grid, .skill-grid');
-    if (_target) {
-      _target.insertAdjacentHTML('beforeend', _memCard + _finalCard);
-      const _cnt = _other.querySelector('.stage-count');
-      if (_cnt) _cnt.textContent = _target.children.length + ' 个入口';
-    } else {
-      grid.insertAdjacentHTML('beforeend',
-        '<section class="skill-stage" data-stage="other">' +
-        '<div class="stage-heading"><h3><span class="stage-number" aria-hidden="true">04</span>其他</h3>' +
-        '<span class="stage-count">2 个入口</span></div>' +
-        '<div class="skill-grid stage-grid">' + _memCard + _finalCard + '</div></section>');
-    }
-  }
+      '<div class="stage-heading"><h3 id="' + titleId + '"><span class="stage-number" aria-hidden="true">' + String(index + 1).padStart(2, '0') + '</span>' + stage.title + '</h3><span class="stage-count">' + cardsHtml.length + ' 项</span></div>' +
+      '<div class="skill-grid stage-grid">' + cardsHtml.join('') + '</div></section>';
+  }).join('');
+  grid.innerHTML = sections || '<div class="gallery-empty">没有匹配的技能，请换一个关键词或点击清空。</div>';
 }
 function openSkillCard(id) {
   if (!SKILLS.some(s => s.id === id)) return;
@@ -1590,7 +1630,7 @@ function renderSkillForm() {
     <div class="fld attachment-field">
       <label for="f-files">添加材料<span class="hint"> · 可选</span></label>
       <div class="hint" id="skill-materials" hidden style="margin:0 0 8px;line-height:1.7"></div>
-      <div class="upload-zone" id="uploadZone"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><div><b>选择文件</b><span id="upload-hint">TXT / MD / JSON / CSV / DOCX / DOC / PDF / 图片 · 扫描件自动OCR · 最多 8 个</span><span>单个 ≤ 20 兆字节 · 合计 ≤ 25 兆字节</span></div><input type="file" id="f-files" aria-label="选择任务附件" multiple accept=".txt,.md,.json,.csv,.docx,.doc,.pdf,.xml,.png,.jpg,.jpeg,.tif,.tiff"></div>
+      <div class="upload-zone" id="uploadZone"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M12 15V3m-4 4 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><div><b>选择文件</b><span id="upload-hint">TXT / MD / JSON / CSV / DOCX / DOC / PDF / 图片 · 扫描件自动OCR · 最多 8 个</span><span>单个 ≤ 20 MB · 合计 ≤ 25 MB</span></div><input type="file" id="f-files" aria-label="选择任务附件" multiple accept=".txt,.md,.json,.csv,.docx,.doc,.pdf,.xml,.png,.jpg,.jpeg,.tif,.tiff"></div>
       <div class="filelist" id="sk-files"></div><div class="err" id="file-err"></div>
     </div>
     <div class="notice"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/></svg>仅处理上传副本，不修改你的原文件。</div>
@@ -1791,7 +1831,7 @@ function renderSkillFiles() {
   if (!box) return;
   const total = SKILL_FILES.reduce((n, f) => n + (Number(f.size) || 0), 0);
   const head = '<div class="hint" style="margin-bottom:4px">已添加 ' + SKILL_FILES.length +
-    ' / ' + MAX_FILES + '，合计 ' + esc(fmtSize(total)) + ' / 25 兆字节</div>';
+    ' / ' + MAX_FILES + '，合计 ' + esc(fmtSize(total)) + ' / 25 MB</div>';
   if (!SKILL_FILES.length) {
     box.innerHTML = head + '<div class="hint">尚未添加附件</div>';
     return;
@@ -1822,7 +1862,7 @@ function addFiles(fileList) {
       return;
     }
     if (f.size > MAX_FILE) {
-      errs.push('「' + name + '」超过 20 兆字节');
+      errs.push('「' + name + '」超过 20 MB');
       return;
     }
     if (SKILL_FILES.length >= MAX_FILES) {
@@ -1830,7 +1870,7 @@ function addFiles(fileList) {
       return;
     }
     if (total + f.size > MAX_TOTAL) {
-      errs.push('附件总大小超过 25 兆字节');
+      errs.push('附件总大小超过 25 MB');
       return;
     }
     SKILL_FILES.push(f);
@@ -2030,9 +2070,36 @@ function skillName(id) {
   return skillUi(s ? s.id : String(id))[0];
 }
 
+function renderHomeActiveBar(rows) {
+  const bar = document.getElementById('home-active-bar');
+  if (!bar) return;
+  if (WORKSPACE_VIEW !== 'home') { bar.hidden = true; return; }
+  const list = Array.isArray(rows) ? rows : [];
+  const paused = list.filter(t => t && t.status === 'paused');
+  const running = list.filter(t => t && (t.status === 'running' || t.status === 'queued'));
+  if (!paused.length && !running.length) { bar.hidden = true; bar.innerHTML = ''; return; }
+  const badges = [];
+  if (paused.length) badges.push('<span class="hab-badge is-paused"><span class="hab-dot" aria-hidden="true"></span>' + paused.length + ' 个待确认</span>');
+  if (running.length) badges.push('<span class="hab-badge is-running"><span class="hab-dot" aria-hidden="true"></span>' + running.length + ' 个进行中</span>');
+  const quick = paused.concat(running).slice(0, 2).map(t => {
+    const id = String(t.id || '');
+    const label = railCaseNo(t) || railSkillLabel(t);
+    const kind = railCaseNo(t) ? railSkillLabel(t) : '';
+    const isP = t.status === 'paused';
+    return '<button type="button" class="hab-jump' + (isP ? ' is-paused' : '') + '" data-hab-task="' + esc(id) + '">' +
+      '<span class="hab-jump-name">' + esc(label) + '</span>' +
+      (kind ? '<span class="hab-jump-skill">' + esc(kind) + '</span>' : '') +
+      '</button>';
+  }).join('');
+  bar.innerHTML = '<div class="hab-left">' + badges.join('') + '<div class="hab-jumps">' + quick + '</div></div>' +
+    '<button type="button" class="hab-all" id="hab-all-btn">查看全部任务 →</button>';
+  bar.hidden = false;
+}
+
 function renderRows(rows) {
   TASK_ROWS = rows;
   renderRailTasks(rows);
+  renderHomeActiveBar(rows);
   document.getElementById('taskCount').textContent = rows.length + ' 个任务';
   const RANK = { running: 0, queued: 1, paused: 2 };
   rows = rows.filter(t => TASK_FILTER === 'all' || (TASK_FILTER === 'active' ? (t.status === 'queued' || t.status === 'running') : t.status === TASK_FILTER))
@@ -2197,8 +2264,8 @@ function resetDetail() {
   document.getElementById('oa-task-error').textContent = '';
   document.getElementById('oa-task-files').textContent = '加载中…';
   document.getElementById('oa-task-log-text').textContent = '加载中…';
-  document.getElementById('oa-conversation-status').textContent = '任务状态正在加载…';
-  document.getElementById('oa-task-question').textContent = '正在读取任务问题…';
+  document.getElementById('oa-conversation-status').textContent = '加载中…';
+  document.getElementById('oa-task-question').textContent = '加载中…';
   document.getElementById('oa-task-question').style.display = '';
   document.getElementById('oa-task-question').dataset.q = '';
   document.getElementById('oa-task-reply').hidden = false;
@@ -2480,6 +2547,7 @@ function renderFamilyPending(t) {
 
   sec.hidden = false;
   const noteEl = document.getElementById('fam-note');
+  document.getElementById('fam-copy').hidden = !data.summary;
   if (data.summary) {
     noteEl.textContent = data.summary;
     noteEl.dataset.kind = 'summary';
@@ -2961,7 +3029,7 @@ function renderDetail(t) {
     // 实测 70ef3e3d：EP.zip/JP.zip 在任务完成后 3 秒才落盘，清单里没有，
     // 用户看到列表以为没打包，实际磁盘上有。
     const head = t.status === 'done'
-      ? '共 ' + dlFiles.length + ' 个文件 · 若应有的产物没出现，请稍后刷新'
+      ? '共 ' + dlFiles.length + ' 个文件'
       : '任务' + (isActive(t.status) ? '进行中' : '未完成') + ' · 当前 ' + dlFiles.length + ' 个文件，后续可能继续增加';
     filesEl.innerHTML = '<div class="hint">' + esc(head) + '</div>' + dlFiles.map(f => {
       const href = '/api/tasks/' + encodeURIComponent(t.id) + '/file/' +
@@ -3979,6 +4047,18 @@ function copyPlainText(text){
     ok ? resolve() : reject(new Error('copy failed'));
   });
 }
+document.getElementById('fam-copy').addEventListener('click', e => {
+  const btn = e.currentTarget, note = document.getElementById('fam-note');
+  const text = note.dataset.kind === 'summary' ? note.textContent.trim() : '';
+  if (!text) return;
+  copyPlainText(text).then(() => {
+    btn.textContent = '已复制';
+    setTimeout(() => { btn.textContent = '复制'; }, 1200);
+  }).catch(() => {
+    btn.textContent = '复制失败';
+    setTimeout(() => { btn.textContent = '复制'; }, 1600);
+  });
+});
 document.getElementById('oa-chat-history').addEventListener('click', e => {
   const btn = e.target.closest('[data-copy-idx]');
   if (!btn) return;
@@ -4039,6 +4119,36 @@ document.querySelectorAll('[data-filter]').forEach(btn => btn.addEventListener('
 }));
 document.getElementById('refreshTasks').onclick = load;
 document.getElementById('gallery-search').addEventListener('input', e => { HOME_Q = e.target.value; renderSkillHome(); });
+const _gsClr = document.getElementById('gallery-search-clear');
+if (_gsClr) _gsClr.addEventListener('click', () => {
+  const inp = document.getElementById('gallery-search');
+  HOME_Q = ''; if (inp) { inp.value = ''; inp.focus(); }
+  renderSkillHome();
+});
+document.getElementById('home-stage-pills').addEventListener('click', e => {
+  const b = e.target.closest('[data-home-stage]');
+  if (!b) return;
+  HOME_STAGE = b.getAttribute('data-home-stage') || 'all';
+  if (HOME_Q) { HOME_Q = ''; const inp = document.getElementById('gallery-search'); if (inp) inp.value = ''; }
+  renderSkillHome();
+});
+document.getElementById('home-active-bar').addEventListener('click', e => {
+  const j = e.target.closest('[data-hab-task]');
+  if (j) { openDetail(j.getAttribute('data-hab-task')); return; }
+  if (e.target.closest('#hab-all-btn')) { showWorkspaceView('tasks'); load(); }
+});
+document.addEventListener('keydown', e => {
+  if (WORKSPACE_VIEW !== 'home') return;
+  const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+  const inField = tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable);
+  if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !inField) {
+    const inp = document.getElementById('gallery-search');
+    if (inp) { e.preventDefault(); inp.focus(); inp.select(); }
+  } else if (e.key === 'Escape' && document.activeElement && document.activeElement.id === 'gallery-search') {
+    if (HOME_Q) { HOME_Q = ''; document.activeElement.value = ''; renderSkillHome(); }
+    document.activeElement.blur();
+  }
+});
 document.getElementById('skill-grid').addEventListener('click', e => { const card = e.target.closest('[data-home-sid]'); if (card) openSkillCard(card.dataset.homeSid); });
 document.getElementById('backToSkills').onclick = () => showWorkspaceView('home');
 document.getElementById('skillsNav').onclick = e => { e.preventDefault(); showWorkspaceView('home'); };
@@ -4239,8 +4349,8 @@ boot();
   new MutationObserver(decorate).observe(document.body, {childList: true, subtree: true});
 })();
 </script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=11">
-<link rel="stylesheet" href="/static/portal-polish.css?v=3">
+<link rel="stylesheet" href="/static/portal-rail.css?v=12">
+<link rel="stylesheet" href="/static/portal-polish.css?v=4">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <script id="task-report-js">
@@ -4412,5 +4522,73 @@ body.pp-dragging,body.pp-dragging *{cursor:grabbing!important}
   window.addEventListener('keydown', e => { if (st && e.key === 'Escape') { stop(false); renderSkillHome(); } });
 })();
 </script>
+<style id="home-workbench-polish">
+/* Impeccable Operate-mode homepage refinement: compact horizontal cards, active task bar, stage filter, WCAG AA contrast. */
+html body.workspace-page .page-hero{margin-bottom:16px}
+.workspace-page .home-active-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin:0 0 14px;border-radius:12px;background:var(--pt-panel,#fff);border:1px solid var(--pt-line,#dfe6f1);box-shadow:var(--pp-shadow,0 1px 2px #0f172a0a)}
+.workspace-page .hab-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;flex:1}
+.workspace-page .hab-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.workspace-page .hab-badge.is-paused{background:#fef3db;color:#7a4f06}
+.workspace-page .hab-badge.is-running{background:var(--pt-soft,#e9eeff);color:var(--pt-strong,#2b41a8)}
+.workspace-page .hab-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.workspace-page .hab-jumps{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.workspace-page .hab-jump{display:inline-flex;align-items:center;gap:6px;height:30px;max-width:240px;padding:0 10px;border-radius:8px;border:1px solid var(--pt-line,#dce4f2);background:var(--pt-tint,#f8faff);color:var(--pt-ink,#18243a);font:inherit;font-size:12.5px;cursor:pointer;transition:border-color .16s,background .16s}
+.workspace-page .hab-jump:hover{border-color:var(--pt-main,#4059df);background:var(--pt-soft,#eef2ff)}
+.workspace-page .hab-jump.is-paused{border-color:#e6c989;background:#fffaf0}
+.workspace-page .hab-jump-name{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-page .hab-jump-skill{font-size:12px;color:var(--pt-muted,#52627a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.workspace-page .hab-all{height:30px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--pt-main,#3248bd);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap}
+.workspace-page .hab-all:hover{background:var(--pt-soft,#eef2ff)}
+:root[data-portal-theme="night"] .workspace-page .hab-badge.is-paused{background:#3d2f14;color:#f5cf7a}
+:root[data-portal-theme="night"] .workspace-page .hab-jump.is-paused{border-color:#685020;background:#2a2214}
+:root[data-portal-theme="night"] .workspace-page .hab-all{color:#8fa6ff}
+
+/* 阶段筛选胶囊 */
+.workspace-page .home-stage-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 18px}
+.workspace-page .stage-pill{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--pt-line,#dfe6f1);background:var(--pt-panel,#fff);color:var(--pt-muted,#4f5f78);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.workspace-page .stage-pill:hover{border-color:var(--pt-focus,#8496f5);color:var(--pt-ink,#18243a);background:var(--pt-tint,#f8faff)}
+.workspace-page .stage-pill.on{background:var(--pt-soft,#e9eeff);border-color:var(--pt-main,#4059df);color:var(--pt-strong,#2b41a8);font-weight:600}
+.workspace-page .stage-pill-n{font-size:11.5px;opacity:.8;font-variant-numeric:tabular-nums}
+:root[data-portal-theme="night"] .workspace-page .stage-pill.on{color:#d8e1ff}
+
+/* 搜索框快捷键与清空按钮 + WCAG AA 占位符对比度 */
+.workspace-page .gallery-search{color:#52627a;padding:0 10px 0 12px;gap:8px}
+.workspace-page .gallery-search input{height:38px;font-size:13px;color:var(--pt-ink,#18243a)}
+.workspace-page .gallery-search input::placeholder{color:#5c6b82;opacity:1}
+:root[data-portal-theme="night"] .workspace-page .gallery-search input::placeholder{color:#9ca6ba}
+.workspace-page .search-kbd{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:5px;border:1px solid var(--pt-line,#d8e0ee);background:var(--pt-tint,#f5f7fb);color:#52627a;font:500 11px/1 ui-monospace,Menlo,monospace;flex:none}
+.workspace-page .search-clear{display:inline-grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:#52627a;font-size:16px;line-height:1;cursor:pointer;flex:none}
+.workspace-page .search-clear:hover{background:var(--pt-soft,#eef2ff);color:var(--pt-ink,#18243a)}
+@media(max-width:650px){.workspace-page .search-kbd{display:none}}
+
+/* F3: 对比度补强（保留原竖版卡片与原有网格布局） */
+.workspace-page .stage-number{color:#3a52a8}
+:root[data-portal-theme="night"] .workspace-page .stage-number{color:#b8c8ff}
+.workspace-page .skill-card .card-desc{color:#52627a;font-size:12.5px}
+:root[data-portal-theme="night"] .workspace-page .skill-card .card-desc{color:#aeb7c9}
+.workspace-page .skill-card .card-bottom .local-limit{display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:#fef6e6;border:1px solid #f0d7a0;color:#7c5812;font-size:12px;font-weight:500}
+:root[data-portal-theme="night"] .workspace-page .skill-card .card-bottom .local-limit{background:#3a2f18;border-color:#5e4a22;color:#f3cf7a}
+
+/* F5: 未接入技能态（降低视觉权重、去掉 hover 浮起与跳转箭头） */
+html body.workspace-page .skill-card.is-unavailable{border-style:dashed;opacity:.76;background:var(--pt-tint,#f8faff);box-shadow:none}
+html body.workspace-page .skill-card.is-unavailable:hover{transform:none;box-shadow:none;border-color:var(--pt-line,#d8e0ee)}
+.workspace-page .skill-card.is-unavailable::after{display:none}
+
+/* F3: 面包屑与空状态对比度补强 */
+html body>header .breadcrumb,html body>header .breadcrumb span{color:#52627a;font-size:12.5px}
+.workspace-page .gallery-empty{color:#52627a;font-size:13px}
+
+/* 任务详情页按钮对齐、可读字号与暗夜适配 */
+.workspace-page .oa-task-top-main .td-head-btn{height:30px;padding:0 11px;border-radius:8px;font-size:12.5px;line-height:1;display:inline-flex;align-items:center;vertical-align:middle}
+.workspace-page .td-chat-hint{font-size:12px!important;color:#52627a!important}
+.workspace-page .oa-degraded-box{border-color:#f0d7a0;background:#fffaf0;color:#7c5812}
+.workspace-page .oa-process-box{margin:10px 24px 0;padding:10px 14px;border:1px solid var(--pt-line,#e2e8f1);border-radius:10px;background:var(--pt-tint,#fafbfe)}
+.workspace-page .oa-process-box summary{cursor:pointer;font-size:13px;color:#47566e}
+.workspace-page .oa-process-box>div{margin-top:8px;font-size:13px;line-height:1.85;color:#52627a}
+:root[data-portal-theme="night"] .workspace-page .oa-degraded-box{border-color:#685020;background:#2a2214;color:#f5cf7a}
+:root[data-portal-theme="night"] .workspace-page .oa-process-box summary{color:#cbd5e8}
+:root[data-portal-theme="night"] .workspace-page .oa-process-box>div,
+:root[data-portal-theme="night"] .workspace-page .td-chat-hint{color:#a8b3c7!important}
+</style>
 </body>
 </html>

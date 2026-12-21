@@ -9,7 +9,7 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 </style>
 <script>if(new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('embed');</script>
 <link rel="stylesheet" href="/static/portal-theme.css?v=3"><script src="/static/portal-theme.js?v=3"></script>
-<link rel="stylesheet" href="/static/portal-rail.css?v=11">
+<link rel="stylesheet" href="/static/portal-rail.css?v=12">
 <link rel="stylesheet" href="/static/portal-polish.css?v=3"><script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <script src="/static/family-task.js?v=1" defer></script>
@@ -32,4 +32,12 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
   <details class="card" id="logs" hidden><summary>运行日志</summary><pre id="log-text" class="log"></pre></details>
 </div></main>
 <dialog id="confirm" aria-labelledby="confirm-title"><h2 id="confirm-title">确认下载审查文书</h2><p class="quiet">只获取所选地区的可用文书。可能消耗共享套餐额度，实际计费以服务方为准。</p><form id="download-form"><fieldset class="choices" id="choices"><legend>下载地区</legend></fieldset><div class="section-head"><button id="dismiss" type="button">取消</button><button id="approve" class="primary" type="submit" disabled>确认下载</button></div></form></dialog>
+<style id="skill-panel-polish">
+.table-wrap{padding:6px 8px}
+th{color:#47566e;font-size:12.5px}
+.meta,.quiet{color:#52627a}
+:root[data-portal-theme="night"] .card,:root[data-portal-theme="night"] dialog{background:#181e2c;border-color:#2a3448}
+:root[data-portal-theme="night"] th{background:#1f2738;color:#cbd5e8}
+:root[data-portal-theme="night"] .meta,:root[data-portal-theme="night"] .quiet{color:#a8b3c7}
+</style>
 </body></html>
