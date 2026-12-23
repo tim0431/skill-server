@@ -1541,6 +1541,9 @@ class Handler(BaseHTTPRequestHandler):
             _sum = _family_summary_text(Path(CFG["work_root"]) / r["id"])
             if _sum:
                 out["family_summary"] = _sum
+            _q = _family_query_text(Path(CFG["work_root"]) / r["id"], _params)
+            if _q:
+                out["family_query"] = _q
             _opd = _family_opd_counts(Path(CFG["work_root"]) / r["id"])
             if _opd is not None:
                 out["family_opd"] = _opd
@@ -2023,6 +2026,20 @@ def _convert_doc_to_docx(target):
         detail = (run.stderr or run.stdout or '').strip().splitlines()
         raise ValueError('doc 转换失败' + ('：' + detail[-1][:120] if detail else '（未生成 docx）'))
     return converted
+
+
+def _family_query_text(workdir, params):
+    """同族任务的检索对象（用户提交的号码），结果页显示，便于发现输错号。"""
+    m = re.search(r'检索对象：([^\n]+)', str((params or {}).get('request') or ''))
+    line = m.group(1) if m else ''
+    if not line:
+        q = Path(workdir) / 'out' / 'query.txt'
+        try:
+            line = (q.read_text(encoding='utf-8', errors='replace').strip().splitlines() or [''])[0] if q.is_file() else ''
+        except OSError:
+            line = ''
+    line = re.sub(r'^([A-Z]{2})\s+\1(?=[A-Z0-9])', r'\1', line.strip())
+    return line[:200]
 
 
 def _family_summary_text(workdir):
