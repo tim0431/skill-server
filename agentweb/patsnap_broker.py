@@ -242,12 +242,15 @@ class Broker:
         try:
             result=api.execute(key,request)
             if self.canceled():raise SafeError('调用后任务已取消，结果未交付；已发生的套餐用量不能撤销')
-            if result.pop('pdf_bytes',None) is not None:raise SafeError('脚本通道不接受二进制产物')
-            result.update(source='智慧芽开放平台',operation=request['operation'],request_sha256=fp,api_calls=1,provider_cost='unknown',files=[])
+            blob=result.pop('pdf_bytes',None);meta=[]
+            if blob is not None:
+                pn=request['params']['patent_number'].lower()
+                meta.append(_output(self.work,'patsnap-'+pn+'-'+fp[:12]+'.pdf',blob))
+            result.update(source='智慧芽开放平台',operation=request['operation'],request_sha256=fp,api_calls=1,provider_cost='unknown',files=meta)
             encoded=json.dumps(result,ensure_ascii=False).encode()
             saved=_output(self.work,'patsnap-'+request['operation'].replace('_','-')+'-'+fp[:12]+'.json',encoded)
             response={k:v for k,v in result.items() if k!='data'};response['file']=saved['file'];response['sha256']=saved['sha256']
-            record['status']='done';record['outputs']=[saved];_save(self.tid,record)
+            record['status']='done';record['outputs']=[saved,*meta];_save(self.tid,record)
             return response
         except SafeError:
             record['status']='failed';_save(self.tid,record);raise

@@ -354,6 +354,8 @@ function isFinalDispositionDocument(docName, country) {
       { pattern: /egrant/i, status: 'issued', label: 'eGrant' },
       { pattern: /patent\s+issued/i, status: 'issued', label: 'Patent Issued' },
       { pattern: /notice\s+of\s+patent/i, status: 'issued', label: 'Notice of Patent' },
+      { pattern: /express\s+abandonment/i, status: 'withdrawn', label: 'Express Abandonment' },
+      { pattern: /notice\s+of\s+abandonment/i, status: 'abandoned', label: 'Notice of Abandonment' },
     ],
     EP: [
       { pattern: /decision\s+to\s+grant/i, status: 'granted', label: 'Decision to grant a European patent' },
@@ -361,6 +363,8 @@ function isFinalDispositionDocument(docName, country) {
       { pattern: /intention\s+to\s+grant/i, status: 'intended-to-grant', label: 'Intention to grant a European patent' },
       { pattern: /rule\s+71\s*\(3\)/i, status: 'intended-to-grant', label: 'Rule 71(3) EPC' },
       { pattern: /decision\s+to\s+refuse/i, status: 'refused', label: 'Decision to refuse' },
+      { pattern: /deemed\s+to\s+be\s+withdrawn/i, status: 'deemed-withdrawn', label: 'Application deemed to be withdrawn' },
+      { pattern: /withdrawal\s+of\s+(?:the\s+)?(?:european\s+(?:patent\s+)?)?application/i, status: 'withdrawn', label: 'Withdrawal of the application' },
     ],
     KR: [
       { pattern: /decision\s+on\s+registration|decision\s+to\s+grant/i, status: 'granted', label: 'Written Decision on Registration' },
@@ -908,8 +912,9 @@ async function run(options) {
           reason: appExcluded ? 'excluded-app' : ''
         };
         if (finalDisp) {
-          // 最终审查结果：写入报告，默认不下载
-          report.finalOutcomes[family.family] = {
+          // 最终审查结果：写入报告（同一国有多件时取日期最新的），默认不下载
+          const prevFinal = report.finalOutcomes[family.family];
+          if (!(prevFinal && (prevFinal.date || '') > (doc.date || ''))) report.finalOutcomes[family.family] = {
             status: finalDisp.status,
             label: finalDisp.label,
             date: doc.date,

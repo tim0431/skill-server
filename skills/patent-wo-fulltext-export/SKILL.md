@@ -38,6 +38,10 @@ python3 scripts/normalize_number.py "用户输入"
 
 `ok:false` 时按返回的 `reason` 停下问用户，不要自己补位。
 
+用户没输种类代码（`has_kind:false`）时不用问用户：Step 2 用不带种类代码的裸号 search，
+取返回结果中与年份、流水号一致的 `pn`（如 `WO2023162123A1`）作为后续公开号；
+同号有多条（A1/A2/A3 等）时取 A1，没有 A1 取最早公开的一条，并在 `result.md` 写明补全依据。
+
 ### Step 2 · 取著录项与摘要（智慧芽）
 
 ```
@@ -62,6 +66,23 @@ patsnap_call("description",  '{"patent_number":"WO2023162123A1"}')
 
 两者都按公开号取**全文**。返回若被截断（末尾出现 `...` 或 `truncated:true`），
 记录下来并在报告里标注「说明书/权利要求可能不完整（接口返回 N 字符）」。
+
+### Step 3b · 取国际公开文本 PDF（智慧芽）
+
+用户给的是 WO 号（不是上传 PDF）时，再取一次公开文本 PDF，和 Word 一起交付：
+
+```
+patsnap_call("pdf", '{"patent_number":"WO2023162123A1"}')
+# 门户把 PDF 存为 out/patsnap-wo2023162123a1-xxxxxxxxxxxx.pdf
+```
+
+```bash
+mv out/patsnap-wo2023162123a1-*.pdf "out/WO2023162123A1-国际公开.pdf"
+```
+
+- 只调一次，号码用 Step 1/2 补全后的带种类代码公开号。
+- 取不到（报错或无 PDF）不算失败：Word 照常生成，在 `result.md` 写「智慧芽未返回国际公开 PDF」。
+- 用户上传了 PDF 时不再下载。
 
 ### Step 4 · 智慧芽取不到时（兜底）
 
@@ -107,6 +128,7 @@ python3 scripts/build_docx.py \
 | 文件 | 说明 |
 |---|---|
 | `out/{WO号}-全文.docx` | 主交付：发明名称 + 公开号 + 摘要 + 权利要求 + 说明书，**只有专利正文** |
+| `out/{WO号}-国际公开.pdf` | 国际公开文本 PDF（智慧芽，输入为 WO 号时；取不到在 result.md 写明） |
 | `out/result.md` | 取到了什么、缺什么、每节字数、数据源（说明只写在这里，不进 Word） |
 
 **Word 里禁止出现**：数据源名称、「原文照录」「未取到」之类说明、模型自己写的注释、

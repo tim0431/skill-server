@@ -628,6 +628,11 @@ class Handler(BaseHTTPRequestHandler):
             if p == "/api/tasks":
                 return self._create_task(u)
 
+            if p == "/api/family/oa-number":
+                try:
+                    return self._json(family_oa_number(self._read_json(28 * 1024 * 1024)))
+                except ValueError as e:
+                    return self._err(400, str(e))
             m_family = re.fullmatch(r'/api/tasks/([0-9a-f]{16})/family-download',p)
             if m_family:return self._family_download(u,m_family[1])
             if p == "/api/tasks/cancel-active":
@@ -1892,6 +1897,64 @@ OA_DOCUMENT_EXTS = ('.docx', '.doc', '.pdf', '.txt', '.md')
 _DOC_CONVERT_LOCK = threading.Lock()  # .doc→.docx 转换串行化（LibreOffice 不支持并发）
 OA_MAX_FILE = 20 * 1024 * 1024
 OA_MAX_TOTAL = 28 * 1024 * 1024
+
+
+_OA_TEXT_SRC = r"""
+import io, re, sys, zipfile
+data = sys.stdin.buffer.read()
+if sys.argv[1] == '.pdf':
+    try:
+        import pymupdf as fitz
+    except ImportError:
+        import fitz
+    with fitz.open(stream=data, filetype='pdf') as d:
+        out = '\n'.join(d.load_page(i).get_text('text') for i in range(min(d.page_count, 3)))
+else:
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        if z.getinfo('word/document.xml').file_size > 50 * 1024 * 1024:
+            raise SystemExit(2)
+        xml = z.read('word/document.xml').decode('utf-8', 'replace')
+    out = re.sub(r'<[^>]+>', '', re.sub(r'</w:p>', '\n', xml))
+sys.stdout.write(out[:300000])
+"""
+
+
+def family_oa_number(body):
+    """同族检索页「上传审查意见通知书」：只读文字层识别申请号，不调模型、不保存文件。"""
+    import subprocess
+    if not isinstance(body, dict) or set(body) != {'name', 'data'}:
+        raise ValueError('请求无效（通知书需小于 20 MB）')
+    name, data = body.get('name'), body.get('data')
+    if not isinstance(name, str) or not _SAFE_NAME.fullmatch(name):
+        raise ValueError('文件名非法')
+    suffix = Path(name).suffix.lower()
+    if suffix not in ('.pdf', '.docx'):
+        raise ValueError('仅支持 PDF 或 Word（.docx）格式的通知书')
+    try:
+        raw = base64.b64decode(data if isinstance(data, str) else '', validate=True)
+    except Exception:
+        raise ValueError('文件内容无法读取')
+    if not raw or len(raw) > 20 * 1024 * 1024:
+        raise ValueError('通知书需小于 20 MB')
+    try:
+        proc = subprocess.run(
+            ['/usr/bin/setpriv', '--reuid=65534', '--regid=65534', '--clear-groups', '--no-new-privs',
+             '/usr/bin/python3', '-I', '-B', '-c', _OA_TEXT_SRC, suffix],
+            input=raw, capture_output=True, timeout=30, cwd='/tmp',
+            env={'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': '/tmp'})
+    except subprocess.TimeoutExpired:
+        raise ValueError('读取通知书超时，请手工填写号码')
+    text = proc.stdout.decode('utf-8', 'replace') if proc.returncode == 0 else ''
+    flat = re.sub(r'\s', '', text)
+    m = re.search(r'申请号(?:或专利号)?[：:](?:CN)?((?:19|20)\d{6,10})(?:\.([\dX]))?', flat)
+    if not m:
+        if len(flat) < 200:
+            raise ValueError('通知书里读不到文字（可能是扫描件），请手工填写申请号')
+        raise ValueError('通知书里没有找到「申请号：」，请手工填写号码')
+    t = re.search(r'发明创造名称[：:](.{1,160}?)(?=申请人|复审请求人|专利权人|无效宣告请求人|第[一二三四五六七八九十\d]+次|审查意见通知书|复审通知书|$)', flat)
+    return {'ok': True, 'country': 'CN', 'app_no': m.group(1),
+            'app_full': m.group(1) + ('.' + m.group(2) if m.group(2) else ''),
+            'title': t.group(1)[:80] if t else ''}
 
 
 def validate_oa_upload(body):

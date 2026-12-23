@@ -74,8 +74,8 @@ function uiText(value){
           <div class="upload-pair">
             <div class="field">
               <span class="field-label">WO 公开号 <span class="required">必填</span></span>
-              <input type="text" id="wo-number" maxlength="40" placeholder="WO2023162123A1" autocomplete="off" spellcheck="false">
-              <div class="hint" style="margin-top:8px">支持 WO2023162123A1 / WO 2023 162123 A1 / WO2023-162123 等写法；缺种类代码时会提示补全。</div>
+              <input type="text" id="wo-number" maxlength="40" placeholder="WO2023162123 或 WO2023162123A1" autocomplete="off" spellcheck="false">
+              <div class="hint" style="margin-top:8px">支持 WO2023162123A1 / WO 2023 162123 A1 / WO2023-162123 等写法；种类代码（A1 等）可以不输，会自动补全。</div>
             </div>
             <div class="field">
               <span class="field-label">或 公开文本 PDF <span class="optional">选填</span></span>
@@ -162,7 +162,7 @@ function validateForm(){
   if(!READY)throw new Error('技能当前不可用，请重试核对。');
   const raw=$('wo-number').value.replace(/\s+/g,'').toUpperCase();
   if(!raw && !FILES.pdf)throw new Error('请填写 WO 公开号，或上传公开文本 PDF（二选一）。');
-  if(raw && !/^WO\d{4}\/*-?\d{6}[A-Z]\d?$/.test(raw))throw new Error('号码形态不符：应为 WO + 4位年份 + 6位流水 + 种类代码，如 WO2023162123A1。');
+  if(raw && !/^WO\d{4}\/*-?\d{6}(?:[A-Z]\d?)?$/.test(raw))throw new Error('号码形态不符：应为 WO + 4位年份 + 6位流水（种类代码可省略），如 WO2023162123 或 WO2023162123A1。');
   const caseNo=$('case-no').value.trim();
   if($('case-no').value.length>60)throw new Error('案件编号最多60字。');
   if(/[\x00-\x1f\x7f]/.test($('case-no').value))throw new Error('案件编号含不支持的控制字符。');
@@ -170,8 +170,9 @@ function validateForm(){
   if(activeFiles().reduce((n,f)=>n+f.size,0)>MAX_TOTAL)throw new Error('附件合计最多28 MB。');
   const req = raw
     ? ('按 /skills/patent-wo-fulltext-export/SKILL.md 导出全文。公开号 ' + raw +
-       '。先归一号码，再用智慧芽 search 取发明名称与摘要、claims/description 取全文；' +
-       '取不到时用 J-PlatPat OPD 核对号码是否存在。最后必须用 scripts/build_docx.py 生成 Word 到 out/，禁止手写 python-docx。')
+       '。先归一号码（没有种类代码时按 SKILL.md Step 1 用 search 结果补全），再用智慧芽 search 取发明名称与摘要、claims/description 取全文；' +
+       '取不到时用 J-PlatPat OPD 核对号码是否存在。最后必须用 scripts/build_docx.py 生成 Word 到 out/，禁止手写 python-docx。' +
+       '另按 SKILL.md Step 3b 用智慧芽 pdf 取国际公开文本 PDF，改名为 out/{WO号}-国际公开.pdf 一起交付。')
     : ('按 /skills/patent-wo-fulltext-export/SKILL.md 导出全文。公开号从上传的 PDF 中识别（scripts/extract_number.py）。' +
        '再用智慧芽 search 取发明名称与摘要、claims/description 取全文；取不到时用 OPD 核对。' +
        '最后必须用 scripts/build_docx.py 生成 Word 到 out/，禁止手写 python-docx。');

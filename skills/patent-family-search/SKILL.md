@@ -12,7 +12,7 @@ description: 输入任意的专利号（中/日/美/欧），自动判断申请�
 
 | 阶段 | 工具调用（按顺序，一次到位） |
 |---|---|
-| 照会 | ① `write_file` 写 `out/query.txt`，首行「国别 号码」（如 `CN 117767246A`）② `run_checked_script` action=`family_opd`, file=`out/query.txt`，**不传 keywords**＝只查清单（dry-run）③ action=`family_report` 生成 `out/同族一覧.md` ④ 回复后结束 |
+| 照会 | ① `write_file` 写 `out/query.txt`，首行「国别 号码」（如 `CN 117767246A`）② `run_checked_script` action=`family_opd`, file=`out/query.txt`，**不传 keywords**＝只查清单（dry-run）③ action=`family_report` 生成 `out/同族一覧.md` ④ 输出里有 `LEGAL_STATUS_TODO: 号码…` 时，对列出的每个号码调一次 `patsnap_call` operation=`legal_status`（params 只写 `patent_number`，同一轮并行），然后再跑一次 `family_report`；只补查这一次，查不到也不重试 ⑤ 回复后结束 |
 | 照会 0 件时（「情報が取得できませんでした」/ファミリー件数 0，且不是维护停止） | ⑤ `patsnap_call` operation=`family`，params `{"patent_number":"带种别码的公开号"}` 取同族成员 ⑥ 对 JP/US/EP 成员各调一次 `legal_status`（同一轮并行）⑦ 有 JP/US/EP 成员时，取其中一个号码（优先 JP，其次 US、EP）改写 `out/query.txt` 后再 `family_opd` 照会**一次**（不传 keywords）；有数据就重跑 `family_report`，仍 0 件就停止照会 ⑧ 同族表按智慧芽数据填写，表前写明「同族来自智慧芽（OPD 无数据）」，授权号/状态取自 `legal_status`。`family`/`legal_status` 的 params **只写** `patent_number`，加 `offset`/`limit` 会被拒；不要用 search 查公开号（本技能只允许 `APN:` 检索）。`patsnap_call` 只返回文件名，数据在 `out/patsnap-family-*.json`、`out/patsnap-legal-status-*.json`，**必须读文件再填表**，文件里有数据就不能写「未取得」 |
 | 下载（收到下载消息后） | action=`family_opd`, file=`out/query.txt`, **keywords=所选国别**（如 `JP,US`）→ action=`family_report` → 回复后结束 |
 | 重新照会（收到「请重新照会」消息后） | action=`family_opd`, file=`out/query.txt`，**不传 keywords** → action=`family_report` → 按新结果更新同族表、候选文件数和小结后结束 |
@@ -315,7 +315,14 @@ python3 scripts/jplatpat_opd.py \
 | ⏳ 审查中，有 OA | 現在審査中です（[最新OA日付]に拒絶理由通知書/Non-Final Rejection あり）。 |
 | ⏳ 审查中，无 OA | 現在審査中です。 |
 | 🟡 未开始实质审查 | 実体審査が開始されていません。 |
-| ❌ 驳回 | 拒絶査定されています。 |
+| ❌ 驳回 | 拒絶査定されています。（EP：既に拒絶決定（Decision to refuse、[日付]）を受けています。） |
+| ⚖️ JP 驳回后请求审判 | 拒絶査定（[日付]）を受け、拒絶査定不服審判を請求しています（[請求日]）。 |
+| 🚫 放弃／撤回（US Notice of Abandonment・Express Abandonment，EP deemed to be withdrawn・Withdrawal） | Notice of Abandonment（[日付]）により放棄されたものとされています。／取り下げられています（…）。／取り下げられたものとされています（…）。 |
+| 🚫 JP 未请求审查且期限已过 | 出願審査請求期限（[期限]）までに審査請求がされなかったため、取り下げられたものとされています。 |
+| 🔎 OPD 无最终处分、智慧芽法律状态为撤回/放弃/驳回 | 取り下げられています（智慧芽の法律状態による）。等 |
+| ⌛ 已登録但智慧芽为失效（未缴年费/期满等） | 登録の文の後に「ただし、年金不納により権利は消滅しています（智慧芽の法律状態による）。」 |
+
+> 门户内小结**直接照抄** `out/同族一覧.md`「0. 同族状態小結」的句子（脚本已按 OPD 最终处分、智慧芽法律状态、登録番号、审查请求期限判定），不要自己改写成「審査中」。
 | — 无同族 | （不输出该行） |
 
 > ⚠️ **状态判定陷阱（必须遵守）**：OPD 文档列表中的 `Examination started` / `Search started` / `Examination requested` 等**阶段标记事件**，是各国局内部流程的离散记录，**不代表"审查从该日期才开始"**，且可能延迟同步。判断某同族状态时，**禁止**仅凭此类 `started` 事件 + 日期得出"实审中（XX 起）"式的定性结论。正确做法：
