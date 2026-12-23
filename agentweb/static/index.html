@@ -754,6 +754,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
     <div class="task-embed" id="oa-task-embed" hidden><iframe id="oa-task-frame" title="同族分析" src="about:blank"></iframe></div>
     <section class="oa-task-card" id="family-summary" hidden>
       <h3 style="display:flex;align-items:center;gap:6px">小结<button type="button" class="oa-chat-copy" id="fam-copy" hidden>复制</button></h3>
+      <p class="fam-foot" id="fam-query" style="margin:0 0 8px;font-size:12px" hidden></p>
       <p class="fam-note" id="fam-note"></p>
       <div class="fam-table-wrap" id="fam-table-wrap" hidden>
         <table><thead><tr><th scope="col">国</th><th scope="col">申请号</th><th scope="col">申请日</th><th scope="col">授权号</th></tr></thead>
@@ -2546,6 +2547,9 @@ function renderFamilyPending(t) {
   if (!data.rows.length && !data.summary && !opd0) { sec.hidden = true; return; }
 
   sec.hidden = false;
+  const qEl = document.getElementById('fam-query');
+  qEl.hidden = !t.family_query;
+  qEl.textContent = t.family_query ? '检索对象：' + t.family_query : '';
   const noteEl = document.getElementById('fam-note');
   document.getElementById('fam-copy').hidden = !data.summary;
   if (data.summary) {
