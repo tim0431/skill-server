@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>国际公开全文导出 · 专利工作台</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <style>
 :root{--bg:#f5f7fb;--ink:#18243a;--muted:#68758d;--primary:#4059df;--line:#e5eaf2;--soft:#eef2ff;--rail:212px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}a{color:var(--primary);text-decoration:none}button,input{font:inherit}button{cursor:pointer;border:0;border-radius:9px;padding:10px 17px;background:var(--primary);color:#fff;font-size:13px}button:disabled{cursor:not-allowed;opacity:.55}button:hover:not(:disabled){filter:brightness(.97)}button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #b6c4ff;outline-offset:3px}[hidden]{display:none!important}svg{vertical-align:middle;flex-shrink:0}.ghost{background:#fff;color:#596c86;border:1px solid var(--line)}
@@ -74,8 +75,8 @@ function uiText(value){
           <div class="upload-pair">
             <div class="field">
               <span class="field-label">WO 公开号 <span class="required">必填</span></span>
-              <input type="text" id="wo-number" maxlength="40" placeholder="WO2023162123A1" autocomplete="off" spellcheck="false">
-              <div class="hint" style="margin-top:8px">支持 WO2023162123A1 / WO 2023 162123 A1 / WO2023-162123 等写法；缺种类代码时会提示补全。</div>
+              <input type="text" id="wo-number" maxlength="40" placeholder="WO2023162123 或 WO2023162123A1" autocomplete="off" spellcheck="false">
+              <div class="hint" style="margin-top:8px">支持 WO2023162123A1 / WO 2023 162123 A1 / WO2023-162123 等写法；种类代码（A1 等）可以不输，会自动补全。</div>
             </div>
             <div class="field">
               <span class="field-label">或 公开文本 PDF <span class="optional">选填</span></span>
@@ -162,7 +163,7 @@ function validateForm(){
   if(!READY)throw new Error('技能当前不可用，请重试核对。');
   const raw=$('wo-number').value.replace(/\s+/g,'').toUpperCase();
   if(!raw && !FILES.pdf)throw new Error('请填写 WO 公开号，或上传公开文本 PDF（二选一）。');
-  if(raw && !/^WO\d{4}\/*-?\d{6}[A-Z]\d?$/.test(raw))throw new Error('号码形态不符：应为 WO + 4位年份 + 6位流水 + 种类代码，如 WO2023162123A1。');
+  if(raw && !/^WO\d{4}\/*-?\d{6}(?:[A-Z]\d?)?$/.test(raw))throw new Error('号码形态不符：应为 WO + 4位年份 + 6位流水（种类代码可省略），如 WO2023162123 或 WO2023162123A1。');
   const caseNo=$('case-no').value.trim();
   if($('case-no').value.length>60)throw new Error('案件编号最多60字。');
   if(/[\x00-\x1f\x7f]/.test($('case-no').value))throw new Error('案件编号含不支持的控制字符。');
@@ -170,8 +171,9 @@ function validateForm(){
   if(activeFiles().reduce((n,f)=>n+f.size,0)>MAX_TOTAL)throw new Error('附件合计最多28 MB。');
   const req = raw
     ? ('按 /skills/patent-wo-fulltext-export/SKILL.md 导出全文。公开号 ' + raw +
-       '。先归一号码，再用智慧芽 search 取发明名称与摘要、claims/description 取全文；' +
-       '取不到时用 J-PlatPat OPD 核对号码是否存在。最后必须用 scripts/build_docx.py 生成 Word 到 out/，禁止手写 python-docx。')
+       '。先归一号码（没有种类代码时按 SKILL.md Step 1 用 search 结果补全），再用智慧芽 search 取发明名称与摘要、claims/description 取全文；' +
+       '取不到时用 J-PlatPat OPD 核对号码是否存在。最后必须用 scripts/build_docx.py 生成 Word 到 out/，禁止手写 python-docx。' +
+       '另按 SKILL.md Step 3b 用智慧芽 pdf 取国际公开文本 PDF，改名为 out/{WO号}-国际公开.pdf 一起交付。')
     : ('按 /skills/patent-wo-fulltext-export/SKILL.md 导出全文。公开号从上传的 PDF 中识别（scripts/extract_number.py）。' +
        '再用智慧芽 search 取发明名称与摘要、claims/description 取全文；取不到时用 OPD 核对。' +
        '最后必须用 scripts/build_docx.py 生成 Word 到 out/，禁止手写 python-docx。');

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>专利工作台</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <style>
   * { box-sizing:border-box; }
   body { margin:0; background:#F4F4F1; color:#2C2C2A;
@@ -891,7 +892,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
       <span id="listErrMsg"></span>
       <button class="ghost mini" id="retryList" type="button">重试</button>
     </div>
-    <div class="list-head"><h2>我的任务</h2><span class="list-sub" id="taskCount">—</span><div class="task-filters" aria-label="任务筛选"><button class="task-filter on" data-filter="all" type="button" aria-pressed="true">全部</button><button class="task-filter" data-filter="active" type="button" aria-pressed="false">进行中</button><button class="task-filter" data-filter="paused" type="button" aria-pressed="false">待确认</button><button class="task-filter" data-filter="done" type="button" aria-pressed="false">已完成</button></div><button id="cancelAllTasks" type="button" class="danger-ghost mini" title="取消本账号所有进行中任务">全部关闭</button><button id="refreshTasks" type="button" title="刷新任务" aria-label="刷新任务"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 8V3l-3 3a8 8 0 1 0 2 10M20 8h-5"/></svg></button></div>
+    <div class="list-head"><h2>我的任务</h2><span class="list-sub" id="taskCount">—</span><label class="task-search-wrap"><input id="taskSearch" type="search" placeholder="搜索案号、名称或技能" aria-label="搜索任务"><button type="button" id="taskSearchClear" aria-label="清空搜索" hidden>×</button></label><div class="task-filters" aria-label="任务筛选"><button class="task-filter on" data-filter="all" type="button" aria-pressed="true">全部</button><button class="task-filter" data-filter="active" type="button" aria-pressed="false">进行中</button><button class="task-filter" data-filter="paused" type="button" aria-pressed="false">待确认</button><button class="task-filter" data-filter="done" type="button" aria-pressed="false">已完成</button></div><button id="cancelAllTasks" type="button" class="danger-ghost mini" title="取消本账号所有进行中任务">全部关闭</button><button id="refreshTasks" type="button" title="刷新任务" aria-label="刷新任务"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 8V3l-3 3a8 8 0 1 0 2 10M20 8h-5"/></svg></button></div>
     <div class="table-wrap">
       <table>
         <thead><tr><th style="width:150px">功能</th><th>名称</th><th style="width:104px">状态</th>
@@ -1151,7 +1152,7 @@ const CITED_PN_RE = /^(?:[A-Z]{2}|JPWO)\d{4,}[AB][12]?$/;
 let CITED_BUSY = false;
 let CITED_ACK = '';
 let TOAST_T = null;
-let TASK_ROWS = [], TASK_FILTER = 'all';
+let TASK_ROWS = [], TASK_FILTER = 'all', TASK_Q = '';
 
 function has(obj, key) {
   return Object.prototype.hasOwnProperty.call(obj, key);
@@ -2103,14 +2104,21 @@ function renderRows(rows) {
   renderHomeActiveBar(rows);
   document.getElementById('taskCount').textContent = rows.length + ' 个任务';
   const RANK = { running: 0, queued: 1, paused: 2 };
-  rows = rows.filter(t => TASK_FILTER === 'all' || (TASK_FILTER === 'active' ? (t.status === 'queued' || t.status === 'running') : t.status === TASK_FILTER))
+  const _tq = (TASK_Q || '').trim().toLowerCase();
+  rows = rows.filter(t => {
+    const okStatus = TASK_FILTER === 'all' || (TASK_FILTER === 'active' ? (t.status === 'queued' || t.status === 'running') : t.status === TASK_FILTER);
+    if (!okStatus) return false;
+    if (!_tq) return true;
+    const hay = (taskTitle(t) + ' ' + kindLabel(t) + ' ' + (t.case_no || '') + ' ' + (t.id || '')).toLowerCase();
+    return hay.includes(_tq);
+  })
     .sort((a, b) => (RANK[a.status] ?? 3) - (RANK[b.status] ?? 3)
       || String(b.created || '').localeCompare(String(a.created || '')));
   const empty = document.getElementById('empty');
   const rowsEl = document.getElementById('rows');
 
   if (empty) {
-    empty.textContent = rows.length ? '' : (TASK_FILTER === 'all' ? '还没有任务，从上方创建你的第一项工作。' : '当前筛选下暂无任务。');
+    empty.textContent = rows.length ? '' : (TASK_FILTER === 'all' && !_tq ? '还没有任务，从上方创建你的第一项工作。' : '当前筛选下暂无匹配任务。');
     empty.style.display = rows.length ? 'none' : '';
   }
 
@@ -4121,6 +4129,22 @@ document.querySelectorAll('[data-filter]').forEach(btn => btn.addEventListener('
   document.querySelectorAll('[data-filter]').forEach(b => { b.classList.toggle('on', b === btn); b.setAttribute('aria-pressed', String(b === btn)); });
   renderRows(TASK_ROWS);
 }));
+{
+  const ts = document.getElementById('taskSearch');
+  const tc = document.getElementById('taskSearchClear');
+  if (ts) {
+    const sync = () => {
+      TASK_Q = ts.value || '';
+      if (tc) tc.hidden = !TASK_Q;
+      renderRows(TASK_ROWS);
+    };
+    ts.addEventListener('input', sync);
+    ts.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && ts.value) { ts.value = ''; sync(); }
+    });
+    if (tc) tc.addEventListener('click', () => { ts.value = ''; sync(); ts.focus(); });
+  }
+}
 document.getElementById('refreshTasks').onclick = load;
 document.getElementById('gallery-search').addEventListener('input', e => { HOME_Q = e.target.value; renderSkillHome(); });
 const _gsClr = document.getElementById('gallery-search-clear');
@@ -4593,6 +4617,20 @@ html body>header .breadcrumb,html body>header .breadcrumb span{color:#52627a;fon
 :root[data-portal-theme="night"] .workspace-page .oa-process-box summary{color:#cbd5e8}
 :root[data-portal-theme="night"] .workspace-page .oa-process-box>div,
 :root[data-portal-theme="night"] .workspace-page .td-chat-hint{color:#a8b3c7!important}
+
+/* 我的任务关键词/案号搜索框 */
+.workspace-page .task-search-wrap{position:relative;display:inline-flex;align-items:center;margin-left:auto}
+.workspace-page .list-head .task-filters{margin-left:0}
+.workspace-page #taskSearch{height:30px;width:210px;padding:0 26px 0 10px;border:1px solid var(--pt-line,#dce4f2);border-radius:8px;background:var(--pt-panel,#fcfdff);color:var(--pt-ink,#18243a);font-size:12.5px;outline:none;transition:border-color .15s,box-shadow .15s}
+.workspace-page #taskSearch::placeholder{color:#5e6f88;opacity:1}
+.workspace-page #taskSearch:focus{border-color:var(--primary,#4059df);box-shadow:0 0 0 3px rgba(64,89,223,.1)}
+.workspace-page #taskSearchClear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:#5e6f88;font-size:14px;line-height:1;cursor:pointer}
+.workspace-page #taskSearchClear:hover{background:#eef2f9;color:#18243a}
+:root[data-portal-theme="night"] .workspace-page #taskSearch{background:#111724;border-color:#2d3950;color:#eef3ff}
+:root[data-portal-theme="night"] .workspace-page #taskSearch::placeholder{color:#8b9bb5}
+:root[data-portal-theme="night"] .workspace-page #taskSearchClear{color:#9aa8c0}
+:root[data-portal-theme="night"] .workspace-page #taskSearchClear:hover{background:#232d42;color:#fff}
+@media(max-width:760px){.workspace-page .task-search-wrap{order:2;width:100%;margin-left:0}.workspace-page #taskSearch{width:100%}}
 </style>
 </body>
 </html>

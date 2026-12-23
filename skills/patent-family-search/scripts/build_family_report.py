@@ -789,13 +789,122 @@ _OA_HINTS = ('拒絶理由通知書', 'Non-Final', 'Final Rejection', 'Office Ac
              '審査意見通知書', 'First notice of examination', 'Communication pursuant')
 
 
-def summary_lines(rows_by_cc, fo, docs_by_fam, unavailable=()):
+def _jp_exam_deadline_missed(app, docs):
+    """JP：OPD 書類に出願審査請求書が無く、請求期限（出願日＋3年。3年経過後の分割等は提出日＋30日）を過ぎていれば期限日を返す。"""
+    from datetime import timedelta
+    if not docs or any('審査請求' in (d.get('name') or '') or any(h in (d.get('name') or '') for h in _OA_HINTS) for d in docs):
+        return ''
+    try:
+        ad = date.fromisoformat(str(app.get('app_date') or '')[:10])
+    except ValueError:
+        return ''
+    try:
+        deadline = ad.replace(year=ad.year + 3)
+    except ValueError:
+        deadline = ad.replace(year=ad.year + 3, day=28)
+    for d in docs:
+        try:
+            fd = date.fromisoformat(str(d.get('date') or '')[:10])
+        except ValueError:
+            continue
+        if fd > deadline:
+            deadline = max(deadline, fd + timedelta(days=30))
+    return deadline.isoformat() if date.today() > deadline else ''
+
+
+def _norm_pn(x):
+    return re.sub(r'[^A-Za-z0-9]', '', str(x or '')).upper()
+
+
+def load_patsnap_legal(out_dir):
+    """out/patsnap-legal-status-*.json → {公開番号(無記号): {'simple': [...], 'legal': [...]}}"""
+    res = {}
+    for f in sorted(Path(out_dir).glob('patsnap-legal-status-*.json')) if out_dir else []:
+        try:
+            d = json.loads(f.read_text(encoding='utf-8'))
+        except Exception:
+            continue
+        for x in d.get('data') or []:
+            pl = x.get('patent_legal') or {}
+            pn = _norm_pn(x.get('pn'))
+            if pn:
+                res[pn] = {'simple': [str(v) for v in pl.get('simple_legal_status') or []],
+                           'legal': [str(v) for v in pl.get('legal_status') or []]}
+    return res
+
+
+def _legal_for(cc, app, legal):
+    """小結対象の出願に対応する智慧芽法律状態。番号一致を優先し、無ければ同じ国の 1 件だけのときに採る。"""
+    if not legal:
+        return None
+    keys = {_norm_pn(app.get('pub_no')), _norm_pn(app.get('reg_no'))} | {_norm_pn(p) for p in app.get('extra_pubs') or []}
+    keys.discard('')
+    for k in keys:
+        if k in legal:
+            return legal[k]
+    same = [v for k, v in legal.items() if k.startswith(cc)]
+    return same[0] if len(same) == 1 else None
+
+
+def legal_status_todo(rows_by_cc, legal):
+    """小結に載る JP/US/EP 出願のうち、智慧芽法律状態がまだ無い公開番号。"""
+    todo = []
+    for cc in ('JP', 'US', 'EP'):
+        apps = rows_by_cc.get(cc) or []
+        if apps and apps[0].get('pub_no') and _legal_for(cc, apps[0], legal) is None:
+            todo.append(_norm_pn(apps[0]['pub_no']))
+    return todo
+
+
+_PS_NOTE = '（智慧芽の法律状態による）'
+
+
+def _legal_dead(lg):
+    """智慧芽で撤回・放棄・拒絶・消滅を示すときの小結本文。審査中・有効・不明は ''。"""
+    if not lg:
+        return ''
+    t = '／'.join(lg['legal'])
+    if '视为撤回' in t:
+        return '取り下げられたものとされています' + _PS_NOTE + '。'
+    if '撤回' in t:
+        return '取り下げられています' + _PS_NOTE + '。'
+    if '视为放弃' in t:
+        return '放棄されたものとされています' + _PS_NOTE + '。'
+    if '放弃' in t:
+        return '放棄されています' + _PS_NOTE + '。'
+    if '驳回' in t:
+        return '拒絶されています' + _PS_NOTE + '。'
+    return ''
+
+
+def _legal_lapse(lg):
+    """登録済みの出願について、智慧芽で権利消滅を示すときの付記。"""
+    if not lg or '失效' not in ''.join(lg['simple']):
+        return ''
+    t = '／'.join(lg['legal'])
+    for k, why in (('未缴年费', '年金不納により'), ('期限届满', '存続期間満了により'),
+                   ('全部无效', '無効審判等により'), ('放弃', '権利放棄により')):
+        if k in t:
+            return f'ただし、{why}権利は消滅しています' + _PS_NOTE + '。'
+    return 'ただし、権利は消滅しています' + _PS_NOTE + '。'
+
+
+def _revived_after(docs, dt):
+    """放棄・みなし取下げの後に回復（US Petition to Revive／EP Further processing・Re-establishment）の書類があるか。"""
+    return any((d.get('date') or '') >= (dt or '9') and
+               re.search(r'revive|revival|further\s+processing|re-?establishment', d.get('name') or '', re.I)
+               for d in docs)
+
+
+def summary_lines(rows_by_cc, fo, docs_by_fam, unavailable=(), legal=None):
     """同族状態小結（SKILL.md 模板）：本願の対応〜出願（全角号）は、…。
 
-    有 finalOutcomes 才用「既に…」（granted/issued＝登録，allowed＝Notice of Allowance，intended-to-grant＝EP 付与予定），
-    否则按是否有 OA 分「審査中（有 OA）/審査中」。
-    不臆测「XX 起」之类的日期定性。
+    优先用 OPD 的最终处分（granted/issued＝登録，allowed＝Notice of Allowance，intended-to-grant＝EP 付与予定，
+    rejected/refused＝拒絶，abandoned/withdrawn/deemed-withdrawn＝放棄・取下げ）；
+    没有时依次看智慧芽法律状态（撤回/放弃/驳回）、同族表的登録番号、JP 审查请求期限，最后按是否有 OA 写「審査中」。
+    登録済みで智慧芽が失效なら権利消滅を付記。不臆测「XX 起」之类的日期定性。
     """
+    legal = legal or {}
     lines = []
     for cc in ('JP', 'US', 'EP'):
         apps = rows_by_cc.get(cc) or []
@@ -804,29 +913,60 @@ def summary_lines(rows_by_cc, fo, docs_by_fam, unavailable=()):
         pub = apps[0].get('pub_no') or ''
         if not pub:
             continue
+        docs = docs_by_fam.get(cc) or []
         outcome = fo.get(cc) or {}
         status = str(outcome.get('status') or '').lower()
         date = outcome.get('date') or ''
         label = outcome.get('label') or '登録'
         reg = apps[0].get('reg_no') or ''
+        lg = _legal_for(cc, apps[0], legal)
+        if status in ('abandoned', 'withdrawn', 'deemed-withdrawn') and _revived_after(docs, date):
+            status = ''
+        jp_deadline = ''
         if status in ('granted', 'grant', 'egrant', 'issued'):
             if reg:
                 body = f'既に{label}（{date}）により登録されています（{_fw(reg)}）。'
             else:
                 body = f'既に{label}（{date}）を受けています（{_fw(pub)}）。'
+            body += _legal_lapse(lg)
         elif status == 'allowed':
             body = f'既に{label}（{date}）を受けています。'
         elif status == 'intended-to-grant':
             body = f'既に特許付与予定の通知（{label}、{date}）を受けています。'
         elif status in ('rejected', 'refused'):
-            body = '拒絶査定されています。'
+            appeal = [d.get('date') for d in docs
+                      if '審判請求' in (d.get('name') or '') and (d.get('date') or '') >= date]
+            if cc == 'JP' and appeal:
+                body = f'拒絶査定（{date}）を受け、拒絶査定不服審判を請求しています（{min(appeal)}）。'
+            elif cc == 'JP':
+                body = '拒絶査定されています。'
+            else:
+                body = f'既に拒絶決定（{label}、{date}）を受けています。'
+        elif status == 'abandoned':
+            body = f'{label}（{date}）により放棄されたものとされています。'
+        elif status == 'withdrawn':
+            body = f'取り下げられています（{label}、{date}）。'
+        elif status == 'deemed-withdrawn':
+            body = f'取り下げられたものとされています（{label}、{date}）。'
+        elif _legal_dead(lg):
+            body = _legal_dead(lg)
+            if cc == 'JP' and '视为撤回' in '／'.join(lg['legal']) and \
+                    (jp_deadline := _jp_exam_deadline_missed(apps[0], docs)):
+                body = (f'出願審査請求期限（{jp_deadline}）までに審査請求がされなかったため、'
+                        '取り下げられたものとされています' + _PS_NOTE + '。')
         elif reg:
             # OPD に最終処分の書類が無くても、同族リストに B/C 系の登録番号があれば登録済み
-            body = f'既に登録されています（{_fw(reg)}）。'
+            body = f'既に登録されています（{_fw(reg)}）。' + _legal_lapse(lg)
+        elif lg and '授权' in '／'.join(lg['legal']) and '有效' in ''.join(lg['simple']):
+            body = '既に登録されています' + _PS_NOTE + '。'
         elif cc in unavailable:
             body = 'OPD から書類情報を取得できなかったため、審査状況は未確認です。'
+        elif cc == 'JP' and not (lg and '实质审查' in '／'.join(lg['legal'])) and \
+                (jp_deadline := _jp_exam_deadline_missed(apps[0], docs)):
+            body = (f'出願審査請求期限（{jp_deadline}）までに'
+                    '審査請求がされなかったため、取り下げられたものとされています。')
         else:
-            oa_dates = [d.get('date') or '' for d in (docs_by_fam.get(cc) or [])
+            oa_dates = [d.get('date') or '' for d in docs
                         if any(h in (d.get('name') or '') for h in _OA_HINTS)]
             oa_dates = [d for d in oa_dates if d]
             if oa_dates:
@@ -881,7 +1021,8 @@ def build_report(report, families, cn_pub, notices, responses,
     _docs_by_cc = {}
     for cc, docs in (doc_lists or {}).items():
         _docs_by_cc[cc] = docs
-    _sum = summary_lines(_rows_by_cc, _fo, _docs_by_cc, report.get('unavailableFamilies') or ())
+    _sum = summary_lines(_rows_by_cc, _fo, _docs_by_cc, report.get('unavailableFamilies') or (),
+                         report.get('_patsnap_legal') or {})
     if _sum:
         L.append('## 0. 同族状態小結')
         L.append('')
@@ -1220,6 +1361,7 @@ def main():
                       'ref_no': None, 'nums': c['nums']}
                      for c in scan_case_dir(args.case_dir)]
 
+    report['_patsnap_legal'] = load_patsnap_legal(rep_path.parent)
     md = build_report(report, families, cn_pub, notices, responses,
                       case_rows, args.case_id, doc_lists, docs_dir)
     out = Path(args.output)
@@ -1230,6 +1372,12 @@ def main():
           f'doc_lists={ {k: len(v) for k, v in doc_lists.items()} } '
           f'notices={ {k: len(v) for k, v in notices.items()} } responses={list(responses)} '
           f'case_files={len(case_rows)}')
+    _rows = {}
+    for r in families.get('rows', []):
+        _rows.setdefault(r['cc'], []).append(r)
+    _todo = legal_status_todo(_rows, report['_patsnap_legal'])
+    if _todo:
+        print('LEGAL_STATUS_TODO: ' + ' '.join(_todo))
 
 
 if __name__ == '__main__':
