@@ -9,6 +9,7 @@
 - <b>/<i>     → 粗体/斜体
 - <table>     → Word 表格
 - <img>       → 占位「[图]」，并在统计里计数（图片需鉴权下载，不静默丢弃）
+- 段号【NNNN】单独成行，与正文分两段输出（便于阅读与后续模板/校对匹配）
 """
 import argparse
 import html
@@ -23,8 +24,11 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from docx.shared import Pt, Cm
 
+from recover_headings import enrich_description
+
 _INLINE = {"sub": "sub", "sup": "sup", "b": "bold", "strong": "bold",
            "i": "italic", "em": "italic"}
+_LEADING_PARA_RE = re.compile(r"^(\s*)(【[0-9０-９]{4}】|\[[0-9０-９]{4}\])(.*)$", re.S)
 
 
 class _RichText(HTMLParser):
@@ -39,6 +43,7 @@ class _RichText(HTMLParser):
         self.cur_row = None
         self.cur_cell = None
         self.images = 0
+        self.in_wo_sec = False
 
     def _style(self):
         st = {}
@@ -60,11 +65,14 @@ class _RichText(HTMLParser):
             return
         self.lines[-1].append((text, self._style()))
 
-    def _newline(self):
+    def _newline(self, as_heading=False):
         if self.cur_cell is not None:
             return
         if self.lines[-1]:
-            self.done.append(self.lines[-1])
+            if as_heading:
+                self.done.append(("__HEADING__", self.lines[-1]))
+            else:
+                self.done.append(self.lines[-1])
         self.lines.append([])
 
     def handle_starttag(self, tag, attrs):
@@ -74,6 +82,8 @@ class _RichText(HTMLParser):
         elif tag in ("p", "div", "li", "h1", "h2", "h3", "h4"):
             self._newline()
             a = dict(attrs)
+            if tag == "h3" and "wo-sec" in (a.get("class") or ""):
+                self.in_wo_sec = True
             if tag == "div" and "clm" in (a.get("class") or "") and (a.get("num") or "").strip():
                 self.pending_num = "%s. " % (a["num"].strip().lstrip("0") or "0")
         elif tag == "img":
@@ -97,7 +107,10 @@ class _RichText(HTMLParser):
             elif tag in self.stack:
                 self.stack.remove(tag)
         elif tag in ("p", "div", "li", "h1", "h2", "h3", "h4"):
-            self._newline()
+            is_h = (tag == "h3" and self.in_wo_sec)
+            self._newline(as_heading=is_h)
+            if tag == "h3":
+                self.in_wo_sec = False
         elif tag in ("td", "th"):
             if self.cur_row is not None and self.cur_cell is not None:
                 self.cur_row.append("".join(self.cur_cell).strip())
@@ -121,8 +134,10 @@ class _RichText(HTMLParser):
             if isinstance(item, tuple) and item and item[0] == "__TABLE__":
                 out.append(("table", item[1]))
                 continue
+            is_heading = isinstance(item, tuple) and item and item[0] == "__HEADING__"
+            raw_runs = item[1] if is_heading else item
             runs = []
-            for text, st in item:
+            for text, st in raw_runs:
                 t = re.sub(r"[ \t\u3000]+", " ", text)
                 if t:
                     runs.append((t, st))
@@ -131,7 +146,7 @@ class _RichText(HTMLParser):
             runs[0] = (runs[0][0].lstrip(), runs[0][1])
             runs[-1] = (runs[-1][0].rstrip(), runs[-1][1])
             if any(t.strip() for t, _ in runs):
-                out.append(("text", runs))
+                out.append(("heading" if is_heading else "text", runs))
         return out, self.images
 
 
@@ -171,6 +186,34 @@ def parse_rich(text):
     return blocks, imgs
 
 
+def _split_leading_para_no(runs):
+    """若段首含【NNNN】或[NNNN]段号，拆成 (段号字符串, 剩余 runs)，保留后续上下标等富文本。"""
+    full = "".join(t for t, _ in runs)
+    m = _LEADING_PARA_RE.match(full)
+    if not m:
+        return None, runs
+    num_tok = m.group(2)
+    drop = len(m.group(1)) + len(num_tok)
+    rem = []
+    pos = 0
+    for txt, st in runs:
+        end = pos + len(txt)
+        if end <= drop:
+            pos = end
+            continue
+        piece = txt[max(0, drop - pos):]
+        pos = end
+        if piece:
+            rem.append((piece, dict(st)))
+    while rem:
+        stripped = rem[0][0].lstrip()
+        if stripped:
+            rem[0] = (stripped, rem[0][1])
+            break
+        rem.pop(0)
+    return num_tok, rem
+
+
 def set_font(run, size=10.5, bold=False, italic=False, sub=False, sup=False):
     run.font.size = Pt(size)
     run.bold = bold
@@ -204,6 +247,28 @@ def add_blocks(doc, blocks):
                     para.text = ""
                     set_font(para.add_run(row[ci] if ci < len(row) else ""), size=9)
             continue
+        if kind == "heading":
+            p = doc.add_paragraph()
+            p.paragraph_format.space_before = Pt(6)
+            p.paragraph_format.space_after = Pt(2)
+            p.paragraph_format.line_spacing = 1.4
+            p.paragraph_format.keep_with_next = True
+            for text, st in payload:
+                set_font(p.add_run(text), bold=True, italic=st.get("italic", False),
+                         sub=st.get("sub", False), sup=st.get("sup", False))
+            continue
+
+        para_no, body_runs = _split_leading_para_no(payload)
+        if para_no:
+            np = doc.add_paragraph()
+            np.paragraph_format.space_after = Pt(0)
+            np.paragraph_format.line_spacing = 1.4
+            np.paragraph_format.keep_with_next = True
+            set_font(np.add_run(para_no), bold=True)
+            if not any(t.strip() for t, _ in body_runs):
+                continue
+            payload = body_runs
+
         p = doc.add_paragraph()
         p.paragraph_format.space_after = Pt(2)
         p.paragraph_format.line_spacing = 1.4
@@ -224,11 +289,26 @@ def add_section(doc, title, text, counter):
     return blocks
 
 
-def build(data_path, out_path, number=None):
+def build(data_path, out_path, number=None, pdf_path=None):
     data = json.loads(pathlib.Path(data_path).read_text(encoding="utf-8"))
     pn = number or data.get("number") or ""
     title = str(data.get("title") or "").strip()
     counter = {"images": 0}
+
+    out = pathlib.Path(out_path)
+    resolved_pdf = pdf_path or ""
+    if not resolved_pdf and pn:
+        cand = out.parent / f"{pn}-国际公开.pdf"
+        if cand.is_file():
+            resolved_pdf = str(cand)
+
+    desc_text = data.get("description") or ""
+    enrich_info = {"used_pdf": False, "headings": [], "prefixes": [], "fig_splits": 0, "pages_scanned": []}
+    if resolved_pdf:
+        try:
+            desc_text, enrich_info = enrich_description(desc_text, resolved_pdf, title=title)
+        except Exception as exc:
+            enrich_info["error"] = f"{type(exc).__name__}: {exc}"
 
     doc = Document()
     for s in doc.sections:
@@ -249,11 +329,18 @@ def build(data_path, out_path, number=None):
     set_font(sub.add_run(pn), size=10)
 
     stats = {"title": len(title)}
+    sec_texts = {
+        "abstract": data.get("abstract") or "",
+        "claims": data.get("claims") or "",
+        "description": desc_text,
+    }
     for name, key in (("摘要", "abstract"), ("权利要求", "claims"), ("说明书", "description")):
-        blocks = add_section(doc, name, data.get(key) or "", counter)
-        stats[key] = sum(len(txt) for kind, runs in blocks if kind == "text" for txt, _ in runs)
+        blocks = add_section(doc, name, sec_texts[key], counter)
+        stats[key] = sum(
+            len(txt) for kind, runs in blocks
+            if kind in ("text", "heading") for txt, _ in runs
+        )
 
-    out = pathlib.Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
     return {
@@ -263,6 +350,7 @@ def build(data_path, out_path, number=None):
         "chars": stats,
         "images_marked": counter["images"],
         "paragraphs": len(doc.paragraphs),
+        "pdf_enrich": enrich_info,
     }
 
 
@@ -271,9 +359,10 @@ def main():
     ap.add_argument("--data", required=True)
     ap.add_argument("-o", "--out", required=True)
     ap.add_argument("--number", default="")
+    ap.add_argument("--pdf", default="", help="可选：国际公开 PDF 路径，用于补回缺失的小标题/文献前缀/图号")
     a = ap.parse_args()
     try:
-        stats = build(a.data, a.out, a.number)
+        stats = build(a.data, a.out, a.number, a.pdf)
     except FileNotFoundError:
         print(json.dumps({"ok": False, "error": "找不到 %s" % a.data}, ensure_ascii=False))
         return 1

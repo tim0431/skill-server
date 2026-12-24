@@ -95,12 +95,17 @@ family_opd(file=out/wo_input.txt)   # 首行写「WO 2023162123」；不带 keyw
 
 ### Step 5 · 生成 Word（必须用脚本）
 
+若已有国际公开 PDF（Step 3b 下载的 `out/{WO号}-国际公开.pdf` 或用户上传的 `in/*.pdf`），务必通过 `--pdf` 传入，脚本会自动对照 PDF 补回智慧芽接口丢失的小标题（`技術分野`、`背景技術`、`先行技術文献`、`特許文献`、`発明の概要`、`図面の簡単な説明`、`発明を実施するための形態`、`符号の説明` 等）、`特許文献N：` 前缀与 `[図N]` 编号（扫描件会并行 OCR 关键页，建议 `timeout_seconds=180`）：
+
 ```bash
 python3 scripts/build_docx.py \
     --number WO2023162123A1 \
     --data out/fulltext.json \
+    --pdf out/WO2023162123A1-国际公开.pdf \
     -o out/WO2023162123A1-全文.docx
 ```
+
+如未取得 PDF，可省略 `--pdf`。脚本同时会将说明书段号（`【0001】` 等）单独成行输出。
 
 **关键：四部分原样存放库返回的 HTML 片段，不要预先清理标签。**
 `<sub>/<sup>` 是化学式与单位（Al_x Ga_y In_1-x-y As_z P_1-z、m^2、cm^1/2）的唯一载体，
@@ -120,7 +125,7 @@ python3 scripts/build_docx.py \
 }
 ```
 
-**禁止手写 python-docx 代码**。脚本负责字体、标题层级、段落编号保留、表格宽度。
+**禁止手写 python-docx 代码**。脚本负责字体、标题层级、小标题补全、段号单独成行、表格宽度。
 手写的文档在门户里会被标为「未走规范管线」。
 
 ## 输出
