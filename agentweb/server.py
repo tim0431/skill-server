@@ -2070,12 +2070,20 @@ def _xml_build_docx(text: str) -> bytes:
 
 
 def _convert_doc_to_docx(target):
-    """老式 .doc → .docx（LibreOffice headless）。返回 docx 路径，失败抛 ValueError（v4.6.9）。
+    """老式 .doc → .docx（LibreOffice headless；若为 Word 2003 XML 则按 w:t 抽正文构造 docx）。返回 docx 路径，失败抛 ValueError（v4.6.9）。
 
     校对链路只认 docx 结构（段落、run、上下标），.doc 必须先转，不能按纯文本处理。
     """
     import subprocess
     target = Path(target)
+    head = target.read_bytes()[:4096]
+    if b'<?mso-application' in head or b'<pkg:package' in head or b'<w:wordDocument' in head:
+        _text = _xml_doc_text(target)
+        if not _text.strip():
+            raise ValueError('%s：XML 中未找到正文文本' % target.name)
+        converted = target.with_suffix('.docx')
+        converted.write_bytes(_xml_build_docx(_text))
+        return converted
     outdir = target.parent
     env = {'HOME': '/tmp', 'PATH': '/usr/bin:/bin:/usr/local/bin', 'LANG': 'C.UTF-8'}
     try:

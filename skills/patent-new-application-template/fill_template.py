@@ -248,7 +248,7 @@ def split_para_at_br(p_el):
 _TITLE_MARK_RE = re.compile(r'^[\[【]\s*(?:中文)?(?:发明|発明)(?:的|の)?名称')
 _CLAIM_MARK_RE = re.compile(r'^[\[【](?:权利要求|技术方案)\s*(\d*)\s*[\]】]\s*(\d*)$')
 _ZONE_HEADS = ('说明书', '权利要求书', '权利要求', '权利请求书', '权利要求の範囲',
-               '摘要', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract', '附图', '说明书附图')
+               '摘要', '摘要书', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract', '附图', '说明书附图')
 
 
 def _is_structural_line(ts):
@@ -410,7 +410,7 @@ def parse_source(src):
     children = expand_soft_break_paras(body)
 
     _has_abs_mark = any(
-        (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('摘要', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract')
+        (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('摘要', '摘要书', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract')
         for c in children if c.tag.split('}')[-1] == 'p')
 
     # 源稿无「权利要求书」标记时：取最后一个「1、一种…」（或独占一段的「1、」+ 下段「一种…」）作为权利要求区起点
@@ -485,7 +485,7 @@ def parse_source(src):
             zone = 'claims'; pending_claim_no = None
             claims.append(('para', [('t', _inline, None)]))
             continue
-        if _h in ('摘要', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract'):
+        if _h in ('摘要', '摘要书', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract'):
             zone = 'abstract'; continue
         if _h in ('附图', '说明书附图'):
             zone = 'figures'; continue
@@ -626,8 +626,13 @@ def parse_source(src):
         elif zone == 'body':
             # 技术领域之前的正文：若无 [发明名称]/发明的名称 标记，首个非空段落视为纯文本发明名称；
             # 其余（关联申请/优先权声明等）收集为前置内容，填充时置于「技术领域」之前
-            # 句子（以句号结尾）或超长段落不是发明名称（如摘要排在最前、又无发明名称标记）
-            if not inv_title and len(ts) <= 60 and not ts.endswith(('。', '.', '．')):
+            # 句子（以句号结尾）、超长段落、结尾带冒号的标签行（如「符号说明：」）或符号说明条目不是发明名称
+            if (not inv_title and len(ts) <= 60
+                    and not ts.endswith(('。', '.', '．', '：', ':'))
+                    and not re.match(r'^[0-9０-９A-Za-z]+(?:[、,，.．~～\-][0-9０-９A-Za-z]+)*\s*[:：]', ts)):
+                # ff0d：摘要排在文首、又没有摘要标记且发明名称无 [发明名称] 前缀：纯文本发明名称之前的段落归入摘要
+                if current is None and preamble and not abstract and not _has_abs_mark:
+                    abstract.extend(preamble); del preamble[:]
                 inv_title = ts
             else:
                 preamble.append(block)

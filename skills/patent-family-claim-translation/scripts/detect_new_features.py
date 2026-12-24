@@ -29,13 +29,38 @@ from pathlib import Path
 
 
 def norm(s):
-    """措辞归一：全半角、空白、「所述/该/上述/前述」、波浪号写法。"""
+    """措辞归一：全半角、空白、「所述/该/上述/前述」、常见量词与连接词、标点、波浪号写法。"""
     s = unicodedata.normalize('NFKC', str(s or ''))
     s = re.sub(r'\s+', '', s)
     s = re.sub(r'[〜~∼]', '～', s)
-    s = re.sub(r'(所述|上述|前述|该|此|其中|并且|而且|以及)', '', s)
-    s = s.replace('起偏器', '起偏器')
+    s = re.sub(r'(所述|上述|前述|该|其中|并且|而且|以及|其还具备|还具备|其具备|具备|包括|包含|一个以上的|1个以上的|各自的|各自|多个|各个|各|一种)(?!此)', '', s)
+    s = re.sub(r'[，,；;：:。、]', '', s)
     return s
+
+
+def _clause_match(n, sentences_n):
+    """检查要素 n 是否在母案某单句（或句内分句）中实质一致（含定语语序微调）。"""
+    if not n or len(n) < 4:
+        return False
+    fb = {n[i:i + 2] for i in range(len(n) - 1)}
+    if not fb:
+        return False
+    core_n = re.sub(r'[的中内上在于与及并而向沿为有]', '', n)
+    cb = {core_n[i:i + 2] for i in range(len(core_n) - 1)} if len(core_n) >= 4 else set()
+    for sent in sentences_n:
+        if n in sent:
+            return True
+        if len(sent) < len(n) * 0.7:
+            continue
+        sb = {sent[i:i + 2] for i in range(len(sent) - 1)}
+        if len(fb & sb) / len(fb) >= 0.80:
+            return True
+        if cb:
+            core_s = re.sub(r'[的中内上在于与及并而向沿为有]', '', sent)
+            csb = {core_s[i:i + 2] for i in range(len(core_s) - 1)}
+            if len(cb & csb) / len(cb) >= 0.85:
+                return True
+    return False
 
 
 _UNIT = r'(?:[A-Za-zμΩ°%‰℃]+(?:/[0-9]*[A-Za-z]+)?(?:\^?[-−]?\d)?)'
@@ -138,20 +163,20 @@ def split_claims(text):
 
 
 def extract_features(claim_text):
-    """权利要求 → 要素（按逗号、分号、句号、换行切；过短的碎片并回前一要素）。"""
+    """权利要求 → 要素（按逗号、分号、句号、换行切；避免把独立短部件并入相邻技术特征）。"""
     parts = [p.strip() for p in re.split(r'[，,；;。\n]', claim_text)]
     out = []
     for p in parts:
         if not p:
             continue
-        p = re.sub(r'^(其中|并且|而且|且|以及|所述|该|上述|其特征在于|包括|包含)[：:]?', '', p).strip()
+        p = re.sub(r'^(其中|并且|而且|且|以及|并|所述|该|上述|其特征在于|其还具备|还具备|其具备|具备|包括|包含|及)[：:]?', '', p).strip()
         if not p:
             continue
-        if out and len(norm(p)) < 8 and not num_tokens(p):
+        if out and len(norm(p)) < 4 and not num_tokens(p):
             out[-1] = out[-1] + '，' + p
         else:
             out.append(p)
-    return [f for f in out if len(norm(f)) >= 6 and not re.match(r'^(根据|如|按照)?权利要求\s*\d+', f)]
+    return [f for f in out if len(norm(f)) >= 5 and not re.match(r'^(根据|如|按照)?权利要求\s*\d+', f)]
 
 
 def bigrams(s):
@@ -159,7 +184,8 @@ def bigrams(s):
     return {s[i:i + 2] for i in range(len(s) - 1)}
 
 
-def classify(feature, parent_claims_n, parent_desc_n, parent_bi):
+def classify(feature, parent_claims_n, parent_desc_n, parent_bi,
+             parent_claims_sents=None, parent_desc_sents=None):
     """返回 (类型, 母案状态说明)。"""
     n = norm(feature)
     has_claims = bool(parent_claims_n)
@@ -168,9 +194,9 @@ def classify(feature, parent_claims_n, parent_desc_n, parent_bi):
     miss = [t for t in nums if not _has_num(all_n, t)]
     if miss:
         return 'Type A', '数值限定 %s 母案未记载' % '、'.join(miss[:3])
-    if has_claims and n in parent_claims_n:
+    if has_claims and (n in parent_claims_n or (parent_claims_sents and _clause_match(n, parent_claims_sents))):
         return 'Type C', '母案权利要求书有记载'
-    if n in parent_desc_n:
+    if n in parent_desc_n or (parent_desc_sents and _clause_match(n, parent_desc_sents)):
         if has_claims:
             return 'Type B', '母案说明书有记载，母案权利要求书未记载'
         return 'Type C', '母案说明书有记载'
@@ -199,6 +225,9 @@ def analyze_scope_change(claims, parent_claims):
         changes.append({'type': 'fewer_dependent', 'claim_no': '-',
                         'desc': f'外文权利要求比母案少 {parent_dep - foreign_dep} 项从属权利要求'})
     foreign_n = norm(''.join(c['text'] for c in claims))
+    foreign_sents = [norm(s) for c in claims for s in re.split(r'[，,；;。\n]', c['text']) if len(norm(s)) >= 4]
+    foreign_ind_n = norm(''.join(c['text'] for c in claims if c.get('is_independent')))
+    foreign_ind_sents = [norm(s) for c in claims if c.get('is_independent') for s in re.split(r'[，,；;。\n]', c['text']) if len(norm(s)) >= 4]
     foreign_bi = bigrams(foreign_n)
     seen = set()
     for pc in parent_claims:
@@ -206,7 +235,10 @@ def analyze_scope_change(claims, parent_claims):
             continue
         for f in extract_features(pc['text']):
             n = norm(f)
-            if n in foreign_n or n in seen:
+            if n in seen or n in foreign_ind_n or _clause_match(n, foreign_ind_sents):
+                continue
+            # 若已在从属权利要求中出现，降为从属限缩提醒而非整篇未见
+            if n in foreign_n or _clause_match(n, foreign_sents):
                 continue
             nums = num_tokens(f)
             fb = bigrams(n)
@@ -232,13 +264,15 @@ def main():
     p_claims_text, p_desc_text = split_parent(parent_text)
     parent_claims = split_claims(p_claims_text) if p_claims_text.strip() else []
     pc_n, pd_n = norm(p_claims_text), norm(p_desc_text)
+    pc_sents = [norm(s) for s in re.split(r'[。；;\n]', p_claims_text) if len(norm(s)) >= 4]
+    pd_sents = [norm(s) for s in re.split(r'[。；;\n]', p_desc_text) if len(norm(s)) >= 4]
     parent_bi = bigrams(pc_n + pd_n)
 
     results = []
     counts = defaultdict(int)
     for claim in claims:
         for feature in extract_features(claim['text']):
-            ftype, status = classify(feature, pc_n, pd_n, parent_bi)
+            ftype, status = classify(feature, pc_n, pd_n, parent_bi, pc_sents, pd_sents)
             counts[ftype] += 1
             if ftype not in ('Type A', 'Type B'):
                 continue

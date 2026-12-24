@@ -219,65 +219,188 @@ def extract_jp_terms(text, min_len=2):
     return [(typ, term, pos) for term, (typ, pos) in sorted(term_map.items(), key=lambda x: x[1][1])]
 
 
-# ========== 英文术语提取 ==========
+# ========== 英文术语提取与中英候选映射 ==========
 
-# 英文高频非技术词
+# 英文高频非技术词/权利要求功能词
 EN_COMMON_WORDS = {
-    'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been',
+    'the', 'a', 'an', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
     'has', 'have', 'had', 'do', 'does', 'did', 'will', 'would',
     'can', 'could', 'may', 'might', 'shall', 'should', 'must',
     'it', 'its', 'they', 'them', 'their', 'this', 'that', 'these', 'those',
-    'to', 'of', 'in', 'for', 'on', 'with', 'at', 'by', 'from',
+    'to', 'of', 'in', 'into', 'for', 'on', 'onto', 'with', 'at', 'by', 'from',
     'as', 'or', 'and', 'not', 'but', 'if', 'so', 'than', 'then',
     'when', 'where', 'which', 'who', 'whom', 'whose',
-    'said', 'such', 'each', 'all', 'any', 'some', 'both',
-    'one', 'two', 'first', 'second', 'comprising', 'comprises',
-    'including', 'includes', 'having', 'wherein', 'thereof',
-    'configured', 'adapted', 'arranged', 'provided',
-    'characterized', 'consisting', 'consists',
+    'said', 'such', 'each', 'all', 'any', 'some', 'both', 'other', 'another',
+    'one', 'two', 'three', 'first', 'second', 'third', 'fourth',
+    'comprising', 'comprises', 'comprise', 'including', 'includes', 'include',
+    'having', 'wherein', 'thereof', 'therein', 'thereto', 'thereon',
+    'configured', 'adapted', 'arranged', 'provided', 'disposed', 'connected',
+    'connecting', 'extending', 'surrounding', 'fitted', 'generate', 'generating',
+    'according', 'claim', 'claims', 'further', 'respectively', 'substantially',
+    'characterized', 'consisting', 'consists', 'plurality',
+}
+
+EN_CN_PHRASE_MAP = {
+    'plasma processing apparatus': ['等离子体处理装置'],
+    'processing apparatus': ['处理装置', '等离子体处理装置'],
+    'plasma processing chamber': ['等离子体处理腔室', '腔室', '处理室'],
+    'processing chamber': ['处理腔室', '腔室', '处理室'],
+    'substrate support': ['基板支承部', '基板支承件', '基板支承体', '基座'],
+    'substrate supporting region': ['基板支承区域', '第1区域', '第一区域'],
+    'ring supporting region': ['环支承区域', '第2区域', '第二区域'],
+    'supporting region': ['支承区域', '区域'],
+    'edge ring': ['边缘环', '聚焦环'],
+    'ring bias electrode': ['环偏置电极', '第2电极', '第二电极', '偏置电极'],
+    'substrate bias electrode': ['基板偏置电极', '第1电极', '第一电极', '偏置电极'],
+    'bias electrode': ['偏置电极', '第2电极', '第1电极', '电极'],
+    'annular electrode': ['环状电极', '电极'],
+    'electrical contacts': ['端子', '电触点', '触点'],
+    'electrical contact': ['端子', '电触点', '触点'],
+    'circumferential direction': ['周向', '圆周方向'],
+    'radial direction': ['径向', '放射方向'],
+    'vertical direction': ['铅垂方向', '垂直方向', '竖直方向'],
+    'horizontal direction': ['水平方向'],
+    'voltage pulse generator': ['偏置电源', '电压脉冲产生器', '脉冲电源'],
+    'additional voltage pulse generator': ['另一偏置电源', '附加偏置电源', '偏置电源'],
+    'pulse generator': ['偏置电源', '脉冲产生器'],
+    'voltage pulse signal': ['电压的脉冲信号', '电压的脉冲', '电压脉冲信号'],
+    'additional voltage pulse signal': ['另一电压的脉冲信号', '电压的脉冲'],
+    'pulse signal': ['脉冲信号', '电压的脉冲', '脉冲'],
+    'feed line': ['供电线', '第2供电线', '第1供电线', '馈电线'],
+    'power feed structure': ['供电结构', '馈电结构'],
+    'feed structure': ['供电结构', '馈电结构'],
+    'annular conductive member': ['具有导电性的环状部件', '环状部件', '环状导电部件'],
+    'conductive member': ['具有导电性的环状部件', '环状部件', '导电部件'],
+    'common line': ['共用线', '公共线'],
+    'branch lines': ['多个支线', '支线', '分支线'],
+    'branch line': ['支线', '分支线'],
+    'electrostatic chuck': ['静电卡盘', '静电吸盘'],
+    'radio-frequency power source': ['高频电源', '射频电源'],
+    'radio frequency power source': ['高频电源', '射频电源'],
+    'power source': ['高频电源', '电源'],
+    'radio-frequency power': ['高频电力', '射频功率', '高频功率'],
+    'radio frequency power': ['高频电力', '射频功率', '高频功率'],
+    'feed pin': ['供电引脚', '馈电销'],
+    'same length': ['实质上相同的长度', '相同的长度', '相同长度'],
+    'base': ['底座', '基座'],
+    'socket': ['插座'],
+    'flexibility': ['挠性', '柔性'],
+    'control unit': ['控制部', '控制单元', '控制器'],
+    'storage unit': ['存储部', '存储单元', '存储器'],
+    'display unit': ['显示部', '显示单元', '显示器'],
+    'heat exchanger': ['热交换器'],
+    'optical system': ['光学系统'],
+    'light source': ['光源'],
+    'semiconductor device': ['半导体器件', '半导体装置'],
+    'semiconductor substrate': ['半导体基板', '半导体衬底'],
+    'insulating layer': ['绝缘层'],
+    'conductive layer': ['导电层'],
+}
+
+EN_CN_WORDS = {
+    'plasma': ['等离子体'], 'processing': ['处理'], 'apparatus': ['装置', '设备'],
+    'device': ['装置', '器件'], 'system': ['系统'], 'chamber': ['腔室', '处理室'],
+    'substrate': ['基板', '衬底'], 'support': ['支承部', '支承件', '支承'],
+    'supporting': ['支承', '搭载'], 'region': ['区域', '第1区域', '第2区域'],
+    'area': ['区域', '面积'], 'ring': ['环', '边缘环', '环状'],
+    'annular': ['环状', '环形'], 'edge': ['边缘'], 'bias': ['偏置'],
+    'electrode': ['电极', '第1电极', '第2电极'], 'electrical': ['电', '电气'],
+    'contacts': ['端子', '触点'], 'contact': ['端子', '触点'],
+    'circumferential': ['周向', '圆周'], 'radial': ['放射', '径向'], 'direction': ['方向', '向'],
+    'voltage': ['电压'], 'pulse': ['脉冲'], 'generator': ['电源', '产生器', '发生器'],
+    'signal': ['信号', '脉冲'], 'feed': ['供电', '馈电'], 'power': ['电源', '电力', '功率'],
+    'source': ['电源', '源'], 'line': ['供电线', '共用线', '线'], 'lines': ['支线', '线'],
+    'conductive': ['导电', '导电性'], 'member': ['部件', '构件'], 'common': ['共用', '公共'],
+    'branch': ['支线', '分支'], 'electrostatic': ['静电'], 'chuck': ['卡盘', '吸盘'],
+    'base': ['底座', '基座'], 'radio': ['高频', '射频'], 'frequency': ['高频', '射频', '频率'],
+    'pin': ['引脚', '供电引脚'], 'socket': ['插座'], 'flexibility': ['挠性', '柔性'],
+    'length': ['长度'], 'structure': ['结构', '构造'], 'unit': ['单元', '部'],
+    'module': ['模块', '组件'], 'element': ['元件', '要素'], 'component': ['部件', '组件'],
+    'section': ['部', '区段'], 'portion': ['部', '部分'], 'layer': ['层'],
+    'film': ['膜', '薄膜'], 'plate': ['板'], 'surface': ['表面', '面'],
+    'hole': ['孔', '内孔'], 'groove': ['槽'], 'gas': ['气体'],
+    'temperature': ['温度'], 'pressure': ['压力'], 'sensor': ['传感器', '检测器'],
+    'controller': ['控制部', '控制器'], 'valve': ['阀'], 'motor': ['马达', '电机'],
+    'heater': ['加热器'], 'additional': ['另一', '附加'], 'circuit': ['电路'],
+    'processor': ['处理器'], 'memory': ['存储器', '存储部'], 'switch': ['开关'],
+    'display': ['显示', '显示器'], 'coating': ['涂层', '包覆层'], 'resin': ['树脂'],
+    'adhesive': ['粘接剂', '粘合剂'], 'film': ['膜', '薄膜'], 'polarizer': ['起偏器', '偏振片'],
+    'retardation': ['相位差'], 'optical': ['光学'], 'wavelength': ['波长'],
+    'thickness': ['厚度'], 'width': ['宽度'], 'diameter': ['直径'],
 }
 
 
 def extract_en_terms(text):
-    """从英文文本中提取技术术语候选"""
+    """从英文文本中提取名词短语/技术术语候选（跳过日文说明行）"""
+    en_lines = [ln for ln in text.splitlines()
+                if re.search(r'[A-Za-z]{3,}', ln) and not re.search(r'[\u3040-\u30ff]', ln)]
+    clean_text = '\n'.join(en_lines) or text
     terms = []
-
-    # 1. 大写开头的复合词（专有名词类）
-    cap_compound = re.compile(
-        r'(?:[A-Z][a-z]+\s+){0,2}[A-Z][a-z]+\s+(?:unit|device|apparatus|'
-        r'system|module|member|element|component|section|portion|part|'
-        r'means|mechanism|assembly|structure|circuit|processor|controller|'
-        r'sensor|detector|actuator|motor|valve|switch)'
-    )
-    for m in cap_compound.finditer(text):
-        term = m.group()
-        terms.append(('compound', term, m.start()))
-
-    # 2. 2-gram / 3-gram 技术术语候选
-    words = re.findall(r'[A-Za-z][a-z]+', text)
-    for i in range(len(words) - 1):
-        bigram = f"{words[i]} {words[i+1]}"
-        if (words[i][0].isupper() or words[i+1] not in EN_COMMON_WORDS):
-            if all(w not in EN_COMMON_WORDS for w in bigram.split()):
-                terms.append(('bigram', bigram.lower(), 0))
-
-    # 3. 单个大写名词
-    for m in re.finditer(r'\b([A-Z][a-z]{2,}(?:\s+(?:unit|device|apparatus|system|module|member|element|component|section|portion|part|means|mechanism|assembly|structure))?)\b', text):
-        term = m.group()
-        low = term.lower()
-        if low not in EN_COMMON_WORDS:
-            terms.append(('noun', term, m.start()))
-
-    # 去重
     seen = set()
-    unique = []
-    for typ, term, pos in terms:
-        low = term.lower()
-        if low not in seen:
-            seen.add(low)
-            unique.append((typ, term, pos))
 
-    return unique
+    def _add(typ, t, pos):
+        low = re.sub(r'\s+', ' ', t.strip().lower())
+        if len(low) <= 2 or low in EN_COMMON_WORDS or low in seen:
+            return
+        seen.add(low)
+        terms.append((typ, low, pos))
+
+    # 1. 已知常见专利复合术语（最长优先）
+    low_text = clean_text.lower()
+    for ph in sorted(EN_CN_PHRASE_MAP, key=lambda x: -len(x)):
+        m = re.search(r'(?<![a-z])' + re.escape(ph) + r'(?![a-z])', low_text)
+        if m:
+            _add('compound' if ' ' in ph or '-' in ph else 'noun', ph, m.start())
+
+    # 2. 按标点与功能词切分名词短语块（1-4词）
+    tokens = [(m.group(0), m.start()) for m in re.finditer(r'[A-Za-z][a-z]+(?:-[a-z]+)*', clean_text)]
+    chunk = []
+    for tok, pos in tokens:
+        w = tok.lower()
+        if w in EN_COMMON_WORDS:
+            if chunk:
+                if 1 <= len(chunk) <= 4:
+                    _add('compound' if len(chunk) > 1 else 'noun',
+                         ' '.join(x[0].lower() for x in chunk), chunk[0][1])
+                chunk = []
+        else:
+            chunk.append((tok, pos))
+    if chunk and 1 <= len(chunk) <= 4:
+        _add('compound' if len(chunk) > 1 else 'noun',
+             ' '.join(x[0].lower() for x in chunk), chunk[0][1])
+
+    terms.sort(key=lambda x: x[2])
+    return terms
+
+
+def en_cn_candidates(term):
+    """英文术语 -> 可能的中文术语候选（仅作母案中文检索线索，命中母案原文才采用）。"""
+    low = term.lower().strip()
+    cands = []
+    if low in EN_CN_PHRASE_MAP:
+        cands.extend(EN_CN_PHRASE_MAP[low])
+    words = [w for w in re.split(r'[\s\-]+', low) if w and w not in EN_COMMON_WORDS]
+    if len(words) >= 2:
+        sub2 = ' '.join(words[-2:])
+        if sub2 in EN_CN_PHRASE_MAP:
+            for c in EN_CN_PHRASE_MAP[sub2]:
+                if c not in cands:
+                    cands.append(c)
+    if len(words) == 2 and all(w in EN_CN_WORDS for w in words):
+        for c1 in EN_CN_WORDS[words[0]]:
+            for c2 in EN_CN_WORDS[words[1]]:
+                for comb in (c1 + c2, c1 + '的' + c2):
+                    if comb not in cands:
+                        cands.append(comb)
+    if len(words) == 1 and words[0] in EN_CN_WORDS:
+        for c in EN_CN_WORDS[words[0]]:
+            if c not in cands:
+                cands.append(c)
+    elif len(words) >= 2 and words[-1] in EN_CN_WORDS:
+        for c in EN_CN_WORDS[words[-1]]:
+            if c not in cands:
+                cands.append(c)
+    return cands
 
 
 # ========== 段落解析 ==========
@@ -527,7 +650,13 @@ def map_exact_mode(parent_cn_text, parent_foreign_text, foreign_claims_text, lan
                     target_cn, cn_para = _find(cands, cn_paras, all_cn)
                     match_type = 'partial'
             else:
-                match_type = 'partial'
+                cands = en_cn_candidates(term)
+                target_cn, cn_para = _find(cands, cn_paras, win)
+                if target_cn:
+                    match_type = 'exact'
+                else:
+                    target_cn, cn_para = _find(cands, cn_paras, all_cn)
+                    match_type = 'partial'
         else:
             first_para = ''
             if lang == 'JP':
@@ -588,16 +717,22 @@ def map_reverse_mode(parent_cn_text, foreign_claims_text, lang):
                     _, found_para = _find([mapped], cn_paras, keys)
                     match_type = 'concept'  # 没有 found_para：映射词存在但母案用词不同
         elif lang == 'EN':
-            search_terms = [term.lower()] + (term.lower().split() if ' ' in term else [])
-            for st in search_terms:
-                if len(st) <= 2:
-                    continue
-                for para_num, para_text in cn_paras.items():
-                    if re.search(r'(?<![a-z])' + re.escape(st) + r'(?![a-z])', para_text.lower()):
-                        target_cn, found_para, match_type = st, para_num, 'partial'
+            cands = en_cn_candidates(term)
+            if cands:
+                target_cn, found_para = _find(cands, cn_paras, keys)
+                if target_cn:
+                    match_type = 'partial' if term.lower() not in EN_CN_PHRASE_MAP else 'concept'
+            if not target_cn:
+                # 兜底：若母案中文里直接夹带该英文缩写/词（如 OLED、CMOS）
+                for st in [term.lower()] + (term.lower().split() if ' ' in term else []):
+                    if len(st) <= 2:
+                        continue
+                    for para_num, para_text in cn_paras.items():
+                        if re.search(r'(?<![a-z])' + re.escape(st) + r'(?![a-z])', para_text.lower()):
+                            target_cn, found_para, match_type = st, para_num, 'partial'
+                            break
+                    if found_para:
                         break
-                if found_para:
-                    break
 
         results.append({
             'source_term': term,
