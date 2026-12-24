@@ -172,6 +172,20 @@ def main():
     if r["rc"] != 0 or not rd.is_file():
         failed.append("build_review_data")
 
+    # ── 3.5 AAT 句段映射嵌入报告数据。
+    # 门户 _serve_artifact 只放行已登记交付件，aat_segment_map.json 是 .json（非成品扩展名）
+    # 会被 404「产物未登记」，插件单独拉不到。把映射嵌进 REVIEW_DATA（报告 HTML 本就交付），
+    # 插件解析报告即得 segId 映射，按 para_no/claim_no 直接定位，免文字匹配。
+    if rd.is_file():
+        mapf = ws / "aat_segment_map.json"
+        if mapf.is_file():
+            try:
+                data = json.loads(rd.read_text(encoding="utf-8"))
+                data["aat_segment_map"] = json.loads(mapf.read_text(encoding="utf-8"))
+                rd.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+            except Exception:
+                pass
+
     # ── 4 HTML
     html = ws / ("%s-revisions.html" % args.case_no)
     if rd.is_file():
