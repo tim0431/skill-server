@@ -1,0 +1,749 @@
+#!/usr/bin/env python3
+"""
+deterministic_checks.py — 数字/编号类确定性检查 (v3.1.0 — P1-2；v3.2.19 增 num_parity 汉字数字归一化补偿)
+
+凡能用确定性规则判定的检查，不交给 AI：附图标记/数字对账、编号家族序列、
+权利要求引用、段落引用、上下标对账。产出候选问题（severity=B，待 A2/B 确认），
+与预扫描四脚本并行执行。
+
+检查项：
+  1. num_parity     — 段落级数字多重集对账（原文 vs 译文；附图标记/数量/日期漏译即命中）
+  2. family_seq     — 编号家族序列（式N/数N/図N/ステップN 的跳号/缺号/原文译文家族不一致）
+  3. claim_ref      — 权利要求引用合法性（引用的权利要求必须存在且编号在前）
+  4. para_ref       — 段落引用存在性（正文中引用的【00XX】段落必须存在）
+  5. subsup_parity  — 上下标数量对账（_{x}/^{x} 标记 + Unicode 上下标字符）
+  6. pair_symbol    — 译文成对符号对账（括号/引号/书名号成对性）
+  7. target_eq_source — 译文=源文（漏翻译/日文残留）
+  8. fullwidth_halfwidth — 全角/半角标点与空白混用（半角标点紧邻汉字、双空格、全角空格）
+  10. format_marks — v4.6.4：全角～/摘要标签/附图标题（代理人定稿常改项）
+  9. multiplicative_frame — 量化框架候选（v4.0.6）：日文「N倍高い／N倍多く／％増」与中文
+     「高N倍／多N倍／增加N倍」的基准点错位。数字字符串一致时脚本层原本完全看不见，
+     本案 233078 的「1.2倍高く→高1.2倍」「1.01～1.20倍多く→多1.01倍至1.20倍」即此类型。
+
+用法：
+  python3 deterministic_checks.py \
+      --src workspace/{案号}/原文_spec_split.txt \
+      --trans workspace/{案号}/译文_spec_split.txt \
+      --scope spec -o workspace/{案号}/_deterministic_spec.csv
+
+  权利要求：--scope claim，OA 模式：--scope spec（numbered 版文本）
+"""
+
+import textnorm
+import argparse
+import csv
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+import claim_mark  # 权项标记的唯一实现（与 runner.py 共用）
+import para_mark  # 段号标记的唯一实现（与 runner.py 共用）
+
+_FW_DIGITS = textnorm.FW_DIGITS
+
+
+# Unicode 上下标字符范围（对齐 docx_to_text_subsup.py v2.20.2 的 _SUBSUP_RE）
+_SUBSUP_CHARS = (
+    "\u00b2\u00b3\u00b9"
+    "\u02b0-\u02ff"
+    "\u1d2c-\u1d6a"
+    "\u1d9c-\u1dbf"
+    "\u2070-\u209f"
+    "\u2c7c"
+)
+_SUBSUP_RE = re.compile(f"[{_SUBSUP_CHARS}]")
+_MARKER_RE = re.compile(r"[_^]\{[A-Za-z0-9]+\}")
+
+# 编号家族：家族名 → (日文/原文模式, 中文译文模式)
+FAMILIES = [
+    ("式", re.compile(r"式\s*(\d+)")),
+    ("数", re.compile(r"数\s*(\d+)")),
+    ("図/图", re.compile(r"[図图]\s*(\d+)")),
+    ("步骤", re.compile(r"(?:ステップ|步骤)\s*(\d+)")),
+]
+
+
+def split_paragraphs(text: str) -> dict:
+    """按段号切段，返回 {段号: 段正文}。统一走 scripts/para_mark.py。
+
+    原先本文件自带一份「无段号则按空行分块 1..N」的**静默回退**——实测它把
+    184 段并成 15 块，产出与对侧完全不对齐的假数据却全流程绿灯。现统一到
+    唯一实现（para_mark），段号口径与 runner / 其它脚本天然一致。
+    """
+    return para_mark.as_dict(para_mark.parse(text, autonumber=True), body=True)
+
+
+
+def split_claims(text: str) -> dict:
+    """按权利要求起始行切分，返回 {权项号: 权项正文}。
+
+    标记识别统一走 scripts/claim_mark.py——runner 与各脚本共用一份口径。
+    原先每个脚本各写一份正则且互不一致，实测 runner 侧只认【权利要求N】，
+    中文译稿（主流写法「1、」）被切成 0 项，脚本按权项号产出的候选在报告里
+    找不到对应权项文本，AI 只能判「未提供译文」。
+    """
+    return claim_mark.split_claims(text)
+
+
+def strip_markers(text: str) -> str:
+    """去掉段落/权项标记（引用性段落号由 para_ref 单独检查）。
+
+    v4.5.1：原来只认全角【00XX】。实测 233078 译文用半角 `[0011]`、权项起头用 `[-0000]`，
+    两种都被当成正文数字，num_parity 因此报「译文多出 0011 / 0000」——纯标记噪声。
+    现覆盖：【0011】/ [0011] / [-0000] / ［0011］/ （0011） 五种写法。
+    """
+    text = re.sub(r"【\s*\d{1,4}\s*】", "", text)
+    # 四位数标记（0011 / 0073）与权项起头 [-0000]：只删这两种，避免误删正文里的 [1]/[2] 列表项
+    text = re.sub(r"[\[［]\s*4?-?\s*\d{4}\s*[\]］]", "", text)
+    text = re.sub(r"\[-\s*\d{1,4}\s*\]", "", text)
+    return text
+
+
+def extract_numbers(text: str) -> Counter:
+    """数字/附图标记多重集（v4.4.9：统一走 textnorm.numbers，避免与 risk_segment_selector 各写一套）"""
+    return textnorm.numbers(strip_markers(text))
+
+
+# ---- v3.2.19 新增：汉字数字归一化（num_parity 补偿）----
+# 译文常把原文的阿拉伯数字转写为汉字数字（第１→第一、１回→一次、１周期→一周期、１の→一个），
+# 旧 extract_numbers 只认 \d，导致 num_parity 把这些「转换」误判为「漏译」。
+# 以下两个函数把汉字数字归一化为阿拉伯数字参与对账，纯查表 + 正则，无任何语义判断。
+
+_CN_DIGIT = {"零": 0, "〇": 0, "一": 1, "二": 2, "两": 2, "三": 3,
+             "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+_CN_UNIT = {"十": 10, "百": 100, "千": 1000}
+# 「第X」序数 + 「X量词」，只在这两类上下文里认汉字数字，避免「一致/统一/一般/共同」等非数字词误配
+_CN_ORDINAL_RE = re.compile(r"第([零〇一二两三四五六七八九十百千]+)")
+# 消耗式匹配「数字+量词」，便于精确排除「一种」这一中文专利冠词式固定表达
+_CN_MEASURE_RE = re.compile(
+    r"([零〇一二两三四五六七八九十百千]+)([个次回周种层圈条只张面点度位名台部件根段块枚])"
+)
+
+
+def _cn_to_int(s: str):
+    """汉字数字串 → 阿拉伯整数；无法解析返回 None。支持 1~9999（十/百/千组合）。"""
+    if not s:
+        return None
+    section = 0
+    num = 0
+    for ch in s:
+        if ch in _CN_DIGIT:
+            num = _CN_DIGIT[ch]
+        elif ch in _CN_UNIT:
+            u = _CN_UNIT[ch]
+            section += (num if num else 1) * u
+            num = 0
+        else:
+            return None
+    section += num
+    return section if section > 0 else None
+
+
+def extract_cn_numbers(text: str) -> Counter:
+    """提取文本中的汉字数字并归一化为阿拉伯数字（仅识别「第X」与「X量词」两类）。
+
+    键统一为字符串（与 extract_numbers 的 re.findall 返回一致），否则 Counter 无法互相抵消。
+    """
+    nums = Counter()
+    for m in _CN_ORDINAL_RE.finditer(text):
+        v = _cn_to_int(m.group(1))
+        if v is not None:
+            nums[str(v)] += 1
+    for m in _CN_MEASURE_RE.finditer(text):
+        if m.group(2) == "种" and m.group(1) == "一":
+            continue  # 「一种」是中文专利冠词式固定表达（如「一种电饭煲」），日文原文无对应数字，不参与对账
+        v = _cn_to_int(m.group(1))
+        if v is not None:
+            nums[str(v)] += 1
+    return nums
+
+
+def check_num_parity(scope, src_paras, trans_paras, rows):
+    for no, src_text in src_paras.items():
+        trans_text = trans_paras.get(no)
+        if trans_text is None:
+            rows.append({
+                "check_type": "num_parity", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": "原文段落无对应译文段落（编号未对齐或漏译段落）",
+                "src_snippet": src_text[:60].replace("\n", " "),
+                "trans_snippet": "",
+            })
+            continue
+        # v3.2.19：两侧同时归一化汉字数字，消除「第１→第一」「１回→一次」类转换假阳性
+        src_nums = extract_numbers(src_text) + extract_cn_numbers(src_text)
+        trans_nums = extract_numbers(trans_text) + extract_cn_numbers(trans_text)
+
+        # v4.5.1：表格段跳过数字对账。实测 233078 第162段原文只有「【表1A】」标题（表体在译文里），
+        # 直接对账会报「译文多出 0:112 / 1:21 …」共 120 余项，全是结构错位而非翻译错误。
+        _src_body = strip_markers(src_text).strip()
+        if len(_src_body) <= 20 and sum(trans_nums.values()) > 3 * max(1, sum(src_nums.values())):
+            rows.append({
+                "check_type": "table_gap", "scope": scope, "location": str(no), "severity": "B",
+                "detail": "原文该段仅有表格标题（%d 字），表体可能未随原文提供；未做数字对账" % len(_src_body),
+                "src_snippet": _src_body[:60], "trans_snippet": trans_text[:60].replace("\n", " "),
+            })
+            continue
+        # v4.5.2：只比数值集合，不比出现次数。同一数字两侧次数天然不等
+        # （第1↔第一、1つ↔一个、小数被拆、合并句重复引用），233078 剩 4 条各差 1 次皆属此类。
+        missing = set(src_nums) - set(trans_nums)
+        extra = set(trans_nums) - set(src_nums)
+        if missing or extra:
+            detail = []
+            if missing:
+                detail.append(f"译文缺少: {sorted(missing)[:6]}")
+            if extra:
+                detail.append(f"译文多出: {sorted(extra)[:6]}")
+            rows.append({
+                "check_type": "num_parity", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": "；".join(detail),
+                "src_snippet": src_text[:60].replace("\n", " "),
+                "trans_snippet": trans_text[:60].replace("\n", " "),
+            })
+
+
+def _fam_nums(pattern, texts):
+    """取家族编号并**转成 int**。
+
+    v3.2.14 修复：四组 FAMILIES 正则都带一个 `(\\d+)` 捕获组，`findall` 因此返回
+    **字符串**；原实现直接 `max(nums) + 1` → `TypeError: can only concatenate str
+    (not "int") to str`，只要某家族出现 ≥3 个不同编号（说明书几乎必有 ≥3 张图）
+    就整脚本崩。这也是各案例**只有 claims 版 CSV、没有 spec 版**的原因。
+    同时 `sorted()` 对字符串按字典序排（「10」<「2」）会给出错误编号序列。
+    """
+    out = set()
+    for text in texts:
+        for v in pattern.findall(text):
+            try:
+                out.add(int(v))
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def check_family_seq(scope, src_paras, trans_paras, rows):
+    for fam_name, pat in FAMILIES:
+        for side, paras in [("原文", src_paras), ("译文", trans_paras)]:
+            nums = _fam_nums(pat, paras.values())
+            if len(nums) >= 3:
+                gaps = [n for n in range(1, max(nums) + 1) if n not in nums]
+                if gaps:
+                    rows.append({
+                        "check_type": "family_seq", "scope": scope,
+                        "location": "-",
+                        "severity": "B",
+                        "detail": f"{side}「{fam_name}」编号不连续: 缺 {gaps}（可能为跳号笔误，需确认）",
+                        "src_snippet": f"{fam_name}家族 原文={sorted(nums)}",
+                        "trans_snippet": "",
+                    })
+        # 原文/译文家族集合对账
+        src_nums = _fam_nums(pat, src_paras.values())
+        trans_nums = _fam_nums(pat, trans_paras.values())
+        if src_nums != trans_nums:
+            rows.append({
+                "check_type": "family_seq", "scope": scope, "location": "-",
+                "severity": "B",
+                "detail": (f"「{fam_name}」编号集合原文/译文不一致: "
+                           f"仅原文={sorted(src_nums - trans_nums)}，仅译文={sorted(trans_nums - src_nums)}"),
+                "src_snippet": f"原文={sorted(src_nums)}",
+                "trans_snippet": f"译文={sorted(trans_nums)}",
+            })
+
+
+def check_claim_ref(scope, src_claims, trans_claims, rows):
+    def check(side, claims, pat, side_label):
+        all_nos = set(claims.keys())
+        for no, text in claims.items():
+            for ref in pat.findall(strip_markers(text)):
+                ref = int(ref)
+                if ref == no:
+                    rows.append({
+                        "check_type": "claim_ref", "scope": scope, "location": str(no),
+                        "severity": "B",
+                        "detail": f"{side_label}权{no}自引用（引用了自身编号）",
+                        "src_snippet": text[:60].replace("\n", " "),
+                        "trans_snippet": "",
+                    })
+                elif ref > no:
+                    rows.append({
+                        "check_type": "claim_ref", "scope": scope, "location": str(no),
+                        "severity": "B",
+                        "detail": f"{side_label}权{no}后向引用权{ref}（引用的权利要求编号应在前）",
+                        "src_snippet": text[:60].replace("\n", " "),
+                        "trans_snippet": "",
+                    })
+                elif ref not in all_nos:
+                    rows.append({
+                        "check_type": "claim_ref", "scope": scope, "location": str(no),
+                        "severity": "B",
+                        "detail": f"{side_label}权{no}引用的权{ref}不存在",
+                        "src_snippet": text[:60].replace("\n", " "),
+                        "trans_snippet": "",
+                    })
+    if src_claims:
+        check("src", src_claims, re.compile(r"請求項\s*(\d+)"), "原文")
+    if trans_claims:
+        check("trans", trans_claims, re.compile(r"权利要求\s*(\d+)"), "译文")
+
+
+def check_para_ref(scope, src_paras, trans_paras, rows):
+    """正文中引用的【00XX】段落必须存在（行首标记已被 split 剥离，剩余即引用）。"""
+    for label, paras in [("原文", src_paras), ("译文", trans_paras)]:
+        all_nos = set(paras.keys())
+        for no, text in paras.items():
+            # split_paragraphs 已把行首标记剥离为键；文本内剩余【00XX】即引用
+            for ref in set(re.findall(r"【(\d{1,4})】", text)):
+                if int(ref) not in all_nos:
+                    rows.append({
+                        "check_type": "para_ref", "scope": scope, "location": str(no),
+                        "severity": "B",
+                        "detail": f"{label}段{no}引用的段落【{int(ref):04d}】不存在",
+                        "src_snippet": text[:60].replace("\n", " "),
+                        "trans_snippet": "",
+                    })
+
+
+def subsup_count(text: str) -> int:
+    return len(_MARKER_RE.findall(text)) + len(_SUBSUP_RE.findall(text))
+
+
+def subsup_marks(text: str):
+    """上下标标记的多重集（v4.6.6 / P0-5）。
+
+    旧实现只返回个数：`x²` 在 A 处写丢、B 处多写一个 `²`，数量相等即静默通过。
+    这里返回 Counter，既比数量也比内容。
+    """
+    c = Counter(_MARKER_RE.findall(text))
+    c.update(_SUBSUP_RE.findall(text))
+    return c
+
+
+def check_subsup_parity(scope, src_paras, trans_paras, rows):
+    for no, src_text in src_paras.items():
+        trans_text = trans_paras.get(no, "")
+        a, b = subsup_marks(src_text), subsup_marks(trans_text)
+        if a == b:
+            continue
+        n_src, n_trans = sum(a.values()), sum(b.values())
+        missing = sorted((a - b).elements())[:6]
+        extra = sorted((b - a).elements())[:6]
+        if n_src != n_trans:
+            detail = f"上下标数量不一致: 原文 {n_src} 处 vs 译文 {n_trans} 处（类型13 A级候选）"
+        else:
+            detail = "上下标数量相同但内容不符（类型13 A级候选）"
+        if missing:
+            detail += f"；译文缺 {missing}"
+        if extra:
+            detail += f"；译文多 {extra}"
+        rows.append({
+            "check_type": "subsup_parity", "scope": scope, "location": str(no),
+            "severity": "B", "detail": detail,
+            "src_snippet": src_text[:60].replace("\n", " "),
+            "trans_snippet": trans_text[:60].replace("\n", " "),
+        })
+
+
+def check_pair_symbols(scope, trans_paras, rows):
+    """译文侧成对符号检查：**栈式扫描**（v4.5.6 起，取代计数比较）。
+
+    旧实现只比「开 N 个 / 闭 M 个」，同一段内一处多见 + 一处少见会互相抵消——
+    实测 233078 段49 半角括号 ( 9 个 / ) 10 个本应报出，却因另一处少一个左括号而合计平衡，
+    整段静默通过（M 路单语通读才抓到「(L-L₀)/L₀×100)」这个残句）。
+    现改为从左到右扫描：深度转负即报「多余右括号」，扫描结束仍有栈即报「未闭合」，
+    并给出具体片段，便于直接定位。
+    """
+    OPEN = {'（': '）', '(': ')'}
+    CLOSE = {'）': '（', ')': '('}
+    for no, text in trans_paras.items():
+        stack, probs = [], []
+        for i, ch in enumerate(text):
+            if ch in OPEN:
+                stack.append((ch, i))
+            elif ch in CLOSE:
+                if not stack:
+                    probs.append(('多余的右括号', ch, i))
+                elif stack[-1][0] == CLOSE[ch]:
+                    stack.pop()
+                else:
+                    probs.append(('括号类型不匹配', ch, i))
+                    stack.pop()
+        for ch, i in stack:
+            probs.append(('未闭合的左括号', ch, i))
+        seen = set()
+        for kind, ch, i in probs[:4]:
+            snip = text[max(0, i - 25):i + 8].replace('\n', ' ')
+            key = (kind, ch)
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append({
+                "check_type": "pair_symbol", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": f"{kind}「{ch}」（位置 {i}）：…{snip}…",
+                "src_snippet": "",
+                "trans_snippet": snip,
+            })
+
+def check_target_equals_source(scope, src_paras, trans_paras, rows):
+    """译文=源文检测（漏翻译/日文残留）。
+
+    归一化（去段号/引用标记、去首尾空白）后译文与源文完全相同 → 疑似未翻译。
+    纯数字/公式/化学式段落可能合理相同，故为 B 候选交 A2/B 确认。
+    """
+    for no, src_text in src_paras.items():
+        trans_text = trans_paras.get(no)
+        if trans_text is None:
+            continue
+        src_norm = strip_markers(src_text).strip()
+        trans_norm = strip_markers(trans_text).strip()
+        # 源文既无假名也无汉字 → 纯数字/公式/化学式段落，翻译后合理相同，跳过
+        if not re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', src_norm):
+            continue
+        if src_norm and trans_norm and src_norm == trans_norm:
+            rows.append({
+                "check_type": "target_eq_source", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": "译文与源文完全相同，疑似未翻译（日文残留）",
+                "src_snippet": src_text[:60].replace("\n", " "),
+                "trans_snippet": trans_text[:60].replace("\n", " "),
+            })
+
+
+def check_multiplicative_frame(scope, src_paras, trans_paras, rows):
+    """量化框架候选（v4.0.6）。
+
+    只做「定位 + 提示」，不做判定：命中即出行，交 A2/S 裁决。
+
+    命中的两种情形：
+      A. 原文有倍数／增量表达，译文出现「高N倍／多N倍／增加N倍」——中文该表述
+         通常被读成「原值的 (N+1) 倍」，与日文「为原值 N 倍」不同基准，属高嫌疑。
+      B. 原文有「N倍」，译文整段无「倍」——倍数被吃掉（漏译或改写为百分比）。
+    """
+    MULT_JA = re.compile(r'(\d+(?:[.．]\d+)?)\s*倍\s*(高|多|増|以上|程度)?')
+    INC_JA = re.compile(r'(\d+(?:[.．]\d+)?)\s*[％%]\s*(?:以上)?\s*(?:増|多く|高)')
+    CN_WRONG = re.compile(r'(?:高|多|增加|增|提高)\s*(\d+(?:[.．]\d+)?)\s*倍')
+    CN_MULT = re.compile(r'(\d+(?:[.．]\d+)?)\s*倍')
+
+    def _digits(t):
+        return t.translate(_FW_DIGITS).replace('．', '.')
+
+    for no, src_text in src_paras.items():
+        trans_text = trans_paras.get(no)
+        if trans_text is None:
+            continue
+        hits = [m.group(1) for m in MULT_JA.finditer(_digits(src_text))]
+        hits += [m.group(1) for m in INC_JA.finditer(_digits(src_text))]
+        if not hits:
+            continue
+        cn = _digits(trans_text)
+        wrong = [m.group(0) for m in CN_WRONG.finditer(cn)]
+        has_mult = bool(CN_MULT.search(cn))
+        if wrong:
+            rows.append({
+                "check_type": "multiplicative_frame", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": (f"原文倍数/增量表达 {sorted(set(hits))}；译文出现 {'、'.join(wrong)}——"
+                           f"中文「高N倍/多N倍」读作原值的 (N+1) 倍，日文「N倍高い」为原值 N 倍，"
+                           f"基准点疑似错位，须逐句确认"),
+                "src_snippet": src_text[:80].replace("\n", " "),
+                "trans_snippet": trans_text[:80].replace("\n", " "),
+            })
+        elif not has_mult:
+            rows.append({
+                "check_type": "multiplicative_frame", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": (f"原文有倍数表达 {sorted(set(hits))}，译文整段无「倍」——"
+                           f"倍数可能被漏译或改写为百分比，须确认"),
+                "src_snippet": src_text[:80].replace("\n", " "),
+                "trans_snippet": trans_text[:80].replace("\n", " "),
+            })
+
+
+def check_fullwidth_halfwidth(scope, trans_paras, rows):
+    """译文侧全角/半角标点与空白混用检测。
+
+    中文译文中半角标点紧邻汉字即视为混用；连续双空格、全角空格残留一并报告。
+    用汉字上下文约束降噪，避开纯数字/英文缩写场景。仅查译文侧。
+    """
+    re_cjk_half = re.compile(r'[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]')
+    # 只报「半角括号包裹中文内容」（如 (中央处理器) 应改全角）；
+    # 不报「中文+英文缩写注释」（如 中央处理器(CPU)，括号内为英文属可接受写法）
+    re_paren_cjk = re.compile(r'\([\u4e00-\u9fff]|[\u4e00-\u9fff]\)')
+    re_double_space = re.compile(r' {2,}')
+    for no, text in trans_paras.items():
+        hits = re_cjk_half.findall(text)
+        hits += re_paren_cjk.findall(text)
+        if hits:
+            rows.append({
+                "check_type": "fullwidth_halfwidth", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": f"半角标点与汉字紧邻，疑似全半角混用: {hits[:8]}",
+                "src_snippet": "",
+                "trans_snippet": text[:60].replace("\n", " "),
+            })
+        if re_double_space.search(text):
+            rows.append({
+                "check_type": "fullwidth_halfwidth", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": "译文存在连续半角双空格",
+                "src_snippet": "",
+                "trans_snippet": text[:60].replace("\n", " "),
+            })
+        # 段首全角空格缩进是合法排版，lstrip 后再查段内残留
+        if '\u3000' in text.lstrip('\u3000 '):
+            rows.append({
+                "check_type": "fullwidth_halfwidth", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": "译文存在全角空格（U+3000）残留",
+                "src_snippet": "",
+                "trans_snippet": text[:60].replace("\n", " "),
+            })
+
+
+_FW = str.maketrans("０１２３４５６７８９", "0123456789")
+_LABELS = {"課題": ("课题", "要解决的问题"), "解決手段": ("解决手段", "解决方案"),
+           "選択図": ("选择图", "代表图", "附图选择图")}
+
+
+def check_format_marks(scope, src_paras, trans_paras, src_text, trans_text, rows):
+    """v4.6.4 E4：代理人定稿常改、模型不报的格式项（确定性）。
+    ① 原文全角「～」连接的范围，译文写成半角「~」；② 摘要【課題】【解決手段】【選択図】标签缺失；
+    ③ 附图页【図N】标题（独占一行，非「附图说明」段首）在译文缺【图N】。"""
+    rng_src = re.compile(r"[0-9０-９a-zA-Zａ-ｚＡ-Ｚ%％][～〜]")
+    rng_half = re.compile(r"[0-9a-zA-Z%] ?~ ?[0-9a-zA-Z]")
+    locs, ex = [], []
+    for no, t in trans_paras.items():
+        s = src_paras.get(no, "")
+        m = rng_half.search(t)
+        if m and rng_src.search(s):
+            locs.append(str(no)); ex.append(m.group(0))
+    if locs:
+        rows.append({"check_type": "format_marks", "scope": scope, "location": ",".join(locs),
+                     "severity": "C",
+                     "detail": f"原文范围用全角「～」，译文用半角「~」共 {len(locs)} 段（全篇一条），建议统一为全角「～」",
+                     "src_snippet": "", "trans_snippet": "；".join(ex[:5])})
+    for jp, zh in _LABELS.items():
+        if f"【{jp}】" in src_text and not any(f"【{z}】" in trans_text for z in zh):
+            rows.append({"check_type": "format_marks", "scope": scope, "location": "全文",
+                         "severity": "B", "detail": f"原文有【{jp}】标签，译文缺对应【{zh[0]}】标签",
+                         "src_snippet": f"【{jp}】", "trans_snippet": ""})
+    fs = {m.translate(_FW) for m in re.findall(r"^[ \t　]*【図\s*([0-9０-９]+)】[ \t　]*$", src_text, re.M)}
+    ft = {m.translate(_FW) for m in re.findall(r"^[ \t　]*【?图\s*([0-9０-９]+)】?[ \t　]*$", trans_text, re.M)}
+    miss = sorted(fs - ft, key=int)
+    if fs and miss:
+        rows.append({"check_type": "format_marks", "scope": scope, "location": "附图",
+                     "severity": "B", "detail": "附图页标题：原文有【図" + "、".join(miss) + "】，译文缺对应【图N】标题",
+                     "src_snippet": "", "trans_snippet": ""})
+
+
+_FUNC_WORDS = [  # v4.6.4 #1：权利要求「禁省」虚词，日文次数多于中文即候选漏译
+    ("さらに", ("还", "进一步", "另外", "此外", "又")),
+    ("少なくとも", ("至少",)),
+    ("のみ", ("仅", "只", "唯一", "单独")),
+    ("好ましくは", ("优选", "较佳", "最好", "理想")),
+    ("主として", ("主要",)),
+    ("主に", ("主要",)),
+    ("実質的に", ("实质", "基本", "大致", "大体")),
+]
+
+
+def _han(s):
+    return set(re.findall(r"[\u4e00-\u9fff]", str(s)))
+
+
+def _misaligned(no, src_claims, trans_claims):
+    """原文权N 与译文权N 内容不对应（权项错位/整项错译）时，逐词计数无意义——
+    实测 c44b8485 译文权2 实为另一项，「少なくとも」0 处全是假阳性。按汉字集合 Jaccard 看，
+    若原文权N 与译文另一项明显更像，判错位、跳过。"""
+    a = _han(src_claims[no])
+    def j(t):
+        b = _han(t)
+        return len(a & b) / max(1, len(a | b))
+    own = j(trans_claims.get(no, ""))
+    best = max((j(t) for m, t in trans_claims.items() if m != no), default=0)
+    return best > own * 1.2 and best - own > 0.05
+
+
+def check_func_words(scope, src_claims, trans_claims, rows):
+    # 两侧项数不同（原文为另一版权项、或有删并）时逐项计数没有意义：c44b8485 原文 11 项、译文 9 项，
+    # 「少なくとも」0 处全是假阳性。引用关系不同的同号项同理跳过。
+    if len(src_claims) != len(trans_claims):
+        return
+    for no, s in src_claims.items():
+        t = trans_claims.get(no)
+        if not t or _misaligned(no, src_claims, trans_claims) or _refs_of(s, True) != _refs_of(t, False):
+            continue
+        for jp, zh in _FUNC_WORDS:
+            nj = s.count(jp)
+            if not nj:
+                continue
+            nc = sum(t.count(z) for z in zh)
+            if nj > nc:
+                i = s.find(jp)
+                rows.append({"check_type": "func_word", "scope": scope, "location": str(no),
+                             "severity": "B",
+                             "detail": f"权{no}原文「{jp}」{nj} 处，译文对应词（{'/'.join(zh)}）仅 {nc} 处，疑漏译（权利要求中不可省，影响保护范围）",
+                             "src_snippet": s[max(0, i - 15):i + 15].replace("\n", " "),
+                             "trans_snippet": ""})
+
+
+def _refs_of(text, jp):
+    h = strip_markers(text)[:160].translate(_FW)
+    if jp:
+        m = re.search(r"請求項\s*(\d[\d\s～~〜\-－乃至から又はおよび及び、，,]*\d|\d+)", h)
+    else:
+        m = re.search(r"权利要求\s*(\d[\d\s至～~〜到\-－或、，,和及]*\d|\d+)", h)
+    if not m:
+        return set()
+    g = m.group(1)
+    refs = {int(x) for x in re.findall(r"\d+", g)}
+    for a, b in re.findall(r"(\d+)\s*(?:至|～|~|〜|到|-|－|乃至|から)\s*(\d+)", g):
+        refs |= set(range(int(a), int(b) + 1))
+    return refs
+
+
+def check_multi_dep(scope, src_claims, trans_claims, rows):
+    """v4.6.4 #2：多项从属权利要求不得作为另一项多项从属权利要求的基础（专利法实施细则第二十二条第二款）。
+    日本法允许，原文与译文都可能「忠实」却在中国不合规 ⇒ 原文待确认类提请。优先按原文判。"""
+    claims, jp = (src_claims, True) if src_claims else (trans_claims, False)
+    refs = {no: _refs_of(t, jp) for no, t in claims.items()}
+    multi = {no for no, r in refs.items() if len(r) >= 2}
+    hit = []
+    for no in sorted(multi):
+        bad = sorted(r for r in refs[no] if r in multi and r != no)
+        if bad:
+            hit.append(f"权{no}（引用范围含 权{'、权'.join(map(str, bad))}）")
+    if hit:
+        rows.append({"check_type": "multi_dep", "scope": scope,
+                     "location": ",".join(re.findall(r"^权(\d+)", h)[0] for h in hit),
+                     "severity": "B",
+                     "detail": f"多项从属权利要求引用多项从属权利要求 {len(hit)} 处：{'；'.join(hit)}——中国专利法实施细则第二十二条第二款不允许（日本法允许），需提请客户/代理人调整引用关系",
+                     "src_snippet": "", "trans_snippet": ""})
+
+
+def check_abstract_said(trans_path, rows):
+    """v4.6.4 #9：摘要常照搬权1而残留「所述」；摘要不是权利要求，一般不用「所述」。"""
+    p = Path(trans_path).with_name("译文_abstract.txt")
+    if not p.exists():
+        return
+    t = p.read_text(encoding="utf-8-sig")
+    hits = [m.start() for m in re.finditer(r"所述(?!的)", t)]
+    if hits:
+        i = hits[0]
+        rows.append({"check_type": "abstract_said", "scope": "spec", "location": "摘要",
+                     "severity": "C",
+                     "detail": f"摘要出现「所述」{len(hits)} 处（摘要不是权利要求，一般不用「所述」，建议改为「该」或直接用名称）",
+                     "src_snippet": "", "trans_snippet": t[max(0, i - 10):i + 20].replace("\n", " ")})
+
+
+def check_step_count(scope, src_claims, trans_claims, rows):
+    """v4.6.4 #7：方法权项的工序对应（借 OA 二校 5-H-4）。日文「…工程と、」逐项并列，
+    中文应各有一个以「；」分隔的独立工序；中文分项少于日文 → 疑工序被并入他句或漏译。"""
+    for no, s in src_claims.items():
+        t = trans_claims.get(no)
+        if not t:
+            continue
+        s1 = re.sub(r"\s+", "", s)
+        nj = len(re.findall(r"(?:工程|ステップ|処理)と[、，]", s1))
+        if nj < 2:
+            continue
+        t1 = re.sub(r"\s+", "", t)
+        k = t1.find("：")
+        nc = t1[k:].count("；") + 1 if k >= 0 else 1
+        if nc < nj:
+            rows.append({"check_type": "step_count", "scope": scope, "location": str(no),
+                         "severity": "B",
+                         "detail": f"权{no}原文并列工序 {nj} 个（…工程と、），译文以「；」分隔的工序仅 {nc} 个——疑工序被并入他句或漏译",
+                         "src_snippet": s1[:60], "trans_snippet": t1[:60]})
+
+
+def check_qualifier_drop(scope, trans_claims, rows):
+    """v4.6.4 #6：同一部件的限定语完整性（借新申请校对「权利要求专有四查」1）。
+    多数处写「所述Ｘ的Ｙ」、少数处省成「所述Ｙ」→ 候选，须回原文核是否同为「前記Ｘの」。"""
+    full, where = {}, {}
+    for no, t in trans_claims.items():
+        for m in re.finditer(r"所述([\u4e00-\u9fa5A-Za-z0-9]{2,12}?)的([\u4e00-\u9fa5]{2,6})(?=[，。；、：\s]|所述|$)", t):
+            x = m.group(1)
+            if re.search(r"所述|进行|并|对|将|被|使", x) or len(x) > 8:
+                continue
+            full.setdefault((x, m.group(2)), []).append((no, x))
+    for (x0, y), lst in full.items():
+        if len(lst) < 2:
+            continue
+        bare = []
+        for no, t in trans_claims.items():
+            bare += [no for _ in re.finditer(r"所述" + re.escape(y) + r"(?![\u4e00-\u9fa5])", t)]
+        if bare and len(bare) < len(lst):
+            xs = sorted({x for _, x in lst})
+            rows.append({"check_type": "qualifier_drop", "scope": scope,
+                         "location": ",".join(str(n) for n in sorted(set(bare))),
+                         "severity": "C",
+                         "detail": (f"「所述{'/'.join(xs)}的{y}」{len(lst)} 处，但权{'、权'.join(map(str, sorted(set(bare))))}"
+                                    f"省作「所述{y}」{len(bare)} 处——请核原文是否同为「前記Ｘの」，同则补齐限定语"),
+                         "src_snippet": "", "trans_snippet": f"所述{y}"})
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="数字/编号类确定性检查 (v3.1.0 P1-2)")
+    parser.add_argument("--src", required=True, help="原文 txt")
+    parser.add_argument("--trans", required=True, help="译文 txt")
+    parser.add_argument("--scope", choices=["spec", "claim", "full", "oa"],
+                        default="spec", help="spec=说明书, claim=权利要求, oa=OA编号文本")
+    parser.add_argument("-o", "--output", required=True, help="输出 CSV 路径")
+    args = parser.parse_args()
+
+    src_text = Path(args.src).read_text(encoding="utf-8-sig")
+    trans_text = Path(args.trans).read_text(encoding="utf-8-sig")
+    is_claims = args.scope in ("claim", "claims")
+    if is_claims:
+        src_paras, trans_paras = split_claims(src_text), split_claims(trans_text)
+    else:
+        src_paras, trans_paras = split_paragraphs(src_text), split_paragraphs(trans_text)
+
+    rows = []
+    check_num_parity(args.scope, src_paras, trans_paras, rows)
+    check_family_seq(args.scope, src_paras, trans_paras, rows)
+    if is_claims:
+        check_claim_ref(args.scope, src_paras, trans_paras, rows)
+    check_para_ref(args.scope, src_paras, trans_paras, rows)
+    check_subsup_parity(args.scope, src_paras, trans_paras, rows)
+    check_pair_symbols(args.scope, trans_paras, rows)
+    check_target_equals_source(args.scope, src_paras, trans_paras, rows)
+    check_fullwidth_halfwidth(args.scope, trans_paras, rows)
+    check_multiplicative_frame(args.scope, src_paras, trans_paras, rows)
+    check_format_marks(args.scope, src_paras, trans_paras, src_text, trans_text, rows)
+    if is_claims:
+        check_func_words(args.scope, src_paras, trans_paras, rows)
+        check_multi_dep(args.scope, src_paras, trans_paras, rows)
+        check_step_count(args.scope, src_paras, trans_paras, rows)
+        check_qualifier_drop(args.scope, trans_paras, rows)
+    else:
+        check_abstract_said(args.trans, rows)
+
+    out_path = Path(args.output)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(
+            f, fieldnames=["check_type", "scope", "location", "severity",
+                           "detail", "src_snippet", "trans_snippet"])
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(f"{'='*60}")
+    print(f"  deterministic_checks 完成（scope={args.scope}）")
+    print(f"{'='*60}")
+    print(f"  原文段落/条数: {len(src_paras)} | 译文: {len(trans_paras)}")
+    by_type = Counter(r["check_type"] for r in rows)
+    for t, n in by_type.items():
+        print(f"  ⚠️  {t}: {n} 条候选")
+    if not rows:
+        print(f"  ✅ 未发现数字/编号类候选问题")
+    print(f"[INFO] 输出已保存: {out_path}")
+    print(f"[INFO] 所有条目为 severity=B 候选，须 A2/B 确认后才能升级为 issue")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
