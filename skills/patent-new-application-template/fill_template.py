@@ -584,15 +584,16 @@ def parse_source(src):
     # 有显式摘要标记时，不再用「空段后正文」猜摘要边界（权利要求内的公式图前后常有空段）
     children = expand_soft_break_paras(body)
 
+    # f0ec：章节标记也可能在浮动单格表格（w:tbl + tblpPr）里，预扫描须一并看表格
     _has_abs_mark = any(
         (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('摘要', '摘要书', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract')
-        for c in children if c.tag.split('}')[-1] == 'p')
+        for c in children if c.tag.split('}')[-1] in ('p', 'tbl'))
 
     # 源稿无「权利要求书」标记时：取最后一个「1、一种…」（或独占一段的「1、」+ 下段「一种…」）作为权利要求区起点
     _has_claims_mark = any(
         _is_claims_heading(get_text(c).strip()) or _claims_heading_inline(get_text(c).strip())
         or (_strip_bracket_prefix(get_text(c).strip()) or _norm_head(get_text(c).strip())) in ('权利要求书', '权利要求', '权利请求书', '权利要求の範囲')
-        for c in children if c.tag.split('}')[-1] == 'p')
+        for c in children if c.tag.split('}')[-1] in ('p', 'tbl'))
     _fb_claim_el = None
     if not _has_claims_mark:
         _ps = [c for c in children if c.tag.split('}')[-1] == 'p']
@@ -627,6 +628,26 @@ def parse_source(src):
             zone = 'claims'; pending_claim_no = None; blank_run = 0
 
         if tag == 'tbl':
+            # f0ec：章节标题可能放在浮动单格表格（w:tbl + tblpPr）里而非段落中
+            # （b2ed298edb904a73：「说 明 书 摘 要」「权 利 要 求 书」「说 明 书」都在表格里，
+            #  旧版只认 w:p，整份稿被当 body，摘要 245 块、发明名称取到摘要正文）。
+            # 整表文本去空白后等于章节标记时按标记切 zone，不当内容块。
+            _tt = get_text(child).strip()
+            _tn = _norm_head(_tt)
+            if not _tn:
+                continue                      # 纯空表格跳过，不带进摘要/正文
+            _th = _strip_bracket_prefix(_tt) or _tn
+            if _th in ('说明书',):
+                zone = 'body'; continue
+            if _is_claims_heading(_tt) or _th in ('权利要求书', '权利要求', '权利请求书', '权利要求の範囲'):
+                abs_seen_before_claims = (zone == 'abstract') or bool(abstract)
+                zone = 'claims'; pending_claim_no = None; continue
+            if _th in ('摘要', '摘要书', '说明书摘要', '说明书摘要书', 'ABSTRACT', 'Abstract'):
+                zone = 'abstract'; continue
+            if _th in ('附图', '说明书附图'):
+                zone = 'figures'; continue
+            if _level1_key(_tt) in LEVEL1_TARGET:
+                zone = 'body'; current = LEVEL1_TARGET[_level1_key(_tt)]; continue
             # 表格块（保留到对应 zone）
             if zone == 'figures':
                 continue
