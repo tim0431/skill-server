@@ -16,6 +16,9 @@ import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import threading as _threading
+SHUTTING_DOWN = _threading.Event()
 from pathlib import Path
 from urllib.parse import urlparse, unquote
 
@@ -2488,6 +2491,50 @@ def main():
     port = int(cfg["port"])
     srv = ThreadingHTTPServer((host, port), Handler)
     srv.daemon_threads = True
+
+    # 2026-12-01：优雅停机。原实现收到 SIGTERM 直接退出，systemd（KillMode=control-group）
+    # 会把正在跑的 worker 子进程一起杀掉，任务被标「服务重启中断」——已踩两次
+    # （28d5f197 孟莉、36c88ea4 zhouxin）。
+    # 现改为：收到 SIGTERM 后先置 SHUTTING_DOWN（拒新任务），等 running/queued 归零再退出。
+    # 需配合 unit 的 KillMode=mixed + TimeoutStopSec>=150，否则 systemd 会提前 SIGKILL 整个 cgroup。
+    # 2026-12-25：自测试环境定向移植到生产（测试已验证），不整体合并 test 分支。
+    import signal as _signal
+    import threading as _th
+    import time as _time
+
+    def _running_count():
+        try:
+            return len(db.q("SELECT id FROM tasks WHERE status IN ('running','queued')"))
+        except Exception:
+            return 0
+
+    def _graceful(signum, frame):
+        if SHUTTING_DOWN.is_set():
+            return
+        SHUTTING_DOWN.set()
+        log_line("SIGTERM: 优雅停机，等待运行中任务完成（当前 %d 个）" % _running_count())
+
+        def _drain():
+            deadline = _time.time() + 120
+            while _time.time() < deadline:
+                if _running_count() == 0:
+                    break
+                _time.sleep(2)
+            left = _running_count()
+            log_line("SIGTERM: 停机（剩余 %d 个任务未完成）" % left)
+            try:
+                srv.shutdown()
+            except Exception:
+                pass
+
+        _th.Thread(target=_drain, daemon=True).start()
+
+    try:
+        _signal.signal(_signal.SIGTERM, _graceful)
+        _signal.signal(_signal.SIGINT, _graceful)
+    except Exception:
+        pass
+
     print("agentweb listening on %s:%d" % (host, port), flush=True)
     log_line("START %s:%d" % (host, port))
     try:

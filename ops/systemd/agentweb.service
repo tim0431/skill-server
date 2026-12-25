@@ -3,6 +3,8 @@ Description=Patent work portal (agentweb)
 After=network.target
 
 [Service]
+KillMode=mixed
+TimeoutStopSec=180
 Type=simple
 WorkingDirectory=/opt/skill-server/agentweb
 ExecStart=/usr/bin/python3 /opt/skill-server/agentweb/server.py
