@@ -93,7 +93,7 @@ def main():
     if _all and _idx:
         cmd = [py, str(HERE / "apply_single_source_review.py"), "--issues", str(_all), "--index", str(_idx)]
         # review_b（门户统一复核）只写 _review_all.json，索引键为 bundle_all
-        for k in ("A", "B", "C", "claims", "original", "all"):
+        for k in ("A", "B", "C", "claims", "original", "all", "rejected"):
             p = ws / f"_review_{k}.json"
             if p.is_file():
                 cmd += ["--review", f"{k}={p}"]

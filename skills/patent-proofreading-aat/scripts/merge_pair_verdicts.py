@@ -175,8 +175,10 @@ def main():
             sq, tq = norm(it.get('src_text')), norm(it.get('trans_text'))
             src_body = norm(src_map.get(meta.get('src_no'), ''))
             trans_body = norm(trans_map.get(meta.get('trans_no'), ''))
-            ok_src = (not sq) or (len(sq) >= MIN_QUOTE and sq in src_body)
-            ok_trans = (not tq) or (len(tq) >= MIN_QUOTE and tq in trans_body)
+            _min_s = min(MIN_QUOTE, len(src_body)) if src_body else MIN_QUOTE
+            _min_t = min(MIN_QUOTE, len(trans_body)) if trans_body else MIN_QUOTE
+            ok_src = (not sq) or (len(sq) >= _min_s and sq in src_body)
+            ok_trans = (not tq) or (len(tq) >= _min_t and tq in trans_body)
             if not (ok_src and ok_trans):
                 unverified.append({'pair': pid, 'type': it.get('type'),
                                    'src_ok': ok_src, 'trans_ok': ok_trans})
@@ -191,10 +193,10 @@ def main():
                 'id': f"{pid}-{n_issue}",
                 'type': typ,
                 'source': source,
-                'description': (it.get('reason') or '').strip(),
+                'description': (it.get('description') or it.get('reason') or '').strip(),
                 'src_text': it.get('src_text') or '',
                 'trans_text': it.get('trans_text') or '',
-                'suggestion': (it.get('suggest') or '').strip(),
+                'suggestion': (it.get('suggestion') or it.get('suggest') or '').strip(),
                 'pair_id': pid,
                 'pair_kind': meta['kind'],
                 # 引文本脚本已按「所属段」核验通过（不通过的根本没进来），
@@ -243,8 +245,12 @@ def main():
             cross_in += 1
             pno = as_int(it.get('paragraph'))
             sq, tq = norm(it.get('src_text')), norm(it.get('trans_text'))
-            ok_src = (not sq) or (len(sq) >= MIN_QUOTE and sq in norm(src_map.get(pno, '')))
-            ok_trans = (not tq) or (len(tq) >= MIN_QUOTE and tq in norm(trans_map.get(pno, '')))
+            _sb = norm(src_map.get(pno, ''))
+            _tb = norm(trans_map.get(pno, ''))
+            _min_s = min(MIN_QUOTE, len(_sb)) if _sb else MIN_QUOTE
+            _min_t = min(MIN_QUOTE, len(_tb)) if _tb else MIN_QUOTE
+            ok_src = (not sq) or (len(sq) >= _min_s and sq in _sb)
+            ok_trans = (not tq) or (len(tq) >= _min_t and tq in _tb)
             if not (ok_src and ok_trans):
                 unverified.append({'pair': f'X{pno}', 'type': it.get('type'),
                                    'src_ok': ok_src, 'trans_ok': ok_trans})
@@ -254,10 +260,10 @@ def main():
             rec = {'id': f"X{pno}-{cross_out}",
                    'type': typ,
                    'source': 'original' if '原文' in typ else 'translation',
-                   'description': (it.get('reason') or '').strip(),
+                   'description': (it.get('description') or it.get('reason') or '').strip(),
                    'src_text': it.get('src_text') or '',
                    'trans_text': it.get('trans_text') or '',
-                   'suggestion': (it.get('suggest') or '').strip(),
+                   'suggestion': (it.get('suggestion') or it.get('suggest') or '').strip(),
                    'discovered_by': 'A1-cross'}
             if args.scope == 'claims':
                 rec['claim_no'] = pno

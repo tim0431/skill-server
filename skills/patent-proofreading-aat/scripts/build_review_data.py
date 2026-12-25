@@ -726,7 +726,8 @@ def build_section(section_id: str, title: str, issues: list[dict],
                        for c in BUCKET_ORDER if bucket_count[c]) or '无'
     summary_parts.append(f'发现问题：{_bdesc}')
     if unranked:
-        summary_parts.append(f'另有 {unranked} 条未参与六栏排序（缺 _ranking.json）')
+        _why_unr = '未参与排序（复核不成立/被排除）' if RANK_MAP else '缺 _ranking.json'
+        summary_parts.append(f'另有 {unranked} 条未参与六栏排序（{_why_unr}）')
 
     return {
         'id': section_id,

@@ -467,6 +467,12 @@ def main():
 
         # 2. 检查项核销
         missing_items = check_items(cov.get("items_executed"), required)
+        if missing_items and is_sampling_auditor(role, agent) and (
+            cov.get("no_sample") is True or parse_checked(cov.get("checked"))
+        ):
+            notes.append({"file": fname, "agent_role": role,
+                          "note": f"C 抽样按 checked/no_sample 认定，豁免 items_missing: {cov.get('items_executed')}"})
+            missing_items = []
         if missing_items:
             violations.append({
                 "file": fname, "agent_role": role, "scope": scope,

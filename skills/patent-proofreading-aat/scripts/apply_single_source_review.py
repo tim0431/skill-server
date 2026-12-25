@@ -354,6 +354,9 @@ def main():
 
         # ── 分档
         is_mono = i["route_class"] == "mono_hint"
+        _v_norm = str(verdict or "").strip()
+        if _v_norm in ("撤销", "不成立", "驳回") or _v_norm.startswith(("不成立", "建议不改")):
+            verdict = "撤销"
         if verdict == "撤销":
             # v4.0.6：关系类（强度/集合/管辖/量化/义项）不得因「只是语气/风格」整条消失。
             # 这类错误在中文里往往比原文更通顺，撤销门槛比一般体例项低得多；
@@ -441,6 +444,8 @@ def main():
             TIER_SINGLE_DOWN: ("降级", "main"),
             TIER_SINGLE_DROP: ("建议不改", "archive"),   # 单源且复核认为不构成缺陷
             TIER_WITHDRAWN: ("撤销", "archive"),         # 被判不成立 → 进「已被否定」栏留档（2026-12-02 起不再隐藏）
+            TIER_DROP: ("撤销", "hidden"),               # 仅 M 路且复核撤销 → 完全不展示
+            TIER_MONO: ("单语提示", "hidden"),           # 单语提示未过统一 B → 默认不展示
         }.get(i.get("tier"))
         if _disp:
             i["review_status"], i["display"] = _disp
@@ -448,10 +453,12 @@ def main():
         # v4.0.11：段号体系差异不再作为问题上报。
         # 两侧段号是各自排版产物（译文删段/并段必然导致编号不同），把它当缺陷报
         # 只会制造噪声——2026-11-20 报告里 232853 的 4 条「格式规范」全属此类。
-        _NUMKEY = ('段落编号', '段落号', '段号', '未标注段落号', '编号不连续', '段落编号体系')
-        _txt = str(i.get('description') or '') + str(i.get('type') or '')
-        if any(k in _txt for k in _NUMKEY) and (
-                '编号' in str(i.get('type') or '') or '格式' in str(i.get('type') or '')):
+        _NUMKEY_STRICT = ('段落编号体系', '未标注段落号', '编号不连续', '段号体系', '段落编号')
+        _typ_s = str(i.get('type') or '')
+        _desc_s = str(i.get('description') or '')
+        _txt = _desc_s + _typ_s
+        if (('编号' in _typ_s and any(k in _txt for k in ('段落编号', '段落号', '段号', '未标注', '不连续')))
+                or any(k in _desc_s for k in _NUMKEY_STRICT)):
             # v4.2.7：归档必须同时改 tier —— 两份交付件分别读 tier（md）与 tier_html（HTML），
             # 只写 display 时该条目照旧出现在「单源·复核维持」必改清单里，n_main 一并虚高。
             i['display'] = 'archive'
