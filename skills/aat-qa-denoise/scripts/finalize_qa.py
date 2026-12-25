@@ -171,7 +171,9 @@ def generate_html_report(
     total = len(qa_list)
     noise_cnt = len(noise_items)
     kept_cnt = len(must_fix_items) + len(term_confirm_items)
-    noise_pct = (noise_cnt / total * 100.0) if total else 0.0
+    ignored_cnt = len(already_ignored_items)
+    active_total = kept_cnt + noise_cnt
+    noise_pct = (noise_cnt / active_total * 100.0) if active_total else 0.0
 
     # Group noise cleanly by (term_str, code_name) — no internal source tags or reasons shown
     noise_by_group: Dict[Tuple[str, str], List[Tuple[Dict[str, Any], Dict[str, Any]]]] = collections.defaultdict(list)
@@ -314,7 +316,8 @@ def generate_html_report(
   <section class="stats">
     <div class="stat"><div class="num">{total}</div><div class="lbl">QA检查结果</div></div>
     <div class="stat"><div class="num">{kept_cnt}</div><div class="lbl">保留</div></div>
-    <div class="stat s-ok"><div class="num">{noise_cnt} ({noise_pct:.1f}%)</div><div class="lbl">噪声</div></div>
+    <div class="stat s-ok"><div class="num">{noise_cnt} ({noise_pct:.1f}%)</div><div class="lbl">噪声（占非预忽略）</div></div>
+    <div class="stat"><div class="num">{ignored_cnt}</div><div class="lbl">导入前已忽略</div></div>
   </section>
 
   <div class="toolbar">
