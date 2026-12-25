@@ -97,6 +97,20 @@ LEVEL1_ORDER = ["技术领域", "背景技术", "发明内容", "附图说明", 
 LEVEL2 = ["现有技术文献", "专利文献", "发明所要解决的课题",
           "用于解决课题的手段", "发明效果", "附图标记说明"]
 
+# 二级标题别名（AI 稿不同译法）+ 方括号写法归一：「[现有技术文献]」→「现有技术文献」
+LEVEL2_ALIAS = set(LEVEL2) | {"发明要解决的课题", "用于解决问题的手段", "非专利文献"}
+_L2_BRACKET_RE = re.compile(r'^[\[【]([^\]】]{1,30})[\]】]$')
+
+
+def norm_level2_heading(s):
+    """整段为方括号/全角括号包住的二级标题时，去括号返回纯文本；否则返回 None。
+    只认 LEVEL2_ALIAS 内的标题，正文里的「[表1]」等方括号段不受影响。"""
+    m = _L2_BRACKET_RE.match(s.strip())
+    if not m:
+        return None
+    inner = re.sub(r'\s+', '', m.group(1))
+    return inner if inner in LEVEL2_ALIAS else None
+
 # 权利要求内容修正（案件特定：源文件原文 -> 目标）。默认空，按需填写。
 # 例：{"10、根据权利要求1所述的按压开关": "10、根据权利要求1至9中任一项所述的按压开关"}
 CLAIM_FIXES = {}
@@ -774,11 +788,16 @@ def parse_source(src):
         # 构造块（此时必为纯文本段：含图段已在上方处理）
         parts = norm_parts(extract_parts(p))
         # 「选择图」标记规范化（AI 稿常写作「[选择图、图2」，缺右括号）
+        # 二级标题方括号去除（AI 稿常写作「[现有技术文献]」「【专利文献】」，成品不带括号）
         if not any(k == 'br' for k, _, _ in parts):
             joined = ''.join(t for k, t, _ in parts if k == 't')
             fixed = norm_select_fig(joined)
             if fixed != joined:
                 parts = [('t', fixed, None)]
+            else:
+                l2 = norm_level2_heading(joined)
+                if l2 is not None:
+                    parts = [('t', l2, None)]
         # 段落号【全角数字】转半角（【０００１】→【0001】）
         if is_para_no(ts):
             parts = [(k, fullwidth_digits_to_halfwidth(t), v) for k, t, v in parts]
