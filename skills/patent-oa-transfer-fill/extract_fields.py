@@ -78,6 +78,62 @@ def normalize_kangxi(s):
 # ---------------------------------------------------------------
 # OA 通知书字段
 # ---------------------------------------------------------------
+# 26条4款含「清楚」与「支持」两要件，理由须从正文判，不能一律「不清楚」
+# （ac2c：199834 正文为「得不到说明书的支持」，属支持要件，旧硬编码会误输出「不明瞭」）
+_R264_SUP = re.compile(r'得不到说明书的?支持|得不到支持|未以说明书为依据|没有以说明书为依据|无法得到说明书的?支持|得不到说明书支持|得不到说明书的有效支持|不支持')
+_R264_CLA = re.compile(r'不清楚|不明确|保护范围.{0,8}不清|含义.{0,8}不确定')
+
+
+def _claim_nums(text):
+    """把「1-3、6、8」「1至9」这类权项串展开成号集合；无法解析返回空集。"""
+    out = set()
+    for a, b in re.findall(r'(\d+)\s*(?:[-～~至到]\s*(\d+))?', text or ''):
+        a = int(a)
+        b = int(b) if b else a
+        out.update(range(a, b + 1) if 0 <= b - a < 500 else (a, b))
+    return out
+
+
+# 句中「权利要求N…」的号串（含区间/顿号/和及或），用于判断该句在评述哪些权项
+_R_CLAIM_REF = re.compile(r'权利要求\s*([\d\-～~至到,，、和及或\s]*)')
+# 其他法条的评述句不参与 26条4款 的理由判定，避免跨法条串味
+_R_OTHER_LAW = re.compile(r'22条|26条第3款|实施细则|2条第2款|33条')
+
+
+def _reason_26_4(claims_str, full):
+    """按本组权项号在正文找 26条4款 的评述，判「支持」还是「清楚」要件。
+
+    26条4款含两个要件，旧版一律硬编码「不清楚」→ 日文「不明瞭」，
+    支持要件的案子（ac2c/199834「得不到说明书的支持」）会被写错。
+    判定顺序：①法条句自身 ②法条句前后窗口内明确评述本组权项的句子
+    ③窗口内未点名权项的通用句。全都无信号时沿用旧默认「不清楚」，不借用别组理由。
+    """
+    nums = _claim_nums(claims_str)
+    sentences = [x for x in re.split(r'[。；;]|\n', full or '') if x]
+    anchors = [k for k, x in enumerate(sentences) if '26条第4款' in x]
+    for k in anchors:
+        # 理由常写在法条句之前（「…得不到说明书的支持。因此，权利要求1不符合…」）
+        window = sentences[max(0, k - 4):k + 2]
+        specific, generic = [], []
+        for x in window:
+            if _R_OTHER_LAW.search(x):
+                continue
+            ref = set()
+            for g in _R_CLAIM_REF.findall(x):
+                ref |= _claim_nums(g)
+            if ref & nums:
+                specific.append(x)
+            elif not ref:
+                generic.append(x)
+        for bucket in (specific, generic):
+            blob = ''.join(bucket)
+            if _R264_SUP.search(blob):
+                return '不支持'
+            if _R264_CLA.search(blob):
+                return '不清楚'
+    return '不清楚'
+
+
 def extract_oa(oa_path):
     full, pages = pdf_text(oa_path)
     oa = {}
@@ -156,7 +212,7 @@ def extract_oa(oa_path):
             '理由': m.group(4),
             '类别': '22条',
         })
-    # 专利法第26条第4款（不清楚）
+    # 专利法第26条第4款（清楚/支持两要件，理由从正文判）
     for m in re.finditer(
             r'权利要求\s*([\d\-～,，、]+)\s*不符合专利法第\s*(\d+)\s*条第\s*(\d+)\s*款的规定',
             seg):
@@ -164,7 +220,7 @@ def extract_oa(oa_path):
             oa['结论性意见'].append({
                 '权利要求': m.group(1),
                 '法条': f"专利法第{m.group(2)}条第{m.group(3)}款",
-                '理由': '不清楚',
+                '理由': _reason_26_4(m.group(1), joined),
                 '类别': '26条4款',
             })
     # 实施细则（如第22条 多重引用）
