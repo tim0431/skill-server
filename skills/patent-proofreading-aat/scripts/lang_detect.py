@@ -41,7 +41,10 @@ except Exception:                                       # noqa: BLE001
         "帯層囲円済測導電満複雑補傷込働"
     )
 
-KANA = re.compile(r"[\u3041-\u309f\u30a0-\u30ff]")
+# 7ae5/a87d：U+30FB「・」与 U+30FC「ー」是中日通用符号（中文符号说明分隔符「・・・」、
+# 延长号），不是日文独有假名字母。计入会让纯中文译文（如 235307 译文 126 次「・・・」）
+# 误判 ja>ja unsupported。假名计数排除这两个码位，只统计真正的平/片假名；阈值不变。
+KANA = re.compile(r"[\u3041-\u309f\u30a0-\u30fa\u30fd-\u30ff]")
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 LATIN = re.compile(r"[A-Za-z]")
 UMLAUT = re.compile(r"[äöüßÄÖÜ]")
@@ -120,11 +123,14 @@ def detect_lang(text, sample=None):
         return "", {**detail, "reason": "有效字符太少，判不出"}
 
     # ① 假名：日文独有特征。真实日文专利文本必然大量出现（である・および・する…）
-    if _ratio(n_kana, east) >= 0.005 or (n_kana >= 30 and _ratio(n_kana, east) >= 0.002):
+    # 拉丁字母占多数时，少量假名只是夹在英文稿里的日文标题（如「特許請求の範囲」），不能据此判 ja
+    _latin_major = _ratio(n_latin, n_alpha) > 0.5 and n_kana < 30
+    if not _latin_major and (_ratio(n_kana, east) >= 0.005 or (n_kana >= 30 and _ratio(n_kana, east) >= 0.002)):
         return "ja", {**detail, "reason": f"假名 {n_kana} 个，占表意字符 {detail['kana_ratio']}"}
 
-    # ② 拉丁字母占优 → 西文
-    if _ratio(n_latin, n_alpha) > 0.5:
+    # ② 拉丁字母占优 → 西文。但无假名、汉字多于拉丁单词数时是夹大量学名/序列的中文稿（5aa3：latin 0.70 仍是中文）
+    _zh_heavy = n_kana < 30 and n_cjk >= 200 and n_zh_p >= 20 and n_cjk >= len(WORD.findall(t))
+    if _ratio(n_latin, n_alpha) > 0.5 and not _zh_heavy:
         words = [w.lower() for w in WORD.findall(t)]
         de_hits = sum(1 for w in words if w in DE_STOP)
         de_rate = _ratio(de_hits, len(words))

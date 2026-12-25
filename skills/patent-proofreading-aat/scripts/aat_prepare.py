@@ -155,16 +155,31 @@ def main():
 
     # 3. 权利要求：保留权项标记，按权项号聚合 segId
     claims_map = {}
+    abstract_ids, drawing_ids = [], []
     cur = None
+    tail_sec = None
     src_claim_lines, trg_claim_lines = [], []
+    _END_RE = re.compile(r'【\s*書類名\s*】\s*(要約書|図面)|^\s*(?:要約書?|図面|说明书摘要|摘要|附图|说明书附图)\s*$')
     for s in claim_segs:
-        cn = claim_no_of(s)
-        if cn is not None:
-            cur = cn
-        if cur is not None:
-            claims_map.setdefault(cur, []).append(s['id'])
-        src_claim_lines.append(str(s['src']).strip())
-        trg_claim_lines.append(str(s['trg']).strip())
+        _fl = first_line(s.get('src', ''))
+        _ft = first_line(s.get('trg', ''))
+        _m = _END_RE.search(_fl) or _END_RE.search(_ft)
+        if _m and claim_no_of(s) is None:
+            cur = None
+            _tok = _m.group(0)
+            tail_sec = 'drawings' if ('図' in _tok or '图' in _tok) else 'abstract'
+        if tail_sec is None:
+            cn = claim_no_of(s)
+            if cn is not None:
+                cur = cn
+            if cur is not None:
+                claims_map.setdefault(cur, []).append(s['id'])
+            src_claim_lines.append(str(s['src']).strip())
+            trg_claim_lines.append(str(s['trg']).strip())
+        elif tail_sec == 'drawings':
+            drawing_ids.append(s['id'])
+        else:
+            abstract_ids.append(s['id'])
     src_claims = '\n'.join(l for l in src_claim_lines if l)
     trg_claims = '\n'.join(l for l in trg_claim_lines if l)
     # 用 claim_mark 复核权项号集合（与下游 load_units 同口径）
@@ -218,6 +233,8 @@ def main():
         'claimCount': len(src_claim_nos),
         'spec': {str(no): sid for no, sid in spec_map.items()},
         'claims': {str(cn): ids for cn, ids in claims_map.items()},
+        'abstract': abstract_ids,
+        'drawings': drawing_ids,
         'segments': [
             {'id': s['id'], 'idx': s.get('idx', i),
              'scope': 'spec' if i < boundary else 'claims'}

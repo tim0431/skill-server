@@ -125,8 +125,16 @@ def build_maps(src_spec_text, trans_spec_text, src_claim_text, trans_claim_text)
 
 
 def texts_for(i, sp, tp, sc, tc):
-    if i.get("scope") == "claims" or i.get("claim_no"):
-        n = int(i["claim_no"])
+    if i.get("scope") == "claims" or i.get("claim_no") is not None:
+        raw_cn = i.get("claim_no")
+        if raw_cn is None:
+            raw_cn = para_of(i)
+        if raw_cn is None:
+            return "（未取到）", "（未取到）"
+        try:
+            n = int(raw_cn)
+        except (TypeError, ValueError):
+            return "（未取到）", "（未取到）"
         return sc.get(n, "（未取到）"), tc.get(n, "（未取到）")
     p = para_of(i)
     if str(p) == "摘要":
@@ -322,8 +330,11 @@ def main():
                 else:
                     m = re.search(r"(\d{1,3})", _loc)
                     if m:
-                        # 裸数字分不清说明书还是权利要求：先按记录 scope，取不到再换另一侧
-                        row["paragraph"] = int(m.group(1))
+                        # 裸数字按记录 scope 归属；取不到再由镜像分支换另一侧
+                        if row["scope"] == "claims":
+                            row["claim_no"] = int(m.group(1))
+                        else:
+                            row["paragraph"] = int(m.group(1))
             ja, zh = texts_for(row, sp, tp, sc, tc)
             # ⚠️ texts_for 取不到时返回哨兵字符串「（未取到）」而不是空串，
             # 用 `not ja` 判断永远不成立（首版实测：镜像回退形同虚设）。
@@ -333,12 +344,12 @@ def main():
                 # 先做一次镜像尝试：paragraph→claim_no，claim_no→paragraph。
                 alt = dict(row)
                 if row.get("paragraph") is not None and sc:
-                    alt["claim_no"] = row["paragraph"]; alt.pop("paragraph", None)
+                    alt["claim_no"] = row["paragraph"]; alt.pop("paragraph", None); alt["scope"] = "claims"
                     _ja2, _zh2 = texts_for(alt, sp, tp, sc, tc)
                     if not (_ja2 == "（未取到）" and _zh2 == "（未取到）"):
                         ja, zh, row = _ja2, _zh2, alt
                 elif row.get("claim_no") is not None and sp:
-                    alt["paragraph"] = row["claim_no"]; alt.pop("claim_no", None)
+                    alt["paragraph"] = row["claim_no"]; alt.pop("claim_no", None); alt["scope"] = "spec"
                     _ja2, _zh2 = texts_for(alt, sp, tp, sc, tc)
                     if not (_ja2 == "（未取到）" and _zh2 == "（未取到）"):
                         ja, zh, row = _ja2, _zh2, alt

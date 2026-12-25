@@ -792,6 +792,8 @@ def main():
     print(f"  concept:   {stats.get('concept', 0)}", file=sys.stderr)
     print(f"  not_found: {stats.get('not_found', 0)}", file=sys.stderr)
     print(f"  total:     {len(results)}", file=sys.stderr)
+    if args.mode == 'reverse' and results and stats.get('not_found', 0) / len(results) >= 0.5:
+        print(f"⚠️  降级提示：无母案外文原文（reverse 模式），{stats.get('not_found', 0)}/{len(results)} 项未自动命中，请结合母案中文人工复核术语映射。", file=sys.stderr)
 
     # 写入 CSV
     with open(args.output, 'w', encoding='utf-8', newline='') as f:
