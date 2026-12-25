@@ -72,9 +72,19 @@ LEVEL1_TARGET = {
 
 
 def _level1_key(ts):
-    """全角【技术领域】按半角 [技术领域] 查 LEVEL1_TARGET。"""
+    """全角【技术领域】按半角 [技术领域] 查 LEVEL1_TARGET；兼容「[技术领域] FIELD」「附图的简单说明：BRIEF ...」中英双语标题。"""
     m = re.match(r'^【([^】]{1,16})】$', ts)
     k = '[' + m.group(1) + ']' if m else ts
+    if k not in LEVEL1_TARGET:
+        # 中英双语标题：如「[技术领域] FIELD」「[具体实施方式]DETAILED DESCRIPTION」「附图的简单说明：BRIEF DESCRIPTION ...」
+        mb = re.match(r'^([\[【][^\]】]{1,16}[\]】])\s*[A-Za-z][A-Za-z\s,./-]*$', ts)
+        if mb:
+            inner = mb.group(1)
+            k = '[' + inner[1:-1] + ']' if inner.startswith('【') else inner
+        else:
+            mc = re.match(r'^([\u4e00-\u9fff]{2,12})\s*[:：]?\s*[A-Za-z][A-Za-z\s,./-]*$', ts)
+            if mc:
+                k = mc.group(1)
     if k not in LEVEL1_TARGET:
         # 71e8：「用于实施本发明的方式」「用于实施本发明の方式」按「用于实施发明的方式」查
         k2 = k.replace('本发明', '发明').replace('の', '的')
@@ -389,6 +399,156 @@ def collect_image_map(doc):
     return img_map
 
 
+
+def _block_text(block):
+    kind = block[0]
+    if kind == 'para':
+        return ''.join(t for k, t, _ in block[1] if k == 't').strip()
+    if kind == 'copy':
+        return get_text(block[1]).strip()
+    return ''
+
+
+def _is_ref_signs_block(txt):
+    """判断是否为无标题的附图标记说明块（如「1、1A・・・第一支承部件；\n1B・・・基部；...」）。"""
+    if not txt:
+        return False
+    lines = [ln.strip() for ln in re.split(r'[\n；;]+', txt) if ln.strip()]
+    if len(lines) < 2:
+        return False
+    pat = re.compile(r'^[0-9０-９A-Za-z]+(?:[、,，.．~～\-][0-9０-９A-Za-z]+)*\s*[：:・·\-—]+')
+    hits = sum(1 for ln in lines[:10] if pat.match(ln))
+    return hits >= 2
+
+
+def _split_unheaded_body(preamble, sections):
+    """源稿完全没有任何一级标题（如 WO 全文译稿 / patent-wo-fulltext-export 导出件）时，
+    按专利说明书固有行文顺序兜底切分：技术领域 → 背景技术 → 发明内容 → 附图说明 → 具体实施方式。
+    若源稿已有任一级标题，直接跳过（零影响现有案件）。"""
+    if any(sections[k] for k in LEVEL1_ORDER) or len(preamble) < 3:
+        return
+
+    texts = [_block_text(b) for b in preamble]
+
+    # 1) 分离开头真正前置段（公开号、关联申请/优先权、孤立表标记等）
+    real_preamble = []
+    start = 0
+    _pre_pat = re.compile(
+        r'^(?:[A-Z]{2}\d+[A-Z0-9]*$'
+        r'|[\[【]\s*(?:表|表格)\s*\d+\s*[\]】]$'
+        r'|(?:相关申请|参照关联申请|关联申请|优先权))'
+    )
+    _prio_pat = re.compile(r'^本申请.*?(?:主张|要求).*?优先权')
+    while start < len(preamble):
+        t = texts[start]
+        if preamble[start][0] == 'tbl':
+            break
+        if _pre_pat.match(t) or _prio_pat.match(t):
+            real_preamble.append(preamble[start])
+            start += 1
+        else:
+            break
+
+    body_list = list(preamble[start:])
+    body_texts = list(texts[start:])
+    if len(body_list) < 2:
+        return
+
+    # 2) 末尾独立的优先权声明按模板惯例提取到前置段（常见于 WO 全文末尾）
+    tail_preamble = []
+    for k in range(len(body_list) - 1, max(-1, len(body_list) - 4), -1):
+        t = body_texts[k]
+        if _prio_pat.match(t) and len(t) <= 400:
+            tail_preamble.insert(0, body_list.pop(k))
+            body_texts.pop(k)
+            break
+
+    if len(body_list) < 2:
+        return
+
+    # 3) 定位具体实施方式起点 imp_idx 与附图说明起点 fig_idx
+    _imp_pat = re.compile(
+        r'^(?:(?:以下|下面|接下来|现在)[，,、\s]*(?:参照附图|结合附图|参考附图|对本(?:发明|公开|申请|实施方式))'
+        r'|(?:以下|下面)[，,、\s]*对.*?(?:实施方式|实施例).*?(?:进行说明|说明如下)'
+        r'|[【\[]?\s*实施(?:方式|例)\s*[1一]?\s*[】\]]?'
+        r'|（第[一1]实施(?:方式|例)）)'
+    )
+    _fig_line_pat = re.compile(r'^图\s*[1-9０-９]')
+    _fig_multi_pat = re.compile(r'图\s*[1-9０-９][^。\n]{0,60}(?:是|为|示出|表示)')
+
+    imp_idx = next((i for i, t in enumerate(body_texts) if _imp_pat.match(t)), None)
+    search_end = imp_idx if imp_idx is not None else len(body_texts)
+    fig_idx = next((i for i in range(search_end) if _fig_line_pat.match(body_texts[i])), None)
+
+    if imp_idx is None and fig_idx is not None:
+        j = fig_idx + 1
+        while j < len(body_texts):
+            tj = body_texts[j]
+            if _fig_line_pat.match(tj) or (len(_fig_multi_pat.findall(tj)) >= 2 and len(tj) <= 300):
+                j += 1
+            else:
+                break
+        if j < len(body_texts) and (len(body_texts) - j) >= 2:
+            imp_idx = j
+
+    pre_fig_end = fig_idx if fig_idx is not None else imp_idx
+    # 守卫：至少识别出具体实施方式起点，才确认是完整无标题说明书
+    if imp_idx is None:
+        return
+
+    # 4) 在 [0, pre_fig_end) 定位背景技术起点 bg_idx 与发明内容起点 inv_idx
+    _bg_pat = re.compile(
+        r'^(?:以往|过去|传统上|现有技术|背景技术|近年来|至今为止|已知|通常[，,])'
+        r'|^(?:专利文献|非专利文献)\s*[1-9０-９]'
+    )
+    bg_idx = next((i for i in range(pre_fig_end) if _bg_pat.match(body_texts[i])), None)
+
+    _bg_cont_pat = re.compile(
+        r'^(?:专利文献|非专利文献)\s*\d*'
+        r'|^(?:然而|但是|不过|可是|因此[，,]\s*(?:期望|希望)|为此[，,]\s*(?:期望|希望))'
+    )
+    _bg_problem_pat = re.compile(r'(?:期望提供|希望提供|课题在于|问题在于)')
+    _inv_pat = re.compile(
+        r'^(?:发明所要解决的(?:课题|问题)|用于解决(?:课题|问题)的手段|发明内容'
+        r'|为了解决|为解决|鉴于上述|针对上述|一种|根据本(?:发明|公开|申请)'
+        r'|本(?:发明|公开|申请)(?:的(?:一|另一)?(?:实施方式|实施例|方面|目的))?[^。\n]{0,30}?(?:提供|具有|包括|具备|在于|旨在|目的在于|实现)'
+        r'|上述(?:的)?.*?(?:能够|可以|在产生了))'
+    )
+    inv_start_search = (bg_idx + 1) if bg_idx is not None else 0
+    inv_idx = None
+    for i in range(inv_start_search, pre_fig_end):
+        t = body_texts[i]
+        if _bg_cont_pat.match(t):
+            continue
+        if _bg_problem_pat.search(t) and not re.match(r'^(?:为了解决|为解决|本(?:发明|公开)的(?:实施方式)?.*?(?:具有|包括|具备))', t):
+            continue
+        if _inv_pat.match(t):
+            inv_idx = i
+            break
+
+    tech_end = bg_idx if bg_idx is not None else (inv_idx if inv_idx is not None else pre_fig_end)
+    if tech_end > 0:
+        sections['技术领域'].extend(body_list[:tech_end])
+    if bg_idx is not None:
+        bg_end = inv_idx if inv_idx is not None else pre_fig_end
+        sections['背景技术'].extend(body_list[bg_idx:bg_end])
+    if inv_idx is not None:
+        sections['发明内容'].extend(body_list[inv_idx:pre_fig_end])
+    if fig_idx is not None:
+        sections['附图说明'].extend(body_list[fig_idx:imp_idx])
+    sections['具体实施方式'].extend(body_list[imp_idx:])
+
+    # 5) 具体实施方式末尾若为无标题的附图标记说明，补入二级标题「附图标记说明」
+    imp_list = sections['具体实施方式']
+    if imp_list:
+        last_txt = _block_text(imp_list[-1])
+        prev_txt = _block_text(imp_list[-2]) if len(imp_list) >= 2 else ''
+        if _is_ref_signs_block(last_txt) and prev_txt not in ('附图标记说明', '符号说明', '附图标记的说明'):
+            imp_list.insert(-1, ('para', [('t', '附图标记说明', None)]))
+
+    preamble[:] = real_preamble + tail_preamble
+
+
 def parse_source(src):
     doc = Document(src)
     body = doc.element.body
@@ -405,6 +565,7 @@ def parse_source(src):
     pending_claim_no = None  # 待加序号的权利要求编号
     claim_seq = 0
     blank_run = 0            # 连续空段计数（claims 内识别摘要边界）
+    abs_seen_before_claims = False  # 摘要是否在权利要求之前已出现过（如 WO 全文体例）
 
     # 有显式摘要标记时，不再用「空段后正文」猜摘要边界（权利要求内的公式图前后常有空段）
     children = expand_soft_break_paras(body)
@@ -441,13 +602,14 @@ def parse_source(src):
                 if _one:
                     _fb_claim_el = _ps[_one[-1]]
 
-    for child in children:
+    for _cidx, child in enumerate(children):
         tag = child.tag.split('}')[-1]
 
-        if child is _fb_claim_el and zone == 'body':
+        if child is _fb_claim_el and (zone == 'body' or (zone == 'abstract' and current is None)):
             # 权利要求排在正文之前、又没有摘要标记：此前收集的前置段落（摘要正文、选择图说明）归入摘要
-            if current is None and not _has_abs_mark and not abstract and preamble:
+            if zone == 'body' and current is None and not _has_abs_mark and not abstract and preamble:
                 abstract.extend(preamble); del preamble[:]
+            abs_seen_before_claims = (zone == 'abstract') or bool(abstract)
             zone = 'claims'; pending_claim_no = None; blank_run = 0
 
         if tag == 'tbl':
@@ -461,6 +623,8 @@ def parse_source(src):
                 abstract.append(tbl_block)
             elif current is not None:
                 sections[current].append(tbl_block)
+            elif zone == 'body':
+                preamble.append(tbl_block)
             continue
 
         if tag != 'p':
@@ -478,10 +642,12 @@ def parse_source(src):
         if _h in ('说明书',):
             zone = 'body'; continue
         if _is_claims_heading(ts) or _h in ('权利要求书', '权利要求', '权利请求书', '权利要求の範囲'):
+            abs_seen_before_claims = (zone == 'abstract') or bool(abstract)
             zone = 'claims'; pending_claim_no = None; continue
         _inline = _claims_heading_inline(ts)
         if _inline and zone != 'claims':
             # 标题与正文同段：以正文内容作为权利要求区首段
+            abs_seen_before_claims = (zone == 'abstract') or bool(abstract)
             zone = 'claims'; pending_claim_no = None
             claims.append(('para', [('t', _inline, None)]))
             continue
@@ -503,6 +669,7 @@ def parse_source(src):
 
         # 一级标题
         if _level1_key(ts) in LEVEL1_TARGET:
+            zone = 'body'
             current = LEVEL1_TARGET[_level1_key(ts)]
             continue
 
@@ -563,6 +730,40 @@ def parse_source(src):
         # 「根据权利要求1所述的…」「如权利要求…」开头、或用 Word 自动编号（numPr）的段仍是权利要求（序号另起一段/自动编号时正文不以数字开头）
         _pPr = p.find(qn('w:pPr'))
         _auto_num = _pPr is not None and _pPr.find(qn('w:numPr')) is not None
+        # 若摘要已在文首出现过，claims 结束后的重复发明名称或说明书正文开篇应切回 body（不能滞留在 claims）
+        _is_claim_like = (
+            pending_claim_no is not None
+            or _auto_num
+            or bool(re.match(r'^[0-9０-９]+\s*[、.．]', ts))
+            or bool(re.match(r'^(?:根据|如|按照|依据)\s*(?:权利要求|权项)\s*[0-9０-９]', ts))
+            or bool(re.match(r'^(?:其中|其特征在于|所述|并且|而且|此外|另外|或者|优选地|更优选地)[，,、\s]', ts))
+        )
+        if zone == 'claims' and abs_seen_before_claims and claims and not _is_claim_like:
+            if inv_title and ts == inv_title:
+                zone = 'body'
+                blank_run = 0
+                continue
+            _body_open_re = re.compile(
+                r'^(?:(?:本公开|本发明|本申请|本实施方式)(?:的实施方式)?(?:一般)?(?:涉及|关于)'
+                r'|(?:以下|下面)[，,、\s]*(?:参照|结合|参考)附图)'
+            )
+            if _body_open_re.match(ts):
+                zone = 'body'
+            elif re.match(r'^[\[【]\s*(?:表|表格)\s*\d+\s*[\]】]$', ts):
+                _nxt = ''
+                for _nc in children[_cidx + 1:]:
+                    if _nc.tag.split('}')[-1] == 'p':
+                        _nt = get_text(_nc).strip()
+                        if _nt:
+                            _nxt = _nt
+                            break
+                if (_nxt and inv_title and _nxt == inv_title) or (_nxt and _body_open_re.match(_nxt)):
+                    zone = 'body'
+        # 在 body 前置区跳过重复出现的发明名称（常见于 WO 全文权利要求之后的说明书标题行）
+        if zone == 'body' and current is None and inv_title and ts == inv_title and (claims or abstract):
+            blank_run = 0
+            continue
+
         if (zone == 'claims' and not _has_abs_mark and pending_claim_no is None and not re.match(r'^\d+\s*[、.．]', ts)
                 and not _auto_num and not re.match(r'^(根据|如|按照|依据)\s*(权利要求|权项)\s*[0-9０-９]', ts)):
             is_abstract = (blank_run > 0) or bool(re.match(r'^(本发明|本申请|本公开|本实施方式|实施方式涉及)', ts))
@@ -636,6 +837,8 @@ def parse_source(src):
                 inv_title = ts
             else:
                 preamble.append(block)
+
+    _split_unheaded_body(preamble, sections)
 
     return inv_title, sections, claims, abstract, img_map, preamble
 
