@@ -3,8 +3,9 @@
 cd "$(dirname "$0")"
 
 if [ $# -lt 1 ]; then
-    echo "用法: ./run.sh 源文件.docx [模板.docx] [输出.docx]"
+    echo "用法: ./run.sh 源文件.docx [模板.docx] [输出.docx] [--no-bg]"
     echo "      模板可选：不传时使用 skill 内置的「【模版】新申请.docx」"
+    echo "      --no-bg：去除页面底色，成品背景无色（默认保留模板底色）"
     exit 1
 fi
 
