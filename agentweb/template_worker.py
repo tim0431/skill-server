@@ -75,14 +75,14 @@ sys.dont_write_bytecode = True
 # ---------------------------------------------------------------------------
 
 SKILL_NAME = "patent-new-application-template"
-SKILL_VERSION = "1.4.6"
+SKILL_VERSION = "1.5.1"
 DEFAULT_SKILL_DIR = "/opt/skill-server/skills/patent-new-application-template"
 TEMPLATE_NAME = "【模版】新申请.docx"
 TEST_ENV = "TEMPLATE_WORKER_TEST"
 TEST_SKILL_ENV = "TEMPLATE_WORKER_SKILL_DIR"
 
 EXPECTED_SHA256 = {
-    "fill_template.py": "7b62bfcf99674cff92dc42b279c87eb4e42f74c48df32578988a28330afb441b",
+    "fill_template.py": "b7864786509ef025c03ccf6cb3db5bf33442afeb9d0b29b46660e7bbdc6ece79",
     "split_apps.py": "7f1f0687a34b04b7a3103e528b6eca48a6522d2006d14dca4337688be10c4b27",
     TEMPLATE_NAME: "21e7d66d0d2d2c2bf20fab960223d4c51bad3280db85ac914fdc42ac85045ac8",
 }
