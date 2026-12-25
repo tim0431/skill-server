@@ -161,8 +161,8 @@ def main():
 
     result_groups = {}
     for scope, issues in scope_groups.items():
-        groups = dedup(issues, args.threshold)
-        result_groups[scope] = groups
+        # AAT 版：不做跨 agent 去重——重复内容不合并，各自成组（每组单条）。普通版仍走 dedup。
+        result_groups[scope] = [{"location": issue_location(i), "reports": [i]} for i in issues]
 
     # 统计去重省掉的条数
     total_before = sum(len(i) for i in scope_groups.values())
