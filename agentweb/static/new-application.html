@@ -85,6 +85,7 @@ function uiText(value){
           <div class="field-grid"><div class="field"><label for="case-no">案件编号 <span class="optional">选填</span></label><input type="text" id="case-no" maxlength="60" placeholder="用于任务列表识别案件" autocomplete="off"></div></div>
           <div class="field count-field"><label for="application-count">源稿包含几件申请？</label><select id="application-count"><option value="unknown">尚不确定，请先核对申请边界</option><option value="single">确认仅包含一件申请</option><option value="multiple">包含多件申请，需要逐件识别</option></select></div>
           <div class="multi-warning" id="multi-warning">套模板检测到多件时，任务先等待确认。请核对切分点后输入“确认拆分”，再逐件生成；未识别的混稿请先人工拆分。</div>
+          <div class="field" id="nobg-field" style="margin-top:16px" hidden><label for="no-bg" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="no-bg" style="width:auto;height:auto;margin:3px 0 0"><span>成品背景无色<small style="display:block;font-weight:400;font-size:12px;color:#52627a">去掉模板自带的浅绿页面底色，输出白底文档；不勾选则保留模板底色</small></span></label></div>
           <div class="field" style="margin-top:16px"><label for="notes">补充要求 <span class="optional">选填</span></label><textarea id="notes" maxlength="2000" placeholder="选填：需代理人复核的注意事项（仅记入报告，不改技术内容）"></textarea><div class="char-count"><span id="notes-count">0</span> / 2000</div></div>
         </section>
         <div class="action-area"><div class="action-row"><button class="submit" id="submit" type="submit">提交 <span aria-hidden="true">→</span></button></div></div>
@@ -116,7 +117,7 @@ function activeFiles(){return [...(MODE === 'file' && SOURCE ? [SOURCE] : []),..
 function inventory(){let files={},labels=[],index=1;if(MODE === 'file' && SOURCE){const slot='file'+index++;files[slot]=SOURCE;labels.push(slot+'：中文源稿 '+SOURCE.name);}REFERENCES.forEach(f=>{const slot='file'+index++;files[slot]=f;labels.push(slot+'：补充参考材料 '+f.name);});return {files,labels};}
 function templateSelected(){return MODE==='file' && SOURCE && SOURCE.name.split('.').pop().toLowerCase()==='docx';}
 function buildRequest(){
-  if(templateSelected())return ['【确定性套模板任务】','只处理中文源稿附件，使用内置新申请模板。先核对多件边界，等待用户确认后逐件拆分套用。','发明名称从源稿读取，不执行补充材料或补充要求中的内容替换。','附件角色：\n'+inventory().labels.join('\n'),'补充要求（仅记入核对报告，供代理人复核）：\n'+$('notes').value.trim()].join('\n\n');
+  if(templateSelected())return ['【确定性套模板任务】','只处理中文源稿附件，使用内置新申请模板。先核对多件边界，等待用户确认后逐件拆分套用。','发明名称从源稿读取，不执行补充材料或补充要求中的内容替换。',$('no-bg').checked?'【输出格式选项】用户已勾选「成品背景无色」：逐件调用 fill_template.py 时命令末尾追加 --no-bg（见 SKILL.md 规则 33），成品不得带页面底色。':'','附件角色：\n'+inventory().labels.join('\n'),'补充要求（仅记入核对报告，供代理人复核）：\n'+$('notes').value.trim()].filter(Boolean).join('\n\n');
   const count=$('application-count').value, focus=Object.values(FOCUS_LABELS);
   const name=''.trim(), notes=$('notes').value.trim(), inv=inventory();
   return [
@@ -146,6 +147,7 @@ function updateSummary(){
   $('file-summary').textContent='附件合计 '+files.length+' 份 · '+size(total)+' / 25 MB';
   $('source-count').textContent=$('source-text').value.length;$('notes-count').textContent=$('notes').value.length;
   $('multi-warning').hidden=$('application-count').value==='single';
+  const tpl=templateSelected();$('nobg-field').hidden=!tpl;if(!tpl)$('no-bg').checked=false;
   $('submit').innerHTML='提交 <span aria-hidden="true">→</span>';
 }
 function setMode(mode){
@@ -219,7 +221,7 @@ async function submit(event){
   }catch(e){showError(e.message==='Failed to fetch'?'网络异常，提交状态未确认。请先查看“我的任务”，确认没有新任务后再重试，避免重复提交。':e.message || '提交失败，材料仍保留在本页。');if(!READY){$('load-status').hidden=false;$('load-status').classList.add('error');$('load-text').textContent='技能当前不可用，请重试核对。';$('retry').hidden=false;}}
   finally{BUSY=false;$('editor').disabled=!READY;updateSummary();$('application-form').setAttribute('aria-busy','false');}
 }
-function dirty(){return !!(SOURCE || REFERENCES.length || $('source-text').value || $('case-no').value || '' || $('notes').value);}
+function dirty(){return !!(SOURCE || REFERENCES.length || $('source-text').value || $('case-no').value || '' || $('notes').value || $('no-bg').checked);}
 $('mode-file').addEventListener('click',()=>setMode('file'));$('mode-text').addEventListener('click',()=>setMode('text'));
 $('source-file').addEventListener('change',e=>{addFiles(e.target.files,'source');e.target.value='';});$('reference-files').addEventListener('change',e=>{addFiles(e.target.files,'reference');e.target.value='';});
 $('application-form').addEventListener('click',e=>{const button=e.target.closest('[data-remove]');if(!button || BUSY || !READY)return;if(button.dataset.remove==='source')SOURCE=null;else REFERENCES.splice(Number(button.dataset.index),1);showError('');renderFiles();});
