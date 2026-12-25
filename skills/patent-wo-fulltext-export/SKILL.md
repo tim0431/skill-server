@@ -1,7 +1,7 @@
 ---
 name: patent-wo-fulltext-export
 description: 输入国际公开号（WO 号）、PCT 申请号（如 PCT/JP2025/012329）或国际公开文本 PDF，自动取回发明名称、摘要、权利要求、说明书，拼成一份 Word 文档。数据源优先智慧芽，取不到时用 J-PlatPat OPD 核对号码与同族。不做翻译、不做 OCR、不修改原文。
-version: 1.1.0
+version: 1.1.1
 ---
 
 # 国际公开全文导出
@@ -74,12 +74,28 @@ patsnap_call("search", '{"query_text":"PN=(WO2023162123A1)","offset":0,"limit":5
 
 **实测（2026-11-27，WO2019021802A1）**：`query_text` 写 `PN=(WO2019021802A1)` 时接口返回
 「未返回严格成功状态」；改写**裸号** `WO2019021802A1` 即成功（1 条，`pn_verified:true`）。
-所以**优先传裸号**，`PN=(...)` 只作兜底。若两者都空，再用 `simple_bibliography` 按 PN 取著录项与摘要。
+所以**优先传裸号**，`PN=(...)` 只作兜底。两者都空 → 停下问用户，不要拿模糊命中的号码继续。
 
-从结果里取：`title`（发明名称）、`abstract`（摘要）、`application_number`、`applicants`、`publication_date`。
+**search 只返回题录，不返回摘要**（2f24 实测 WO2026079183：`results[0]` 只有 `patent_id`、
+`pn`、`apno`、`title`、`original_assignee`、`current_assignee`、`inventor`、`apdt`、`pbdt`、
+`authority`，没有任何 `abstract` / `abstract_text` / `abstracts` 字段）。
+从 search 结果取：`title`（发明名称）、`apno`（申请号）、`original_assignee` /
+`current_assignee`（申请人）、`pbdt`（公开日）。**不要因为 search 里没有 abstract 就写
+「该库未返回摘要」**——那是接口分工，不是数据缺失。
 
-**字段名可能不同**（`abstract` / `abstract_text` / `abstracts`），按实际返回取，取不到记为空并
-在报告里写明「该库未返回摘要」。不要用模型记忆补摘要。
+**摘要必须另调 `simple_bibliography`**（取摘要的必经步骤，不是「search 空了才兜底」）：
+
+```
+patsnap_call("simple_bibliography", '{"patent_number":"WO2023162123A1"}')
+```
+
+摘要在 `data[0].bibliographic_data.abstracts`，为 `[{"lang":"EN","text":"…"}, …]` 数组
+（WO 常含 EN / FR / JP 等多语种）。按需选语种：优先 `JP`，其次 `EN`；都没有时取第一条
+并在报告里标注实际语种。同一 `bibliographic_data` 里还有 `invention_title`（发明名称）、
+`application_reference` / `publication_reference`（申请与公开信息）、`parties`（申请人/发明人）、
+`priority_claims`（优先权）、`classification_data`（分类号），可一并核对。
+
+确实取不到摘要时记为空，并在报告里写明「该库未返回摘要」。**不要用模型记忆补摘要。**
 
 ### Step 3 · 取权利要求与说明书
 
