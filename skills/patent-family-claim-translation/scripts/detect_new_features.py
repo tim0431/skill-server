@@ -94,15 +94,34 @@ def _has_num(hay, tok):
 
 
 def split_parent(text):
-    """母案文本拆成（权利要求书, 说明书）。没有「权利要求书」标题时整篇算说明书。
-    有标题时按行首 1、2、3… 连续编号找权项所在区间（公开文本的页眉「权利要求书」「说明书」会夹在权项中间，不能按标题切）。"""
-    if not _HDR_CLAIMS.search(text):
-        return '', text
+    """母案文本拆成（权利要求书, 说明书）。
+    有「权利要求书」标题时按行首 1、2、3… 编号找权项所在区间（公开文本的页眉
+    「权利要求书」「说明书」会夹在权项中间，不能按标题切）。
+    6f73：没有标题也要认——公开文本常直接以「1.一种…」开头，后接发明名称/技术领域/[0001]。
+    旧版无标题就整篇算说明书，母案权项里的原句全被判 Type B「权利要求未记载」。
+    无标题时要求：权项串在文首（只容页眉/空行）、至少 2 项，且其后确有说明书正文
+    标记或权项措辞，才切分；否则仍整篇算说明书。"""
     span = _claim_run(text)
     if not span:
         return '', text
     a, b = span
-    return _PAGE_HDR.sub('', text[a:b]), text[:a] + '\n' + text[b:]
+    if _HDR_CLAIMS.search(text):
+        return _PAGE_HDR.sub('', text[a:b]), text[:a] + '\n' + text[b:]
+    if _PAGE_HDR.sub('', text[:a]).strip():
+        return '', text                      # 编号串不在文首，不敢认作权利要求书
+    claims = _PAGE_HDR.sub('', text[a:b])
+    if max(len(_best_run(p, claims)) for p in _CLAIM_PATS) < 2:
+        return '', text                      # 只有一项，不足以判定
+    tail = text[b:]
+    if not (_DESC_BOUNDARY.search(tail) or _CLAIM_HINT.search(claims)):
+        return '', text
+    # 权项串与说明书之间常夹一行发明名称（无标点、短），不属于权利要求书
+    lines = claims.rstrip().split('\n')
+    if len(lines) >= 2 and _DESC_BOUNDARY.match(tail.lstrip()):
+        last = lines[-1].strip()
+        if last and len(last) <= 40 and not re.search(r'[。；;，,、：:]', last):
+            claims = '\n'.join(lines[:-1]).rstrip() + '\n'
+    return claims, tail
 
 
 _CLAIM_PATS = [
@@ -112,16 +131,36 @@ _CLAIM_PATS = [
 ]
 
 
+# 说明书正文的起点标记：权项串编号遇到它就停，避免把说明书里的编号列表接进权项
+_DESC_BOUNDARY = re.compile(
+    r'^[ \t\u3000]*(?:[\[【［]\s*)?'
+    r'(?:说\s*明\s*书\s*摘\s*要|摘\s*要|技\s*术\s*领\s*域|背\s*景\s*技\s*术'
+    r'|发\s*明\s*内\s*容|附\s*图\s*说\s*明|具\s*体\s*实\s*施\s*方\s*式'
+    r'|发明名称|说\s*明\s*书\s*附\s*图)'
+    r'|^[ \t\u3000]*[\[【]\d{4}[\]】]', re.MULTILINE)
+# 权项措辞（无标题时用来确认文首那串编号确实是权利要求，而不是说明书编号段落）
+_CLAIM_HINT = re.compile(r'其特征在于|如权利要求|根据权利要求|按照权利要求|所述的|一种')
+
+
 def _best_run(pat, text):
-    """编号从 1 起逐项递增的最长一串行首编号。"""
+    """编号从 1 起递增的最长一串行首编号。
+
+    6f73：允许缺号。权利要求修改时会删除权项（如 196616 删了权3，译文编号为
+    1,2,4,5…13），旧版要求严格 +1 连续，遇缺号即断在 2，权4~13 全被并进权2，
+    导致 claim_no 错乱、把「12. 一种旋转电机」这类编号串当成特征。
+    改为只要求严格递增；但两项之间若出现说明书正文标记则停止，防止跨 section 串接。
+    """
     seqs, cur = [], []
     for m in pat.finditer(text):
         n = int(m.group(1))
         if n == 1:
             cur = [m]
             seqs.append(cur)
-        elif cur and n == int(cur[-1].group(1)) + 1:
-            cur.append(m)
+        elif cur and n > int(cur[-1].group(1)):
+            if _DESC_BOUNDARY.search(text[cur[-1].end():m.start()]):
+                cur = []          # 已进说明书，本串到此为止
+            else:
+                cur.append(m)
     return max(seqs, key=len) if seqs else []
 
 
@@ -155,7 +194,11 @@ def split_claims(text):
                 claims.append({
                     'claim_no': int(mm.group(1)),
                     'text': claim_text,
-                    'is_independent': not re.search(r'(?:根据|如|按照)?权利要求\s*\d+', claim_text[:60]),
+                    # 从属项以引用其他权项开头（「如权利要求1所述的…」）；
+                    # 独立项正文里也可引用（「权利要求1～10中任一项所述的传感器」作为部件），
+                    # 故只看开头，不用「前60字含引用」判（6f73：母案权11 会被误判从属）。
+                    'is_independent': not re.match(
+                        r'^[ \t\u3000]*(?:根据|如|按照|依据)?权利要求\s*\d+', claim_text),
                 })
             return claims
 
