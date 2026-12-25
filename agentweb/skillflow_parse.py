@@ -653,13 +653,13 @@ def _parse_docx(data):
 # 结构识别（sections / claims）
 # ---------------------------------------------------------------------------
 TITLE_KINDS = {
-    'abstract': {'摘要', '说明书摘要', '概要', '要約', 'abstract', '摘要书'},
+    'abstract': {'摘要', '说明书摘要', '概要', '要約', '要約書', 'abstract', '摘要书'},
     'claims': {'权利要求书', '請求の範囲', '特許請求の範囲', 'claims', 'claim'},
     'description': {'说明书', '明細書', 'description', 'specification'},
     'technical_field': {'技术领域', '技術分野', 'technicalfield'},
     'background': {'背景技术', '背景技術', 'background', 'backgroundart'},
     'summary': {'发明内容', '発明の概要', 'summary', 'summaryoftheinvention'},
-    'drawings': {'附图说明', '図面の簡単な説明', 'briefdescriptionofthedrawings'},
+    'drawings': {'附图说明', '図面の簡単な説明', '図面', 'briefdescriptionofthedrawings'},
     'embodiments': {'具体实施方式', '発明を実施するための形態', 'detaileddescription'},
 }
 
@@ -668,7 +668,11 @@ CLAIM_HEAD_RE = re.compile(
     r'^\s*(?:'
     r'【\s*(?:請求項|权利要求)\s*(?P<a>[%s]{1,3})\s*】'
     r'|\[\s*(?:請求項|权利要求)\s*(?P<b>[%s]{1,3})\s*\]'
-    r'|(?:請求項|权利要求)\s*(?P<c>[%s]{1,3})'
+    # 裸「請求項N」只认权项头：编号须在行尾或后接标点。引用续行
+    # （「請求項１から５のいずれかに記載の…」「請求項２または請求項３に記載の…」
+    #  「权利要求1~5中任一项所述的…」）后面接的是助词/正文，不算新权项，
+    # 否则会把一项切成多项、编号重复（4282 回归样本 4228794c639a46d4）。
+    r'|(?:請求項|权利要求)\s*(?P<c>[%s]{1,3})\s*(?=$|[.．、:：】\]）)])'
     r'|(?P<d>[%s]{1,3})\s*[.．、](?![%s])'
     r')' % ((_CN,) * 5)
 )
@@ -677,6 +681,9 @@ CLAIM_HEAD_RE = re.compile(
 def _norm_title(line):
     s = line.strip()
     s = re.sub(r'^#{1,6}\s*', '', s)
+    # JPO 公开文本用「【書類名】特許請求の範囲」这类文书名标题（4282：旧版不认，
+    # 日文侧识别不到权利要求书节，claims 恒为 0，与中文侧口径不一致）
+    s = re.sub(r'^[【\[]\s*書\s*類\s*名\s*[】\]]\s*', '', s)
     s = re.sub(r'^[%s]{1,3}\s*[.．、]\s*' % _CN, '', s)
     s = s.strip('【】[]［］「」『』 \t:：')
     s = unicodedata.normalize('NFKC', s)
