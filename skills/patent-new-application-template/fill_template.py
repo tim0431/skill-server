@@ -985,7 +985,7 @@ def remap_rids(el, dst_doc, img_map, rid_map):
 # ============================================================
 # 4. 填充模板
 # ============================================================
-def fill_template(inv_title, sections, claims, abstract, preamble, img_map, tpl, out):
+def fill_template(inv_title, sections, claims, abstract, preamble, img_map, tpl, out, no_bg=False):
     doc = Document(tpl)
     body = doc.element.body
 
@@ -1217,6 +1217,17 @@ def fill_template(inv_title, sections, claims, abstract, preamble, img_map, tpl,
         if sect_type is not None:
             sect_type.set(qn('w:val'), 'nextPage')
 
+    # 可选：去除页面底色（模板自带浅绿 D6E3BC）。no_bg=True 时删 w:background
+    # 与 settings 里的 displayBackgroundShape，成品背景为无色；模板文件本身不改。
+    if no_bg:
+        bg = doc.element.find(qn('w:background'))
+        if bg is not None:
+            doc.element.remove(bg)
+        settings = doc.settings.element
+        dbs = settings.find(qn('w:displayBackgroundShape'))
+        if dbs is not None:
+            settings.remove(dbs)
+
     doc.save(out)
     return out
 
@@ -1226,14 +1237,19 @@ if __name__ == '__main__':
     SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
     BUILTIN_TPL = os.path.join(SKILL_DIR, '【模版】新申请.docx')
 
-    if len(sys.argv) < 2:
-        print("用法: python3 fill_template.py <源文件.docx> [模板.docx] [输出.docx]")
+    # 可选开关：--no-bg 去除页面底色（模板默认浅绿），成品背景无色
+    NO_BG = '--no-bg' in sys.argv
+    args = [a for a in sys.argv[1:] if a != '--no-bg']
+
+    if len(args) < 1:
+        print("用法: python3 fill_template.py <源文件.docx> [模板.docx] [输出.docx] [--no-bg]")
         print("      模板可选：不传时使用 skill 内置的「【模版】新申请.docx」")
+        print("      --no-bg：去除页面底色，成品背景无色（默认保留模板底色）")
         sys.exit(1)
 
-    SRC = sys.argv[1]
-    TPL = sys.argv[2] if len(sys.argv) > 2 else BUILTIN_TPL
-    OUT = sys.argv[3] if len(sys.argv) > 3 else os.path.join(
+    SRC = args[0]
+    TPL = args[1] if len(args) > 1 else BUILTIN_TPL
+    OUT = args[2] if len(args) > 2 else os.path.join(
         os.path.dirname(os.path.abspath(SRC)), "新申请_套模板.docx")
 
     # 校验源文件与模板存在
@@ -1252,7 +1268,7 @@ if __name__ == '__main__':
     print("图片数:", len(img_map))
     if UNREF_IMAGES:
         print("[提示] 源文件包里另有 %d 张图片正文没有引用（%s），未带入成品" % (len(UNREF_IMAGES), ', '.join(UNREF_IMAGES)))
-    out = fill_template(inv_title, sections, claims, abstract, preamble, img_map, TPL, OUT)
+    out = fill_template(inv_title, sections, claims, abstract, preamble, img_map, TPL, OUT, no_bg=NO_BG)
     if IMG_FAILED:
         print("[警告] %d 张图片未能复制（%s），成品对应位置需人工补图" % (len(IMG_FAILED), ', '.join(sorted(set(IMG_FAILED)))))
     print("已生成:", out)
