@@ -457,8 +457,9 @@ def main():
         _typ_s = str(i.get('type') or '')
         _desc_s = str(i.get('description') or '')
         _txt = _desc_s + _typ_s
-        if (('编号' in _typ_s and any(k in _txt for k in ('段落编号', '段落号', '段号', '未标注', '不连续')))
-                or any(k in _desc_s for k in _NUMKEY_STRICT)):
+        if (('编号' in _typ_s or '格式' in _typ_s) and (
+                ('编号' in _typ_s and any(k in _txt for k in ('段落编号', '段落号', '段号', '未标注', '不连续')))
+                or any(k in _desc_s for k in _NUMKEY_STRICT))):
             # v4.2.7：归档必须同时改 tier —— 两份交付件分别读 tier（md）与 tier_html（HTML），
             # 只写 display 时该条目照旧出现在「单源·复核维持」必改清单里，n_main 一并虚高。
             i['display'] = 'archive'
