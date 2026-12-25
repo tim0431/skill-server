@@ -1,14 +1,15 @@
 ---
 name: patent-wo-fulltext-export
-description: 输入国际公开号（WO 号）或国际公开文本 PDF，自动取回发明名称、摘要、权利要求、说明书，拼成一份 Word 文档。数据源优先智慧芽，取不到时用 J-PlatPat OPD 核对号码与同族。不做翻译、不做 OCR、不修改原文。
-version: 1.0.0
+description: 输入国际公开号（WO 号）、PCT 申请号（如 PCT/JP2025/012329）或国际公开文本 PDF，自动取回发明名称、摘要、权利要求、说明书，拼成一份 Word 文档。数据源优先智慧芽，取不到时用 J-PlatPat OPD 核对号码与同族。不做翻译、不做 OCR、不修改原文。
+version: 1.1.0
 ---
 
 # 国际公开全文导出
 
 ## 何时用
 
-用户给出 **WO 公开号**（如 `WO2023162123A1`）或一份**国际公开文本 PDF**，要一份包含
+用户给出 **WO 公开号**（如 `WO2023162123A1`）、**PCT 申请号**（如 `PCT/JP2025/012329`）
+或一份**国际公开文本 PDF**，要一份包含
 「发明名称 / 摘要 / 权利要求 / 说明书」的 Word 文档。
 
 不做的事：
@@ -22,10 +23,13 @@ version: 1.0.0
 | 输入 | 处理 |
 |---|---|
 | `WO2023162123A1` / `WO 2023 162123 A1` / `WO2023/162123` | 归一到 `WO2023162123A1` |
+| `PCT/JP2025/012329` / `PCTJP2025012329` / `JP2025012329W` | 归一为 PCT 申请号（`input_type=pct_application`），先走 Step 1b 换成 WO 公开号 |
 | 一份 PDF | 先 `python3 scripts/extract_number.py -f 文件.pdf` 提取 WO 号；提取不到就读 PDF 正文前两页人工判读，仍无则停下问用户 |
 
 **号码规则**：WO 号 = `WO` + 4 位年份 + 6 位流水 + 种类代码（A1/A2/A3）。种类代码是号码的一部分，
 不能省略也不能猜；缺种类代码时先用 `search` 按 `PN=(WO2023162123)` 查一次拿全的。
+PCT 申请号 = `PCT/` + 国别码 + 4 位年份 + `/` + 6 位流水（规范写法 `JP2025012329W`），
+**不是公开号**，取全文前必须先换成 WO 公开号。
 
 ## 流程
 
@@ -33,14 +37,34 @@ version: 1.0.0
 
 ```bash
 python3 scripts/normalize_number.py "用户输入"
-# 输出 JSON: {"ok":true,"pn":"WO2023162123A1","warnings":[...]}
+# WO 公开号输出: {"ok":true,"input_type":"wo_publication","pn":"WO2023162123A1","warnings":[...]}
+# PCT 申请号输出: {"ok":true,"input_type":"pct_application","pn":null,"an":"JP2025012329W","apn_query":"PCT/JP2025/012329","warnings":[...]}
 ```
 
 `ok:false` 时按返回的 `reason` 停下问用户，不要自己补位。
+`input_type=pct_application` 时先走 Step 1b；`wo_publication` 直接进 Step 2。
 
 用户没输种类代码（`has_kind:false`）时不用问用户：Step 2 用不带种类代码的裸号 search，
 取返回结果中与年份、流水号一致的 `pn`（如 `WO2023162123A1`）作为后续公开号；
 同号有多条（A1/A2/A3 等）时取 A1，没有 A1 取最早公开的一条，并在 `result.md` 写明补全依据。
+
+### Step 1b · PCT 申请号 → WO 公开号（仅申请号输入时）
+
+用归一返回的 `apn_query` 字段做 APN 检索（**必须用 `PCT/JP2025/012329` 原格式**）：
+
+```
+patsnap_call("search", '{"query_text":"APN:(PCT/JP2025/012329)","offset":0,"limit":5}')
+```
+
+**实测（2026-12-25，PCT/JP2025/012329）**：
+- `APN:(PCT/JP2025/012329)` → 精确命中 1 条：`WO2026004276A1`（智慧芽 `apno` 字段存的就是 PCT/ 原格式）
+- `APN:(JP2025012329W)`（带 W 的规范写法）→ **0 条**，不要用它检索
+- `APN:(JP2025012329)`（裸号）→ 返回模糊匹配噪声，不可信
+
+命中后**按 `apno` 与输入精确一致回筛**，取该条的 `pn`（应为 WO 号）；
+把 `pn` 再过一遍 `normalize_number.py` 确认种类代码齐全，然后进 Step 2。
+0 条命中、或无 `apno` 精确一致的条目 → 停下问用户，不要拿模糊命中的号码继续。
+（若流水号曾由 5 位补零，先用原 5 位写法重试一次再下结论。）
 
 ### Step 2 · 取著录项与摘要（智慧芽）
 
@@ -160,6 +184,7 @@ python3 scripts/build_docx.py \
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `search` 返回 0 条 | 号码错 / 库未收录 | 用 OPD 核对；仍无 → 停下问用户 |
+| APN 检索 0 条或全是模糊命中 | 申请号写法不对 / 号码不存在 | 必须用 `apn_query`（PCT/ 原格式）；按 `apno` 精确回筛后仍无 → 停下问用户 |
 | `claims`/`description` 报「须含种类代码」 | PN 少了 A1/A2 | 回 Step 1 补种类代码 |
 | 返回内容含大量 `&lt;` 等实体 | 库返回的是 HTML 片段 | 用脚本去标签（`build_docx.py` 已处理），不要手工改 |
 | PDF 抽不出文字 | 扫描件 | 报 blocked，说明需要先 OCR，不要自行 OCR |
