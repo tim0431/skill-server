@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -59,6 +60,39 @@ def vector_kind(blob):
     return None
 
 
+# 7eb1：Word 公式导出的 EMF 会把「伸缩符号」写成伪码位（字体仍是 Cambria Math）：
+#   ∫ → U+0DB1（僧伽罗字母）、大左/右括号 → U+123A/U+123B（埃塞俄比亚字母）。
+# 这些码位在数学字体里没有字形，装字体也补不出，LibreOffice 渲染成空白/□，
+# 公式不可读（实测 c273c3590e52433f 数1/数2）。送转前改回真实数学码位。
+# 仅当 EMF 确用 Cambria Math（公式图）时才改，避免误伤真含僧伽罗/埃塞俄比亚文字的图。
+_EMF_ARTIFACT = {0x0DB1: 0x222B, 0x123A: 0x0028, 0x123B: 0x0029}
+_CAMBRIA_MATH_UTF16 = "Cambria Math".encode("utf-16-le")
+
+
+def _fix_emf_math(blob):
+    """把 EMF 文本记录里的伪码位改回真实数学码位。返回 (新blob, 命中的原码位列表)。"""
+    if _CAMBRIA_MATH_UTF16 not in blob:
+        return blob, []
+    out = bytearray(blob)
+    hits = []
+    off, n = 0, len(blob)
+    while off + 8 <= n:
+        typ, size = struct.unpack_from("<II", blob, off)
+        if size < 8 or off + size > n:
+            break
+        if typ == 84:  # EMR_EXTTEXTOUTW
+            nchars, offstr = struct.unpack_from("<II", blob, off + 44)
+            so = off + offstr
+            if so + nchars * 2 <= off + size:
+                for i in range(nchars):
+                    cp = struct.unpack_from("<H", blob, so + i * 2)[0]
+                    if cp in _EMF_ARTIFACT:
+                        struct.pack_into("<H", out, so + i * 2, _EMF_ARTIFACT[cp])
+                        hits.append(cp)
+        off += size
+    return bytes(out), hits
+
+
 def render_vector_runs(src, runs):
     """a7f0：把含 EMF/WMF 的 run 放进只剩这些图的副本 docx（每页一张），LibreOffice 转 PDF 后逐页渲染、裁掉白边。
     返回 (images, error)；images 与 runs 一一对应。"""
@@ -67,8 +101,15 @@ def render_vector_runs(src, runs):
     from docx.oxml.ns import qn
     soffice = shutil.which("soffice") or shutil.which("libreoffice")
     if not soffice:
-        return [None] * len(runs), "服务器没有 LibreOffice"
+        return [None] * len(runs), "服务器没有 LibreOffice", {}
     doc = Document(src)
+    remap = {}
+    for part in doc.part.package.iter_parts():
+        if getattr(part, "content_type", "") in ("image/x-emf", "image/x-wmf"):
+            fixed, hits = _fix_emf_math(part.blob)
+            if hits:
+                part._blob = fixed
+                remap[str(part.partname)] = sorted(set(hits))
     body = doc.element.body
     sect = body.find(qn("w:sectPr"))
     for c in list(body):
@@ -94,15 +135,15 @@ def render_vector_runs(src, runs):
         try:
             subprocess.run(cmd, capture_output=True, timeout=180, env=dict(os.environ, HOME=tmp))
         except subprocess.TimeoutExpired:
-            return [None] * len(runs), "LibreOffice 转换超时"
+            return [None] * len(runs), "LibreOffice 转换超时", {}
         pdf_path = os.path.join(tmp, "vector.pdf")
         if not os.path.isfile(pdf_path):
-            return [None] * len(runs), "LibreOffice 转 PDF 失败"
+            return [None] * len(runs), "LibreOffice 转 PDF 失败", {}
         import fitz
         from PIL import ImageChops
         pdf = fitz.open(pdf_path)
         if len(pdf) != len(runs):
-            return [None] * len(runs), f"转出的 PDF 有 {len(pdf)} 页，与 {len(runs)} 张图对不上"
+            return [None] * len(runs), f"转出的 PDF 有 {len(pdf)} 页，与 {len(runs)} 张图对不上", {}
         out = []
         for page in pdf:
             im = Image.open(io.BytesIO(page.get_pixmap(dpi=300).tobytes("png"))).convert("RGB")
@@ -113,7 +154,7 @@ def render_vector_runs(src, runs):
             x0, y0, x1, y1 = bbox
             pad = 10
             out.append(im.crop((max(0, x0 - pad), max(0, y0 - pad), min(im.width, x1 + pad), min(im.height, y1 + pad))))
-        return out, "转换后是空白页"
+        return out, "转换后是空白页", remap
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -144,16 +185,23 @@ def from_docx(src, outdir):
                 while r is not None and r.tag != qn("w:r"):
                     r = r.getparent()
                 if r is not None:
-                    pending.append((len(items), current, f"docx 第{i}段", r, kind))
+                    pending.append((len(items), current, f"docx 第{i}段", r, kind, str(part.partname)))
                     items.append(None)
                     continue
             save(part.blob, outdir, current, used, f"docx 第{i}段", items)
     if pending:
-        imgs, err = render_vector_runs(src, [x[3] for x in pending])
-        for (pos, label, source, _, kind), im in zip(pending, imgs):
+        imgs, err, remap = render_vector_runs(src, [x[3] for x in pending])
+        for (pos, label, source, _, kind, pn), im in zip(pending, imgs):
             one = []
             if im is not None:
                 save(im, outdir, label, used, f"{source}（{kind} 矢量图经 LibreOffice 转换）", one)
+                hits = remap.get(pn)
+                if hits:
+                    one[0]["glyph_remapped"] = ["U+%04X→U+%04X" % (c, _EMF_ARTIFACT[c]) for c in hits]
+                    one[0]["glyph_note"] = ("源 EMF 把积分/大括号等伸缩符号写成伪码位（Word 公式导出缺陷），"
+                                            "已改回真实数学码位后渲染；仍须对照说明书正文核对公式")
+                    print(f"[glyph] {label}: 源 EMF 伪码位已重映射 "
+                          + ", ".join("U+%04X" % c for c in hits), file=sys.stderr)
             else:
                 one.append({"label": label, "file": None, "source": source, "error": f"{kind} 矢量图无法转换：{err}"})
             items[pos] = one[0]
