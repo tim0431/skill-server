@@ -1773,6 +1773,21 @@ function diffHtml(oldText, newText) {
 function rvNewText(i) {
   const trans = i.trans_text || '';
   if (!trans || i.source === 'original' || rvTier(i) === '已被否定') return '';
+  // Method B：优先使用后端校验过的结构化修订（replacements 精确词对 → after_text 整句）
+  if (Array.isArray(i.replacements) && i.replacements.length) {
+    let cur = trans, ok = true;
+    for (const r of i.replacements) {
+      const o = String(r && r.old || ''), n = String(r && r.new || '');
+      if (!o || cur.indexOf(o) < 0 || cur.indexOf(o) !== cur.lastIndexOf(o)) { ok = false; break; }
+      cur = cur.replace(o, n);
+    }
+    if (ok && cur !== trans) return cur;
+  }
+  if (typeof i.after_text === 'string' && i.after_text.trim() && i.after_text.trim() !== trans) {
+    const _af = i.after_text.trim();
+    // 只有当 after_text 与当前 trans 是同口径全文/片段时才直接采用
+    if (_af.length >= trans.length * 0.5 && _af.indexOf('……') < 0) return _af;
+  }
   const pairs = fixPairs(i);
   if (pairs.length) {
     const r = applyWordPairs(trans, pairs);

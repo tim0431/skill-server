@@ -2945,3 +2945,4 @@ tail output.txt | grep -q '【符号説明\|【図面\|【産業上の利用'
 
 ## 版本历史 → `references/changelog.md`（变更记录，执行时不必读）
 
+> **结构化「改后」修订（Method B）**：每条成立且非原文缺陷的问题，优先在 JSON 中输出 `replacements: [{"old":"现译中的精确唯一原片段","new":"替换后片段"}]`；仅整句句式重组才输出完整无省略号的 `after_text`。脚本 `fill_revisions.py` / `build_review_data.py` 会做确定性校验并在报告中优先渲染。

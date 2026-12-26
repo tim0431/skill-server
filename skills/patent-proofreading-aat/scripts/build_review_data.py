@@ -695,6 +695,9 @@ def build_section(section_id: str, title: str, issues: list[dict],
                 'discovered_by': norm_discovered_by(issue),
                 'route_class': issue.get('route_class', ''),
                 'suggestion': issue.get('suggestion', ''),
+                'replacements': issue.get('replacements') or [],
+                'after_text': issue.get('after_text') or '',
+                'revision_mode': issue.get('revision_mode') or '',
                 'highlight': str(issue.get('trans_text') or '')[:30],
                 'src_text': _src_txt,
                 'src_auto': _src_auto,
@@ -714,6 +717,31 @@ def build_section(section_id: str, title: str, issues: list[dict],
             item['para_no'] = key
             item['original'] = src_map.get(key, '')
             item['translation'] = trans_map.get(key, '')
+        # Method B：若存在结构化 replacements / after_text，用完整现译做确定性校验
+        try:
+            _sd = str(Path(__file__).resolve().parent)
+            if _sd not in sys.path:
+                sys.path.insert(0, _sd)
+            import fill_revisions as _fr
+            _ft_chk = re.sub(r'^\s*[【\[]\s*[0-9０-９]{1,4}\s*[】\]]\s*', '', str(trans_map.get(key, '') or '')).strip()
+            for _it_chk in item.get('issues') or []:
+                if _it_chk.get('source') == 'original' or _it_chk.get('bucket') == '已被否定（B 判译文无误）':
+                    continue
+                if _it_chk.get('replacements') or _it_chk.get('after_text'):
+                    _rv = _fr.resolve_revision(
+                        _ft_chk or _it_chk.get('trans_text') or '',
+                        replacements=_it_chk.get('replacements'),
+                        after_text=_it_chk.get('after_text'),
+                        suggestion=_it_chk.get('suggestion') or '',
+                    )
+                    if _rv:
+                        _it_chk.update(_rv)
+                    else:
+                        _it_chk['replacements'] = []
+                        _it_chk['after_text'] = ''
+                        _it_chk['revision_mode'] = ''
+        except Exception:
+            pass
         items.append(item)
 
     summary_parts = []
