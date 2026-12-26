@@ -42,13 +42,8 @@ def inject_data(template, review_data, case_no, note='', view='list'):
     """
     now = datetime.now().strftime('%Y-%m-%d %H:%M')
 
-    if note:
-        note_html = ('<div class="meta" style="margin-top:6px;padding:6px 10px;'
-                     'background:#f6f8fa;border-left:3px solid #d0a44c;border-radius:3px;'
-                     'font-size:12.5px;line-height:1.6;color:#3c4043">'
-                     f'{html.escape(note)}</div>')
-    else:
-        note_html = ''
+    # 交付报告不展示内部统计/过程口径说明（保留 --note 参数兼容）
+    note_html = ''
 
     template = template.replace('{{REPORT_TITLE}}', f'{case_no} 校对报告')
     template = template.replace('{{CASE_NO}}', case_no)

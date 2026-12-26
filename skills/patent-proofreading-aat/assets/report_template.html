@@ -702,12 +702,12 @@
 .nav-item.level-b5{border-left-color:#2471a3}
 </style>
 </head>
-<body>
+<body class="sidebar-collapsed">
 
 <!-- ====== Sidebar ====== -->
 <aside class="sidebar">
   <button class="sidebar-toggle" id="sidebar-toggle" type="button"
-          title="收起左侧导航" aria-expanded="true" aria-controls="sidebar-nav"
+          title="展开左侧导航" aria-expanded="false" aria-controls="sidebar-nav"
           onclick="toggleSidebar()">
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9"
          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1639,17 +1639,17 @@ function escapeHtml(str) {
 
 const RV_TIERS = [
   ['高影响 · 高确信', '一、高影响 · 高确信',
-        '译文与原文不符，证据充分。<b>建议全部改正。</b>', 'b0'],
+        '<b>建议全部改正。</b>', 'b0'],
   ['高影响 · 中确信', '二、高影响 · 中确信',
-        '译文与原文不符，但证据只到中等强度。<b>建议改正</b>，有异议可回原文复核。', 'b1'],
+        '<b>建议改正</b>，有异议可回原文复核。', 'b1'],
   ['高影响 · 低确信', '三、高影响 · 低确信',
-        '疑为内容错但证据不足。<b>先回原文取证</b>，再决定是否改。', 'b2'],
+        '<b>先回原文取证</b>，再决定是否改。', 'b2'],
   ['低影响', '四、低影响',
-        '内容与原文相符，属语体、指代、标点、格式等表达层面。<b>可改可不改。</b>', 'b3'],
+        '<b>可改可不改。</b>', 'b3'],
   ['已被否定', '五、已被否定',
-        '复核判译文无误。<b>不改</b>，仅留档。', 'b4'],
+        '<b>不改</b>，仅留档。', 'b4'],
   ['原文待确认', '六、原文待确认',
-        '问题源自原文自身。<b>不改译文</b>，建议向申请人确权。', 'b5'],
+        '<b>不改译文</b>，建议向申请人确权。', 'b5'],
 ];
 
 /** 分档归属：直接读数据层算好的 `tier`。缺失时按 level 兜底（兼容旧数据）。 */
