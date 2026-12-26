@@ -43,7 +43,7 @@ html[data-portal-rail-desktop="closed"] body>header,html[data-portal-rail-deskto
  .rail .brand-icon svg{width:20px;height:20px;stroke:currentColor}
  .rail .brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px;color:var(--ink,#18243a)}
  .rail .rail-nav{display:flex;flex-direction:column;gap:7px}
- .rail .rail-link{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:10px;font-size:13px;color:#4f5f78}
+ .rail .rail-link{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;font-size:13px;color:#4f5f78}
  .rail .rail-link.on{background:#eef2ff;color:var(--primary,#4059df);font-weight:600}
  .rail .rail-link:hover{background:#f5f7fb}
  .rail .rail-link.on:hover{background:#e9eeff}
@@ -71,29 +71,29 @@ html:root body{--rail:inherit}
 @media(max-width:650px){html:root{--rail:0px}}
 html:root[data-portal-rail-desktop="closed"]{--rail:0px}
 @media(min-width:651px){
- html:root body>aside.rail{width:var(--rail);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;box-sizing:border-box;padding:30px 19px 22px!important;font-size:15px;line-height:normal;letter-spacing:.15px}
- html:root body>aside.rail .brand{display:flex;align-items:center;gap:10px;margin:0 8px 46px;text-decoration:none}
+ html:root body>aside.rail{width:var(--rail);position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;box-sizing:border-box;padding:28px 20px 20px!important;font-size:15px;line-height:normal;letter-spacing:.15px}
+ html:root body>aside.rail .brand{display:flex;align-items:center;gap:12px;margin:0 8px 40px;text-decoration:none}
  html:root body>aside.rail .brand-icon{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center}
  html:root body>aside.rail .brand-icon svg{width:20px;height:20px}
  html:root body>aside.rail .brand-word{font-size:20px;font-weight:700;letter-spacing:-.6px;line-height:normal;white-space:nowrap}
- html:root body>aside.rail .rail-nav{display:flex;flex-direction:column;gap:7px;margin:0}
- html:root body>aside.rail .rail-link{display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:13px 14px;border-radius:10px;font-size:13px;line-height:normal;min-width:0;text-decoration:none}
+ html:root body>aside.rail .rail-nav{display:flex;flex-direction:column;gap:8px;margin:0}
+ html:root body>aside.rail .rail-link{display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:12px 16px;border-radius:10px;font-size:13px;line-height:normal;min-width:0;text-decoration:none}
  html:root body>aside.rail .rail-link.on{font-weight:600}
  html:root body>aside.rail .rail-link svg{width:17px;height:17px;flex:none}
  html:root body>aside.rail .rail-link span{display:inline}
  html:root body>aside.rail .brand>div:last-child{display:block}
 }
 @media(min-width:651px) and (max-width:1100px){
- html:root body>aside.rail{padding:26px 12px!important}
+ html:root body>aside.rail{padding:24px 12px!important}
  html:root body>aside.rail .brand{margin:0 8px 36px}
  html:root body>aside.rail .brand-word{font-size:15px;letter-spacing:0}
 }
 @media(min-width:651px) and (max-width:850px){
- html:root body>aside.rail{padding:24px 13px!important}
- html:root body>aside.rail .brand{margin:0 6px 35px}
+ html:root body>aside.rail{padding:24px 12px!important}
+ html:root body>aside.rail .brand{margin:0 4px 32px}
  html:root body>aside.rail .brand-icon{width:33px;height:33px}
  html:root body>aside.rail .brand>div:last-child,html:root body>aside.rail .rail-link span,html:root body>aside.rail .rail-section,html:root body>aside.rail .rail-note,html:root body>aside.rail .rail-foot{display:none}
- html:root body>aside.rail .rail-link{justify-content:center;padding:14px 10px}
+ html:root body>aside.rail .rail-link{justify-content:center;padding:12px 8px}
 }
 
 /* 桌面端收起侧栏：完全隐藏（共享块的 display 规则优先级更高，这里需要同等以上的优先级覆盖） */
@@ -102,7 +102,7 @@ html:root body>aside.rail .rail-link svg{width:17px;height:17px;flex:none}
 
 /* 最近任务：第一行技能名，第二行案号 */
 html:root body>aside.rail .rail-task{align-items:flex-start}
-html:root body>aside.rail .rail-task .rt-dot{margin-top:6px}
+html:root body>aside.rail .rail-task .rt-dot{margin-top:8px}
 html:root body>aside.rail .rail-task .rt-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 html:root body>aside.rail .rail-task .rt-main .rt-name{flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html:root body>aside.rail .rail-task .rt-case{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:400;color:#5a6980;opacity:1}

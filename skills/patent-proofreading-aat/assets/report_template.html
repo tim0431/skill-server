@@ -700,6 +700,73 @@
 .nav-item.level-b3{border-left-color:#5d6d7e}
 .nav-item.level-b4{border-left-color:#78909c}
 .nav-item.level-b5{border-left-color:#2471a3}
+
+/* ====== Spacing System (4px grid / proximity / visible-edge alignment) ====== */
+:root {
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
+  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-12: 48px;
+}
+/* 侧栏：外层 16px → 组间 12px → 组内 8px/4px */
+.sidebar-header { padding: var(--sp-5) 44px var(--sp-3) var(--sp-4); }
+.sidebar-header .case-no { margin-top: var(--sp-1); }
+.sidebar-stats { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
+.stat-chip { padding: var(--sp-2) var(--sp-1); }
+.stat-chip .label { margin-top: var(--sp-1); }
+.nav-group { padding: 0 var(--sp-4); margin-bottom: var(--sp-2); }
+.nav-group-title { padding: var(--sp-2) 0 var(--sp-1); margin-bottom: var(--sp-1); }
+.nav-item { padding: var(--sp-2) var(--sp-3); margin: var(--sp-1) 0; }
+.nav-item .count { padding: 0 var(--sp-2); margin-right: var(--sp-2); }
+
+/* 主内容区：大区块组间 32px，标题与说明紧邻 4px，说明到卡片 16px */
+.main { padding: var(--sp-8) var(--sp-12); }
+.main-header { margin-bottom: var(--sp-6); padding-bottom: var(--sp-4); }
+.main-header h1 { margin-bottom: var(--sp-1); }
+.ptoolbar { gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); margin: 0 0 var(--sp-6); }
+.ptoolbar label, .ptoolbar .legend, .viewtabs { gap: var(--sp-2); }
+.viewtabs button { padding: var(--sp-1) var(--sp-3); }
+.all-clear-tip { padding: var(--sp-6) var(--sp-4); }
+
+/* 修订清单卡片：同级间距 12px，卡内留白 16px，行块内 8px/4px */
+.rvsec { margin: 0 0 var(--sp-8); }
+.rvsec > h2 { margin: var(--sp-8) 0 var(--sp-1); padding-left: var(--sp-3); }
+.rvsec .rv-cnt { margin-left: var(--sp-2); padding: 0 var(--sp-2); }
+.rvsec .rv-intro { margin: var(--sp-1) 0 var(--sp-4); padding-left: var(--sp-3); }
+.rvempty { padding-left: var(--sp-3); }
+.rvcard { padding: var(--sp-4); margin: 0 0 var(--sp-3); }
+.rvhead { gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.rvlab { padding: var(--sp-2) 0; }
+.rvcell { padding: var(--sp-2) var(--sp-3); margin: var(--sp-1) 0; }
+.rvcell .rv-sug { margin-top: var(--sp-2); padding: var(--sp-2); }
+.rvcell .rv-sug b { margin-right: var(--sp-2); }
+.rvwhy { margin-top: var(--sp-3); padding-top: var(--sp-2); }
+.rvwhy b { margin-right: var(--sp-2); }
+.rvwhy-more, .rvwhy-more .nitem-text, .nitem-more, .nitem-more .nitem-text { margin-top: var(--sp-1); }
+.rvwarn { margin-top: var(--sp-2); padding: var(--sp-1) var(--sp-2); }
+
+/* 段落对照视图 */
+.section { margin-bottom: var(--sp-8); }
+.section-header { margin-bottom: var(--sp-3); padding-bottom: var(--sp-2); }
+.section-sub { margin: var(--sp-4) 0 var(--sp-2); }
+.para-row { gap: var(--sp-3); padding: var(--sp-3); margin-bottom: var(--sp-2); }
+.para-orig { padding-right: var(--sp-3); }
+.para-trans { padding-left: var(--sp-1); }
+.ptable { margin: 0 0 var(--sp-3); }
+.ptable th, .ptable td { padding: var(--sp-2) var(--sp-3); }
+.pt-no { margin-right: var(--sp-2); padding: 0 var(--sp-2); }
+.fitem { margin: 0 0 var(--sp-3); }
+.fitem-extra { margin-top: var(--sp-2); padding-top: var(--sp-2); }
+.fitem-extra > div + div { margin-top: var(--sp-1); }
+.nitem { margin: 0 0 var(--sp-3); padding-left: 0; }
+.nitem-head { gap: var(--sp-2); margin-bottom: var(--sp-1); }
+.summary-box { padding: var(--sp-4) var(--sp-5); margin-bottom: var(--sp-5); }
+.issue-card { padding: var(--sp-4); margin-bottom: var(--sp-3); }
+.issue-card .issue-title { margin-bottom: var(--sp-2); }
+.issue-card .suggestion { padding: var(--sp-2) var(--sp-3); }
+.issue-list { margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); }
+.issue-item { padding: var(--sp-2) 0; }
+.issue-item .issue-head { gap: var(--sp-2); }
+@media (max-width: 900px) { .main { padding: var(--sp-5); } }
+@media (max-width: 640px) { .main { padding: var(--sp-4); } }
 </style>
 </head>
 <body class="sidebar-collapsed">
