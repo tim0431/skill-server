@@ -1449,7 +1449,7 @@ class Handler(BaseHTTPRequestHandler):
             meta = {"task_id": r["id"], "title": r["title"] or "", "skill_id": params.get("skill_id") or r["kind"],
                     "case_no": params.get("case_no") or "", "finished": r["finished"] or ""}
             # 校对任务：定稿应与「校对前的译文」比，并对照校对报告判断哪些建议被采纳
-            if r["kind"] == "proofread" or params.get("skill_id") == "patent-proofreading":
+            if r["kind"] == "proofread" or params.get("skill_id") in ("patent-proofreading", "patent-proofreading-aat"):
                 src = self._proofread_baseline(r, params, res, base)
                 if src:
                     out.append(dict(meta, **src))
@@ -2351,7 +2351,7 @@ def _product_files(items, kind='', skill_id=''):
         if _PROCESS_IMAGE_RE.match(name):
             continue
         # 校对类：只放行修订清单 html、更新稿 docx 与打包（md 不再交付）
-        if kind == 'proofread' or skill_id == 'patent-proofreading':
+        if kind == 'proofread' or skill_id in ('patent-proofreading', 'patent-proofreading-aat'):
             if not _PROOFREAD_DELIVERABLE_RE.search(name):
                 continue
         elif skill_id == 'patent-family-claim-translation':
