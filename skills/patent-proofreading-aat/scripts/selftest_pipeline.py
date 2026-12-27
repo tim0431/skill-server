@@ -143,94 +143,6 @@ def _():
 
 
 # ── 2 送审批 ──────────────────────────────────────────────
-@case('送审批：--align 生成批次与孤儿段文件')
-def _():
-    d = make_pair('split_align', drop=(4,))
-    run('align_paragraphs.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '-o', d)
-    run('_legacy/split_sentence_batches.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '--align', d / '_para_align_spec.json',
-        '--batch-size', 5, '-o', d)
-    assert (d / '_sent_orphans_spec.md').exists(), '未生成孤儿段文件'
-    txt = (d / '_sent_orphans_spec.md').read_text()
-    assert '[4]' in txt, txt[:200]
-    assert len(list((d / '_sent_batches').glob('*.md'))) >= 2
-
-
-# ── 3 回收 ────────────────────────────────────────────────
-def _verdict_fixture(name, n_pairs=6, verdicts=None, batches=2):
-    d = TMP / name
-    if d.exists():
-        shutil.rmtree(d)
-    (d / '_sent_batches').mkdir(parents=True)
-    (d / '_sent_verdicts').mkdir()
-    index = {'scope': 'spec', 'batches': {}}
-    for b in range(1, batches + 1):
-        ids = [f'S{b:02d}-{k:02d}' for k in range(1, 4)]
-        index['batches'][f'spec_b{b:02d}'] = ids
-    (d / '_sent_batch_index.json').write_text(json.dumps(index, ensure_ascii=False))
-    for b in range(1, batches + 1):
-        name_b = f'spec_b{b:02d}'
-        blocks = []
-        for k in range(1, 4):
-            blocks.append(f"## S{b:02d}-{k:02d} ｜ 段[000{k}] ｜ 句1\n\n"
-                          f"**原文**：段落{k}は、値{k * 10}を含む。\n\n**译文**：段落{k}，包含值{k * 10}。\n\n---\n")
-        (d / '_sent_batches' / f'{name_b}.md').write_text(
-            '\n'.join(blocks), encoding='utf-8')
-    (d / '原文_spec.txt').write_text('\n'.join(
-        f'【000{k}】\n　段落{k}は、値{k * 10}を含む。' for k in range(1, 7)), encoding='utf-8')
-    (d / '译文_spec.txt').write_text('\n'.join(
-        f'【000{k}】\n　段落{k}，包含值{k * 10}。' for k in range(1, 7)), encoding='utf-8')
-    v = verdicts or {}
-    for b in range(1, batches + 1):
-        vs = [v.get(f'S{b:02d}-{k:02d}', {'verdict': '一致'}) for k in range(1, 4)]
-        payload = {'batch': f'spec_b{b:02d}', 'verdicts': [dict(id=f'S{b:02d}-{k:02d}', **vs[k - 1])
-                                                           for k in range(1, 4)]}
-        (d / '_sent_verdicts' / f'spec_b{b:02d}.json').write_text(
-            json.dumps(payload, ensure_ascii=False))
-    return d
-
-
-@case('回收：覆盖率不足 → --require-full 退出码 2')
-def _():
-    d = _verdict_fixture('merge_partial')
-    (d / '_sent_verdicts' / 'spec_b02.json').unlink()
-    p = run('_legacy/merge_sentence_verdicts.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-            '--scope', 'spec', '--index', d / '_sent_batch_index.json',
-            '--verdicts', d / '_sent_verdicts', '--require-full', '-o', d, expect=2)
-    cov = json.loads((d / '_sent_coverage_spec.json').read_text())
-    assert cov['batches_missing'] == ['spec_b02'], cov['batches_missing']
-    assert not cov['pass']
-
-
-@case('回收：同锚点 3 条以上聚合成一条')
-def _():
-    bad = {'verdict': '偏差', 'relation': '强度', 'reason': '「がよい」优选降格',
-           'src_quote': '段落1は', 'trans_quote': '段落1', 'suggest': '优选为'}
-    d = _verdict_fixture('merge_agg', verdicts={
-        'S01-01': bad, 'S01-02': bad, 'S01-03': bad})
-    run('_legacy/merge_sentence_verdicts.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '--index', d / '_sent_batch_index.json',
-        '--verdicts', d / '_sent_verdicts', '-o', d)
-    j = json.loads((d / 'agentS_spec_issues.json').read_text())
-    assert j['stats']['issues'] == 1, j['stats']
-    assert '3 处' in j['issues'][0]['description'], j['issues'][0]['description']
-
-
-@case('回收：编造引文被标 unverified')
-def _():
-    d = _verdict_fixture('merge_fake', verdicts={'S01-01': {
-        'verdict': '偏差', 'relation': '集合', 'reason': 'x',
-        'src_quote': '完全不存在的字串', 'trans_quote': '也不存在', 'suggest': 'y'}})
-    run('_legacy/merge_sentence_verdicts.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '--index', d / '_sent_batch_index.json',
-        '--verdicts', d / '_sent_verdicts', '-o', d)
-    j = json.loads((d / 'agentS_spec_issues.json').read_text())
-    assert j['stats']['unverified_quotes'] >= 1, j['stats']
-    assert '待人工核' in j['issues'][0]['description']
-
-
-# ── 4 复核回填 ────────────────────────────────────────────
 def _apply_fixture(name, issues, index, review):
     d = TMP / name
     if d.exists():
@@ -263,6 +175,26 @@ def _():
     assert it.get('display') == 'main', it
 
 
+@case('回填：关系类「撤销」+原文不支持 → 整条不报（同档/忠实误报）')
+def _():
+    d = _apply_fixture('apply_rel_ok',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 5, 'level': 'B',
+                         'source': 'translation', 'type': '限定强度', 'description': 'がよい→可以为 判弱化',
+                         'src_text': '', 'trans_text': '', 'discovered_by': ['A1-pair'], 'route_class': 'main'}],
+                       {'bundle_C': ['X1'], 'bundle_A': [], 'bundle_B': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'C': [{'seq': 1, 'verdict': '撤销', 'reason': '原文がよい为软性推荐，可以为同档，未改限定关系',
+                               'quote_check': '是', 'src_check': '不支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'C={d / "rev_C.json"}', '-o', d)
+    j = json.loads((d / '_final_issues_reviewed.json').read_text())
+    it = j['issues'][0]
+    # 复核给出原文依据（src_check 不支持）→ 整条不报，进「建议不改」留档，不再降 C 混在正文
+    assert it['tier'] == '单源·建议不改', it['tier']
+    assert it.get('relation_overridden') is not True, it
+    assert it.get('display') == 'archive', it
+
+
 @case('回填：段号类问题 → archive（不作问题）')
 def _():
     d = _apply_fixture('apply_num',
@@ -291,6 +223,223 @@ def _():
                         'bundle_original': [], 'bundle_claims': []}, {})
     run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
         '--require-all-reviews', '-o', d, expect=2)
+
+
+@case('回填：兜底A·同档情态互换（标错译+复核维持也核销）')
+def _():
+    d = _apply_fixture('apply_ff_a',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 78, 'level': 'B',
+                         'source': 'translation', 'type': '错译',
+                         'description': '原文「S含有量は、0．0005％以上がよい」现译为「S含量可以为0.0005%以上」，应为「S含量宜为0.0005%以上」',
+                         'suggestion': '将「S含量可以为0.0005%以上」改为「S含量宜为0.0005%以上」',
+                         'src_text': 'S含有量は、0．0005％以上がよい。',
+                         'trans_text': 'S含量可以为0.0005%以上。',
+                         'discovered_by': ['C-audit'], 'route_class': 'main'}],
+                       {'bundle_C': ['X1'], 'bundle_A': [], 'bundle_B': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'C': [{'seq': 1, 'verdict': '维持', 'reason': '推荐被弱化为许可',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'C={d / "rev_C.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '单源·建议不改', it['tier']
+    assert it.get('display') == 'archive', it
+    assert '确定性核销' in str(it.get('review_verdict')), it
+
+
+@case('回填：兜底B·拆原文并列（句子不成立+维持也核销）')
+def _():
+    d = _apply_fixture('apply_ff_b',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 16, 'level': 'B',
+                         'source': 'translation', 'type': '句子不成立',
+                         'description': '主谓搭配不成立',
+                         'suggestion': '将「作为合金成分和化合物成分而含有氧化物」改为「含有合金成分及作为化合物成分的氧化物」',
+                         'src_text': '合金成分及び化合物成分として酸化物を含む',
+                         'trans_text': '作为合金成分和化合物成分而含有氧化物。',
+                         'discovered_by': ['M'], 'route_class': 'mono_hint',
+                         'b_review': {'verdict': '成立'}}],
+                       {'bundle_B': ['X1'], 'bundle_A': [], 'bundle_C': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'B': [{'seq': 1, 'verdict': '维持', 'reason': '主谓不成立',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'B={d / "rev_B.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '单源·建议不改', it['tier']
+    assert it.get('display') == 'archive', it
+
+
+@case('回填：兜底C·清晰化括号重排（修饰关系错误+维持也核销）')
+def _():
+    d = _apply_fixture('apply_ff_c',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 16, 'level': 'B',
+                         'source': 'translation', 'type': '修饰关系错误',
+                         'description': '连续名词易误读',
+                         'suggestion': '将「合金成分等焊剂的一部分」改为「焊剂的一部分（合金成分等）」',
+                         'src_text': '合金成分等のフラックスの一部',
+                         'trans_text': '合金成分等焊剂的一部分',
+                         'discovered_by': ['G'], 'route_class': 'main'}],
+                       {'bundle_C': ['X1'], 'bundle_A': [], 'bundle_B': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'C': [{'seq': 1, 'verdict': '维持', 'reason': '修饰关系不清',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'C={d / "rev_C.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '单源·建议不改', it['tier']
+    assert it.get('display') == 'archive', it
+
+
+@case('回填：兜底不误杀·情态辖域真错（多路维持仍报）')
+def _():
+    d = _apply_fixture('apply_ff_keep1',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 10, 'level': 'B',
+                         'source': 'translation', 'type': '错译',
+                         'description': '「含み」必须含有，情态不得前置统摄两项',
+                         'suggestion': '将「可以含有0.050%~5.000%的C、且含有20.0%以下的Cr」改为「含有0.050%~5.000%的C、且可以含有20.0%以下的Cr」',
+                         'src_text': 'Cを0．050％～5．000％含み、Crを20．0％以下含んでもよい。',
+                         'trans_text': '可以含有0.050%~5.000%的C、且含有20.0%以下的Cr。',
+                         'discovered_by': ['A2', 'P'], 'route_class': 'main'}],
+                       {'bundle_C': ['X1'], 'bundle_A': [], 'bundle_B': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'C': [{'seq': 1, 'verdict': '维持', 'reason': '辖域改变',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'C={d / "rev_C.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '建议改', it['tier']
+    assert it.get('display') != 'archive', it
+    assert not it.get('deterministic_suppressed'), it
+
+
+@case('回填：兜底不误杀·漏译增补真错（单源维持仍报）')
+def _():
+    d = _apply_fixture('apply_ff_keep2',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 111, 'level': 'B',
+                         'source': 'translation', 'type': '漏译',
+                         'description': '原文「ことがある」漏译「有时会」',
+                         'suggestion': '将「含有氧化物」改为「有时会含有氧化物」',
+                         'src_text': '酸化物を含むことがある。',
+                         'trans_text': '含有氧化物。',
+                         'discovered_by': ['G'], 'route_class': 'main'}],
+                       {'bundle_C': ['X1'], 'bundle_A': [], 'bundle_B': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'C': [{'seq': 1, 'verdict': '维持', 'reason': '漏译',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'C={d / "rev_C.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '单源·复核维持', it['tier']
+    assert it.get('display') == 'main', it
+    assert not it.get('deterministic_suppressed'), it
+
+
+@case('回填：兜底不误杀·跨档强制→许可（必须不核销）')
+def _():
+    d = _apply_fixture('apply_ff_keep3',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 5, 'level': 'B',
+                         'source': 'translation', 'type': '限定强度偏差',
+                         'description': '原文软性推荐被译成强制',
+                         'suggestion': '将「必须含有C」改为「可以含有C」',
+                         'src_text': 'Cを含むことが好ましい。',
+                         'trans_text': '必须含有C。',
+                         'discovered_by': ['A1-pair'], 'route_class': 'main'}],
+                       {'bundle_C': ['X1'], 'bundle_A': [], 'bundle_B': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'C': [{'seq': 1, 'verdict': '维持', 'reason': '跨档',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'C={d / "rev_C.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '单源·复核维持', it['tier']
+    assert not it.get('deterministic_suppressed'), it
+
+
+@case('回填：兜底不误杀·补为修语病（优选→优选为不核销）')
+def _():
+    d = _apply_fixture('apply_ff_keep4',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 61, 'level': 'B',
+                         'source': 'translation', 'type': '结构',
+                         'description': '主宾搭配不当，缺「为」',
+                         'suggestion': '将「所使用的碳材料优选具有较多边缘位点的材料」改为「所使用的碳材料优选为具有较多边缘位点的材料」',
+                         'src_text': '用いる炭素材料はエッジサイトを多く有する材料が好ましい',
+                         'trans_text': '所使用的碳材料优选具有较多边缘位点的材料。',
+                         'discovered_by': ['M'], 'route_class': 'mono_hint',
+                         'b_review': {'verdict': '成立'}}],
+                       {'bundle_B': ['X1'], 'bundle_A': [], 'bundle_C': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'B': [{'seq': 1, 'verdict': '维持', 'reason': '客观语病',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'B={d / "rev_B.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '单源·复核维持', it['tier']
+    assert it.get('display') == 'main', it
+    assert not it.get('deterministic_suppressed'), it
+
+
+@case('回填：原文类客观错误不被兜底核销（术语混用仍原文待确认）')
+def _():
+    d = _apply_fixture('apply_og_keep1',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 56, 'level': 'B',
+                         'source': 'original', 'type': '术语',
+                         'description': '原文「ナノ分子分散液」疑有误，依据：同篇【0045】作「ナノ粒子分散液」，同一概念用词不一致，宜统一。',
+                         'suggestion': '译文照译；向客户确认原文用词',
+                         'src_text': 'ナノ分子分散液', 'trans_text': '纳米分子分散液',
+                         'discovered_by': ['A2'], 'route_class': 'main',
+                         'b_review': {'verdict': '成立'}}],
+                       {'bundle_original': ['X1'], 'bundle_A': [], 'bundle_B': [], 'bundle_C': [],
+                        'bundle_claims': []},
+                       {'original': [{'seq': 1, 'verdict': '维持', 'reason': '术语混用',
+                                      'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'original={d / "rev_original.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '原文待确认', it['tier']
+    assert not it.get('deterministic_suppressed'), it
+
+
+@case('回填：原文类数值矛盾仍原文待确认（No.35/No.36）')
+def _():
+    d = _apply_fixture('apply_og_keep2',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 124, 'level': 'B',
+                         'source': 'original', 'type': '数字不一致',
+                         'description': '原文「No．1～No．35のフラックス」疑有误，依据：【0124】【0135】均称No.1~No.35，【0141】却出现No．36，编号上限矛盾。',
+                         'suggestion': '译文照译；向客户确认编号上限',
+                         'src_text': 'No．1～No．35のフラックス', 'trans_text': 'No.1~No.35的焊剂',
+                         'discovered_by': ['M'], 'route_class': 'mono_hint',
+                         'b_review': {'verdict': '成立'}}],
+                       {'bundle_original': ['X1'], 'bundle_A': [], 'bundle_B': [], 'bundle_C': [],
+                        'bundle_claims': []},
+                       {'original': [{'seq': 1, 'verdict': '维持', 'reason': '编号矛盾',
+                                      'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'original={d / "rev_original.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '原文待确认', it['tier']
+    assert not it.get('deterministic_suppressed'), it
+
+
+@case('回填：兜底C2·例示清晰化重排（病句+、即也核销）')
+def _():
+    d = _apply_fixture('apply_ff_c2',
+                       [{'id': 'X1', 'issue_id': 'X1', 'scope': 'spec', 'paragraph': 16, 'level': 'B',
+                         'source': 'translation', 'type': '病句',
+                         'description': '连续名词易误读',
+                         'suggestion': '将「合金成分等焊剂的一部分」改为「焊剂的一部分、即合金成分等」',
+                         'src_text': '合金成分等のフラックスの一部',
+                         'trans_text': '合金成分等焊剂的一部分',
+                         'discovered_by': ['G'], 'route_class': 'main'}],
+                       {'bundle_C': ['X1'], 'bundle_A': [], 'bundle_B': [],
+                        'bundle_original': [], 'bundle_claims': []},
+                       {'C': [{'seq': 1, 'verdict': '维持', 'reason': '读着不顺',
+                               'quote_check': '是', 'src_check': '支持'}]})
+    run('apply_single_source_review.py', '--issues', d / 'issues.json', '--index', d / 'index.json',
+        '--review', f'C={d / "rev_C.json"}', '-o', d)
+    it = json.loads((d / '_final_issues_reviewed.json').read_text())['issues'][0]
+    assert it['tier'] == '单源·建议不改', it['tier']
+    assert it.get('display') == 'archive', it
+    assert it.get('deterministic_suppressed') == '清晰化重排', it
 
 
 # ── 5 报告数据 ────────────────────────────────────────────
@@ -337,9 +486,13 @@ def _():
     p = run('build_review_data.py', '--case-no', 'T', '--src', d / 'src.txt', '--trans', d / 'tr.txt',
             '--spec-issues', d / 'sp.json', '-o', d / 'data.json')
     data = json.loads((d / 'data.json').read_text())
-    n = sum(len(x['issues']) for s in data['sections'] for x in s.get('paragraphs', []))
-    assert n == 1, f'正文应为 1 条，实际 {n}'
-    assert '另有 2 条留档未列入' in p.stdout, p.stdout[-300:]
+    shown = [i for s in data['sections'] for x in s.get('paragraphs', []) for i in x['issues']]
+    live = [i for i in shown if i.get('bucket_title') != '已被否定']
+    rej = [i for i in shown if i.get('bucket_title') == '已被否定']
+    assert len(live) == 1, f'正文应为 1 条，实际 {len(live)}'
+    # 缺 _ranking.json 时 archive 也归「已被否定」栏，hidden 才出列
+    assert len(rej) == 1 and rej[0]['text'] == '留档', rej
+    assert json.loads(p.stdout.strip().splitlines()[-1])['hidden'] == 1, p.stdout[-300:]
 
 
 # ── 6 引文校验 ────────────────────────────────────────────
@@ -430,52 +583,6 @@ def _():
     assert len(tr) == len(set(tr)), f'同一译段被重复配对：{tr}'
 
 
-@case('R2 送审批：align json 缺 pairs 字段 → 不崩')
-def _():
-    d = make_pair('r2_badalign')
-    (d / 'broken.json').write_text('{"scope":"spec"}', encoding='utf-8')
-    p = run('_legacy/split_sentence_batches.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-            '--scope', 'spec', '--align', d / 'broken.json', '-o', d, expect=None)
-    assert 'Traceback' not in (p.stdout + p.stderr), (p.stdout + p.stderr)[-300:]
-
-
-@case('R2 送审批：batch-size 大于总数 → 单批')
-def _():
-    d = make_pair('r2_bigbatch')
-    run('_legacy/split_sentence_batches.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '--batch-size', 999, '-o', d)
-    assert len(list((d / '_sent_batches').glob('*.md'))) == 1
-
-
-@case('R2 回收：两批出现同 id → 不互相覆盖')
-def _():
-    d = _verdict_fixture('r2_dup_id')
-    for b in (1, 2):
-        f = d / '_sent_verdicts' / f'spec_b{b:02d}.json'
-        doc = json.loads(f.read_text())
-        for v in doc['verdicts']:
-            v['id'] = 'SAME-01'
-        doc['verdicts'] = [doc['verdicts'][0]]
-        f.write_text(json.dumps(doc, ensure_ascii=False))
-    p = run('_legacy/merge_sentence_verdicts.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-            '--scope', 'spec', '--index', d / '_sent_batch_index.json',
-            '--verdicts', d / '_sent_verdicts', '-o', d, expect=None)
-    assert 'Traceback' not in (p.stdout + p.stderr)
-    cov = json.loads((d / '_sent_coverage_spec.json').read_text())
-    assert cov['coverage_pct'] < 100, '异常 id 不应被算作已裁决'
-
-
-@case('R2 回收：未知 verdict 值 → 不静默当一致')
-def _():
-    d = _verdict_fixture('r2_badverdict', verdicts={'S01-01': {'verdict': '严重偏差'}})
-    run('_legacy/merge_sentence_verdicts.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '--index', d / '_sent_batch_index.json',
-        '--verdicts', d / '_sent_verdicts', '-o', d, expect=None)
-    rows = list(csv.DictReader(open(d / '_sentence_verdicts_spec.csv', encoding='utf-8-sig')))
-    v = [r['verdict'] for r in rows if r['id'] == 'S01-01'][0]
-    assert v in ('一致', '偏差', '严重', '未裁决'), f'未校验的 verdict 直接入库：{v}'
-
-
 @case('R2 报告：paragraph 为字符串 "12" → 不崩')
 def _():
     d = TMP / 'r2_strloc'
@@ -526,25 +633,6 @@ def _():
     j = json.loads((d / '_para_align_spec.json').read_text())
     assert not j['src_only'], f'合并段被当成漏译候选：{j["src_only"]}'
     assert j['merged'] and j['merged'][0]['src_no'] == 6, j['merged']
-
-
-@case('R4 解析：段号与正文同行 → 正文不被丢弃')
-def _():
-    d = TMP / 'r4_inline'
-    if d.exists():
-        shutil.rmtree(d)
-    d.mkdir(parents=True)
-    jp = '\n'.join(f'【{i:04d}】\n　段落{i}は、値{i * 10}を含む。' for i in range(1, 9))
-    cn = '\n'.join(f'【{i:04d}】段落{i}，包含值{i * 10}。' for i in range(1, 9))
-    (d / '原文_spec.txt').write_text(jp, encoding='utf-8')
-    (d / '译文_spec.txt').write_text(cn, encoding='utf-8')
-    run('align_paragraphs.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '-o', d)
-    run('_legacy/split_sentence_batches.py', '--src', d / '原文_spec.txt', '--trans', d / '译文_spec.txt',
-        '--scope', 'spec', '--align', d / '_para_align_spec.json', '--batch-size', 100, '-o', d)
-    txt = (d / '_sent_batches' / 'spec_b01.md').read_text(encoding='utf-8')
-    assert txt.count('## S') == 8, f'应生成 8 对，实际 {txt.count("## S")}'
-    assert '包含值10' in txt, '译文正文被丢弃（同行段号未被剥离）'
 
 
 @case('R4 对齐：任一侧正文为空 → 标 empty_side，不静默配对')
@@ -737,6 +825,65 @@ def _():
         f'未完成判定错：{bad[0]["missing"]}'
     # 齐备那条的要素应能取出
     assert ok[0]["loc"] and ok[0]["kind"] and ok[0]["evidence"], ok[0]
+
+
+
+@case('文档健康：check_skill_doc --strict 零报错零警告')
+def _():
+    run('check_skill_doc.py', '--strict')
+
+
+@case('核销自动探测：无 -s 时自动探测原文段数')
+def _():
+    d = TMP / 'cov_autodetect'
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    (d / '原文_spec.txt').write_text(
+        '【0001】第一段正文内容足够长超过二十个字以参与核销校验。\n'
+        '【0002】第二段正文内容足够长超过二十个字以参与核销校验。\n', encoding='utf-8')
+    (d / 'agentA1_spec_issues.json').write_text(json.dumps({
+        'agent_role': 'A1', 'scope': 'spec',
+        'coverage': {'total': 2, 'checked': '1',
+                     'items_executed': ['漏译', '术语', '所述', '结构', '编号', '附图标记', '格式', '原文'], 'skipped': []},
+        'issues': []}, ensure_ascii=False), encoding='utf-8')
+    p = run('verify_coverage.py', '-w', d, expect=None)
+    assert p.returncode > 0, '缺第2段应非零退出'
+    cv = json.loads((d / '_coverage_verify.json').read_text(encoding='utf-8'))
+    assert any(v['violation'] == 'paragraphs_unchecked' for v in cv['violations']), cv
+
+
+@case('诊断 gaps：正确读取 summary.sentence_check 与 det_check')
+def _():
+    d = TMP / 'diag_gaps_st'
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    (d / '_coverage_verify.json').write_text(json.dumps({
+        'summary': {'sentence_check': {'unreviewed_pairs': 5}, 'det_check': {'undisposed': 2}},
+        'violations': []}, ensure_ascii=False), encoding='utf-8')
+    p = run('diagnose.py', 'gaps', '-w', d)
+    o = json.loads(p.stdout.strip())
+    assert o['sentence_unreviewed'] == 5 and o['det_undisposed'] == 2, o
+
+
+@case('--no-dedup：同位置同类型重复条目不折叠')
+def _():
+    d = TMP / 'nodedup_st'
+    if d.exists():
+        shutil.rmtree(d)
+    d.mkdir(parents=True)
+    (d / '_final_issues_all.json').write_text(json.dumps({'issues': [
+        {'id': 'I1', 'scope': 'spec', 'paragraph': 1, 'level': 'A', 'source': 'translation',
+         'type': '错译', 'description': '同错译描述一', 'src_text': '原文甲', 'trans_text': '译文甲', 'discovered_by': ['A1']},
+        {'id': 'I2', 'scope': 'spec', 'paragraph': 1, 'level': 'A', 'source': 'translation',
+         'type': '错译', 'description': '同错译描述一', 'src_text': '原文甲', 'trans_text': '译文甲', 'discovered_by': ['A2']},
+    ]}, ensure_ascii=False), encoding='utf-8')
+    (d / '_verify_index.json').write_text('{}', encoding='utf-8')
+    run('apply_single_source_review.py', '--issues', d / '_final_issues_all.json',
+        '--index', d / '_verify_index.json', '--no-dedup', '-o', d)
+    rev = json.loads((d / '_final_issues_reviewed.json').read_text(encoding='utf-8'))['issues']
+    assert len(rev) == 2 and all(not i.get('dup_of') for i in rev), rev
 
 
 def main():

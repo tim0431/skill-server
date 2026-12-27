@@ -53,8 +53,8 @@ import unicodedata
 from pathlib import Path
 
 # 自动探测候选（按优先级；含 legacy 名，保证 190250 等历史案可复现）
-SRC_CANDIDATES = ["原文_oa_numbered.txt", "原文_oa.txt", "原文_oa_p_numbered.txt"]
-TRANS_CANDIDATES = ["译文_oa_numbered.txt", "译文_oa.txt", "译文_oa_p_numbered.txt"]
+SRC_CANDIDATES = ["原文_spec.txt", "原文_oa_numbered.txt", "原文_oa.txt", "原文_oa_p_numbered.txt"]
+TRANS_CANDIDATES = ["译文_spec.txt", "译文_oa_numbered.txt", "译文_oa.txt", "译文_oa_p_numbered.txt"]
 
 # 超长引用的回退截断长度（沿用 v3.2.1 口径）
 CUT_STEPS = (60, 40, 25)
@@ -305,7 +305,10 @@ def main() -> int:
 
     out_path = Path(args.output) if args.output else ws / "_src_verify.json"
     if not out_path.is_absolute():
-        out_path = ws / out_path
+        if out_path.parent == ws or out_path.parts[:len(ws.parts)] == ws.parts or out_path.parent.exists():
+            out_path = out_path
+        else:
+            out_path = ws / out_path
     out_path.write_text(json.dumps(output, ensure_ascii=False, indent=2),
                         encoding="utf-8")
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""finalize_report.py —— 收尾一次成型：校验 → 排序 → 报告数据 → HTML → 口径断言
+"""finalize_report.py（AAT 独立分支版）—— 收尾一次成型：校验 → 复核(--no-dedup) → 排序(--no-dedup) → 报告数据(--no-dedup + aat_segment_map) → HTML → 口径断言
 
 为什么：收尾环节原先由主代理逐步调用，实测 190077 出现两个问题——
   ① `build_review_data.py` 一次任务被调 12 次（改一处重跑一遍，每次 3~8 秒 + 一轮模型往返）
@@ -72,6 +72,7 @@ def main():
     ap.add_argument("--allow-violations", action="store_true",
                     help="覆盖率校验不通过也继续出报告（报告中会标注）")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--note", default="", help="报告头部口径说明，原样传给 generate_html_report.py --note")
     args = ap.parse_args()
 
     ws = Path(args.workspace)
@@ -80,9 +81,16 @@ def main():
     py = sys.executable
     steps, failed = [], []
 
-    # ── 1 覆盖率校验
+    # ── 1 覆盖率校验（显式传 -s/-c，避免 totals 为空跳过段覆盖校验）
     if not args.skip_coverage:
-        r = run("verify_coverage", [py, str(HERE / "verify_coverage.py"), "-w", str(ws)])
+        cov_cmd = [py, str(HERE / "verify_coverage.py"), "-w", str(ws)]
+        _cs = find_one(ws, "原文_spec.txt", "原文_oa_numbered.txt", "原文_full.txt")
+        _cc = find_one(ws, "原文_claims.txt")
+        if _cs:
+            cov_cmd += ["-s", str(_cs)]
+        if _cc:
+            cov_cmd += ["-c", str(_cc)]
+        r = run("verify_coverage", cov_cmd)
         steps.append(r)
         if r["rc"] != 0 and not args.allow_violations:
             failed.append("verify_coverage")
@@ -93,7 +101,7 @@ def main():
     if _all and _idx:
         cmd = [py, str(HERE / "apply_single_source_review.py"), "--issues", str(_all), "--index", str(_idx)]
         # review_b（门户统一复核）只写 _review_all.json，索引键为 bundle_all
-        for k in ("A", "B", "C", "claims", "original", "all", "rejected"):
+        for k in ("A", "B", "C", "claims", "original", "all"):
             p = ws / f"_review_{k}.json"
             if p.is_file():
                 cmd += ["--review", f"{k}={p}"]
@@ -117,7 +125,7 @@ def main():
             break
     if not reviewed:
         sys.exit("错误：找不到 _final_issues_reviewed.json（B 仲裁产物），无法收尾")
-    rank_cmd = [py, str(HERE / "rank_issues.py"), "--issues", str(reviewed), "-o", str(ws)]
+    rank_cmd = [py, str(HERE / "rank_issues.py"), "--issues", str(reviewed), "--no-dedup", "-o", str(ws)]
     _rs = find_one(ws, "原文_spec.txt", "原文_full.txt")
     _rc = find_one(ws, "原文_claims.txt")
     if _rs:
@@ -153,9 +161,12 @@ def main():
         (spec_issues if _sc == "spec" else claim_issues).append(str(_f))
     src = find_one(ws, "原文_spec.txt", "原文_full.txt")
     trans = find_one(ws, "译文_spec.txt", "译文_full.txt")
+    if not (src and trans):
+        # 纯权项案没有说明书：直接用权项文本（build_review_data 的 --src/--trans 必填）
+        src, trans = find_one(ws, "原文_claims.txt"), find_one(ws, "译文_claims.txt")
     rd = ws / "_review_data.json"
     cmd = [py, str(HERE / "build_review_data.py"), "--case-no", args.case_no,
-           "-o", str(rd)]
+           "--no-dedup", "-o", str(rd)]
     if src and trans:
         cmd += ["--src", str(src), "--trans", str(trans)]
     if spec_issues:
@@ -163,7 +174,8 @@ def main():
     if claim_issues:
         cmd += ["--claim-issues"] + claim_issues
     for opt, name in (("--cross-consistency", "_cross_consistency.json"),
-                      ("--ranking", "_ranking.json")):
+                      ("--ranking", "_ranking.json"),
+                      ("--terminology", "internal_terminology.md")):
         p = find_one(ws, name)
         if p:
             cmd += [opt, str(p)]
@@ -186,21 +198,29 @@ def main():
             except Exception:
                 pass
 
-    # ── 4 HTML
+    # ── 4 HTML（前置校验/构建失败时不写出 HTML 交付件，但继续汇总 undisposed_det 供排障）
     html = ws / ("%s-revisions.html" % args.case_no)
-    if rd.is_file():
+    if rd.is_file() and not failed:
         r = run("generate_html_report", [py, str(HERE / "generate_html_report.py"),
                                          str(rd), "--case-no", args.case_no,
-                                         "--output", str(html)])
+                                         "--output", str(html)]
+                    + (["--note", args.note] if args.note else []))
         steps.append(r)
         if r["rc"] != 0:
             failed.append("generate_html_report")
 
     # ── 5 口径断言：五组数字必须自洽
     agent_total, per_agent = count_agent_issues(ws)
-    reviewed_n = 0
+    reviewed_n, platform_only = 0, 0
     try:
-        reviewed_n = len(json.loads(reviewed.read_text(encoding="utf-8")).get("issues") or [])
+        _rv = json.loads(reviewed.read_text(encoding="utf-8")).get("issues") or []
+        reviewed_n = len(_rv)
+        # review_b 自产的平行句（P）条目不在任何 agent*_issues.json 里，比较「去重后不应变多」时扣掉
+        for _it in _rv:
+            _d = _it.get("discovered_by")
+            _d = [_d] if isinstance(_d, str) else (_d or [])
+            if _d and all(str(x).startswith("P") for x in _d):
+                platform_only += 1
     except Exception:
         pass
     rank_n, bucket_sum = None, {}
@@ -229,20 +249,60 @@ def main():
         problems.append("排序总数 %d > 采纳总数 %d" % (rank_n, reviewed_n))
     if shown and reviewed_n and shown > reviewed_n:
         problems.append("报告展示 %d > 采纳总数 %d" % (shown, reviewed_n))
-    if agent_total and reviewed_n and reviewed_n > agent_total:
-        problems.append("采纳 %d > 各路输出合计 %d（去重后不应变多）" % (reviewed_n, agent_total))
+    if agent_total and reviewed_n and reviewed_n - platform_only > agent_total:
+        problems.append("采纳 %d（不含平行句 %d）> 各路输出合计 %d（去重后不应变多）"
+                        % (reviewed_n - platform_only, platform_only, agent_total))
 
+    undisposed_det = []
+    if "verify_coverage" in failed:
+        cov_p = ws / "_coverage_verify.json"
+        try:
+            cov_d = json.loads(cov_p.read_text(encoding="utf-8")) if cov_p.is_file() else {}
+        except Exception:
+            cov_d = {}
+        if any(v.get("violation") == "det_candidates_undisposed" for v in (cov_d.get("violations") or [])):
+            import csv as _csv
+            recs = set()
+            dp = ws / "_det_dispositions.json"
+            if dp.is_file():
+                try:
+                    dd = json.loads(dp.read_text(encoding="utf-8"))
+                    for r in (dd if isinstance(dd, list) else dd.get("dispositions") or []):
+                        recs.add((str(r.get("scope") or "spec"), str(r.get("location") or ""), str(r.get("check_type") or "")))
+                except Exception:
+                    pass
+            for cf in sorted(ws.glob("_deterministic_checks*.csv")):
+                if "_claim." in cf.name and cf.with_name(cf.name.replace("_claim.", "_claims.")).exists():
+                    continue
+                sc_det = "claims" if re.search(r"_claims?(?:[._~]|$)", cf.name) else "spec"
+                try:
+                    with open(cf, encoding="utf-8-sig", newline="") as fh:
+                        for r in _csv.DictReader(fh):
+                            ct = str(r.get("check_type") or "").strip()
+                            loc = str(r.get("location") or "").strip()
+                            if ct == "table_gap" or (sc_det, loc, ct) in recs:
+                                continue
+                            undisposed_det.append({
+                                "scope": sc_det, "location": loc, "check_type": ct,
+                                "verdict": "驳回", "reason": "",
+                                "detail": str(r.get("detail") or r.get("description") or "")[:120],
+                            })
+                except Exception:
+                    pass
     summary = {
         "ok": not failed and not problems,
         "steps": steps,
         "seconds": round(sum(s["seconds"] for s in steps), 1),
-        "numbers": {"agent_raw": agent_total, "reviewed": reviewed_n,
+        "numbers": {"agent_raw": agent_total, "reviewed": reviewed_n, "parallel_only": platform_only,
                     "ranking": rank_n, "shown_in_report": shown,
                     "buckets": bucket_sum},
         "failed_steps": failed,
         "assert_problems": problems,
         "html": str(html) if html.is_file() else None,
     }
+    if undisposed_det:
+        summary["undisposed_det_candidates"] = undisposed_det
+        summary["det_dispositions_hint"] = "请将上述确定性候选写入 _det_dispositions.json（或成立的写入对应 agent issues）后重跑 finalize_report"
     print(json.dumps(summary, ensure_ascii=False))
     return 0 if summary["ok"] else 2
 

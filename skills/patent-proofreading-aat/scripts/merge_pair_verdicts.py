@@ -47,17 +47,29 @@ CLAIM_ITEMS = ["漏译", "术语一致性", "保护范围", "所述一致性", "
 MIN_QUOTE = 6
 
 
-def load_units(path):
+def load_units(path, scope=None):
     raw = Path(path).read_text(encoding='utf-8')
+    if scope is None:
+        scope = 'claims' if '_claims' in Path(path).name else 'spec'
+    if scope == 'claims':
+        # 与 split_pair_batches 同口径按权项号切；para_mark 会把权项内的分行当成段
+        import claim_mark
+        c = claim_mark.split_claims(raw)
+        if isinstance(c, dict) and c:
+            return [(int(n), '\n'.join(l.strip() for l in str(t).splitlines() if l.strip()))
+                    for n, t in sorted(c.items(), key=lambda kv: int(kv[0]))]
     out = []
     for no, unit in para_mark.parse(raw, autonumber=True).units:
         body = []
+        lead = True
         for ln in unit.splitlines():
             s = ln.strip()
             if not s:
                 continue
-            m = re.match(r'^[【\[]\s*[0-9０-９]{1,4}\s*[】\]]\s*', s)
-            if m:
+            # 只剥本段开头的段号；段内行首的「[8]根据[7]所述…」是方案编号，属于正文
+            m = re.match(r'^[【\[]\s*([0-9０-９]{1,4})\s*[】\]]\s*', s) if lead else None
+            lead = False
+            if m and (len(m.group(1)) == 4 or int(m.group(1)) == no):
                 s = s[m.end():].strip()
             if s:
                 body.append(s)
@@ -114,8 +126,8 @@ def main():
         sys.exit(1)
     index = json.loads(idx_path.read_text(encoding='utf-8'))
     pairs = {p['id']: p for p in index.get('pairs', [])}
-    src_map = dict(load_units(args.src))
-    trans_map = dict(load_units(args.trans))
+    src_map = dict(load_units(args.src, args.scope))
+    trans_map = dict(load_units(args.trans, args.scope))
 
     vdir = Path(args.verdicts)
     files = sorted(vdir.glob(f'{args.scope}_p*.json'))
@@ -175,10 +187,8 @@ def main():
             sq, tq = norm(it.get('src_text')), norm(it.get('trans_text'))
             src_body = norm(src_map.get(meta.get('src_no'), ''))
             trans_body = norm(trans_map.get(meta.get('trans_no'), ''))
-            _min_s = min(MIN_QUOTE, len(src_body)) if src_body else MIN_QUOTE
-            _min_t = min(MIN_QUOTE, len(trans_body)) if trans_body else MIN_QUOTE
-            ok_src = (not sq) or (len(sq) >= _min_s and sq in src_body)
-            ok_trans = (not tq) or (len(tq) >= _min_t and tq in trans_body)
+            ok_src = (not sq) or (len(sq) >= MIN_QUOTE and sq in src_body)
+            ok_trans = (not tq) or (len(tq) >= MIN_QUOTE and tq in trans_body)
             if not (ok_src and ok_trans):
                 unverified.append({'pair': pid, 'type': it.get('type'),
                                    'src_ok': ok_src, 'trans_ok': ok_trans})
@@ -193,10 +203,10 @@ def main():
                 'id': f"{pid}-{n_issue}",
                 'type': typ,
                 'source': source,
-                'description': (it.get('description') or it.get('reason') or '').strip(),
+                'description': str(it.get('reason') or it.get('description') or '').strip(),
                 'src_text': it.get('src_text') or '',
                 'trans_text': it.get('trans_text') or '',
-                'suggestion': (it.get('suggestion') or it.get('suggest') or '').strip(),
+                'suggestion': str(it.get('suggest') or it.get('suggestion') or '').strip(),
                 'pair_id': pid,
                 'pair_kind': meta['kind'],
                 # 引文本脚本已按「所属段」核验通过（不通过的根本没进来），
@@ -243,14 +253,10 @@ def main():
         cdata = json.loads(cross_path.read_text(encoding='utf-8'))
         for it in cdata.get('issues', []):
             cross_in += 1
-            pno = as_int(it.get('paragraph'))
+            pno = as_int(it.get('paragraph') if it.get('paragraph') not in (None, '') else it.get('claim_no'))
             sq, tq = norm(it.get('src_text')), norm(it.get('trans_text'))
-            _sb = norm(src_map.get(pno, ''))
-            _tb = norm(trans_map.get(pno, ''))
-            _min_s = min(MIN_QUOTE, len(_sb)) if _sb else MIN_QUOTE
-            _min_t = min(MIN_QUOTE, len(_tb)) if _tb else MIN_QUOTE
-            ok_src = (not sq) or (len(sq) >= _min_s and sq in _sb)
-            ok_trans = (not tq) or (len(tq) >= _min_t and tq in _tb)
+            ok_src = (not sq) or (len(sq) >= MIN_QUOTE and sq in norm(src_map.get(pno, '')))
+            ok_trans = (not tq) or (len(tq) >= MIN_QUOTE and tq in norm(trans_map.get(pno, '')))
             if not (ok_src and ok_trans):
                 unverified.append({'pair': f'X{pno}', 'type': it.get('type'),
                                    'src_ok': ok_src, 'trans_ok': ok_trans})
@@ -260,10 +266,10 @@ def main():
             rec = {'id': f"X{pno}-{cross_out}",
                    'type': typ,
                    'source': 'original' if '原文' in typ else 'translation',
-                   'description': (it.get('description') or it.get('reason') or '').strip(),
+                   'description': str(it.get('reason') or it.get('description') or '').strip(),
                    'src_text': it.get('src_text') or '',
                    'trans_text': it.get('trans_text') or '',
-                   'suggestion': (it.get('suggestion') or it.get('suggest') or '').strip(),
+                   'suggestion': str(it.get('suggest') or it.get('suggestion') or '').strip(),
                    'discovered_by': 'A1-cross'}
             if args.scope == 'claims':
                 rec['claim_no'] = pno
@@ -290,7 +296,7 @@ def main():
                     'issue_count', 'note'])
         w.writerows(ledger)
 
-    total_src = max([n for n, _ in load_units(args.src)] or [0])
+    total_src = max([n for n, _ in load_units(args.src, args.scope)] or [0])
     payload = {
         'agent_role': 'A1',
         'scope': args.scope,

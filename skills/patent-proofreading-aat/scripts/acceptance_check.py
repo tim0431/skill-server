@@ -195,22 +195,26 @@ def _():
     return f"coverage=null 不崩，条目 {n} 条"
 
 
-# ── 7. md 报告：说明与局限不含案例实况；_dens 不崩 ─────────
-@check("7 报告：无写死案例数字；--sample 不给 --c-issues 不崩")
+# ── 7. 预扫描：并行产出 risk_segments、双 scope 不互覆、spec 跳过 antecedent ──
+@check("7 预扫描：并行产出 risk_segments，双 scope 不互覆，spec 跳过 antecedent")
 def _():
-    d = TMP / "md"
-    W(d / "issues.json", json.dumps({"issues": [
-        {"id": "I1", "scope": "spec", "paragraph": 1, "type": "错译", "level": "B",
-         "description": "x", "tier": "必须改", "tier_html": "A", "location": "【0001】",
-         "src_text": "甲", "trans_text": "A", "suggestion": "s"}]}, ensure_ascii=False))
-    W(d / "sample.json", json.dumps({"stats": {"total_sampled": 8}, "sample": {}}))
-    r = run("generate_md_report.py", "--issues", d / "issues.json", "--case-no", "T",
-            "--sample", d / "sample.json", "-o", d / "out")
-    assert r.returncode == 0, r.stderr[-500:]
-    full = (d / "out" / "T-full-review.md").read_text(encoding="utf-8")
-    assert "227 段" not in full and "权20" not in full, "案例实况仍在模板里"
-    assert (d / "out" / "T-revisions.md").exists(), "revisions 缺失"
-    return "两份都出，无写死数字"
+    d = TMP / "prescan_p0"
+    W(d / "原文_spec.txt", "【0001】基板は装置を備える。\n【0002】制御部を有する。\n")
+    W(d / "译文_spec.txt", "【0001】基板具备装置。\n【0002】具有控制部。\n")
+    W(d / "原文_claims.txt", "【書類名】特許請求の範囲\n【請求項1】基板を備える装置。\n")
+    W(d / "译文_claims.txt", "权利要求书\n1、一种具备基板的装置。\n")
+    W(d / "internal_terminology.md", "| 原文 | 译文 | 状态 | 备注 |\n|---|---|---|---|\n| 基板 | 基板 | 确定 | — |\n")
+    r1 = run("run_prescan.py", "--src", d / "原文_spec.txt", "--trans", d / "译文_spec.txt",
+             "--terminology", d / "internal_terminology.md", "--scope", "spec", "-o", d)
+    assert r1.returncode == 0, r1.stdout + r1.stderr
+    r2 = run("run_prescan.py", "--src", d / "原文_claims.txt", "--trans", d / "译文_claims.txt",
+             "--terminology", d / "internal_terminology.md", "--scope", "claims", "-o", d)
+    assert r2.returncode == 0, r2.stdout + r2.stderr
+    for name in ("_risk_segments_spec.json", "_risk_segments_claims.json",
+                 "_term_consistency_spec.csv", "_term_consistency_claims.csv",
+                 "_prescan_summary_spec.json", "_prescan_summary_claims.json"):
+        assert (d / name).is_file(), f"缺少 {name}"
+    return "双 scope 并行落盘、无互覆"
 
 
 # ── 8. deterministic：全角数字归一 ─────────────────────────
@@ -336,13 +340,16 @@ def _():
     return "sys.exit(1)"
 
 
-# ── 19. regression：空金标集 rc=2 ────────────────────────
-@check("19 金标回归：目录不存在 rc=2（不再静默通过）")
+# ── 19. 术语对齐：claims 按 claim_mark 切项（含 BOM） ──
+@check("19 术语对齐：claims 按 claim_mark 切项（含 BOM）")
 def _():
-    d = TMP / "no_fixtures"
-    r = run("regression.py", "--fixtures", d, "--log", TMP / "rg.md")
-    assert r.returncode == 2, f"rc={r.returncode}，stderr={r.stderr[-200:]}"
-    return "rc=2"
+    import align_terminology as AT
+    d = TMP / "at_clm"
+    W(d / "原文_claims.txt", "\ufeff【請求項1】基板を備える。\n【請求項2】前記基板を支持する。\n")
+    W(d / "译文_claims.txt", "\ufeff1、具备基板。\n2、支承所述基板。\n")
+    u = AT._load_units(d)
+    assert ("claims", 1) in u and ("claims", 2) in u, list(u.keys())
+    return "claims 切出 2 项"
 
 
 # ── 20. sample_clean_paragraphs：段号与 para_mark 同源 ────

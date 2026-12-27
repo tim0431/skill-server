@@ -28,11 +28,11 @@
 **第 2 步：智慧芽获取权利要求 + 说明书 + 摘要**
 
 ```bash
-PY=/Users/work/.workbuddy/binaries/python/envs/default/bin/python
-SK=/Users/work/.workbuddy/skills/patsnap-search/scripts/patsnap.py
-$PY $SK claims --number <公开号>        # 权利要求（P018）
-$PY $SK description --number <公开号>   # 说明书全文（P019）
-$PY $SK bibliography --number <公开号>  # 著录项 → 取 abstract 摘要（P012）
+PY=${PY_DEF:-python3}
+SK=${PATSNAP_SCRIPT:-~/.workbuddy/skills/patsnap-search/scripts/patsnap.py}
+$PY "$SK" claims --number <公开号>        # 权利要求（P018）
+$PY "$SK" description --number <公开号>   # 说明书全文（P019）
+$PY "$SK" bibliography --number <公开号>  # 著录项 → 取 abstract 摘要（P012）
 ```
 
 日本专利号可用 `--apno` 申请号直达或换公开号变体重试；接口明细见 `patsnap-search` skill。
@@ -76,4 +76,22 @@ $PY $SK bibliography --number <公开号>  # 著录项 → 取 abstract 摘要�
 >             print(f'[{va}]{r.text}')  # 这些 run 才是真正的上下标
 > ```
 
+### 用 `docx_to_text_subsup.py` 读取 doc/docx（保留角标）
+
 ```bash
+PY=${PY_DEF:-python3}
+$PY scripts/docx_to_text_subsup.py document.docx -o output.txt --halfwidth
+# .doc 先用 textutil 转 .docx 到 /tmp 或 workspace，绝不写源文件目录
+textutil -convert docx -output /tmp/document.docx document.doc
+$PY scripts/docx_to_text_subsup.py /tmp/document.docx -o output.txt --halfwidth
+```
+
+### 扫描件与图片：OCR 双引擎
+
+- 仅在无文本层时启用 OCR（有文本层直接提取，保留 `vertAlign` 上下标）。
+- 默认策略（`engine=auto`）：中文/英文 → `paddle`（PP-OCRv5 mobile）；日文 → `tesseract`（不混载 `chi_sim+jpn`）。
+- 门户多页扫描件批量 CLI：`/opt/ocr-venv/bin/python /opt/ocr-venv/ocr_cli <png> <lang> <out.txt>`。
+
+### 转换后截断检查
+
+转换后检查 `tail -5 output.txt`（末行是否完整结束或含说明书结尾标记）与 `wc -l output.txt`；若截断则依次降级 `pandoc` → `textutil -convert txt` → 分页 OCR。

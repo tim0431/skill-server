@@ -76,7 +76,8 @@ _FW = textnorm.FW_DIGITS
 # 说明书里的固定标题（中日英）。这些行不带段号，且按既有语义归**上一段**。
 HEADINGS = frozenset({
     # 中
-    "技术领域", "背景技术", "发明内容", "发明所要解决的课题", "发明所要解决的技术问题",
+    "技术领域", "背景技术", "发明内容", "发明所要解决的课题", "发明所要解决的技术问题", "发明所要解决的问题",
+    "用于解决问题的手段",
     "用于解决课题的手段", "用于解决技术问题的手段", "发明效果", "发明的效果",
     "附图说明", "图面说明", "具体实施方式", "实施例", "符号说明", "现有技术文献",
     "专利文献", "非专利文献", "相关申请", "优先权", "摘要", "权利要求书", "说明书",
@@ -343,6 +344,25 @@ def _split_inline_marks(line):
     return [x for x in out if x.strip()]
 
 
+def _scheme_numbers(lines, rx):
+    """译文无【NNNN】段号、只有正文里的方案编号 [1]～[15] 时，不能把它们当段号。
+
+    判据：命中的号多数不足 4 位，且第一个标记之前已有 ≥3 行成句正文（真段号从正文开头就有，
+    只有标题/「技术领域」之类在它前面）。实测 4b22：译文 15 个 [N] 被认成 15 段，对原文 122 段。
+    """
+    w = [len(m.group(1).strip()) for m in (rx.match(x) for x in lines) if m]
+    if not w or sum(1 for x in w if x == 4) >= 0.5 * len(w):
+        return False
+    prose = 0
+    for ln in lines:
+        if rx.match(ln):
+            break
+        t = ln.strip()
+        if len(t) >= 15 and t not in HEADINGS and t.endswith(_END_PUNCT):
+            prose += 1
+    return prose >= 3
+
+
 def parse(text, autonumber=True):
     """按段号切段；无段号时（autonumber=True）按非空行补号。
 
@@ -362,6 +382,9 @@ def parse(text, autonumber=True):
     # 按 4 位补零标记切成多行，否则两段被并成一段、段号只剩一个。
     lines = [seg for ln in lines for seg in _split_inline_marks(ln)]
     picked = pick_style(lines)
+    _scheme = bool(picked) and _scheme_numbers(lines, picked[1])
+    if _scheme:
+        picked = None
 
     if picked:
         name, rx, _n = picked
@@ -390,7 +413,7 @@ def parse(text, autonumber=True):
         return ParaResult([], False, None, text.strip())
 
     # v4.2.0：样式选不出但确实有段号（2 段样本 / 跳号 / 乱序 / 重号）→ 逐行认标记
-    units, pre = _units_by_any_marker(lines)
+    units, pre = _units_by_any_marker(lines) if not _scheme else ([], "")
     if units:
         return ParaResult(units, True, "mixed", pre)
 
@@ -941,7 +964,7 @@ _HEAD_KEYS = {
     "H_npl": ("非特許文献", "非专利文献"),
     "H_sum": ("発明の概要", "发明内容"),
     "H_prob": ("発明が解決しようとする課題", "发明所要解决的课题", "发明要解决的课题",
-               "发明所要解决的技术问题", "要解决的技术问题", "发明要解决的问题"),
+               "发明所要解决的技术问题", "要解决的技术问题", "发明要解决的问题", "发明所要解决的问题"),
     "H_means": ("課題を解決するための手段", "用于解决课题的手段", "用于解决技术问题的手段",
                 "解决课题的手段", "解决问题的手段", "技术方案"),
     "H_eff": ("発明の効果", "发明效果", "发明的效果", "有益效果"),
@@ -958,6 +981,14 @@ _RE_KEY_LINE = (
     (re.compile(r"^【\s*特許文献\s*([0-9０-９]{1,3})\s*】|^专利文献\s*([0-9０-９]{1,3})\s*[：:]"), "PL"),
     (re.compile(r"^【\s*図\s*([0-9０-９]{1,3}[A-ZＡ-Ｚa-z]?)\s*】|^图\s*([0-9]{1,3}[A-Za-z]?)(?![0-9A-Za-z及和、～至到])"), "FIG"),
 )
+
+
+_RE_SIGN_LIST = re.compile(
+    r"(?:[0-9０-９]{1,4}[A-Za-zＡ-Ｚａ-ｚ'’]?\s*(?:…+|\.{2,}|・+|：|:)\s*[^、，,；;。\n]+[、，,；;。]?\s*){3,}")
+
+
+def _is_sign_list(line):
+    return bool(_RE_SIGN_LIST.search(line.strip()))
 
 
 def _heading_key(line):
@@ -1019,10 +1050,152 @@ def _move_trailing_headings(bodies):
 
 REALIGN_NUM_BONUS = 0.20     # 段号相同的先验：内容证据不足时维持照号配对
 REALIGN_EMPTY = 0.15         # 原文某段一个译文片段都没分到的代价
-REALIGN_PIN = 10.0           # 结构标记硬锚定
+REALIGN_PIN = 10.0
+REALIGN_CONT_SWITCH = 0.05           # 结构标记硬锚定
+
+
+_SENT_END = re.compile(r"(?<=[。！？])(?![」』）)”’。！？])")
+
+
+def _sentences(line):
+    """按句末标点切一行，标点留在句尾；切不开时原样返回。"""
+    parts = [p for p in _SENT_END.split(line) if p]
+    return parts if len(parts) > 1 else [line]
+
+
+_EMB_HEADS = sorted({h for h in HEADINGS | {w for ws in _HEAD_KEYS.values() for w in ws}
+                     if len(h) >= 4 and re.search(r"[\u4e00-\u9fff]", h)} -
+                    {"专利文献", "非专利文献", "特許文献", "非特許文献", "实施方式", "附图标记", "技术方案"},
+                    key=len, reverse=True)
+_RE_EMB_HEAD = re.compile(r"(?:(?<=^)|(?<=[。．！？]))(" + "|".join(map(re.escape, _EMB_HEADS)) + r")(?=[^\s。，、：:；;）)」』])")
+
+
+def _split_embedded_heads(body):
+    """译文段内标题与正文首尾相接（如「发明所要解决的课题然而，…」「附图标记说明30…」）→ 标题单独成行。"""
+    out, n = [], 0
+    for ln in body:
+        cuts = [m.start(1) for m in _RE_EMB_HEAD.finditer(ln)]
+        ends = [m.end(1) for m in _RE_EMB_HEAD.finditer(ln)]
+        if not cuts:
+            out.append(ln); continue
+        pos = 0
+        for a, b in zip(cuts, ends):
+            if ln[pos:a].strip():
+                out.append(ln[pos:a])
+            out.append(ln[a:b]); pos = b; n += 1
+        out.append(ln[pos:])
+    return out, n
+
+
+def _number_by_lines(S, trans_text, width, res):
+    """原文带段号、译文完全没有段号：逐行按内容对齐，把译文各行挂到原文段号上。
+
+    按段对齐时，原文一段多行（式子、「なお…測定される。」这类引导句单独成行）与译文的行数
+    口径不同，段界会错一两行；逐行比对后每行跟着它对上的原文行走，段界与原文一致。
+    对不上的译文行并入上一段；原文某段没有对应行时留空段，不顺延段号。
+    """
+    # 按原文段的序号（不是段号）归行：原文段号有重复时（419a 两个【0127】）按段号归会把同一组译文行渲染两遍
+    src_lines = [(None, ln.strip()) for ln in S.preamble.splitlines() if ln.strip()]
+    for k, (_no, body) in enumerate(S.bodies):
+        src_lines += [(k, ln.strip()) for ln in body.splitlines() if ln.strip()]
+    t_lines = [ln.strip() for ln in trans_text.splitlines() if ln.strip()]
+    if not src_lines or not t_lines:
+        return res
+    groups = align_groups([t for _n, t in src_lines], t_lines)
+    by_no, pre, cur, n_pair, n_ok = {}, [], None, 0, 0
+    for ga, gb in groups:
+        if ga:
+            cur = src_lines[ga[0]][0] if src_lines[ga[0]][0] is not None else cur
+            if gb:
+                n_pair += 1
+                n_ok += _pair_sim("\n".join(src_lines[i][1] for i in ga),
+                                  "\n".join(t_lines[j] for j in gb)) >= SIM_EVIDENT
+        (pre if cur is None else by_no.setdefault(cur, [])).extend(t_lines[j] for j in gb)
+    rate = n_ok / max(n_pair, 1)
+    nos = [no for no, _b in S.bodies]
+    empty = [no for k, no in enumerate(nos) if not by_no.get(k)]
+    res["stats"] = {"mode": "by-lines", "src_lines": len(src_lines), "trans_lines": len(t_lines),
+                    "pairs": n_pair, "evident": n_ok, "empty_paras": len(empty)}
+    if rate < 0.5:
+        res["notes"].append(f"译文未带【NNNN】段号，逐行比对只有 {n_ok}/{n_pair} 行有锚点证据，未挂段号")
+        return res
+    res["adopted"] = True
+    # 不走 render_numbered：它会剥行首标记，把译文行首的「[1]」这类式号当段号删掉（a05e）
+    body = "\n\n".join(f"【{no:0{width}d}】" + "\n".join(by_no.get(k, [])) for k, no in enumerate(nos))
+    res["trans_text"] = ("\n".join(pre).strip() + "\n\n" + body) if "".join(pre).strip() else body
+    res["rows"] = [{"src_no": no, "trans_lines": len(by_no.get(k, []))} for k, no in enumerate(nos)]
+    res["notes"].append(f"译文未带【NNNN】段号：已逐行按内容对齐挂到原文段号上（合成段号，非译文原有段号），"
+                        f"{n_pair} 组中 {n_ok} 组有锚点证据")
+    if empty:
+        res["notes"].append("原文段 %s 在译文中没有对应行（译者并段或漏译，须核对）"
+                            % "、".join("%04d" % n for n in empty[:20]))
+    return res
+
+
+def _fit(S, trans_text):
+    """(有锚点证据的原文段数, 错位段数 + 空段数)：错位 = 相邻译文段比本段更像该原文段。"""
+    SP = dict(S.bodies)
+    TP = dict(parse(trans_text, autonumber=True).bodies)
+    ks = sorted(SP)
+    sim = lambda k, x: _pair_sim(SP[k], x) if x else 0.0
+    ok = bad = 0
+    for i, k in enumerate(ks):
+        a = sim(k, TP.get(k, ""))
+        ok += a >= SIM_EVIDENT
+        nb = [sim(k, TP.get(ks[j], "")) for j in (i - 1, i + 1) if 0 <= j < len(ks)]
+        bad += (not TP.get(k)) or (bool(nb) and max(nb) > a + 0.02)
+    return ok, bad
 
 
 def realign_numbered(src_text, trans_text, width=4, band=80):
+    """按段重挂（_realign_numbered_core）之后，再试一次「无视译文段号、逐行按内容挂到原文段号」，
+    明显更好才换用。译文开头多出原文没有的段（如自加的优先权声明）、或拆并段落时，按段重挂会把
+    后面若干段整体挤错一位（实测 81d5：原文 128 段里 26 段错位、10 段空；逐行 1 段错位、1 段空）。
+    """
+    # 84de：译文结构段号应单调递增。若 parse 出的段号含回跳（如 33→35→34、45→108→46），
+    # 多是正文里引用的他段段号（全角【００３５】等）被 _split_inline_marks 误当结构段号切成独立段，
+    # 据此重挂会删引文标记/拆段（实测 5dffc8a0：6 处引文被当 6 段，【0033】【0045】【0050】【0053】
+    # 丢引文、【0056】的 [0079] 句被并入【0055】，当时靠 manual_override 手工撤销）。
+    # 段号不可信时维持原样不重挂，交由主代理按原文写法把引文记为半角 [0035] 等处置。
+    try:
+        _T = parse(trans_text, autonumber=True)
+        _tn = [n for n, _u in _T.units]
+        if _T.numbered and any(_tn[i] < _tn[i - 1] for i in range(1, len(_tn))):
+            return {"adopted": False, "src_text": src_text, "trans_text": trans_text,
+                    "rows": [], "stats": {},
+                    "notes": ["译文段号含回跳（疑似正文引文段号被误切为结构段号），段号不可信，"
+                              "不采纳重挂，维持原样；引文段落号宜按原文写法记为半角 [NNNN]"]}
+    except Exception:
+        pass
+    res = _realign_numbered_core(src_text, trans_text, width, band)
+    try:
+        S = parse(src_text, autonumber=True)
+        T = parse(trans_text, autonumber=True)
+        if not (S.numbered and T.numbered) or len(S) < 5:
+            return res
+        # 80cb：两侧段号序列完全相同 = 译者按原文段号逐段翻译，不再无视段号逐行重挂（会切错段界、丢行首标记）
+        if [n for n, _b in S.bodies] == [n for n, _b in T.bodies]:
+            return res
+        a_ok, a_bad = _fit(S, res["trans_text"])
+        if a_bad < max(3, 0.03 * len(S)):
+            return res
+        flat = re.sub(r"【[0-9０-９]{4}】|\[[0-9]{4}\]", "", trans_text)
+        alt = _number_by_lines(S, flat, width, {"adopted": False, "src_text": src_text, "trans_text": trans_text,
+                                                "rows": [], "notes": [], "stats": {}})
+        if not alt["adopted"]:
+            return res
+        b_ok, b_bad = _fit(S, alt["trans_text"])
+        if b_ok >= a_ok and a_bad - b_bad >= max(3, 0.03 * len(S)):
+            alt["stats"]["replaced"] = {"by_para": [a_ok, a_bad], "by_lines": [b_ok, b_bad]}
+            alt["notes"] = [f"译文段号与原文不是同一套，按段重挂后仍有 {a_bad} 段错位或落空，"
+                            f"改为不看译文段号、逐行按内容挂到原文段号（{b_bad} 段）"] + alt["notes"][1:]
+            return alt
+    except Exception as exc:  # 备选失败不影响按段重挂结果
+        res["notes"].append("逐行备选异常，未采用：%s" % type(exc).__name__)
+    return res
+
+
+def _realign_numbered_core(src_text, trans_text, width=4, band=80):
     """两侧都带段号时，按「结构标记硬锚定 + 内容 + 段号先验」把译文重挂到原文段号。
 
     返回 dict：adopted(bool)、src_text/trans_text（adopted 时为重写后的全文，否则原样）、
@@ -1033,10 +1206,15 @@ def realign_numbered(src_text, trans_text, width=4, band=80):
     T = parse(trans_text, autonumber=True)
     res = {"adopted": False, "src_text": src_text, "trans_text": trans_text,
            "rows": [], "notes": [], "stats": {}}
+    if S.numbered and S.units and not T.numbered and T.units:
+        return _number_by_lines(S, trans_text, width, res)
     if not (S.numbered and T.numbered) or not S.units or not T.units:
         return res
     s_marks, s_bodies = zip(*[_split_mark_line(u, S.style) for _no, u in S.units])
     t_bodies = [_split_mark_line(u, T.style)[1] for _no, u in T.units]
+    _eh = [_split_embedded_heads(b) for b in t_bodies]
+    t_bodies = [b for b, _n in _eh]
+    t_emb = sum(n for _b, n in _eh)
     s_nos = [no for no, _u in S.units]
     t_nos = [no for no, _u in T.units]
     s_bodies, s_moved = _move_trailing_headings(s_bodies)
@@ -1053,22 +1231,51 @@ def realign_numbered(src_text, trans_text, width=4, band=80):
             if k and s_keys[k] == 1 and t_keys.get(k) == 1:
                 pin[k] = i
 
-    # 译文切片：段首、以及每个带锚的行起一片
-    segs = []          # (orig_unit_index, key, [lines])
-    for j, b in enumerate(t_bodies):
-        cur = None
-        for ln in b:
-            k = _line_key(ln)
-            k = k if k in pin else None
-            if cur is None or k is not None:
-                if cur is not None and k is not None and cur[1] is None and not any(x.strip() for x in cur[2]):
-                    cur[1] = k; cur[2].append(ln); continue
-                cur = [j, k, [ln]]
-                segs.append(cur)
-            else:
-                cur[2].append(ln)
-        if cur is None:
-            segs.append([j, None, []])
+    # 段数差得多 = 译者把原文多段并成一段（235543：原文 83 段、译文 45 段），段内各句
+    # 才对应原文各段，段号先验失效 → 按句切片、不加段号先验。
+    count_off = abs(len(s_nos) - len(t_nos)) > max(2, 0.1 * len(s_nos))
+    # 段数只差一两段（如译文少一行「【書類名】要約書」）也要按内容试挂，否则其后各段整体错一位
+    small_off = len(s_nos) != len(t_nos) and not count_off
+    # 译文切片：段首、以及每个带锚的行起一片；段数差得多时每句起一片。
+    # 片内元素为 (行内续接?, 文本)：同一行切出的后续句标 True，回填时接回同一行。
+    sign_pin = "H_sign" in pin and any(_is_sign_list(ln) for ln in s_bodies[pin["H_sign"]])
+
+    def _mk_segs(fine):
+        segs = []          # [orig_unit_index, key, [(cont, text)]]
+        for j, b in enumerate(t_bodies):
+            cur = None
+            hd_list = False
+            for ln in b:
+                k = _line_key(ln)
+                k = k if k in pin else None
+                # 符号说明清单行跟着「符号说明」锚走（364f：标题在译文【0008】段尾，清单被拆到【0009】段首）
+                if k is None and sign_pin and _is_sign_list(ln):
+                    k = "H_sign"
+                # 标题后面跟着的短列表行（如「符号说明」下的「1 试剂库」）整体成片，不按行拆散到各原文段
+                if fine and _heading_key(ln):
+                    hd_list = True
+                elif hd_list and k is None and cur is not None and len(ln.strip()) <= 40 and not re.search(r"[。．]", ln):
+                    cur[2].append((False, ln))
+                    continue
+                else:
+                    hd_list = False
+                # 片里只有章节标题行（如「用于解决课题的手段」）时，下一句并入同一片，不让标题单独占一个原文段
+                pieces = _sentences(ln) if (fine and k is None) else [ln]
+                for pi, pc in enumerate(pieces):
+                    kk = k if pi == 0 else None
+                    cont = pi > 0
+                    if cur is None or kk is not None or (fine and pc.strip() and any(x.strip() and not _heading_key(x) for _c, x in cur[2])):
+                        if cur is not None and kk is not None and cur[1] is None and not any(x.strip() for _c, x in cur[2]):
+                            cur[1] = kk; cur[2].append((cont, pc)); continue
+                        cur = [j, kk, [(cont, pc)]]
+                        segs.append(cur)
+                    else:
+                        cur[2].append((cont, pc))
+            if cur is None:
+                segs.append([j, None, []])
+        return segs
+
+    segs = _mk_segs(count_off)
     # 同一锚组内（连续、指向同一原文段）的片在打分时各自独立，无需合并
 
     # 照号配对的冲突数
@@ -1076,9 +1283,9 @@ def realign_numbered(src_text, trans_text, width=4, band=80):
     conflicts = [(t_nos[j], s_nos[pin[k]]) for j, k, _l in segs
                  if k is not None and s_index.get(t_nos[j]) != pin[k]]
     res["stats"].update({"pins": len(pin), "pin_conflicts_by_number": len(conflicts),
-                         "src_headings_moved": s_moved, "trans_headings_moved": t_moved})
-    if not conflicts:
-        res["notes"].append("译文段号与原文结构标记一致，维持按段号配对")
+                         "src_headings_moved": s_moved, "trans_headings_moved": t_moved, "trans_heads_split": t_emb,
+                         "count_off": count_off, "small_off": small_off and not conflicts})
+    def _headings_only():
         if s_moved != t_moved:
             # 段号一致，但两侧标题行放的位置不同（日文在上一段段尾、中文在下一段段首）→ 只统一标题行
             def _render(marks, bodies, pre):
@@ -1092,90 +1299,152 @@ def realign_numbered(src_text, trans_text, width=4, band=80):
             res["notes"].append(f"两侧标题行位置不同，已统一挪到下一段段首（原文 {s_moved} 行、译文 {t_moved} 行），段号未改")
         return res
 
-    m, n = len(s_bodies), len(segs)
-    s_txt = ["\n".join(b) for b in s_bodies]
-    s_anc = [_anchor(t) for t in s_txt]
-    g_txt = ["\n".join(l) for _j, _k, l in segs]
-    g_anc = [_anchor(t) for t in g_txt]
+    # 段数只差一两段且无锚点冲突：按内容试挂（不加段号先验），证据严格变好才采纳，否则同段号一致时处理
+    small_off = small_off and not conflicts
+    if not conflicts and not count_off and not small_off:
+        res["notes"].append("译文段号与原文结构标记一致，维持按段号配对")
+        return _headings_only()
 
-    def sc(jj, i):
-        j, k, _l = segs[jj]
-        v = 0.0
-        if g_txt[jj].strip():
-            nu, lu, bu = g_anc[jj]
-            nb, lb, bb = s_anc[i]
-            v = 0.3 * _contain(nu, nb) + 0.2 * _contain(lu, lb) + 0.5 * _jaccard(bu, bb)
-        if s_nos[i] == t_nos[j]:
-            v += REALIGN_NUM_BONUS
-        if k is not None:
-            v += 0.0 if pin[k] == i else -REALIGN_PIN
-        return v
+    def _solve(segs, displaced, fine, bonus=None):
+        bonus = (not fine) if bonus is None else bonus
+        m, n = len(s_bodies), len(segs)
+        s_txt = ["\n".join(b) for b in s_bodies]
+        s_anc = [_anchor(t) for t in s_txt]
+        g_txt = ["\n".join(x for _c, x in l) for _j, _k, l in segs]
+        g_anc = [_anchor(t) for t in g_txt]
 
-    NEG = float("-inf")
-    E = REALIGN_EMPTY
-    dp = [[NEG] * m for _ in range(n)]
-    bk = [[-1] * m for _ in range(n)]
+        def sc(jj, i):
+            j, k, _l = segs[jj]
+            v = 0.0
+            if g_txt[jj].strip():
+                nu, lu, bu = g_anc[jj]
+                nb, lb, bb = s_anc[i]
+                # 按句切片时片小段大，对称 Jaccard 偏向短段；汉字二元组改用「片被段覆盖」的比例
+                bj = (0.5 * _jaccard(bu, bb) + 0.5 * (len(bu & bb) / len(bu) if bu else 0.0)) if fine else _jaccard(bu, bb)
+                v = 0.3 * _contain(nu, nb) + 0.2 * _contain(lu, lb) + 0.5 * bj
+            if s_nos[i] == t_nos[j] and bonus and not small_off and not displaced:
+                v += REALIGN_NUM_BONUS
+            if k is not None:
+                v += 0.0 if pin[k] == i else -REALIGN_PIN
+            return v
 
-    def window(jj):
-        j = segs[jj][0]
-        c = s_index.get(t_nos[j], int(j * m / max(len(t_bodies), 1)))
-        lo, hi = max(0, c - band), min(m, c + band + 1)
-        k = segs[jj][1]
-        if k is not None:
-            lo, hi = min(lo, pin[k]), max(hi, pin[k] + 1)
-        return lo, hi
+        NEG = float("-inf")
+        E = REALIGN_EMPTY
+        dp = [[NEG] * m for _ in range(n)]
+        bk = [[-1] * m for _ in range(n)]
 
-    lo, hi = window(0)
-    for i in range(lo, hi):
-        dp[0][i] = sc(0, i) - i * E
-    for jj in range(1, n):
-        prev = dp[jj - 1]
-        run_v, run_i = NEG, -1          # max_{i'<i} prev[i'] + i'*E
-        best_upto = []
-        for i in range(m):
-            best_upto.append((run_v, run_i))
-            if prev[i] != NEG and prev[i] + i * E > run_v:
-                run_v, run_i = prev[i] + i * E, i
-        lo, hi = window(jj)
+        def window(jj):
+            j = segs[jj][0]
+            c = s_index.get(t_nos[j], int(j * m / max(len(t_bodies), 1)))
+            lo, hi = max(0, c - band), min(m, c + band + 1)
+            k = segs[jj][1]
+            if k is not None:
+                lo, hi = min(lo, pin[k]), max(hi, pin[k] + 1)
+            return lo, hi
+
+        lo, hi = window(0)
         for i in range(lo, hi):
-            cand = (prev[i], i) if prev[i] != NEG else (NEG, -1)
-            rv, ri = best_upto[i]
-            if ri >= 0 and rv - (i - 1) * E > cand[0]:
-                cand = (rv - (i - 1) * E, ri)
-            if cand[0] == NEG:
-                continue
-            dp[jj][i] = cand[0] + sc(jj, i)
-            bk[jj][i] = cand[1]
-    last = max(range(m), key=lambda i: dp[n - 1][i] - (m - 1 - i) * E if dp[n - 1][i] != NEG else NEG)
-    if dp[n - 1][last] == NEG:
+            dp[0][i] = sc(0, i) - i * E
+        for jj in range(1, n):
+            prev = dp[jj - 1]
+            run_v, run_i = NEG, -1          # max_{i'<i} prev[i'] + i'*E
+            best_upto = []
+            for i in range(m):
+                best_upto.append((run_v, run_i))
+                if prev[i] != NEG and prev[i] + i * E > run_v:
+                    run_v, run_i = prev[i] + i * E, i
+            lo, hi = window(jj)
+            for i in range(lo, hi):
+                cand = (prev[i], i) if prev[i] != NEG else (NEG, -1)
+                rv, ri = best_upto[i]
+                # 同一行里切出的续句换到下一原文段要多付一点：证据打平时留在本段
+                sw = REALIGN_CONT_SWITCH if segs[jj][2] and segs[jj][2][0][0] else 0.0
+                if ri >= 0 and rv - (i - 1) * E - sw > cand[0]:
+                    cand = (rv - (i - 1) * E - sw, ri)
+                if cand[0] == NEG:
+                    continue
+                dp[jj][i] = cand[0] + sc(jj, i)
+                bk[jj][i] = cand[1]
+        last = max(range(m), key=lambda i: dp[n - 1][i] - (m - 1 - i) * E if dp[n - 1][i] != NEG else NEG)
+        if dp[n - 1][last] == NEG:
+            return None
+        assign = [0] * n
+        i = last
+        for jj in range(n - 1, -1, -1):
+            assign[jj] = i
+            i = bk[jj][i]
+
+        new_t = [[] for _ in range(m)]
+        trans_nos = [[] for _ in range(m)]
+        prev_i = None
+        for jj, i in enumerate(assign):
+            for cont, x in segs[jj][2]:
+                if cont and prev_i == i and new_t[i]:
+                    new_t[i][-1] += x
+                else:
+                    new_t[i].append(x.lstrip() if cont else x)
+                prev_i = i
+            tn = t_nos[segs[jj][0]]
+            if tn not in trans_nos[i]:
+                trans_nos[i].append(tn)
+
+        for j, k, l in displaced:
+            i = pin[k]
+            for cont, x in l:
+                new_t[i].append(x.lstrip() if cont else x)
+            if t_nos[j] not in trans_nos[i]:
+                trans_nos[i].append(t_nos[j])
+
+        def ok_rows(pairs):
+            return {i for i, (a, b) in enumerate(pairs) if a.strip() and b.strip() and _pair_sim(a, b) >= SIM_EVIDENT}
+        t_by_no = {no: "\n".join(b) for no, b in zip(t_nos, t_bodies)}
+        old_set = ok_rows([(s_txt[i], t_by_no.get(s_nos[i], "")) for i in range(m)])
+        new_set = ok_rows([(s_txt[i], "\n".join(new_t[i])) for i in range(m)])
+        old_ok, new_ok = len(old_set), len(new_set)
+        left_conf = sum(1 for jj, (j, k, _l) in enumerate(segs) if k is not None and assign[jj] != pin[k])
+        return {"new_t": new_t, "trans_nos": trans_nos, "m": m, "old_ok": old_ok, "new_ok": new_ok, "left_conf": left_conf,
+                "old_set": old_set, "new_set": new_set}
+
+    def _bad(sol):
+        return sol is None or sol["left_conf"] or sol["new_ok"] < sol["old_ok"] or (small_off and sol["new_ok"] <= sol["old_ok"])
+
+    sol = _solve(segs, [], count_off)
+    if not count_off:
+        # 段数相近但有并段（译者把两段并成一段、或锚点冲突）：按句切片再试一次（保留同号加分），证据更好才用
+        # 只在不拆散原有任何一处明显对上的段、且确有新增时才用（4dc97b34：译者拆段的案子按句切会把无编号的句挂错位）
+        solf = _solve(_mk_segs(True), [], True, bonus=True)
+        base = solf and (solf["old_set"] if _bad(sol) else sol["new_set"])
+        if solf is not None and not _bad(solf) and base <= solf["new_set"] and solf["new_ok"] > len(base):
+            sol = solf
+            res["stats"]["fine_segs"] = True
+    if _bad(sol):
+        # 少量锚的位置与段号推定位置相差很远（如译者把「符号说明」挪到附图说明后面，原文在末段），
+        # 单调配对无法兼顾 → 这几片移出配对、按锚直接回填，其余重挂；证据更好才用
+        _ns, _nt = len(s_nos), max(len(t_bodies), 1)
+        far = [jj for jj, (j, k, _l) in enumerate(segs) if k is not None and
+               abs(pin[k] - s_index.get(t_nos[j], int(j * _ns / _nt))) > max(3, _ns // 5)]
+        npin = sum(1 for _j, k, _l in segs if k is not None)
+        if far and len(far) <= max(2, npin // 5):
+            fs = set(far)
+            # 段号已不是同一套：不再给同号加分，并按句切片（译者并段时也能拆开）
+            fsegs = _mk_segs(True)
+            fl = [sg for sg in fsegs if sg[1] is not None and any(sg[1] == segs[jj][1] for jj in far)]
+            _fl = {id(sg) for sg in fl}
+            sol2 = _solve([sg for sg in fsegs if id(sg) not in _fl], fl, True)
+            if not _bad(sol2):
+                sol = sol2
+                res["stats"]["pins_displaced"] = [s_nos[pin[segs[jj][1]]] for jj in far]
+    if sol is None:
         res["notes"].append("重挂求解失败，维持按段号配对")
         return res
-    assign = [0] * n
-    i = last
-    for jj in range(n - 1, -1, -1):
-        assign[jj] = i
-        i = bk[jj][i]
-
-    new_t = [[] for _ in range(m)]
-    trans_nos = [[] for _ in range(m)]
-    for jj, i in enumerate(assign):
-        new_t[i].extend(segs[jj][2])
-        tn = t_nos[segs[jj][0]]
-        if tn not in trans_nos[i]:
-            trans_nos[i].append(tn)
-
-    def ok_rows(pairs):
-        return sum(1 for a, b in pairs if a.strip() and b.strip() and _pair_sim(a, b) >= SIM_EVIDENT)
-    t_by_no = {no: "\n".join(b) for no, b in zip(t_nos, t_bodies)}
-    old_ok = ok_rows([(s_txt[i], t_by_no.get(s_nos[i], "")) for i in range(m)])
-    new_ok = ok_rows([(s_txt[i], "\n".join(new_t[i])) for i in range(m)])
-    left_conf = sum(1 for jj, (j, k, _l) in enumerate(segs) if k is not None and assign[jj] != pin[k])
+    new_t, trans_nos, m = sol["new_t"], sol["trans_nos"], sol["m"]
+    old_ok, new_ok, left_conf = sol["old_ok"], sol["new_ok"], sol["left_conf"]
     res["stats"].update({"evident_rows_by_number": old_ok, "evident_rows_realigned": new_ok,
                          "pin_conflicts_after": left_conf,
                          "src_only": [s_nos[i] for i in range(m) if not any(x.strip() for x in new_t[i])]})
-    if left_conf or new_ok < old_ok:
+    if left_conf or new_ok < old_ok or (small_off and new_ok <= old_ok):
         res["notes"].append(f"重挂后锚点证据未改善（{new_ok} vs 照号 {old_ok}，残留冲突 {left_conf}），维持按段号配对")
-        return res
+        return _headings_only() if small_off else res
 
     src_out = []
     for mark, body in zip(s_marks, s_bodies):
@@ -1190,8 +1459,9 @@ def realign_numbered(src_text, trans_text, width=4, band=80):
                 "rows": [{"src_no": s_nos[i], "trans_nos": trans_nos[i]} for i in range(m)]})
     moved = [f"原文【{s_nos[i]:0{width}d}】←译文" + "、".join(f"【{x:0{width}d}】" for x in trans_nos[i])
              for i in range(m) if trans_nos[i] != [s_nos[i]]]
-    res["notes"].append(f"译文段号与原文不是同一套（{len(conflicts)} 处结构标记对不上，如译文【{conflicts[0][0]:0{width}d}】"
-                        f"的内容在原文【{conflicts[0][1]:0{width}d}】），已按结构标记+内容把译文重挂到原文段号；"
+    why = (f"{len(conflicts)} 处结构标记对不上，如译文【{conflicts[0][0]:0{width}d}】的内容在原文【{conflicts[0][1]:0{width}d}】"
+           if conflicts else f"原文 {len(s_nos)} 段、译文 {len(t_nos)} 段")
+    res["notes"].append(f"译文段号与原文不是同一套（{why}），已按结构标记+内容把译文重挂到原文段号；"
                         f"段号与原文不同的段：" + "；".join(moved[:40]))
     return res
 

@@ -33,6 +33,7 @@ import textnorm
 import argparse
 import csv
 import re
+import unicodedata
 import sys
 from collections import Counter
 from pathlib import Path
@@ -52,12 +53,13 @@ _SUBSUP_CHARS = (
     "\u2c7c"
 )
 _SUBSUP_RE = re.compile(f"[{_SUBSUP_CHARS}]")
-_MARKER_RE = re.compile(r"[_^]\{[A-Za-z0-9]+\}")
+_SPACED_UNIT_SUP = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ])[cmkμµｃｍｋ]?[mｍ][ 　]([２３23])(?![0-9０-９．.,，])")
+_MARKER_RE = re.compile(r"[_^]\{[A-Za-z0-9Ａ-Ｚａ-ｚ０-９]+\}")
 
 # 编号家族：家族名 → (日文/原文模式, 中文译文模式)
 FAMILIES = [
-    ("式", re.compile(r"式\s*(\d+)")),
-    ("数", re.compile(r"数\s*(\d+)")),
+    ("式", re.compile(r"(?<![数学])式\s*(\d+)")),
+    ("数", re.compile(r"(?:数学式|数式|数)\s*(\d+)")),
     ("図/图", re.compile(r"[図图]\s*(\d+)")),
     ("步骤", re.compile(r"(?:ステップ|步骤)\s*(\d+)")),
 ]
@@ -116,7 +118,7 @@ _CN_UNIT = {"十": 10, "百": 100, "千": 1000}
 _CN_ORDINAL_RE = re.compile(r"第([零〇一二两三四五六七八九十百千]+)")
 # 消耗式匹配「数字+量词」，便于精确排除「一种」这一中文专利冠词式固定表达
 _CN_MEASURE_RE = re.compile(
-    r"([零〇一二两三四五六七八九十百千]+)([个次回周种层圈条只张面点度位名台部件根段块枚])"
+    r"([零〇一二两三四五六七八九十百千]+)(次(?!元)|[个回周种层圈条只张面点度位名台部件根段块枚])"  # 「三次元」是构词（三维），不是「三次」
 )
 
 
@@ -171,8 +173,12 @@ def check_num_parity(scope, src_paras, trans_paras, rows):
             })
             continue
         # v3.2.19：两侧同时归一化汉字数字，消除「第１→第一」「１回→一次」类转换假阳性
-        src_nums = extract_numbers(src_text) + extract_cn_numbers(src_text)
-        trans_nums = extract_numbers(trans_text) + extract_cn_numbers(trans_text)
+        # 076a：汉字数字只用来抵消对侧同值的数字（１つ↔一个、第１↔第一）。中文固定写法
+        # 「一个」「另一个」「至少一个」对应日文「一の」「他の」「一方」，单独出现不计。
+        src_d, src_c = extract_numbers(src_text), extract_cn_numbers(src_text)
+        tr_d, tr_c = extract_numbers(trans_text), extract_cn_numbers(trans_text)
+        src_nums = src_d + Counter({k: v for k, v in src_c.items() if k in tr_d or k in tr_c})
+        trans_nums = tr_d + Counter({k: v for k, v in tr_c.items() if k in src_d or k in src_c})
 
         # v4.5.1：表格段跳过数字对账。实测 233078 第162段原文只有「【表1A】」标题（表体在译文里），
         # 直接对账会报「译文多出 0:112 / 1:21 …」共 120 余项，全是结构错位而非翻译错误。
@@ -314,8 +320,10 @@ def subsup_marks(text: str):
     旧实现只返回个数：`x²` 在 A 处写丢、B 处多写一个 `²`，数量相等即静默通过。
     这里返回 Counter，既比数量也比内容。
     """
-    c = Counter(_MARKER_RE.findall(text))
+    c = Counter(unicodedata.normalize("NFKC", m) for m in _MARKER_RE.findall(text))
     c.update(_SUBSUP_RE.findall(text))
+    # 6de9：原稿把 m² 打成「ｍ ２」（普通字符加空格、无上标格式），按上标计
+    c.update("²" if unicodedata.normalize("NFKC", d) == "2" else "³" for d in _SPACED_UNIT_SUP.findall(text))
     return c
 
 
@@ -490,8 +498,10 @@ def check_fullwidth_halfwidth(scope, trans_paras, rows):
                 "src_snippet": "",
                 "trans_snippet": text[:60].replace("\n", " "),
             })
-        # 段首全角空格缩进是合法排版，lstrip 后再查段内残留
-        if '\u3000' in text.lstrip('\u3000 '):
+        # 行首全角空格是缩进（段首，以及自动编号/重挂段号后每行的行首），合法排版；
+        # 逐行去掉段号标记与行首空白后再查行内残留（235884：重挂段号后 45 条全是行首缩进）
+        if any('\u3000' in re.sub(r'^[ \t\u3000]*[【\[［]\s*\d{1,4}\s*[】\]］]', '', ln).lstrip('\u3000 \t')
+               for ln in text.splitlines()):
             rows.append({
                 "check_type": "fullwidth_halfwidth", "scope": scope, "location": str(no),
                 "severity": "B",
@@ -499,6 +509,23 @@ def check_fullwidth_halfwidth(scope, trans_paras, rows):
                 "src_snippet": "",
                 "trans_snippet": text[:60].replace("\n", " "),
             })
+
+
+def check_dup_punct(scope, trans_paras, rows):
+    """译文重复/叠用标点：「，，」「。。」「、、」「；；」「，。」等（省略号「……」、破折号「——」不在此列）。"""
+    re_dup = re.compile(r'([，。、；：！？])\1+|[，、；：][。！？]|[。！？][，、；]')
+    for no, text in trans_paras.items():
+        hits = [m.group(0) for m in re_dup.finditer(text)]
+        if not hits:
+            continue
+        m = re_dup.search(text)
+        rows.append({
+            "check_type": "dup_punct", "scope": scope, "location": str(no),
+            "severity": "B",
+            "detail": f"译文标点重复/叠用: {hits[:8]}",
+            "src_snippet": "",
+            "trans_snippet": text[max(0, m.start() - 25):m.end() + 25].replace("\n", " "),
+        })
 
 
 _FW = str.maketrans("０１２３４５６７８９", "0123456789")
@@ -523,13 +550,17 @@ def check_format_marks(scope, src_paras, trans_paras, src_text, trans_text, rows
                      "severity": "C",
                      "detail": f"原文范围用全角「～」，译文用半角「~」共 {len(locs)} 段（全篇一条），建议统一为全角「～」",
                      "src_snippet": "", "trans_snippet": "；".join(ex[:5])})
-    for jp, zh in _LABELS.items():
-        if f"【{jp}】" in src_text and not any(f"【{z}】" in trans_text for z in zh):
-            rows.append({"check_type": "format_marks", "scope": scope, "location": "全文",
-                         "severity": "B", "detail": f"原文有【{jp}】标签，译文缺对应【{zh[0]}】标签",
-                         "src_snippet": f"【{jp}】", "trans_snippet": ""})
+    # 52ef：中文摘要常按 CN 体例写成一段，不带这些标签；合并成一条 C 级提示
+    lab_miss = [(jp, zh[0]) for jp, zh in _LABELS.items()
+                if f"【{jp}】" in src_text and not any(f"【{z}】" in trans_text for z in zh)]
+    if lab_miss:
+        rows.append({"check_type": "format_marks", "scope": scope, "location": "全文",
+                     "severity": "C",
+                     "detail": "原文有" + "".join(f"【{jp}】" for jp, _ in lab_miss) + "标签，译文没有对应的"
+                               + "".join(f"【{z}】" for _, z in lab_miss) + "（全篇一条）；中文摘要按 CN 体例不带标签的可忽略",
+                     "src_snippet": "".join(f"【{jp}】" for jp, _ in lab_miss), "trans_snippet": ""})
     fs = {m.translate(_FW) for m in re.findall(r"^[ \t　]*【図\s*([0-9０-９]+)】[ \t　]*$", src_text, re.M)}
-    ft = {m.translate(_FW) for m in re.findall(r"^[ \t　]*【?图\s*([0-9０-９]+)】?[ \t　]*$", trans_text, re.M)}
+    ft = {m.translate(_FW) for m in re.findall(r"^[ \t　]*(?:【[0-9０-９]{1,5}】)?[ \t　]*【?图\s*([0-9０-９]+)】?[ \t　]*$", trans_text, re.M)}
     miss = sorted(fs - ft, key=int)
     if fs and miss:
         rows.append({"check_type": "format_marks", "scope": scope, "location": "附图",
@@ -689,8 +720,8 @@ def main():
         description="数字/编号类确定性检查 (v3.1.0 P1-2)")
     parser.add_argument("--src", required=True, help="原文 txt")
     parser.add_argument("--trans", required=True, help="译文 txt")
-    parser.add_argument("--scope", choices=["spec", "claim", "full", "oa"],
-                        default="spec", help="spec=说明书, claim=权利要求, oa=OA编号文本")
+    parser.add_argument("--scope", choices=["spec", "claim", "claims", "full", "oa"],
+                        default="spec", help="spec=说明书, claim/claims=权利要求, oa=OA编号文本")
     parser.add_argument("-o", "--output", required=True, help="输出 CSV 路径")
     args = parser.parse_args()
 
@@ -712,6 +743,7 @@ def main():
     check_pair_symbols(args.scope, trans_paras, rows)
     check_target_equals_source(args.scope, src_paras, trans_paras, rows)
     check_fullwidth_halfwidth(args.scope, trans_paras, rows)
+    check_dup_punct(args.scope, trans_paras, rows)
     check_multiplicative_frame(args.scope, src_paras, trans_paras, rows)
     check_format_marks(args.scope, src_paras, trans_paras, src_text, trans_text, rows)
     if is_claims:

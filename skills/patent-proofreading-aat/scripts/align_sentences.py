@@ -551,8 +551,8 @@ def main():
         description="句级对齐与漏译缺口检测 (v3.3.9，异常驱动)")
     parser.add_argument("--src", required=True, help="原文 txt")
     parser.add_argument("--trans", required=True, help="译文 txt")
-    parser.add_argument("--scope", choices=["spec", "claim", "full", "oa"],
-                        default="spec", help="spec=说明书, claim=权利要求, oa=OA编号文本")
+    parser.add_argument("--scope", choices=["spec", "claim", "claims", "full", "oa"],
+                        default="spec", help="spec=说明书, claim/claims=权利要求, oa=OA编号文本")
     parser.add_argument("--terminology", default=None,
                         help="内部术语表 md（| 原文 | 译文 | 格式），启用术语锚点")
     parser.add_argument("-o", "--output", required=True, help="输出 gap CSV 路径")

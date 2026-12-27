@@ -423,6 +423,7 @@
         原文列 = 蓝 · 译文列 = 红（删除线）· 修改后 = 绿
      严重度改由行首色条（tr.lv-A/B/C 的 inset 阴影）与级别徽章承担，信息不丢。 */
   .hl-src-soft { border-bottom: 1px dashed #8ab4f8; }
+  .rv-ctx { color: #80868b; }
   .hl-src { background: #e8f0fe; color: #174ea6; border-bottom: 2px solid #1a73e8;
             padding: 0 1px; border-radius: 2px; cursor: pointer; }
   .hl-trans { background: #fce8e6; color: #a50e0e; border-bottom: 2px solid #d93025;
@@ -908,6 +909,8 @@ function collectAllIssues() {
           i.section_id = s.id;
           i.section_title = s.title;
           i.para_no = p.para_no;
+          i._para = p.original || '';
+          i._ptrans = p.translation || '';
           all.push(i);
         });
       });
@@ -918,6 +921,8 @@ function collectAllIssues() {
           i.section_id = s.id;
           i.section_title = s.title;
           i.claim_no = c.claim_no;
+          i._para = c.text || '';
+          i._ptrans = c.translation || '';
           all.push(i);
         });
       });
@@ -1068,8 +1073,9 @@ function getMaxLevel(issues) {
 const PT_HEAD = `<colgroup><col class="c-orig"><col class="c-trans"><col class="c-fixed"><col class="c-note"></colgroup>`
   + `<thead><tr><th>原文</th><th>译文</th><th>修改后的译文</th><th>修改说明</th></tr></thead>`;
 
+/** 行算「有问题」：只看未被否定的条目（被否定的只在修改说明列留档，不计入）。 */
 function openRow(id, issues) {
-  const has = !!(issues && issues.length);
+  const has = (issues || []).some(i => rvTier(i) !== '已被否定');
   const lv = has ? getMaxLevel(issues) : '';
   return `<tr id="${id}" data-has-issue="${has ? 1 : 0}"${has ? ` class="lv-${lv}"` : ''}>`;
 }
@@ -1084,6 +1090,7 @@ function rowTail(issues, translation) {
 function renderParaTable(section, prefix) {
   let h = `<table class="ptable">${PT_HEAD}<tbody>`;
   section.paragraphs.forEach(p => {
+    (p.issues || []).forEach(i => { i.para_no = p.para_no; i._para = p.original || ''; i._ptrans = p.translation || ''; });
     const issues = visibleIssues(p.issues);
     h += openRow(`${prefix}-p${p.para_no}`, issues);
     h += `<td class="pt-cell-orig"><span class="pt-no">段 ${p.para_no}</span>`
@@ -1097,6 +1104,7 @@ function renderParaTable(section, prefix) {
 function renderClaimTable(section) {
   let h = `<table class="ptable">${PT_HEAD}<tbody>`;
   section.claims.forEach(c => {
+    (c.issues || []).forEach(i => { i.claim_no = c.claim_no; i._para = c.text || ''; i._ptrans = c.translation || ''; });
     const issues = visibleIssues(c.issues);
     h += openRow(`claim-c${c.claim_no}`, issues);
     h += `<td class="pt-cell-orig"><span class="pt-no">权 ${c.claim_no}</span>`
@@ -1140,14 +1148,17 @@ function badges(issue, k) {
  * 现补上 分别/统一/逐处/逐一/全部/均/各自/一一（都是明确的分配限定词，不会引入歧义；
  * 刻意不补「或」——「删去「A」或改为「B」」是二选一指令，不是词对）。
  */
-const FIX_PAIR = /[「『]([^」』]{1,90})[」』]\s*(?:(?:应|需|可|宜|必须|分别|统一|逐处|逐一|全部|均|各自|一一)\s*){0,3}(?:直接)?(?:改为|改作|应为|改成|更正为|替换为|统一为|→)\s*[「『]?([^」』；;。\n]{1,90})/;
+const FIX_PAIR = /[「『]([^」』]{1,90})[」』]\s*(?:(?:应|需|可|宜|必须|分别|统一|逐处|逐一|全部|均|各自|一一)\s*){0,3}(?:直接)?(?:改为|改作|应为|改成|更正为|替换为|统一为|→)\s*(?:[「『]([^」』]{1,300})[」』]|([^」』；;。\n]{1,90}))/;
+// 改后带引号时取到收尾引号为止（235543【0018】补译整句「…控制部17。喷淋头13包括…。」曾在第一个句号处截断，
+// 改后只剩「删去句号」）；不带引号时仍到句读为止。
+const fixRep = m => (m[2] !== undefined ? m[2] : (m[3] || ''));
 
 function planFix(i) {
   const raw = (i.suggestion || '').trim();
   if (!raw) return { rep: null, pre: '', whole: '', leadEll: false };
   const pm = FIX_PAIR.exec(raw);
-  if (pm && pm[2].trim()) {
-    const r2 = pm[2].trim();
+  if (pm && fixRep(pm).trim()) {
+    const r2 = fixRep(pm).trim();
     return { rep: r2.replace(/^[…\s]+|[…\s]+$/g, ''), pre: '', whole: raw,
              leadEll: /^[…]/.test(r2) };
   }
@@ -1189,7 +1200,7 @@ function fixPairs(i) {
   let m;
   while ((m = FIX_PAIR_G.exec(raw)) !== null) {
     const oldT = m[1].trim();
-    const repT = m[2].trim().replace(/^[…\s]+|[…\s]+$/g, '');
+    const repT = fixRep(m).trim().replace(/^[…\s]+|[…\s]+$/g, '');
     const key = oldT + '\u0000' + repT;
     if (oldT && repT && oldT !== repT && !seen.has(key)) { seen.add(key); out.push({ old: oldT, rep: repT }); }
     if (m.index === FIX_PAIR_G.lastIndex) FIX_PAIR_G.lastIndex++;   // 空匹配防死循环
@@ -1400,6 +1411,12 @@ function fixedCell(issues, translation) {
     const frag = i.trans_text || '';
     const plan = planFix(i);
 
+    // 跨处统一条：锚点处是参照形式（已正确），不在本处替换/标绿，只作「统一建议」留档。
+    if (isUnifyElsewhere(i)) {
+      pending.push({ k: k, text: plan.whole, rep: '', tag: '统一建议' });
+      return;
+    }
+
     // ① 词对形态（「A」改为「B」，可多条）：在本段内就地换掉改前词。
     //    v3.4.6 修：旧实现把**整句** trans_text 交给 usableRep 算汉字重叠率，而 FIX_PAIR
     //    抽出的只是替换片段（「外绘处理」4 字），对长句必然 <0.5 → 这类建议**永远**落到
@@ -1468,12 +1485,12 @@ function fixedCell(issues, translation) {
 
   const notes = Object.keys(slots).filter(sK => slots[sK].pre)
     .map(sK => ({ k: slots[sK].k, text: slots[sK].pre, tag: '附注' }))
-    .concat(pending.map(p => ({ k: p.k, text: p.text, tag: '未套用' })));
+    .concat(pending.map(p => ({ k: p.k, text: p.text, tag: p.tag || '未套用' })));
   let extra = '';
   if (notes.length) {
     extra = `<div class="fitem-extra">` + notes.map(n =>
       `<div><span class="fi-k">#${n.k + 1}</span> ${escapeHtml(n.text)} `
-      + `<span class="fi-k">（${n.tag}${n.tag === '未套用' ? '，需人工处理' : ''}）</span></div>`).join('')
+      + `<span class="fi-k">（${n.tag}${n.tag === '未套用' ? '，需人工处理' : (n.tag === '统一建议' ? '，此处为参照形式不改' : '')}）</span></div>`).join('')
       + `</div>`;
   }
 
@@ -1511,12 +1528,20 @@ function noteCell(issue, k) {
  *      source=original 退化为整句着色、译文类则不着色（不推测）。
  * 另外：命中区间先合并再一次性拼装，避免「先替换的 span 把后一条锚点吃掉」。
  */
+/** 译文列只给真要改译文的条目着色：原文问题、已被否定、建议明说文字不改的都不标删除线。 */
+const NO_EDIT_RE = /文字不改|照译无错|译文无误|无需修改|不必修改/;
+function transMarked(i) {
+  return i.source !== 'original' && rvTier(i) !== '已被否定' && !isUnifyElsewhere(i) && !NO_EDIT_RE.test(i.suggestion || '');
+}
+
 function segHtml(text, issues, side) {
   if (!text) return `<span class="pt-empty">（空）</span>`;
   const marks = [], ranges = [];
   (issues || []).forEach(i => {
+    if (rvTier(i) === '已被否定') return;
+    if (isUnifyElsewhere(i)) return;   // 参照形式：本处已正确，原文/译文两侧都不标
     if (side === 'trans') {
-      if (!i.trans_text) return;
+      if (!i.trans_text || !transMarked(i)) return;
       // 改后能重建时只标改动的字；重建不出（原文问题、已否定、需人工改写）仍标整条引文
       const next = rvNewText(i), at = next ? locate(text, i.trans_text) : null;
       if (at && next !== i.trans_text && text.slice(at[0], at[1]) === i.trans_text) {
@@ -1733,8 +1758,8 @@ function isMonoOnly(i) {
   // S040/S042/S047）是**进入交付**的。若把 mono 判据提前，这 3 条会被静默藏掉，
   // 交付条数从 52 掉到 49。故此处必须保留 source 优先。
   if (i.source === 'original') return false;
-  if (i.route_class === 'mono_hint') return true;
   const by = i.discovered_by || [];
+  if (i.route_class === 'mono_hint' && (by.length === 0 || (by.length === 1 && by[0] === 'M'))) return true;
   return by.length === 1 && by[0] === 'M';
 }
 
@@ -1834,12 +1859,44 @@ function diffHtml(oldText, newText) {
 }
 
 /**
+ * 跨处统一条（参照形式）识别 —— v4.8.2。
+ * 背景（G82012900CNA 权10）：术语/句式一致性条常把锚点落在「已经正确的那一处」，
+ * 建议明说改的是另一处（「权11 改为「X」，与权10 一致」）。旧实现把这种建议当成
+ * 对锚点处的本地改写：① 译文列给已正确的权10 标红删除线；② 卡片「改后」凭空补出
+ * 「多个」（权10 上下文已有「多个」，套用即重复）——等于把参照形式当错误改。
+ * 判据（上位原则）：建议里**点名要改的位置**（权N/段N/【NNNN】+ 编辑动词）若不含锚点
+ * 自身，则锚点处只是参照形式，本处不改、不标红、不伪造本地改后，只作「统一建议」留档。
+ * 只认「目标+编辑动词」，不认「与权N 一致」这类参照提及，避免误判。
+ */
+function isUnifyElsewhere(i) {
+  if (!i || i.source === 'original') return false;
+  const raw = i.suggestion || '';
+  if (!raw) return false;
+  const hasC = i.claim_no !== undefined && i.claim_no !== null && i.claim_no !== '';
+  const hasP = i.para_no !== undefined && i.para_no !== null && i.para_no !== '';
+  const a = hasC ? parseInt(i.claim_no, 10) : (hasP ? parseInt(i.para_no, 10) : NaN);
+  if (isNaN(a)) return false;
+  const re = hasC
+    ? /权\s*(\d+)\s*(?:改为|改作|改成|应为|统一为|同步|亦同|同样|一并|也改)/g
+    : /(?:【\s*(\d{3,4})\s*】|段\s*(\d+))\s*(?:改为|改作|改成|应为|统一为|同步|亦同|同样|一并|也改)/g;
+  let m, found = false, hasAnchor = false;
+  while ((m = re.exec(raw)) !== null) {
+    const n = parseInt(m[1] || m[2], 10);
+    if (isNaN(n)) continue;
+    found = true;
+    if (n === a) hasAnchor = true;
+  }
+  return found && !hasAnchor;
+}
+
+/**
  * 现译整句改好后的样子（卡片三路重建：① 词对原位替换 ② 本句整句改写 ③ 省略号尾段）。
  * 重建不出整句时返回空串，调用方不伪造。
  */
 function rvNewText(i) {
   const trans = i.trans_text || '';
   if (!trans || i.source === 'original' || rvTier(i) === '已被否定') return '';
+  if (isUnifyElsewhere(i)) return '';   // 参照形式：不在本处伪造改写
   // Method B：优先使用后端校验过的结构化修订（replacements 精确词对 → after_text 整句）
   if (Array.isArray(i.replacements) && i.replacements.length) {
     let cur = trans, ok = true;
@@ -1855,6 +1912,7 @@ function rvNewText(i) {
     // 只有当 after_text 与当前 trans 是同口径全文/片段时才直接采用
     if (_af.length >= trans.length * 0.5 && _af.indexOf('……') < 0) return _af;
   }
+
   const pairs = fixPairs(i);
   if (pairs.length) {
     const r = applyWordPairs(trans, pairs);
@@ -1905,7 +1963,7 @@ function srcRuns(src, s0, e0, pieces) {
     for (let x = s0; x + content.length <= e0; x++) {
       let k = 0;
       while (k < content.length && zhJaEq(content[k], src[x + k])) k++;
-      if (k === content.length) runs.push([x, x + k]);
+      if (k === content.length && !IDEO_RE.test(src[x - 1] || '') && !IDEO_RE.test(src[x + k] || '')) runs.push([x, x + k]);
     }
   });
   runs.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
@@ -1919,19 +1977,75 @@ function srcQuotes(i) {
   if (!src) return [];
   const txt = [i.text, i.evidence, i.reason_short, i.suggestion].filter(Boolean).join('\n');
   const qs = [];
-  (txt.match(/[「『][^「」『』\n]{2,60}[」』]/g) || []).forEach(q => {
-    q = q.slice(1, -1).trim();
-    if (q.length >= 2 && src.indexOf(q) >= 0 && qs.indexOf(q) < 0) qs.push(q);
+  const push = q => { if (q.length >= 2 && qs.indexOf(q) < 0) qs.push(q); };
+  // 说明里「「一方」译「另一方面」正确」「「10000」照原文保留」这类分句引的是没问题的词，不标
+  const OK_RE = /正确|无误|无问题|没问题|保留|不变|照原文|可接受|妥当|不必改|无需改|无须改|可不改|可不动|不用改|一致/;
+  txt.split(/[；;。\n]/).forEach(cl => {
+    // 「原文「X」现译为…」里紧跟「原文」的引文总是原文词，不受分句里「可不改」等字样影响
+    const okCl = OK_RE.test(cl.replace(/[「『][^「」『』]*[」』]/g, ''));
+    (cl.match(/(原文)?[「『][^「」『』\n]{2,60}[」』]/g) || []).forEach(q => {
+      if (okCl && q.indexOf('原文') !== 0) return;
+      q = q.replace(/^原文/, '');
+      q = q.slice(1, -1).trim();
+      if (src.indexOf(q) >= 0) push(q);
+      else latinTokens(q, src).forEach(push);
+    });
   });
-  // 引的是整句（与锚点或原文句相同、或超过 12 字）的，不算「引了词」
-  const whole = new Set([src].concat(i.src_hl || []));
-  return qs.filter(q => q.length <= 12 && !whole.has(q))
+  // 现译里照样出现、又不在改动里的引文，多半是说明在引译文（「晶核」「10000」「PLR-382190」），不是原文词：
+  // 英文/数字引文直接不用；汉字引文只在原文里每处都夹在更长的词中间（「結晶核」里的「晶核」）时不用。
+  const nz = x => x.normalize('NFKC').replace(/[\s‐‑–－]/g, '-');
+  const tr = nz(i.trans_text || ''), pcs = rvTier(i) === '已被否定' ? [] : changedPieces(i).map(nz);
+  const HAN = /[\u3400-\u9fff]/, KANA = /[\u3040-\u30ff]/;
+  const fromTrans = q => {
+    const n = nz(q);
+    if (KANA.test(q) || tr.indexOf(n) < 0 || pcs.some(p => p && (n.indexOf(p) >= 0 || p.indexOf(n) >= 0))) return false;
+    if (!HAN.test(q)) return true;
+    let k = src.indexOf(q);
+    while (k >= 0) { if (!HAN.test(src[k - 1] || '') && !HAN.test(src[k + q.length] || '')) return false; k = src.indexOf(q, k + 1); }
+    return true;
+  };
+  // 术语条「「同一」全文多数译作…」开头引的就是原文术语本身，不按上面规则剔除
+  const head = ((i.text || '').match(/^[「『]([^」』]+)[」』]/) || [])[1];
+  for (let j = qs.length - 1; j >= 0; j--) if (qs[j] !== head && fromTrans(qs[j])) qs.splice(j, 1);
+  // 引的是整句（超过 12 字）的，不算「引了词」；英文词不受字数限制
+  return qs.filter(q => q.length <= 12 || (/^[A-Za-z0-9]+$/.test(q) && q.length <= 30))
     .filter((q, _, arr) => !arr.some(o => o !== q && q.indexOf(o) >= 0));
+}
+/** 英文名引文被缩写（「dithiophene－alt－benzothiadiazole」）、原文里不连续时，拆成英文词，各词都按顺序出现才用。 */
+function latinTokens(q, src) {
+  const ts = q.split(/[－\-‐‑–…⋯・／\/\s（）()［］\[\]，,、]+/).filter(Boolean);
+  if (ts.length < 2 || !ts.every(t => /^[A-Za-z][A-Za-z0-9]*$/.test(t))) return [];
+  let pos = 0;
+  for (const t of ts) { const k = src.indexOf(t, pos); if (k < 0) return []; pos = k + t.length; }
+  return ts.filter(t => t.length >= 2);
+}
+/** 改动只是拉丁字母/数字（「n-」→「N-」、「3.0」→「30」）时，引文里只标那几个字母（大小写、全半角不分），对不上唯一位置就不缩。 */
+function latinNarrow(text, h, pieces) {
+  const nz = c => { const x = c.normalize('NFKC').toLowerCase(); return x.length === 1 ? x : c; };
+  const ps = Array.from(new Set(pieces.map(x => x.normalize('NFKC').toLowerCase())));
+  if (!ps.length || !ps.every(x => /^[a-z0-9.]{1,4}$/.test(x))) return h;
+  const seg = Array.from(text.slice(h[0], h[1])).map(nz).join('');
+  if (seg.length !== h[1] - h[0]) return h;
+  const found = [];
+  ps.forEach(p => { let k = seg.indexOf(p); while (k >= 0) { found.push([h[0] + k, h[0] + k + p.length]); k = seg.indexOf(p, k + 1); } });
+  return found.length === 1 ? found[0] : h;
+}
+/** [a,b) 是否切在一个词中间：片假名词（「レート」在「テレフタレート」里）、数字（「基板1」在「基板10」里）、短英文词。 */
+function cutsWord(text, a, b) {
+  const K = /[\u30a1-\u30fa\u30fc]/, D = /[0-9０-９]/, L = /[A-Za-zＡ-Ｚａ-ｚ]/;
+  const x = text[a], y = text[b - 1], l = text[a - 1] || '', r = text[b] || '';
+  if ((K.test(x) && K.test(l)) || (K.test(y) && K.test(r))) return true;
+  if ((D.test(x) && D.test(l)) || (D.test(y) && D.test(r))) return true;
+  if (b - a <= 3 && /^[A-Za-z0-9]+$/.test(text.slice(a, b)) && (L.test(l) || L.test(r))) return true;
+  return false;
 }
 function findAll(text, frag, s0, e0) {
   const out = [];
   let k = text.indexOf(frag, s0);
-  while (k >= 0 && k + frag.length <= e0) { out.push([k, k + frag.length]); k = text.indexOf(frag, k + 1); }
+  while (k >= 0 && k + frag.length <= e0) {
+    if (!cutsWord(text, k, k + frag.length)) out.push([k, k + frag.length]);
+    k = text.indexOf(frag, k + 1);
+  }
   return out;
 }
 /**
@@ -1963,8 +2077,9 @@ function srcRanges(text, i) {
       hits = hits.concat(inA.length ? inA : findAll(text, q, sent[0], sent[1]));
     });
     hits.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
-    const strong = [];
+    let strong = [];
     hits.forEach(h => { const l = strong[strong.length - 1]; if (!l || h[0] >= l[1]) strong.push(h); });
+    if (rvTier(i) !== '已被否定') strong = strong.map(h => latinNarrow(text, h, changedPieces(i)));
     if (strong.length) {
       aRanges.forEach(r => pushSoft(r[0], r[1], strong));
       strong.forEach(h => { if (!aRanges.some(r => h[0] >= r[0] && h[1] <= r[1])) out.push([h[0], h[1], 'hl-src']); });
@@ -1978,11 +2093,61 @@ function srcRanges(text, i) {
 }
 
 /** 卡的「原文」格：原文类问题标锚点；翻译问题只实标与改动对应的词，其余锚点画虚线。 */
+/**
+ * 原文格显示的文字。各路引的原文常是半句（「るように樹脂包埋した。次いで…」），和现译整句对不上，
+ * 读者以为原文配错了；在本段原文里找到引文后向两侧补到句界（。！？或换行），补出的部分不着色。
+ */
+function sentExtend(para, frag) {
+  if (!frag || !para || frag.length > 300) return null;
+  const at = locate(para, frag);
+  if (!at) return null;
+  // 句界：句末标点。换行只在前面是句读、或后面是段号/列表项时才算句界——PDF 转出的正文常在句中断行，
+  // 还夹着页码行（「搬运基板\n7\n的基板搬运部」），按换行切会只剩半句。
+  const PAGE = /^[0-9０-９]{1,3}[ \t\u3000]*\n/;
+  const W = Math.max(...para.split('\n').map(l => l.replace(/^[\s\u3000]*【[0-9０-９]{3,4}】/, '').replace(/[ \t\u3000]+$/, '').length));
+  const isEnd = k => {
+    const c = para[k];
+    if (/[。！？]/.test(c)) return true;
+    if (c !== '\n') return false;
+    // 只有「排满一行在字中间被折断」才算软换行：前一行接近本段最长行（PDF 定宽折行）、末字不是标点；
+    // 标题、段号、权项分项、「…：…以下」这类小标题行都不满行或以标点结尾
+    const before = para.slice(0, k).replace(/\n[0-9０-９]{1,3}[ \t\u3000]*$/, '').replace(/[ \t\u3000]+$/, '');
+    const line = before.slice(before.lastIndexOf('\n') + 1), prev = line.slice(-1);
+    const next = para.slice(k + 1).replace(PAGE, '');
+    const CJ = /[\u3040-\u30fa\u30fc-\u30ff\u3400-\u9fff0-9０-９]/;
+    return !prev || W < 25 || line.replace(/^[\s\u3000]*【[0-9０-９]{3,4}】/, '').length < W * 0.8 || /[。！？；;：:」）)、，,]/.test(prev)
+      || !CJ.test(prev) || !CJ.test(next.replace(/^[ \t\u3000]+/, '')[0] || '')
+      || /^[\s\u3000]*(【|［|\[|[0-9０-９]+[\s\u3000、．.:：）)])/.test(next);
+  };
+  let s = at[0], e = at[1];
+  while (s > 0 && !isEnd(s - 1) && at[0] - s < 200) s--;
+  if (s > 0 && !isEnd(s - 1)) return null;
+  if (!isEnd(e - 1)) {
+    while (e < para.length && !isEnd(e) && e - at[1] < 200) e++;
+    if (e < para.length && !isEnd(e)) return null;
+    if (e < para.length && para[e] !== '\n') e++;
+  }
+  const soft = t => t.replace(/\n[0-9０-９]{1,3}[ \t\u3000]*(?=\n)/g, '').replace(/[ \t]*\n[ \t]*/g, '');
+  const lead = soft(para.slice(s, at[0]).replace(/^[\s\u3000]*(【[0-9０-９]{3,4}】)?[\s\u3000]*/, ''));
+  const tail = soft(para.slice(at[1], e).replace(/[\s\u3000]+$/, ''));
+  return [lead, para.slice(at[0], at[1]), tail];
+}
+function srcShown(i) {
+  const src = i.src_text || '', x = sentExtend(i._para || '', src);
+  return x && (x[0] || x[2]) ? x.join('') : src;
+}
+/** 现译引文是半句时，前后补到句界作上下文（灰字、不参与改动标记）。 */
+function transCtx(i) {
+  const x = sentExtend(i._ptrans || '', i.trans_text || '');
+  return x ? [x[0], x[2]] : ['', ''];
+}
 function rvSrc(i) {
   const src = i.src_text || '';
   if (!src) return `<span class="rv-na">（本条为译文层面问题，原文对照略）</span>`;
-  const rs = srcRanges(src, i);
-  return rs.length ? markText(src, [], rs) : escapeHtml(src);
+  const shown = srcShown(i);
+  let rs = srcRanges(shown, i);
+  if (!rs.length && shown !== src) { const at = locate(shown, src); if (at) rs = [[at[0], at[1], 'hl-src-soft']]; }
+  return rs.length ? markText(shown, [], rs) : escapeHtml(shown);
 }
 
 /**
@@ -2003,6 +2168,11 @@ function rvFixed(i) {
   }
   if (rvTier(i) === '已被否定') {
     return { oldHtml: escapeHtml(trans) || na('（无对照句）'), newHtml: na('不改（复核判定译文无误）') };
+  }
+  if (isUnifyElsewhere(i)) {
+    // 参照形式：本处已正确，不标红、不伪造本地改后；明示需改他处并附建议全文。
+    return { oldHtml: escapeHtml(trans) || na('（无对照句）'),
+             newHtml: na('统一建议：此处为参照形式，不改；需改他处') + sugBlock(i.suggestion) };
   }
   // ①②③ 三路重建整句（见 rvNewText），再做字级差异：现译、改后两格**只标改动的字**。
   //    v4.8.1：旧实现在 ① 里把建议引的整段「A」/「B」整块涂色，② 只裁公共前后缀，
@@ -2046,9 +2216,12 @@ function renderRevisionCard(i, k) {
        + `${escapeHtml(i.suggestion || '—')}</div>`;
   } else {
     const f = rvFixed(i);
+    const [pre, post] = transCtx(i);
+    const wrap = x => (pre || post) && x.indexOf('<span class="rv-na"') !== 0
+      ? `<span class="rv-ctx">${escapeHtml(pre)}</span>${x}<span class="rv-ctx">${escapeHtml(post)}</span>` : x;
     h += `<div class="rvlab">原文</div><div class="rvcell c-src">${rvSrc(i)}</div>`;
-    h += `<div class="rvlab">现译</div><div class="rvcell c-old">${f.oldHtml}</div>`;
-    h += `<div class="rvlab">改后</div><div class="rvcell c-new">${f.newHtml}</div>`;
+    h += `<div class="rvlab">现译</div><div class="rvcell c-old">${wrap(f.oldHtml)}</div>`;
+    h += `<div class="rvlab">改后</div><div class="rvcell c-new">${wrap(f.newHtml)}</div>`;
   }
   h += `</div>`;
   const why = i.reason_short || i.text || '';

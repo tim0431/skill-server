@@ -55,7 +55,7 @@ OA 译文的两类术语分开处理，**方向与主流程相反（中文→日
 
 ### OA-2: 预扫描与 briefing
 
-> ⚠️ **运行环境（2026-09-14 实证）**：预扫描脚本中 `count_term_occurrence.py` 使用了 `list[str] | None` 等 PEP 604 语法，**在 Python 3.9 下直接报 TypeError**。OA 模式跑预扫描请统一用 **Python ≥ 3.10**（本机：`/Users/work/.workbuddy/binaries/python/versions/3.13.12/bin/python3`）。
+> ⚠️ **运行环境（2026-09-14 实证）**：预扫描脚本中 `count_term_occurrence.py` 使用了 `list[str] | None` 等 PEP 604 语法，**在 Python 3.9 下直接报 TypeError**。OA 模式跑预扫描请统一用 **Python ≥ 3.10**。
 >
 > ⚠️ **脚本可用性（2026-09-14 核实）**：SKILL.md 正文引用的 `scripts/verify_coverage.py`、`scripts/deterministic_checks.py` 在本机 skill 目录中**不存在**（v3.1.0 描述超前于脚本落地）。缺失时按以下方式降级，并在报告"执行摘要"中注明：`verify_coverage.py` → 由 B 阶段 0 人工校验各 agent 的 `coverage` 字段（total 是否等于原文段数、checked 是否为 all、items_executed 是否含必查项）；`deterministic_checks.py` → 由 A/B 用 grep 抽验数字/编号/附图标记/勾选状态。
 
@@ -64,3 +64,105 @@ OA 译文的两类术语分开处理，**方向与主流程相反（中文→日
 OA 通知书原文/译文都**没有【00XX】段落号**，而预扫描三脚本与 briefing 的 spec 路径全部依赖【段落号】分割——不编号直接跑会退化为空输出（F14/F15 假触发，预扫描形同虚设）。
 
 ```bash
+# 原文/译文独立编号（不强行对齐），输出 *_numbered.txt
+python3 scripts/oa_numbering.py \
+    --src 原文_oa.txt --trans 译文_oa.txt \
+    -o workspace/{案号}/
+# → 原文_oa_numbered.txt + 译文_oa_numbered.txt
+```
+
+**第 1 步：三脚本预扫描（用 numbered 版，`--scope spec` 跑整篇）**
+
+```bash
+python3 scripts/pre_scan.py --src workspace/{案号}/原文_oa_numbered.txt \
+    --trans workspace/{案号}/译文_oa_numbered.txt \
+    --terminology internal_terminology.md \
+    --multi references/多译文对照.csv --scope spec \
+    -o workspace/{案号}/_pre_scan.csv
+python3 scripts/risk_segment_selector.py --src workspace/{案号}/原文_oa_numbered.txt \
+    --trans workspace/{案号}/译文_oa_numbered.txt \
+    --terminology internal_terminology.md --scope spec \
+    -o workspace/{案号}/_risk_segments.json
+python3 scripts/count_term_occurrence.py --src workspace/{案号}/原文_oa_numbered.txt \
+    --trans workspace/{案号}/译文_oa_numbered.txt \
+    --terminology internal_terminology.md --scope spec \
+    -o workspace/{案号}/_term_count_mismatch.csv
+# v3.1.0：确定性数字检查（数字/日期/案号对账；OA 模式同样适用）
+python3 scripts/deterministic_checks.py \
+    --src workspace/{案号}/原文_oa_numbered.txt \
+    --trans workspace/{案号}/译文_oa_numbered.txt \
+    --scope spec -o workspace/{案号}/_deterministic_checks.csv
+# v3.2.0：句级对齐缺口检测（中→日/英同样适用，推荐 --terminology）
+# v3.2.14：同时产出 workspace/{案号}/_sentence_index_spec.csv（句索引，供 Step 3a.5 句级核销）
+python3 scripts/align_sentences.py \
+    --src workspace/{案号}/原文_oa_numbered.txt \
+    --trans workspace/{案号}/译文_oa_numbered.txt \
+    --scope spec --terminology internal_terminology.md \
+    -o workspace/{案号}/_alignment_gaps.csv
+# detect_structure_risks.py 跳过：13 类结构错误规则针对日→中方向，OA 原文为中文不适用
+
+# briefing 只生成一次
+python3 scripts/generate_briefing.py \
+    --pre-scan workspace/{案号}/_pre_scan.csv \
+    --term-count workspace/{案号}/_term_count_mismatch.csv \
+    --risk-segments workspace/{案号}/_risk_segments.json \
+    --src-spec workspace/{案号}/原文_oa_numbered.txt \
+    --trans-spec workspace/{案号}/译文_oa_numbered.txt \
+    --output-name _briefing_oa.md -o workspace/{案号}/
+```
+
+> ⚠️ 预扫描脚本的正则以【段落号】/日文句式为对象设计，对中文 OA 原文可能产生假阳性（如句式一致性误报）。处理方式：A/B 对预扫描项逐条核实后驳回假阳性，**不因可能假阳性而跳过预扫描**。
+> ⚠️ 原文/译文段数不一致属正常（两种语言分段习惯不同），脚本按各自段号独立运行。
+
+### OA-3: A agent 任务清单（A1_oa 读全文 / A2_oa 读 briefing）
+
+上下文：A1_oa = 原文_oa_numbered.txt + 译文_oa_numbered.txt + {术语表} + terminology-ja.md（或 -en.md）；A2_oa = _briefing_oa.md + 同上术语表。
+
+检测项目（OA 专属清单，替代主流程的 spec/claims 清单）：
+
+| # | 检查项 | 判级 |
+|:-:|--------|:----:|
+| 1 | 漏译 / 错译（以中文标点分句为界逐句对照） | A |
+| 2 | **审查术语固定译法**：偏离 terminology-ja.md / -en.md 固定译法 | A |
+| 3 | **法条编号转换**：`专利法第X条第Y款` → `特許法第X条第Y項`（编号不变仅术语转换），错转 | A |
+| 4 | **数字/日期/案号**：申请号、公开号、日期、页码、段落号错译 | A |
+| 5 | **引用完整性**：对比文件引用段落有遗漏 | A |
+| 6 | **编号层级**：驳回理由编号、子项编号（1. / （1）/ ①）错乱 | A |
+| 7 | **文体**：日文 `である`体，`です・ます` 混入 | B |
+| 8 | **长句拆分**：中文长句适度拆分，日文表达自然 | C |
+| 9 | 技术术语与本申请译法一致、全文统一 | A/B |
+| 10 | 原文缺陷（OA 中文本身笔误/矛盾 → source: original） | — |
+
+**A_oa 同时提取对比文件引用清单**（供 Step OA-C 使用）：D编号、公开号、每处引用的位置（驳回理由编号 + 引用段落号[00XX] / 权利要求号 / 页码）。
+
+**A_oa 句级核销（v3.2.14）**：同主流程——读 `_sentence_index_{scope}.csv` 的 `needs_review=1` 待办清单（OA 模式按 `--scope spec` 产出，见 OA-2），逐条独立判断后填入 `coverage.sentence_review`；未销号将被 `verify_coverage.py` 记为 `sentences_unreviewed`。**A1_oa 的例外规则同 A1_spec**：只读待办清单，不读脚本判定结论。
+
+输出：`workspace/{案号}/agentA1_oa_issues.json`（A1_oa）/ `agentA2_oa_issues.json`（A2_oa）——**v3.2.10 起改用 OA 专用槽位**（不再复用主流程的 spec 槽，避免 OA 输出混入 spec 核销统计）；**scope 字段填 `spec`**、**paragraph 填自动段落号**（numbered 版段号，description 内注明所属驳回理由编号）以兼容 verify_src_text.py 与 build_review_data.py。
+
+### Step OA-C: 对比文件引用一致性核查（核心新增）
+
+> **原理**：OA 中文里审查员引用对比文件的内容（"对比文件1的[00XX]段公开了…"）本身是审查员对对比文件原文的**中文转述**。当对比文件为日文或有日文同族时，译文中这部分引用应**回溯到对比文件日文原文的术语与表述**，而非把审查员的中文再翻译一遍。本步骤做三方一致性核对。
+
+**C1: 引用清单提取**
+
+从 OA 原文提取（A_oa 已完成大部分），每条引用结构：
+
+```
+{
+  "d_no": "D1",
+  "pub_no": "JP2004313234A",            # 对比文件公开号
+  "oa_location": "理由1-(1)",            # 引用出现在 OA 的哪一节
+  "cited_position": "[0025]、[0026]",    # 引用的对比文件位置
+  "cited_text_zh": "公开了…",            # OA 中文引用文字
+  "trans_text": "…が開示されている"       # 译文中对应引用
+}
+```
+
+**C2: 引用清单展示与自动获取（v3.0.0：不阻塞，无需用户确认）**
+
+向用户展示引用清单（信息性汇报，**不暂停等待确认**），随后自动判定获取方式：
+
+## 对比文件引用清单（自动获取中） → `references/cited-documents.md`（对比文件引用清单（OA 模式需要取对比文件时读））
+
+## 对比文件引用一致性核查结果 → `references/cited-consistency.md`（对比文件引用一致性核查（OA 模式核查阶段读））
+

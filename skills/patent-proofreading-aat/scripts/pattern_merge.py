@@ -17,6 +17,25 @@
 import re
 from pathlib import Path
 
+try:
+    import route_weight as _rw
+except Exception:
+    _rw = None
+
+
+def _recompute_route_class(issue):
+    """并条导致 discovered_by 扩充后重算 route_class，避免原主条为 M 时把 A2/A1 条目继续标成 mono_hint。"""
+    if not isinstance(issue, dict) or not issue.get("route_class"):
+        return
+    if _rw is not None:
+        issue["route_class"] = _rw.route_class(issue)
+        return
+    rs = {str(x).split("-")[0].split("_")[0].strip().upper() for x in _routes(issue) if str(x).strip()}
+    if not rs:
+        return
+    if rs - {"M"}:
+        issue["route_class"] = "main"
+
 GENERIC_TYPES = {"", "其他", "语体", "中文语体", "表述", "表述不一致", "句式", "语法",
                  "病句", "句子不成立", "成分残缺", "句式杂糅", "搭配", "语序"}
 GRAMMAR_TYPE_RE = re.compile(r"语法|病句|成分残缺|杂糅|不成句|句子不成立|搭配不当|主干断裂")
@@ -157,6 +176,8 @@ def fold_dups(issues):
                 if r not in routes:
                     routes.append(r)
         rep["discovered_by"] = routes
+        _recompute_route_class(rep)
+        _recompute_route_class(rep)
         rep.pop("dup_of", None)
         rep["folded_ids"] = [x.get("id") for x in mem if x is not rep]
         drop.update(id(x) for x in mem if x is not rep)
@@ -225,6 +246,7 @@ def fold_listed(issues):
                         rep.setdefault("discovered_by", [])
                         if isinstance(rep["discovered_by"], list):
                             rep["discovered_by"].append(r)
+                _recompute_route_class(rep)
                 rep.setdefault("folded_ids", []).append(i.get("id"))
                 drop.add(id(i))
     return [i for i in issues if id(i) not in drop]
@@ -246,11 +268,16 @@ def unhide_confirmed(issues):
     return issues
 
 
-def apply(issues, ws=None):
-    issues = fold_listed(fold_dups(unhide_confirmed(list(issues or []))))
+def apply(issues, ws=None, no_dedup=False):
+    items = unhide_confirmed(list(issues or []))
+    if not no_dedup:
+        items = fold_listed(fold_dups(items))
+    issues = items
     for i in issues:
         if isinstance(i, dict) and _alive(i) and not i.get("grammar_floor") and is_grammar(i):
             _floor(i)
+    if no_dedup:
+        return issues
     cand = [k for k, i in enumerate(issues) if isinstance(i, dict) and _alive(i)
             and i.get("grammar_floor") and not i.get("pattern_merged")
             and defect_key(i) and _loc(i) is not None]
@@ -283,7 +310,7 @@ def apply(issues, ws=None):
         def rank(k):
             i = issues[k]
             rs = [r.upper() for r in _routes(i)]
-            has_a = any(r.startswith("A1") or r.startswith("A2") for r in rs)
+            has_a = any(r.startswith("A1") or r.startswith("A2") or r == "G" for r in rs)
             return (1 if i.get("dup_of") else 0, 0 if has_a else 1,
                     0 if str(i.get("src_text") or "").strip() else 1, _loc(i))
         mem.sort(key=rank)

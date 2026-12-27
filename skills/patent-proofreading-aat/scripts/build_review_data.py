@@ -405,6 +405,29 @@ TYPE_ERROR_LEVEL = {
     '成分残缺': ERR_LEVEL_II,
     '句式杂糅': ERR_LEVEL_II,
     '其他': ERR_LEVEL_III,
+    '长句': ERR_LEVEL_III,
+    '表述': ERR_LEVEL_III,
+    '跨段不一致': ERR_LEVEL_II,
+    # 7d40/44ca/77d4：Agent 实测常用简称与判据维度名
+    '平行句型不一致': ERR_LEVEL_II,
+    '平行句不一致': ERR_LEVEL_II,
+    '句型译法不一致': ERR_LEVEL_II,
+    '限定强度': ERR_LEVEL_II,
+    '集合性质': ERR_LEVEL_II,
+    '管辖范围': ERR_LEVEL_II,
+    '量化框架': ERR_LEVEL_II,
+    '专业义项': ERR_LEVEL_II,
+    '施受与主语': ERR_LEVEL_I,
+    '限定关系错误': ERR_LEVEL_I,
+    '附图标记归属矛盾': ERR_LEVEL_I,
+    '语法错误': ERR_LEVEL_II,
+    '逻辑': ERR_LEVEL_I,
+    '句子': ERR_LEVEL_III,
+    '表达': ERR_LEVEL_III,
+    '断句/可读性': ERR_LEVEL_III,
+    '数字与单位写法': ERR_LEVEL_III,
+    '不符合中文专利文书习惯': ERR_LEVEL_III,
+    '不符合中文专利文书习惯的表达': ERR_LEVEL_III,
     # 原文侧 —— 不进 ABC
     '原文缺陷': ERR_LEVEL_ORIG,
     '原文笔误': ERR_LEVEL_ORIG,
@@ -506,6 +529,14 @@ BUCKET_TITLES = {
 }
 BUCKET_SLUG = {c: "b%d" % i for i, c in enumerate(BUCKET_ORDER)}
 RANK_MAP = {}
+
+
+def _withdrawn(issue):
+    try:
+        from rank_issues import verdict_kind
+        return verdict_kind(issue.get('review_verdict')) == 'withdrawn'
+    except Exception:
+        return False
 
 
 def load_ranking(path):
@@ -630,13 +661,14 @@ def build_section(section_id: str, title: str, issues: list[dict],
     for issue in issues:
         # v3.4.6：兼容 `para_no`（agent 实测字段名）——此前只读 `paragraph`，
         # 缺失时全部落进 key=0，整份报告的分段会塌成一组（静默降级，极难察觉）。
-        key = _loc_key(issue)
+        key = _loc_key(issue, default='未定位')
         grouped[key].append(issue)
 
     items = []
     bucket_count = {c: 0 for c in BUCKET_ORDER}
     unranked = 0
     hidden_count = 0
+    mono_count = 0
 
     # v3.4.1：key 可能是 int（段号/权项号）也可能是 str（摘要类条目位置写「摘要」），
     # 混在一起 sorted() 会直接 TypeError 崩掉整个报告生成（2026-09-27 案号 233378 实测）。
@@ -645,10 +677,18 @@ def build_section(section_id: str, title: str, issues: list[dict],
         if isinstance(k, int):
             return (0, k, '')
         s = str(k).strip()
-        return (1, 0, s) if not s.isdigit() else (0, int(s), '')
+        if s.isdigit():
+            return (0, int(s), '')
+        _d = re.search(r'\d+', s)
+        return (1, int(_d.group()) if _d else 0, s)
 
-    for key in sorted(grouped.keys(), key=_sort_key):
-        issue_list = grouped[key]
+    # 段落对照显示全部段落/权项：无问题的段也出一行（报告里可勾选「只显示有问题的段落」折叠）
+    def _nk(k):
+        return int(k) if str(k).strip().isdigit() else k
+    _have = {_nk(k) for k in grouped}
+    _extra = [k for k in set(src_map) | set(trans_map) if _nk(k) not in _have]
+    for key in sorted(list(grouped.keys()) + _extra, key=_sort_key):
+        issue_list = grouped.get(key, [])
         converted_issues = []
         for issue in issue_list:
             # v4.0.8：复核判「不成立／建议不改」的条目不进正文与段落对照，
@@ -658,6 +698,9 @@ def build_section(section_id: str, title: str, issues: list[dict],
             _bk = RANK_MAP.get(_rk, '')
             # v4.3.11：只丢 hidden；archive（复核撤销/留档）进「已被否定」栏保留，
             # 与 rank_issues.py v4.3.10 的口径一致（否则该栏恒为 0）。
+            # 缺 _ranking.json（排序失败）时 RANK_MAP 为空：archive 仍归「已被否定」栏，不静默丢弃。
+            if issue.get('display') == 'archive' and not RANK_MAP:
+                _bk = '已被否定（B 判译文无误）'
             if issue.get('display') == 'hidden' or (
                     issue.get('display') == 'archive' and '已被否定' not in _bk):
                 hidden_count += 1
@@ -666,9 +709,20 @@ def build_section(section_id: str, title: str, issues: list[dict],
             # （旧字段仅在 grade_issue 内部不再使用；保留在原始 JSON 里供追溯）。
             level, tier, err_lv, ev = grade_issue(issue, src_norm)
             _rk_key = (str(issue.get('type') or ''), str(issue.get('description') or '')[:80])
-            bucket = RANK_MAP.get(_rk_key, '')
-            if bucket in bucket_count:
+            bucket = RANK_MAP.get(_rk_key, '') or (_bk if issue.get('display') == 'archive' else '')
+            # 与 report_template.html 的 isMonoOnly 同口径：默认不渲染的单语提示不计入区块条数
+            _by = norm_discovered_by(issue)
+            _mono = (str(issue.get('source') or 'translation') != 'original'
+                     and (_by == ['M'] or (issue.get('route_class') == 'mono_hint' and not _by)))
+            if _mono and bucket in bucket_count:
+                mono_count += 1
+            elif bucket in bucket_count:
                 bucket_count[bucket] += 1
+            elif RANK_MAP and (issue.get('dup_of') or _withdrawn(issue)):
+                # rank_issues 已按「撤销且非留档」出列；重复项也只在主条目处计数。
+                # 这里不跳过会以「未排序」混进正文（生产 85 份报告里 36 份出现）。
+                hidden_count += 1
+                continue
             else:
                 unranked += 1
                 bucket = ''
@@ -745,14 +799,18 @@ def build_section(section_id: str, title: str, issues: list[dict],
         items.append(item)
 
     summary_parts = []
+    _seg_n = max(len(src_map), len(trans_map))
+    _no_src = (not src_map and bool(trans_map))
     if is_claim:
-        summary_parts.append(f'共 {len(src_map)} 条权利要求')
+        summary_parts.append(f'共 {_seg_n} 条权利要求' + ('（无原文，仅单语通读）' if _no_src else ''))
     else:
-        summary_parts.append(f'说明书共 {len(src_map)} 段')
+        summary_parts.append(f'说明书共 {_seg_n} 段' + ('（无原文，仅单语通读）' if _no_src else ''))
     # v3.5.0：分四档报数（原文缺陷单列，不占 ABC 名额）
     _bdesc = '，'.join(f'{BUCKET_TITLES[c]} {bucket_count[c]} 条'
                        for c in BUCKET_ORDER if bucket_count[c]) or '无'
     summary_parts.append(f'发现问题：{_bdesc}')
+    if mono_count:
+        summary_parts.append(f'另有仅单语路提示 {mono_count} 条（默认不显示，地址后加 ?mono=1 查看）')
     if unranked:
         _why_unr = '未参与排序（复核不成立/被排除）' if RANK_MAP else '缺 _ranking.json'
         summary_parts.append(f'另有 {unranked} 条未参与六栏排序（{_why_unr}）')
@@ -932,6 +990,8 @@ def main():
                         help='v4.6.3：_parallel_variants_*.json / _cross_para_*.json 所在目录（默认 -o 所在目录）')
     parser.add_argument('--preflight', action='store_true',
                         help='只校验不写产物（v4.6.8）：报告阶段反复重跑时用，避免覆盖已完成的数据')
+    parser.add_argument('--no-dedup', action='store_true',
+                        help='不做同位置/同型条目折叠（供 AAT 保留全部重复条目）')
     parser.add_argument('-o', '--output', required=True)
     args = parser.parse_args()
     global RANK_MAP
@@ -1008,8 +1068,8 @@ def main():
     spec_issues.extend(spec_from_challenges)
     claim_issues.extend(claim_from_challenges)
     _pm_ws = next((Path(p).resolve().parent for p in (args.spec_issues or []) + (args.claim_issues or [])), None)
-    spec_issues = pattern_merge.apply(spec_issues, ws=_pm_ws)
-    claim_issues = pattern_merge.apply(claim_issues, ws=_pm_ws)
+    spec_issues = pattern_merge.apply(spec_issues, ws=_pm_ws, no_dedup=args.no_dedup)
+    claim_issues = pattern_merge.apply(claim_issues, ws=_pm_ws, no_dedup=args.no_dedup)
 
     sections = []
     term_pairs = load_terminology(args.terminology)
@@ -1055,7 +1115,7 @@ def main():
         sections.append({
             'id': 'style_unify',
             'title': '中文体例统一建议',
-            'summary': (f'{len(style_items)} 组 · 同一日文原文在中文侧出现两种以上写法。'
+            'summary': (f'{len(style_items)} 组 · 同一原文在中文侧出现两种以上写法。'
                         '不影响保护范围、不改也合法；同一文件内并用两种写法影响观感，建议按下表统一。'),
             'style_items': style_items,
         })
@@ -1082,7 +1142,7 @@ def main():
         for _item in sec.get(_k, []) or []:
             _vis['spec' if sec['id'] == 'spec' else 'claims'] += len(_item.get('issues') or [])
     for _i in (spec_issues + claim_issues):
-        if _i.get('display') in ('hidden', 'archive'):
+        if _i.get('display') == 'hidden':
             _hid += 1
     # v4.6.9（C1）：stdout 只留一行 JSON，详细统计落 summary.txt。
     # 原先是 5~8 行中文，每次调用都随上下文重发（本脚本单案被调 12 次）。

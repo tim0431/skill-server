@@ -45,7 +45,8 @@ import argparse
 import re
 import sys
 import unicodedata
-from collections import defaultdict
+import time
+from collections import Counter, defaultdict
 from itertools import combinations
 
 NUM_OR_MARK = re.compile(
@@ -86,7 +87,7 @@ def split_blocks(text: str):
         t = P_MARK.sub('', norm(line)).strip()
         if not t:
             continue
-        m = re.match(r'^[\s\u3000]*【(\d{4})】\s*(.*)$', t)
+        m = re.match(r'^[\s\u3000]*[【\[](\d{4})[】\]]\s*(.*)$', t)
         if m:
             if buf:
                 out.append((cur, ''.join(buf)))
@@ -216,8 +217,12 @@ def inversions(xs, ys) -> int:
     return sum(1 for i in range(len(pos)) for j in range(i + 1, len(pos)) if pos[i] > pos[j])
 
 
+MAX_LCS = 400
+PARTIAL = [False]
+
+
 def find_groups(sk_src, n=12, min_group=3, max_ratio=0.30,
-                min_shared=25, min_cover=0.45, max_size=12):
+                min_shared=25, min_cover=0.45, max_size=12, budget=240):
     """按原文骨架把"同一句模"的句子聚成组。
 
     预筛用 n-gram 倒排（避免全量 O(N²)），复核用「公共片段既够长、又占短句一定比例」。
@@ -245,11 +250,23 @@ def find_groups(sk_src, n=12, min_group=3, max_ratio=0.30,
         for i, j in combinations(sorted(ids), 2):
             cand.add((i, j))
 
-    for i, j in cand:
+    cnts = [Counter(s) for s in sk_src]
+    t_end = time.monotonic() + budget if budget else None
+    for i, j in sorted(cand):
+        if t_end and time.monotonic() > t_end:
+            print('[WARN] 同型句成组超过 %d 秒，只用已比对的部分输出（部分结果）' % budget, file=sys.stderr)
+            PARTIAL[0] = True
+            break
         a, b = sk_src[i], sk_src[j]
-        if min(len(a), len(b)) < min_shared:
+        short = min(len(a), len(b))
+        if short < min_shared:
             continue
-        if lcs_len(a, b) >= min_shared and lcs_len(a, b) / min(len(a), len(b)) >= min_cover:
+        # 公共子序列长度不超过字符多重集交集：交集都不够时不必跑 O(len²) 的 LCS（7af5：序列表长句拖到 500 秒）
+        ub = sum((cnts[i] & cnts[j]).values())
+        if ub < min_shared or ub / short < min_cover:
+            continue
+        l = lcs_len(a[:MAX_LCS], b[:MAX_LCS])
+        if l >= min_shared and l / min(short, MAX_LCS) >= min_cover:
             ri, rj = find(i), find(j)
             if ri != rj:
                 parent[rj] = ri
@@ -263,9 +280,11 @@ def find_groups(sk_src, n=12, min_group=3, max_ratio=0.30,
         if len(ids) < min_group:
             continue
         # 并查集有传递性：用 medoid 收敛回真正的同型组
-        medoid = max(ids, key=lambda a: sum(ratio(sk_src[a], sk_src[b]) for b in ids))
+        if len(ids) > 60:
+            continue
+        medoid = max(ids, key=lambda a: sum(ratio(sk_src[a][:MAX_LCS], sk_src[b][:MAX_LCS]) for b in ids))
         keep = [k for k in ids
-                if k == medoid or lcs_len(sk_src[medoid], sk_src[k]) >= min_shared]
+                if k == medoid or lcs_len(sk_src[medoid][:MAX_LCS], sk_src[k][:MAX_LCS]) >= min_shared]
         if min_group <= len(keep) <= max_size:
             groups.append(sorted(keep))
     return groups
@@ -311,6 +330,8 @@ def main():
     rel = [rel_seq(p[3]) for p in pairs]
     groups = find_groups(sk_src, args.ngram, args.min_group, args.max_ratio,
                          args.min_shared, args.min_cover)
+    if PARTIAL[0]:
+        print('※ 部分结果（PARTIAL）：同型句成组超时，只比对了部分候选句对；未列出的不代表全文没有。')
 
     rows = []
     for g in groups:

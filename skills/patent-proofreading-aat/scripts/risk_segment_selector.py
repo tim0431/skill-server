@@ -402,6 +402,11 @@ def main():
 
     src_spec, src_claims = split_spec_claims(src_text)
     trans_spec, trans_claims = split_spec_claims(trans_text)
+    # 纯权项文件（无「特許請求の範囲」标题行）：整份即权利要求
+    if args.scope == 'claims' and not src_claims.strip():
+        src_claims = src_text
+    if args.scope == 'claims' and not trans_claims.strip():
+        trans_claims = trans_text
 
     # 说明书风险
     if args.scope in ('spec', 'full'):

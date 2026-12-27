@@ -77,6 +77,12 @@ def normalize_spaces(text: str) -> str:
 
 CODE_MARK = re.compile(r'(?:[{}]|>>=|<<=|\bif\s*\(|\belse\s*\{|\bfor\s*\(|\bwhile\s*\()')
 MOJIBAKE = re.compile(r'[\u0080-\u00ff]{2,}')
+# 上标数字、°、±、× 等是合法技术符号（10²¹cm⁻³），整串都是这类符号的不算乱码
+_LATIN1_SYMBOLS = set('¹²³°±×÷µ·¼½¾§¶©®ºª')
+
+
+def _mojibake_runs(text):
+    return [m for m in MOJIBAKE.findall(text) if not set(m) <= _LATIN1_SYMBOLS]
 
 
 def looks_non_japanese(s):
@@ -94,9 +100,10 @@ def looks_non_japanese(s):
     text = str(s or "")
     if not text.strip():
         return False, "empty"
-    if CODE_MARK.search(text):
+    # 化学式/上下标写法 Ｏ_{２}、x^{2} 里的花括号不是代码
+    if CODE_MARK.search(re.sub(r'[_^]\{[^{}\s]{1,16}\}', '', text)):
         return True, "code_marker"
-    if len(MOJIBAKE.findall(text)) >= 2:
+    if len(_mojibake_runs(text)) >= 2:
         return True, "mojibake"
     body = [c for c in text if not c.isspace()]
     kana = sum(1 for c in body if '\u3040' <= c <= '\u30ff')
@@ -132,6 +139,16 @@ def issue_loc(issue):
     return None
 
 
+_JOIN_SEP = re.compile(r"…+|⋯+|\.{3,}|／|(?<![A-Za-z0-9])/(?![A-Za-z0-9])")
+
+
+def quote_segments(text):
+    """引文用「…」「／」拼接多处原文时，拆成各段（去空白，丢掉 4 字以下的碎片）。"""
+    segs = [re.sub(r"\s+", "", x).strip("「」『』“”\"'") for x in _JOIN_SEP.split(str(text or ""))]
+    segs = [x for x in segs if len(x) >= 4]
+    return segs if len(segs) >= 2 else []
+
+
 def check_locality(issue, paras, label="src_text"):
     """校验引文**属于所引段落**，而不只是「存在于全文某处」。
 
@@ -153,6 +170,9 @@ def check_locality(issue, paras, label="src_text"):
     if not src:
         return "ok", ""
     if src in body:
+        return "ok", ""
+    _segs = quote_segments(issue.get(label))
+    if _segs and all(x in body for x in _segs):
         return "ok", ""
     return "not_in_para", (f"{label} 不在所引段落 [{loc}] 内（该段 {len(body)} 字），"
                            f"疑为从其他段落抄录，段号与引文不匹配")
@@ -205,6 +225,22 @@ def verify_src_text(src_text: str, original_text: str, label: str = "src_text") 
     orig_nospace = re.sub(r"\s+", "", original_text)
     if src_nospace and src_nospace in orig_nospace:
         return True, "去除空白后匹配（跨行引用）"
+
+    # 策略3.6: 「…」「／」拼接的多段引文，逐段都是原文连续子串即通过
+    _segs = quote_segments(src_stripped)
+    if _segs and all(x in orig_nospace for x in _segs):
+        return True, f"分段匹配（{len(_segs)} 段拼接引文）"
+
+    # 策略3.7: 摘半句时把句中「，」改成句末「。」，去掉末尾标点后是原文连续子串即通过
+    _trim = src_nospace.rstrip("。．.；;，,、")
+    if len(_trim) >= 8 and _trim != src_nospace and _trim in orig_nospace:
+        return True, "去句末标点后匹配（摘句）"
+
+    # 策略3.8: 术语类 issue 用「A / B」并列两种写法，各项（≥2 字）都在文本中即通过
+    if len(src_stripped) <= 24 and re.search(r"[/／]", src_stripped):
+        _terms = [re.sub(r"\s+", "", x) for x in re.split(r"[/／]", src_stripped)]
+        if 2 <= len(_terms) <= 4 and all(len(x) >= 2 and x in orig_nospace for x in _terms):
+            return True, f"术语并列逐项匹配（{len(_terms)} 项）"
 
     # 策略4: 尝试查找最长公共子串的近似匹配率
     # 这用于给出诊断信息，不改变判定结果
@@ -419,6 +455,10 @@ def main():
                 _non_jp, _why = looks_non_japanese(src_text)
                 if _non_jp and not jp_expected:
                     _non_jp = False    # 非日文语言对：拉丁字母是正常原文，不构成「非原文」
+                if _non_jp and _why == "latin_only" and verify_src_text(src_text, orig_text)[0]:
+                    # 日文明细书里原样书写的英文化学名/型号（235061：polyaniline、…spirobifluorene）
+                    # 逐字在原文里，是真引文；代码标记、乱码仍按非原文驳回
+                    _non_jp = False
                 if _non_jp:
                     found = False
                     reason = (f"src_text 非日文原文（{_why}：含代码标记/乱码特征/纯拉丁片段），"

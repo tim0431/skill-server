@@ -32,9 +32,12 @@ def parse_paragraphs(text: str) -> dict[int, str]:
     # （「…は【００１２】に記載の…」）会被当成段边界，**覆盖前一段的正文**。
     # v4.2.7：中文公布文本的段号常写作 [0001]（para_mark 的 docstring 自己就写明），
     # 只认全角【】会让同一份文本在 briefing 里变成「总段落数 0」，与 risk_segment 自相矛盾。
+    # 说明书段号是 4 位（【0012】/[0012]）。文中已有 4 位段号时只认 4 位：段内行首的
+    # 「[1]…[10]」是要旨/列举编号，不是段号（235980 实测：【0012】里的 [1]~[10] 覆盖了 0001~0010 段）。
+    width = r'\d{4}' if len(re.findall(r'(?m)^[ \t\u3000]*[【\[〔]\s*\d{4}\s*[】\]〕]', text)) >= 3 else r'\d{1,4}'
     pattern = re.compile(
-        r'(?m)^[ \t\u3000]*[【\[〔]\s*(\d{1,4})\s*[】\]〕]\s*(.*?)'
-        r'(?=^[ \t\u3000]*[【\[〔]\s*\d{1,4}\s*[】\]〕]|\Z)', re.DOTALL)
+        r'(?m)^[ \t\u3000]*[【\[〔]\s*(' + width + r')\s*[】\]〕]\s*(.*?)'
+        r'(?=^[ \t\u3000]*[【\[〔]\s*' + width + r'\s*[】\]〕]|\Z)', re.DOTALL)
     for m in pattern.finditer(text):
         para_num = int(m.group(1))  # 1-based
         content = m.group(0).strip()
@@ -544,9 +547,9 @@ def generate_claims_briefing(
 
 def main():
     parser = argparse.ArgumentParser(description='Generate agent briefing files from pre-scan results')
-    parser.add_argument('--pre-scan', required=True, help='_pre_scan.csv path')
-    parser.add_argument('--term-count', required=True, help='_term_count_mismatch.csv path')
-    parser.add_argument('--risk-segments', required=True, help='_risk_segments.json path')
+    parser.add_argument('--pre-scan', default='', help='_pre_scan.csv path（该语言对不产出时可省略，对应节标「本对不适用」）')
+    parser.add_argument('--term-count', default='', help='_term_count_mismatch.csv path（该语言对不产出时可省略，对应节标「本对不适用」）')
+    parser.add_argument('--risk-segments', default='', help='_risk_segments.json path（该语言对不产出时可省略，对应节标「本对不适用」）')
     parser.add_argument('--term-consistency', default=None,
                         help='_term_consistency.csv path（术语译法不一致；缺省则本节标注“未提供”）')
     parser.add_argument('--src-spec', help='原文说明书.txt path')

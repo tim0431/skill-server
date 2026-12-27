@@ -212,12 +212,19 @@ def main():
         算进了 ABC 名额里（233489 实测侧栏 A 7 与卡片 A 5 对不上）。
         """
         n = {'A': 0, 'B': 0, 'C': 0, 'orig': 0}
+        bk = {}
         orig = 0
+        tiered = 0
         def _tally(i):
-            nonlocal orig
-            t = i.get('tier') or ('orig' if i.get('source') == 'original'
-                                  else (i.get('level') or 'C'))
-            n[t] = n.get(t, 0) + 1
+            nonlocal orig, tiered
+            if i.get('bucket') or i.get('bucket_title'):
+                k = i.get('bucket_title') or i.get('bucket')
+                bk[k] = bk.get(k, 0) + 1
+            t = i.get('tier') or i.get('level')
+            if t:
+                tiered += 1
+            t = t if i.get('source') != 'original' else 'orig'
+            n[t or 'C'] = n.get(t or 'C', 0) + 1
             if i.get('source') == 'original':
                 orig += 1
         for s in review_data.get('sections', []):
@@ -225,15 +232,18 @@ def main():
                 for unit in (s.get(key) or []):
                     for i in (unit.get('issues') or []):
                         _tally(i)
-        return sum(n.values()), n['A'], n['B'], n['C'], n['orig'], orig
+        return sum(n.values()), n['A'], n['B'], n['C'], n['orig'], orig, bk, tiered
 
-    total, a_count, b_count, c_count, o_count, orig_count = count_issues()
+    total, a_count, b_count, c_count, o_count, orig_count, buckets, tiered = count_issues()
 
     print(f'✅ HTML 报告生成完成')
     print(f'   输出：{args.output}')
     print(f'   问题总计：{total}')
-    print(f'   分档（v3.5.0）：A 内容错 {a_count} / B 不统一·待取证 {b_count} / '
-          f'C 不规范 {c_count} / 原文缺陷 {o_count}')
+    if buckets:
+        print('   六栏（影响×确信度）：' + ' / '.join(f'{k} {v}' for k, v in buckets.items()))
+    if tiered or not buckets:
+        print(f'   分档（v3.5.0）：A 内容错 {a_count} / B 不统一·待取证 {b_count} / '
+              f'C 不规范 {c_count} / 原文缺陷 {o_count}')
     print(f'   来源分布：译文问题 {total - orig_count} / 原文问题（待客户确认）{orig_count}')
     print(f'   可直接用浏览器打开查看，统计面板可按档位/来源筛选')
 

@@ -45,13 +45,14 @@
 """
 import argparse
 import json
+import difflib
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from route_weight import base_route, GRAMMAR_RE  # noqa: E402  路名归一（唯一实现）
+from route_weight import base_route, GRAMMAR_RE, route_class as _rw_route_class  # noqa: E402  路名归一（唯一实现）
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -95,6 +96,87 @@ def is_relation_type(t):
     t = str(t or '')
     return t in RELATION_TYPES or any(k in t for k in RELATION_KEYS)
 
+# ── v4.6.10 确定性兜底：三类误报形态（235608 实证；与 type 标签、复核 verdict 无关）──
+# 提示词原则（同档措辞不报／忠实优先于清晰／不得以技术理解改原文）依赖 AI 自觉，
+# 实测会被换类型标签（错译/句子不成立/修饰关系错误）或凭语感推翻。
+# 这里对可确定性识别的形态强制核销：复核判「维持」也无效。
+_SOFT_REC = re.compile(r'がよい|のがよい|するとよい|するのがよい|てもよい|好ましい|望ましい')
+_MODAL_WEI = ('更优选为', '优选为', '可以为', '宜为', '可为')
+_MODAL_BARE = ('优选', '可以', '能够', '宜')
+_CLARITY_KEYS = ('指代不清', '指代不明', '修饰关系', '修饰', '语序', '语体', '表述', '歧义', '清晰', '易误读')
+_APPOS = re.compile(r'也就是|换言之|亦即|例如|比如|即')
+
+
+def _parse_sugg(i):
+    """把建议解析成（现文 X, 拟改 Y）。优先 suggestion，缺则回退 description。"""
+    s = str(i.get('suggestion') or '')
+    m = re.search(r'将「(.+?)」改为「(.+?)」', s)
+    if not m:
+        m = re.search(r'「(.+?)」\s*(?:→|->)\s*「(.+?)」', s)
+    if not m:
+        d = str(i.get('description') or '')
+        m = re.search(r'现译为「(.+?)」[，,]?\s*应为「(.+?)」', d)
+    return (m.group(1), m.group(2)) if m else ('', '')
+
+
+def _norm_modal(t):
+    # 两类占位符不互通：带「为」(□)与裸情态(◇)。优选→优选为 是补系词（结构修复），
+    # 不是同档措辞互换；若掩成同一占位符会误杀真语病（回归 e1a82305 SP080 实证）。
+    for w in _MODAL_WEI:
+        t = t.replace(w, '□')
+    for w in _MODAL_BARE:
+        t = t.replace(w, '◇')
+    return t
+
+
+def _false_form(i):
+    """命中可确定性识别的误报形态则返回形态名，否则 None。只看文本，不看 type/verdict。"""
+    if i.get('source') == 'original' or i.get('dup_of'):
+        # 原文类（source=original）不过确定性兜底：客观原文错误（笔误/术语混用/引用/括号/回指/数值）
+        # 与逻辑解读类（总起句与定义张力/排除范围/主谓搭配）的区别是语义性的，确定性规则无法可靠区分
+        # （「无数值即核销」会误杀笔误/术语混用等真缺陷，回归 8/11 实证）；交由 B/复核提示词区分。
+        return None
+    x, y = _parse_sugg(i)
+    if not x or not y or x == y:
+        return None
+    src = str(i.get('src_text') or '')
+    # 形态A 同档情态互换：原文本身是软性推荐/许可，建议只换同档同形措辞（可以为↔宜为）。
+    # 跨档（含「必须/必需」）不核销；情态位置移动（辖域改变）归一后不等，亦不核销；
+    # 增删「为」（优选→优选为）属结构修复，占位符不同，亦不核销。
+    if (_SOFT_REC.search(src) and '必须' not in x and '必须' not in y
+            and '必需' not in x and '必需' not in y
+            and _norm_modal(x) == _norm_modal(y)):
+        return '同档措辞互换'
+    # 形态B 拆原文并列：原文「A及びBとして」明确并列，译文忠实并列两项，
+    # 建议却把 A 移出「作为」管辖（凭技术理解改原文明确并列）→ 核销。
+    # 若译文本身已拆并列（真错），X 不含「作为A和B」，不命中。
+    m = re.search(r'([^、。，]{1,20}?)(?:及び|および|並びに|ならびに)([^、。，]{1,20}?)として', src)
+    if m:
+        a, b = m.group(1), m.group(2)
+        if (any(f'作为{a}{c}{b}' in x for c in ('和', '及', '与', '以及'))
+                and f'作为{a}' not in y and b in y):
+            return '拆原文并列'
+    # 形态C 纯清晰化括号重排：内容字符完全相同，仅加括号 rearrange 求易读。
+    # 忠实优先于清晰——忠实直译不因清晰化被重构。
+    t = str(i.get('type') or '')
+    if (any(k in t for k in _CLARITY_KEYS)
+            and ('（' in y or '(' in y) and '（' not in x and '(' not in x
+            and sorted(_QUOTE_PUNCT.sub('', x)) == sorted(_QUOTE_PUNCT.sub('', y))):
+        return '清晰化重排'
+    # 形态C2 例示清晰化重排（不限类型）：原文「A等の…」例示结构，译文忠实把 A等 放在 B 前，
+    # 建议把 A等 移到 B 后作同位语（即/例如/括号）且内容字符不变 → 纯清晰化重构，核销。
+    # 须原文有例示结构＋X 语序忠实，故不会误杀「可以」辖域重排（无「等の」）等真错。
+    _m = re.search(r'([\u4e00-\u9fff]{2,20})等の', src)
+    if _m:
+        _a = _m.group(1)
+        _axn = _QUOTE_PUNCT.sub('', _APPOS.sub('', x))
+        _ayn = _QUOTE_PUNCT.sub('', _APPOS.sub('', y))
+        if (sorted(_axn) == sorted(_ayn)
+                and f'{_a}等' in _axn and f'{_a}等' in _ayn
+                and not _axn.endswith(f'{_a}等') and _ayn.endswith(f'{_a}等')):
+            return '清晰化重排'
+    return None
+
 TIER_DROP = "不展示"
 TIER_C = "C级规范"
 TIER_MONO = "单语提示"
@@ -112,6 +194,68 @@ def coarse_type(t):
     return "其他"
 
 
+_QUOTE_PUNCT = re.compile(r"[\s\u3000「」“”…，,。．.、；;：:（）()]")
+
+
+def _norm_quote(t):
+    return _QUOTE_PUNCT.sub("", str(t or ""))
+
+
+def _orig_quote(i):
+    m = re.search(r"原文「([^」]{2,})」", str(i.get("description") or ""))
+    return _norm_quote(m.group(1) if m else i.get("src_text"))
+
+
+def _same_issue(a, b):
+    """同位置同粗类的两条是否报的是同一处问题。
+
+    先看所指原文（描述里的原文「…」，没有再用 src_text）是否互相包含；描述多套同一模板
+    （原文「X」现译为「Y」，应为「Z」），两条都有原文引文时不再比描述。
+    译文引文常是整句，不能单独作依据——同一句里的两个不同术语会被并掉。
+    """
+    qa, qb = _orig_quote(a), _orig_quote(b)
+    if qa and qb:
+        if not (len(min(qa, qb, key=len)) >= 2 and (qa in qb or qb in qa)):
+            return False
+        # 3d9b：引文互相包含不足以判同一缺陷（如同一权项内「情态丢失」与「主体归属改变」），
+        # 若两侧都有改写建议且相似度很低、或类型明显不同，不静默并条。
+        sa = re.sub(r"\s+", "", str(a.get("suggestion") or ""))
+        sb = re.sub(r"\s+", "", str(b.get("suggestion") or ""))
+        ta, tb = str(a.get("type") or "").strip(), str(b.get("type") or "").strip()
+        if sa and sb and qa != qb and difflib.SequenceMatcher(None, sa, sb).ratio() < 0.35:
+            return False
+        if ta and tb and ta != tb and difflib.SequenceMatcher(None, ta, tb).ratio() < 0.35 and (
+            not (sa and sb) or difflib.SequenceMatcher(None, sa, sb).ratio() < 0.6
+        ):
+            return False
+        return True
+    da, db = str(a.get("description") or "")[:160], str(b.get("description") or "")[:160]
+    if da and db and difflib.SequenceMatcher(None, da, db).ratio() >= 0.6:
+        return True
+    xa, xb = _norm_quote(a.get("trans_text")), _norm_quote(b.get("trans_text"))
+    if xa and xb:
+        return len(min(xa, xb, key=len)) >= 4 and (xa in xb or xb in xa)
+    return not (xa or xb or da or db)
+
+
+def _same_issue_clusters(members):
+    parent = list(range(len(members)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for i in range(len(members)):
+        for j in range(i + 1, len(members)):
+            if _same_issue(members[i], members[j]):
+                parent[find(i)] = find(j)
+    out = {}
+    for i, m in enumerate(members):
+        out.setdefault(find(i), []).append(m)
+    return list(out.values())
+
+
 def disc_of(issue):
     d = issue.get("discovered_by")
     if isinstance(d, list):
@@ -122,18 +266,10 @@ def disc_of(issue):
 
 
 def route_class(issue):
-    """与 route_weight.py 同一口径：A1/A2 参与或 C 单独发现 → main；仅 M → mono_hint"""
-    disc = disc_of(issue)
-    if any(x.startswith(("A1", "A2")) for x in disc):
-        return "main"
-    if any(x.startswith("C") for x in disc):
-        return "main"
-    if disc and all(x.startswith("M") for x in disc):
-        # v4.6.3：与 route_weight.py 同口径——只读中文即可确证的病句进正文
-        if GRAMMAR_RE.search(str(issue.get("type") or "")):
-            return "main"
-        return "mono_hint"
-    return "main"
+    """直接复用 route_weight.route_class（唯一实现）：仅 M 一路 → mono_hint，其余 → main。
+    mono_dropped 由本脚本按复核结论另行分档，这里不区分。"""
+    c = _rw_route_class(dict(issue, verify={}))
+    return "main" if c == "main" else "mono_hint"
 
 
 def build_review_map(index, review_paths):
@@ -182,6 +318,8 @@ def main():
     ap.add_argument("--rejected-items", default=None,
                     help="v4.2.3：驳回复核条目表（默认取 index 同目录的 "
                          "_rejected_review_items.json）。复核『成立』者恢复为交付条目")
+    ap.add_argument("--no-dedup", action="store_true",
+                    help="跳过同位置同类型重复登记标记（dup_of），供 AAT 保留全部重复条目")
     ap.add_argument("-o", "--output-dir", required=True)
     args = ap.parse_args()
 
@@ -289,21 +427,30 @@ def main():
                 return str(v)
         return "?"
 
-    groups = {}
-    for i in issues:
-        key = (i.get("scope"), _loc_key(i), coarse_type(i.get("type")))
-        groups.setdefault(key, []).append(i)
+    if not args.no_dedup:
+        groups = {}
+        for i in issues:
+            # 原文缺陷与译文问题不互为重复，否则成立的原文缺陷会挂到被驳回的译文条下而消失
+            key = (i.get("scope"), _loc_key(i), i.get("source") or "translation",
+                   coarse_type(i.get("type")))
+            groups.setdefault(key, []).append(i)
 
-    def _score(i):
-        return (len(disc_of(i)), len(str(i.get("description") or "")))
+        def _score(i):
+            return (i.get("verdict") != "驳回", len(disc_of(i)),
+                    len(str(i.get("description") or "")))
 
-    for _key, members in groups.items():
-        if len(members) < 2:
-            continue
-        primary = max(members, key=_score)
-        for i in members:
-            if i is not primary:
-                i["dup_of"] = primary.get("id")
+        for _key, members in groups.items():
+            if len(members) < 2:
+                continue
+            # 同位置同粗类只是候选：纯权项案整项同一 claim_no，粗类又多落「其他」，
+            # 不同病句会被并成一条。须引文重叠或描述相近才算同一问题。
+            for cluster in _same_issue_clusters(members):
+                if len(cluster) < 2:
+                    continue
+                primary = max(cluster, key=_score)
+                for i in cluster:
+                    if i is not primary:
+                        i["dup_of"] = primary.get("id")
 
     # ── 2) 回填复核结论 + 计算有效级别与分档
     stats = Counter()
@@ -354,18 +501,22 @@ def main():
 
         # ── 分档
         is_mono = i["route_class"] == "mono_hint"
-        _v_norm = str(verdict or "").strip()
-        if _v_norm in ("撤销", "不成立", "驳回") or _v_norm.startswith(("不成立", "建议不改")):
-            verdict = "撤销"
         if verdict == "撤销":
             # v4.0.6：关系类（强度/集合/管辖/量化/义项）不得因「只是语气/风格」整条消失。
             # 这类错误在中文里往往比原文更通顺，撤销门槛比一般体例项低得多；
             # 事实是本案 233078 两轮 skill 都因此整类零命中。故撤销后仍降为 C 级留档。
             if is_relation_type(i.get('type')):
-                tier = TIER_SINGLE_DOWN
-                i['level'] = 'C'
-                i['relation_overridden'] = True
-                i['review_verdict'] = '撤销→降级留档'
+                # v4.6.9：同档措辞/忠实直译的误报，复核已给原文依据（src_check 不支持「限定关系
+                # 被改变」的主张）的，允许整条不报；只有无原文依据的「只是语气」式撤销才仍降 C 留档。
+                _src = str(i.get('review_src_check') or '')
+                if '不支持' in _src or '未支持' in _src:
+                    tier = TIER_SINGLE_DROP if i["single_source"] else TIER_WITHDRAWN
+                    i['review_verdict'] = '撤销·原文不支持限定关系改变（不报）'
+                else:
+                    tier = TIER_SINGLE_DOWN
+                    i['level'] = 'C'
+                    i['relation_overridden'] = True
+                    i['review_verdict'] = '撤销→降级留档'
             elif is_consistency_item(i):
                 # 2026-12-02：前后不一致被驳回/撤销 → 进「已被否定」栏（archive），不再降级留在低影响。
                 tier = TIER_WITHDRAWN
@@ -394,6 +545,14 @@ def main():
         else:
             tier = TIER_C
         i["tier"] = tier
+
+        # ── v4.6.10 确定性兜底：三类误报形态强制核销（复核「维持」也无效，与类型标签无关）
+        _ff = _false_form(i)
+        if _ff:
+            tier = TIER_SINGLE_DROP if i["single_source"] else TIER_WITHDRAWN
+            i["tier"] = tier
+            i["review_verdict"] = f"确定性核销·{_ff}"
+            i["deterministic_suppressed"] = _ff
 
         # ── 供 HTML 渲染用的 4 档映射（模板只认 A/B/C/orig）；不可执行的档位留空 = 不进 HTML
         if tier == TIER_MUST:
@@ -444,8 +603,6 @@ def main():
             TIER_SINGLE_DOWN: ("降级", "main"),
             TIER_SINGLE_DROP: ("建议不改", "archive"),   # 单源且复核认为不构成缺陷
             TIER_WITHDRAWN: ("撤销", "archive"),         # 被判不成立 → 进「已被否定」栏留档（2026-12-02 起不再隐藏）
-            TIER_DROP: ("撤销", "hidden"),               # 仅 M 路且复核撤销 → 完全不展示
-            TIER_MONO: ("单语提示", "hidden"),           # 单语提示未过统一 B → 默认不展示
         }.get(i.get("tier"))
         if _disp:
             i["review_status"], i["display"] = _disp
@@ -476,6 +633,11 @@ def main():
             stats["重复登记(dup)"] += 1
         else:
             stats[i["tier"]] += 1
+
+    _supp = [i for i in issues if i.get("deterministic_suppressed")]
+    if _supp:
+        print(f"  确定性兜底核销 {len(_supp)} 条：" +
+              "、".join(f"{i.get('id')}({i['deterministic_suppressed']})" for i in _supp))
 
     # ── 3) 汇总
     single = [i for i in issues if i["single_source"]]
