@@ -112,9 +112,17 @@ def cmd_gaps(ws: Path, _args):
     if cv.exists():
         d = json.loads(cv.read_text(encoding="utf-8"))
         out["violations"] = d.get("violations") or []
-        sent = ((d.get("agents") or {}).get("sentence") or {})
-        if isinstance(sent, dict):
-            out["sentence_unreviewed"] = sent.get("unreviewed")
+        summary = d.get("summary") or {}
+        sc_chk = summary.get("sentence_check") or {}
+        if isinstance(sc_chk, dict) and "unreviewed_pairs" in sc_chk:
+            out["sentence_unreviewed"] = sc_chk.get("unreviewed_pairs")
+        else:
+            sent = ((d.get("agents") or {}).get("sentence") or {})
+            if isinstance(sent, dict):
+                out["sentence_unreviewed"] = sent.get("unreviewed")
+        det_chk = summary.get("det_check") or {}
+        if isinstance(det_chk, dict) and "undisposed" in det_chk:
+            out["det_undisposed"] = det_chk.get("undisposed")
     pending = ws.glob("_pair_verdicts/*.json")
     out["verdict_files"] = len(list(pending))
     print(json.dumps(out, ensure_ascii=False))

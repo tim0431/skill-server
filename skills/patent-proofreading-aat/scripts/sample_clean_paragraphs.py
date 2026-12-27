@@ -53,14 +53,10 @@ def split_paragraph_numbers(text: str) -> set:
 
 
 def split_claim_numbers(text: str) -> set:
-    """枚举权利要求号集合（v3.2.14 起同时认日文【請求項N】与中文【权利要求N】）。"""
-    text = text.translate(_FW_DIGITS)
-    nums = re.findall(r"【(?:請求項|权利要求)\s*(\d+)】|^\s*(\d+)\s*[、．.）)]", text, re.M)
-    flat = {a or b for a, b in nums if (a or b)}
-    if flat:
-        return {int(x) for x in flat}
-    blocks = [b for b in re.split(r"\n\s*\n", text) if b.strip()]
-    return set(range(1, len(blocks) + 1))
+    """枚举权利要求号集合（复用 claim_mark.split_claims 单一数据源，避免 0.3mm 小数与 [請求項N] 误切）。"""
+    import claim_mark
+    claims = claim_mark.split_claims(text, loose=True)
+    return set(claims.keys())
 
 
 def collect_risk_paragraphs(risk_json_path: Path) -> set:
@@ -94,6 +90,14 @@ def collect_risk_paragraphs(risk_json_path: Path) -> set:
 
     walk(data)
     return found
+
+
+def is_a_route(name: str, role: str) -> bool:
+    """C 只在「A1/A2 判过且未报问题」的段落里抽。M（单语通读）、T（术语语义）、C 自身等的条目
+    不算 A 已报问题：M 常对每段都给语体提示，算进来会把抽样池清空（046b/5198/17d3）。"""
+    if role.upper().startswith(("A1", "A2")):
+        return True
+    return bool(re.match(r"agent(A1|A2|[1-4])_", name))
 
 
 LOW_YIELD_RATE = 0.05   # A1 每 20 对报不到 1 条 → 视为低检出批次
@@ -196,6 +200,30 @@ def main():
     if args.claims_original and Path(args.claims_original).exists():
         scopes["claims"] = split_claim_numbers(
             Path(args.claims_original).read_text(encoding="utf-8"))
+        # 464e/3cd4：对照批次索引/段对齐里的真实权项集合，不匹配直接拦截而不是抽不存在的权项
+        idx_claims = set()
+        for ref_name in ("_pair_batch_index_claims.json", "_para_align_claims.json"):
+            ref_p = ws / ref_name
+            if not ref_p.is_file():
+                continue
+            try:
+                ref_d = json.loads(ref_p.read_text(encoding="utf-8"))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                continue
+            cand_nos = {
+                p.get("src_no") for p in (ref_d.get("pairs") or [])
+                if isinstance(p, dict) and isinstance(p.get("src_no"), int)
+            }
+            if cand_nos:
+                idx_claims = cand_nos
+                break
+        if not scopes["claims"]:
+            print("[ERROR] 未从 claims 原文解析出任何权利要求编号，拒绝抽样", file=sys.stderr)
+            sys.exit(2)
+        if idx_claims and scopes["claims"] != idx_claims:
+            print(f"[ERROR] claims 权项集合与索引不一致: parsed={sorted(scopes['claims'])[:10]} (n={len(scopes['claims'])}) "
+                  f"!= index={sorted(idx_claims)[:10]} (n={len(idx_claims)})", file=sys.stderr)
+            sys.exit(2)
     if not scopes:
         print("[ERROR] 至少提供一个原文文件（-s 或 -c）", file=sys.stderr)
         sys.exit(1)
@@ -211,6 +239,8 @@ def main():
             data = json.loads(f.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             print(f"[WARN] 无法解析 {f.name}，跳过")
+            continue
+        if not isinstance(data, dict) or not is_a_route(f.name, str(data.get("agent_role") or "")):
             continue
         scope = data.get("scope", "spec")
         eff = "claims" if scope in ("claim", "claims") else "spec"
@@ -273,14 +303,16 @@ def main():
         "sample": sample,
         "stats": {
             "spec_total": len(scopes.get("spec", set())),
-            "spec_with_issues": len(issue_locs["spec"]),
+            "spec_with_issues": len(issue_locs["spec"] & scopes.get("spec", set())),
             "claims_total": len(scopes.get("claims", set())),
-            "claims_with_issues": len(issue_locs["claims"]),
+            "claims_with_issues": len(issue_locs["claims"] & scopes.get("claims", set())),
             "total_sampled": total_sampled,
             "a1_low_yield_batches": low_spec_rep + low_claims_rep,
         },
         "instruction": build_instruction(sample),
     }
+    if total_sampled == 0:
+        output["skipped"] = "无可抽样段落：A1/A2 已对全部段落报告问题，或原文为空"
     out_path = ws / "_c_sample.json"
     out_path.write_text(json.dumps(output, ensure_ascii=False, indent=2),
                         encoding="utf-8")

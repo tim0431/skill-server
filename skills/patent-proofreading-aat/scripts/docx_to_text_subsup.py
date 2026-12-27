@@ -26,6 +26,7 @@ import sys
 from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
+from docx.oxml.ns import qn
 
 # Unicode 上下标字符映射（数字 + 常见符号 + 字母）
 # 注：Unicode 字母下标不完整（b/c/d/f/g/q/w/y/z 无标准下标字符），上标缺 q。
@@ -57,19 +58,23 @@ _SUP_SUPPORTED = set('abcdefghijklmnoprstuvwxyz')
 def _render_vertical(text: str, mapping, supported: set, mark: str) -> str:
     """把 run 文本渲染为 Unicode 上下标。
 
-    全角字母先归一为半角；能映射的字符输出 Unicode 上下标；字母但无 Unicode
-    字形时输出 _{x}/^{x} 标记（而非静默抹平），确保下标语义在纯文本中不丢失。
+    全角字母先归一为半角；若整段字符均可映射到 Unicode 上下标则直接输出；
+    若含无 Unicode 字形的字母，则整段包成一个 _{...}/^{...} 标记（而非逐字拆成
+    ^{P}^{R}^{E}），避免下游把整词上标/下标误判为「符号被拆分」。
     """
     text = text.translate(_FW)
+    has_unmapped = any(ch.isalpha() and ch not in supported and ch.translate(mapping) == ch for ch in text)
+    if has_unmapped:
+        stripped = text.strip()
+        if not stripped:
+            return text
+        lead = text[:len(text) - len(text.lstrip())]
+        trail = text[len(text.rstrip()):]
+        return f'{lead}{mark}{{{stripped}}}{trail}'
     out = []
     for ch in text:
         m = ch.translate(mapping)
-        if m != ch:
-            out.append(m)
-        elif ch.isalpha() and ch not in supported:
-            out.append(mark + '{' + ch + '}')
-        else:
-            out.append(ch)
+        out.append(m if m != ch else ch)
     return ''.join(out)
 
 
@@ -83,9 +88,20 @@ def to_sup(text: str) -> str:
     return _render_vertical(text, _SUP, _SUP_SUPPORTED, '^')
 
 
+def _run_text(run) -> str:
+    """同 run.text，但分页符/分栏符（w:br type=page/column）按换行处理：run.text 把它们转成空串，前后文字会被拼成一行。"""
+    out = []
+    for e in run._r.xpath("w:br | w:cr | w:noBreakHyphen | w:ptab | w:t | w:tab"):
+        if e.tag == qn("w:br") and e.get(qn("w:type")) in ("page", "column"):
+            out.append("\n")
+        else:
+            out.append(str(e))
+    return "".join(out)
+
+
 def render_run(run) -> str:
     """把一个 run 渲染为带 Unicode 上下标的文本"""
-    text = run.text
+    text = _run_text(run)
     if text == '':
         return ''
     if run.font.subscript:
@@ -120,15 +136,29 @@ def _para_runs_incl_tracked(para: Paragraph):
 
 
 def render_paragraph(para: Paragraph) -> str:
-    """段文本（含文本框内的 run）。
-
-    v4.2.1 核查更正：`_para_runs_incl_tracked` 用 `para._p.iter(qn('w:r'))` 遍历的是
-    **全部后代 run**，文本框（w:txbxContent）里的 run 本来就在其中，`Run.text` 也已包含
-    其 w:t —— 故不需要单独遍历文本框。早先版本误加了一层 `_textbox_texts()`，实测
-    文本框文字被输出两遍（`fixture_nested.docx` 复现），已撤回。
-    真正缺的是**嵌套表格**（见 `_table_lines`）。
+    """段文本（含文本框内的 run）。连续同向（同为上标或同为下标）的 run 先合并再渲染，
+    避免把被 Word 拆开的 'A'+'·'+'C' 上标渲染成 ^{A}·^{C}。
     """
-    return ''.join(render_run(r) for r in _para_runs_incl_tracked(para))
+    groups = []
+    for r in _para_runs_incl_tracked(para):
+        t = _run_text(r)
+        if t == '':
+            continue
+        v = 'sub' if r.font.subscript else ('sup' if r.font.superscript else None)
+        if groups and groups[-1][0] == v:
+            groups[-1][1].append(t)
+        else:
+            groups.append([v, [t]])
+    out = []
+    for v, parts in groups:
+        s = ''.join(parts)
+        if v == 'sub':
+            out.append(to_sub(s))
+        elif v == 'sup':
+            out.append(to_sup(s))
+        else:
+            out.append(s)
+    return ''.join(out)
 
 
 def iter_block_items(parent):

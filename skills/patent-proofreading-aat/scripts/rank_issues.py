@@ -130,7 +130,8 @@ def routes_of(issue) -> list[str]:
 # 历史角色 → 现行流程。S（逐句语义校对）在 v4.1.0 并入 A1，其五维判据成为 A1 的判据 B；
 # 若不给它计路，S 遗留条目会因「0 路」被误判成待核——实测 233078 的 4 条待核全部是 ['S']，
 # 内容却是限定强度/集合性质/量化框架这类核心问题（2026-11-23 发现）。
-ROUTE_ALIASES = {"S": "A1"}
+# G（通用逐段，v2026-12）同为逐段对照原文，按 A1 计。
+ROUTE_ALIASES = {"S": "A1", "G": "A1"}
 
 
 def route_flags(routes) -> dict:
@@ -261,6 +262,9 @@ def bucket_of(rec) -> str:
         return "原文待确认"
     if rec["impact"] == "低":
         return "低影响"
+    # B 两票不一（首轮驳回、复核成立或降级）：不进高、中确信栏
+    if str((rec.get("issue") or {}).get("b_vote") or "").startswith("驳回/") and (rec.get("issue") or {}).get("b_vote") != "驳回/驳回":
+        return "高影响·待核"
     if rec["score"] >= STRONG:
         return "高影响·强"
     if rec["score"] >= MID:
@@ -301,12 +305,14 @@ def main() -> int:
     ap.add_argument("--b2", default=None, help="_b2_verified.json（B 回原文核证结论）")
     ap.add_argument("--src-spec", default=None)
     ap.add_argument("--src-claims", default=None)
+    ap.add_argument("--no-dedup", action="store_true",
+                    help="不做同位置/同型条目折叠（供 AAT 保留全部重复条目）")
     ap.add_argument("-o", "--output-dir", required=True)
     args = ap.parse_args()
 
     data = json.loads(Path(args.issues).read_text(encoding="utf-8-sig"))
     issues = data.get("issues") or []
-    issues = pattern_merge.apply(issues, ws=Path(args.issues).resolve().parent)
+    issues = pattern_merge.apply(issues, ws=Path(args.issues).resolve().parent, no_dedup=args.no_dedup)
     src = load_src([args.src_spec, args.src_claims])
     b2 = load_b2(args.b2)
     if not src:
@@ -397,9 +403,11 @@ def main() -> int:
             if r["review_verdict"]:
                 md.append(f"　复核：{r['review_verdict']}")
             md.append("\n")
-            md.append(f"- 问题：{re.sub(r'\s+', ' ', str(i.get('description') or ''))}\n")
+            _desc = re.sub(r'\s+', ' ', str(i.get('description') or ''))
+            md.append(f"- 问题：{_desc}\n")
             if i.get("suggestion"):
-                md.append(f"- 建议：{re.sub(r'\s+', ' ', str(i['suggestion']))}\n")
+                _sugg = re.sub(r'\s+', ' ', str(i['suggestion']))
+                md.append(f"- 建议：{_sugg}\n")
     (out / "ranking.md").write_text("".join(md), encoding="utf-8")
 
     # v4.6.9（C1）：单行 JSON

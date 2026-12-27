@@ -86,9 +86,9 @@ def is_monolingual(agent_role, obj=None) -> bool:
 def count_spec_paragraphs(text: str) -> int:
     """统计说明书/OA 段落数：优先数行首【00XX】标记，退化数唯一【XX】标记，再退化数非空块。"""
     text = text.translate(_FW_DIGITS)
-    line_markers = re.findall(r"^\s*【(\d{1,4})】", text, re.M)
+    line_markers = re.findall(r"^\s*(?:【(\d{1,4})】|[\[［](\d{4})[\]］])", text, re.M)
     if line_markers:
-        return len(set(line_markers))
+        return len({a or b for a, b in line_markers})
     any_markers = re.findall(r"【(\d{1,4})】", text)
     if any_markers:
         return len(set(any_markers))
@@ -100,7 +100,7 @@ def count_claims(text: str) -> int:
     """统计权利要求数：数【請求項N】/【权利要求N】/ 行首 N、 / N. 等权利要求起始行。
     （v3.2.14 起补上中文标记，原实现遇中文【权利要求N】会退回按空行分块。）"""
     text = text.translate(_FW_DIGITS)
-    m = re.findall(r"【(?:請求項|权利要求)\s*(\d+)】|請求項\s*(\d+)\s*[にが]", text)
+    m = re.findall(r"[【\[［](?:請求項|权利要求|请求项)\s*(\d+)[】\]］]|請求項\s*(\d+)\s*[にが]", text)
     nums = {a or b for a, b in m}
     if nums:
         return len(nums)
@@ -198,6 +198,10 @@ def find_sentence_index(ws: Path, eff_scope: str, explicit: str = None):
     return hits[0] if hits else None
 
 
+# 句索引 sentence_id（如 12#15，A 常按它销号）→ pair_id（如 12@15-15）
+_PENDING_ALIAS = {}
+
+
 def load_pending_sentences(path: Path) -> dict:
     """读句索引，返回 {pair_id: (location, status, text)}；仅 needs_review=1，按 pair_id 去重。
 
@@ -213,6 +217,9 @@ def load_pending_sentences(path: Path) -> dict:
                 continue
             pid = (row.get("pair_id") or "").strip() or \
                 f"{row.get('location', '?')}#{row.get('sent_no', '?')}"
+            _sid = (row.get("sentence_id") or "").strip() or \
+                f"{row.get('location', '?')}#{row.get('sent_no', '?')}"
+            _PENDING_ALIAS.setdefault(_sid, pid)
             pending.setdefault(pid, (row.get("location", "?"),
                                      row.get("status", "?"),
                                      (row.get("text") or "")[:50]))
@@ -233,6 +240,13 @@ def parse_sentence_review(cov) -> set:
         if not isinstance(val, list):
             continue
         for item in val:
+            if isinstance(item, str) and item.strip().startswith("{"):
+                # 门户汇总曾把 dict 写成 Python 字面量字符串（"{'id': '12@15-15', ...}"）
+                import ast
+                try:
+                    item = ast.literal_eval(item.strip())
+                except (ValueError, SyntaxError):
+                    pass
             if isinstance(item, dict):
                 v = (item.get("id") or item.get("pair_id")
                      or item.get("sentence_id") or "")
@@ -245,6 +259,12 @@ def parse_sentence_review(cov) -> set:
 
 def load_issues_files(ws: Path) -> list:
     files = sorted(ws.glob("agent*_issues.json"))
+    # 门户 review_paths 的运行倍数副本（agentM_spec_r2_issues.json …）不带 coverage，
+    # 覆盖范围由同名主文件负责；主文件在时副本不参与核销，否则必报 coverage_missing。
+    _names = {f.name for f in files}
+    files = [f for f in files
+             if not (re.search(r"_r\d+_issues\.json$", f.name)
+                     and re.sub(r"_r\d+_issues\.json$", "_issues.json", f.name) in _names)]
     if not files:
         print(f"[ERROR] 未找到任何 agent*_issues.json 在 {ws}", file=sys.stderr)
         sys.exit(1)
@@ -277,7 +297,7 @@ def check_deterministic_disposition(ws, agents, violations):
     covered = {}
     for a in agents:
         fname = a.get("_file") or ""
-        scope = "claims" if "claims" in fname else "spec"
+        scope = "claims" if re.search(r"_claims?(?:[._~]|$)", fname) else "spec"
         locs = set()
         for it in (a.get("issues") or []):
             loc = it.get("paragraph") or it.get("para_no") or it.get("claim_no")
@@ -300,7 +320,10 @@ def check_deterministic_disposition(ws, agents, violations):
             recs = {}
     for path in sorted(_glob.glob(str(ws / "_deterministic_checks*.csv"))):
         f = Path(path)
-        scope = "claims" if "claims" in f.name else "spec"
+        # run_prescan 对 claims 同时留 _claim.* 与 _claims.* 两份同内容产物：只认复数那份
+        if "_claim." in f.name and f.with_name(f.name.replace("_claim.", "_claims.")).exists():
+            continue
+        scope = "claims" if re.search(r"_claims?(?:[._~]|$)", f.name) else "spec"
         try:
             with open(f, encoding="utf-8-sig", newline="") as fh:
                 rows = list(_csv.DictReader(fh))
@@ -314,14 +337,17 @@ def check_deterministic_disposition(ws, agents, violations):
             loc = str(r.get("location") or "").strip()
             ctype = str(r.get("check_type") or "").strip()
             stats["total"] += 1
-            if (scope, loc, ctype) in recs:
+            if (scope, loc, ctype) in recs or (scope, loc) in {(s_, l_) for s_, l_, _ in recs}:
                 stats["by_record"] += 1
                 continue
-            try:
-                loc_i = int(loc)
-            except ValueError:
-                loc_i = None
-            if loc_i is not None and loc_i in covered.get(scope, set()):
+            # location 可能是多段号合并串（如 "9,20,21"）：任一段号被 agent 覆盖即视为已处置
+            loc_set = set()
+            for _x in re.split(r"[,，、;；\s]+", loc):
+                try:
+                    loc_set.add(int(_x))
+                except ValueError:
+                    pass
+            if loc_set & covered.get(scope, set()):
                 stats["by_issue"] += 1
                 continue
             stats["undisposed"] += 1
@@ -362,10 +388,19 @@ def main():
 
     ws = Path(args.workspace)
 
+    if not args.spec_original and args.total_spec is None:
+        for _cand in ("原文_spec.txt", "原文_oa_numbered.txt", "原文_full.txt"):
+            if (ws / _cand).is_file():
+                args.spec_original = str(ws / _cand)
+                break
+    if not args.claims_original and args.total_claims is None:
+        if (ws / "原文_claims.txt").is_file():
+            args.claims_original = str(ws / "原文_claims.txt")
+
     src_countable = {}
     try:
         import para_mark as _pm
-        for _no, _u in _pm.parse(Path(args.spec_original).read_text(encoding="utf-8"),
+        for _no, _u in _pm.parse(Path(args.spec_original).read_text(encoding="utf-8-sig"),
                                  autonumber=True).units:
             _body = _u.split("】", 1)[-1].split("]", 1)[-1].strip() if ("】" in _u or "]" in _u) else _u.strip()
             src_countable[_no] = len(_body) >= 20
@@ -377,15 +412,16 @@ def main():
         totals["spec"] = args.total_spec
     elif args.spec_original and Path(args.spec_original).exists():
         totals["spec"] = count_spec_paragraphs(
-            Path(args.spec_original).read_text(encoding="utf-8"))
+            Path(args.spec_original).read_text(encoding="utf-8-sig"))
     if args.total_claims is not None:
         totals["claims"] = args.total_claims
     elif args.claims_original and Path(args.claims_original).exists():
         totals["claims"] = count_claims(
-            Path(args.claims_original).read_text(encoding="utf-8"))
+            Path(args.claims_original).read_text(encoding="utf-8-sig"))
 
     agents = load_issues_files(ws)
     violations = []
+    notes = []          # 不算违规的提示（如 C 措辞、C 跳过项）
     # 句级核销统计（v3.2.14）：index=所用句索引文件名（None 表示未找到）
     # v3.2.16：pending 改为 {索引名: 待判定配对数}，避免同 scope 多 agent 重复计数；
     #          mono_exempt=被豁免句级核销的 M 角色 agent 数（可解释性）
@@ -413,6 +449,10 @@ def main():
             required = ["抽样"]
         elif str(role).upper() == "T":
             required = ["术语", "语义"]
+        elif str(role).upper() == "L":
+            required = ["段对齐"]
+        elif str(role).upper() == "G":
+            required = ["逐段"]
         else:
             required = CLAIMS_REQUIRED if eff_scope == "claims" else SPEC_REQUIRED
         total = totals.get(eff_scope)
@@ -431,6 +471,9 @@ def main():
         # 必然产出机制层假阳性，并顺着 B 阶段0 白烧一轮裁决。计入 sampling_exempt 以便解释。
         if is_sampling_auditor(role, agent):
             sent_stats["sampling_exempt"] += 1
+        elif str(role).strip().upper() in ("T", "L"):
+            # T（术语语义审计）按术语维全文审；L（段对齐核验）只看可疑段，不按段落逐段核销；按段号核销必报 paragraphs_unchecked。
+            pass
         else:
             checked = parse_checked(cov.get("checked", cov.get("paragraphs_checked")))
             if total is not None:
@@ -470,8 +513,9 @@ def main():
         if missing_items and is_sampling_auditor(role, agent) and (
             cov.get("no_sample") is True or parse_checked(cov.get("checked"))
         ):
-            notes.append({"file": fname, "agent_role": role,
-                          "note": f"C 抽样按 checked/no_sample 认定，豁免 items_missing: {cov.get('items_executed')}"})
+            # C 由主代理手写时 items_executed 常写成具体检查项（漏译/错译…）而不写「抽样」；
+            # 无可抽样段（no_sample=True）或 checked 已是抽样段号清单时豁免 items_missing。
+            notes.append({"file": fname, "agent_role": role, "note": f"C 按 checked/no_sample 认定，豁免 items_missing: {cov.get('items_executed')}"})
             missing_items = []
         if missing_items:
             violations.append({
@@ -482,6 +526,10 @@ def main():
 
         # 3. skipped 必须给理由
         skipped = cov.get("skipped", [])
+        if skipped and is_sampling_auditor(role, agent):
+            # C 是抽样复审，跳过某些抽样段不影响全覆盖（全覆盖由 A1/A2/M 承担）→ 记入 notes，不算违规
+            notes.append({"file": fname, "agent_role": role, "note": f"C 声明跳过 {len(skipped)} 项: {str(skipped)[:120]}"})
+            skipped = []
         if skipped:
             violations.append({
                 "file": fname, "agent_role": role, "scope": scope,
@@ -496,15 +544,17 @@ def main():
         # v4.6.10：A2（briefing 候选审阅）与 T（术语语义审计）同样不做「逐句配对销号」——
         # A2 判的是预扫描候选、T 判的是术语候选，都不产生 sentence_review。
         # 原先对它们一律要求句级销号，必然报 sentence_review_missing（实测 190077 报 2 条）。
-        if mono or str(role).upper() in ("A2", "T"):
+        if mono or str(role).upper() in ("A2", "T", "L", "G"):
             sent_stats["mono_exempt" if mono else "candidate_exempt"] += 1
         elif is_sampling_auditor(role, agent):
             sent_stats["sampling_exempt"] += 1
         elif not args.no_sentence_check:
             idx = find_sentence_index(ws, eff_scope, args.sentence_index)
             pending = load_pending_sentences(idx) if idx else {}
-            if pending:
+            if idx:
                 sent_stats["index"] = idx.name
+                sent_stats["pending"].setdefault(idx.name, 0)
+            if pending:
                 # v3.2.16：同一 scope 会有多个 agent（A1/A2/M 共用 spec 索引），
                 # 逐 agent 累加会把同一个分母重复计数。改用 {索引名: 分母} 去重。
                 sent_stats["pending"][idx.name] = len(pending)
@@ -517,6 +567,7 @@ def main():
                                   f"sentence_review 字段（句级核销未做，schema 违规）",
                     })
                 else:
+                    done = {_PENDING_ALIAS.get(x, x) for x in done}
                     unreviewed = sorted(set(pending) - done)
                     if unreviewed:
                         sent_stats["unreviewed"] += len(unreviewed)
@@ -576,6 +627,7 @@ def main():
             "det_check": det_stats,
         },
         "violations": violations,
+        "notes": notes,
     }
     out_path = ws / "_coverage_verify.json"
     if args.preflight:
@@ -601,6 +653,8 @@ def main():
                       % sent_stats['sampling_exempt'])
     if sent_stats["mono_exempt"]:
         _lines.append('%d 个单语通读 agent（角色 M）豁免句级核销' % sent_stats['mono_exempt'])
+    for n_ in notes:
+        _lines.append('[提示/%s] %s' % (n_['agent_role'], n_['note'][:200]))
     _bad_files = sorted(set(v['file'] for v in violations))
     for v in violations:
         _lines.append('[%s/%s] %s: %s' % (v['agent_role'], v['scope'], v['violation'],
