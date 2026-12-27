@@ -101,7 +101,7 @@ def load_sentence_requests(path):
             if loc is None:
                 continue
             req.setdefault(loc, []).append({
-                'id': (row.get('sentence_id') or '').strip() or f"{loc}#?",
+                'id': (row.get('pair_id') or '').strip() or (row.get('sentence_id') or '').strip() or f"{loc}#?",
                 'status': (row.get('status') or '').strip(),
             })
     return req
