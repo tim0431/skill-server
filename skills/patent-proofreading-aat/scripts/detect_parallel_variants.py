@@ -520,9 +520,12 @@ def main():
                 _r = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / 'scan_template_sentences.py'),
                                      str(ws / '原文_spec.txt'), str(ws / '译文_spec.txt'), '--top', '10'],
                                     capture_output=True, text=True, timeout=300)
-                if '同型句组' in _r.stdout:
+                _partial = 'PARTIAL' in _r.stdout
+                if '同型句组' in _r.stdout or _partial:
                     with open(out / f'_parallel_variants_{scope}.md', 'a', encoding='utf-8') as _f:
                         _f.write('\n\n## 同型模板句断句层次候选（TS，关系词顺序与组内多数不同）\n'
+                                 + ('> ⚠ 本节为部分结果：扫描超时，只比对了部分候选句对。\n' if _partial else '')
+                                 +
                                  '> 每组逐句回读原文：定语/介词层次被压平或错置 → 报 issue（type=错译 或 病句）；'
                                  '原文本身句式不同 → 不报。\n\n```\n' + _r.stdout.strip() + '\n```\n')
             except Exception as _e:

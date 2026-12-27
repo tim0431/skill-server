@@ -19,6 +19,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import para_mark as pm
+import claim_mark as cm
 
 KJ = r"[\u4e00-\u9fff々]"
 LOCK = '.internal_terminology.sha256'
@@ -51,8 +52,157 @@ def verify(path):
     return None
 
 
-def _frag(t):
-    return bool(re.search(r'(又|及|等|中)$', t) or re.match(r'(前記|各|個)', t))
+def _frag(t, parent=''):
+    if re.search(r'(又|及|等|中)$', t) or re.match(r'(前記|各|個)', t):
+        return True
+    if parent and t.startswith('性') and parent.endswith(t) and re.search(r'[ァ-ヿー]' + re.escape(t) + r'$', parent):
+        return True
+    return False
+
+
+_COMPOUND_MASKS = {'請求': ('請求項', '請求の範囲'), '重合体': ('共重合体',)}
+
+
+def _detect_trans_lang(text):
+    try:
+        import importlib.util as _ilu
+        _pl = HERE.parents[2] / 'agentweb' / 'proofread_languages.py'
+        if not _pl.is_file():
+            _pl = Path('/opt/skill-server/agentweb/proofread_languages.py')
+        if _pl.is_file():
+            _sp = _ilu.spec_from_file_location('_pl_at', str(_pl))
+            _m = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_m)
+            lg = _m.detect(text or '')
+            if lg:
+                return lg
+    except Exception:
+        pass
+    t = text or ''
+    kana = len(re.findall(r'[\u3041-\u3096\u30a1-\u30fa]', t))
+    han = len(re.findall(r'[\u4e00-\u9fff]', t))
+    lat = len(re.findall(r'[A-Za-z]', t))
+    if kana >= 6 and (kana + han == 0 or kana >= 0.03 * (kana + han)):
+        return 'ja'
+    if lat >= 40 and lat > 2 * (kana + han):
+        return 'en'
+    return 'zh'
+
+
+def _mask_src_text(s, t, allk, parent=''):
+    """统计/匹配原文术语 t 前，先屏蔽含 t 的更长术语及已知复合词（如 請求項/共重合体），避免把子串当独立术语。"""
+    masks = [L for L in allk if len(L) > len(t) and t in L]
+    for m in _COMPOUND_MASKS.get(t, ()):
+        if m not in masks:
+            masks.append(m)
+    if parent:
+        p0 = parent.rstrip('等')
+        if len(p0) > len(t) and t in p0 and p0 not in masks:
+            masks.append(p0)
+    if not masks:
+        return s
+    masks.sort(key=len, reverse=True)
+    pat = '|'.join(re.escape(m) for m in masks)
+    return re.sub(pat, lambda mm: '\u0000' * len(mm.group(0)), s)
+
+
+def _src_matches(s, t, allk, parent=''):
+    """返回原文 s 中属于 t 的独立匹配 span 列表；纯片假名按假名词界匹配（防 メタ 命中 サンクメタル）。"""
+    ms = _mask_src_text(s, t, allk, parent=parent)
+    if re.fullmatch(r'[ァ-ヿー・]+', t):
+        pat = re.compile(r'(?<![ァ-ヿー])' + re.escape(t) + r'(?![ァ-ヿー])')
+        return [m.span() for m in pat.finditer(ms)]
+    return [m.span() for m in re.finditer(re.escape(t), ms)]
+
+
+def _valid_target_occ(z, v, r_zh, t, s, allk, parent=''):
+    """校验译文段落 z 中对 v 的命中不是子串假阳性（Met/Meta in Thank-Metal、要求 in 权利要求、聚物 in 共聚物）。"""
+    if re.search(r'[A-Za-z]', v):
+        pat = re.compile(r'(?<![A-Za-z0-9])' + re.escape(v) + r'(?![A-Za-z0-9])')
+        spans = [m.span() for m in pat.finditer(z)]
+    else:
+        spans = [m.span() for m in re.finditer(re.escape(v), z)]
+    if not spans:
+        return []
+    # 原文侧在该段根本没有独立命中（如 メタ 只出现在 サンクメタル 里，却对齐到 Metal）
+    if not _src_matches(s, t, allk, parent=parent):
+        return []
+    # 纯 ASCII 译法配中文主译法时，多为公司名/型号误对齐
+    if re.fullmatch(r'[A-Za-z0-9\-_]+', v) and re.search(r'[\u4e00-\u9fff]', r_zh) and len(v) <= 6:
+        if re.search(r'(?<![A-Za-z0-9])' + re.escape(v) + r'(?![A-Za-z0-9])', s):
+            pass  # 原文也原样出现该 ASCII 词则放行
+        elif '-' in z[max(0, spans[0][0] - 8):min(len(z), spans[0][1] + 8)]:
+            return []
+    kept = []
+    for a, b in spans:
+        win = z[max(0, a - 4):min(len(z), b + 4)]
+        # 1) v 与主译法 r_zh 同属一个更长中文词的子串（如「权利」+「要求」同在「权利要求」内）
+        if re.search(r'[\u4e00-\u9fff]', v) and re.search(r'[\u4e00-\u9fff]', r_zh):
+            # 取涵盖 [a, b) 的连续汉字块
+            lo, hi = a, b
+            while lo > 0 and re.match(r'[\u4e00-\u9fff]', z[lo - 1]):
+                lo -= 1
+            while hi < len(z) and re.match(r'[\u4e00-\u9fff]', z[hi]):
+                hi += 1
+            tok = z[lo:hi]
+            if r_zh in tok and v in tok:
+                continue
+        # 2) 「共聚物」之于「聚物」（主译法为「聚合物」且原文含「共重合体」）
+        if a > 0 and z[a - 1] == '共' and v.startswith('聚') and r_zh.startswith('聚') and ('共' + t) in s:
+            continue
+        kept.append((a, b))
+    return kept
+
+
+def _clean_quote(text, span, max_pad=22):
+    """按单行/整句边界截取干净引文，不跨换行与【請求項N】前缀，不截断英文单词。"""
+    a, b = span
+    # 限制在所属单行内，避免跨段/跨附图标题换行
+    ls = text.rfind('\n', 0, a) + 1
+    le = text.find('\n', b)
+    if le < 0:
+        le = len(text)
+    # 若单行里有句号，再收紧到单句内
+    p0 = text.rfind('。', ls, a)
+    if p0 >= ls:
+        ls = p0 + 1
+    p1 = text.find('。', b, le)
+    if p1 >= b:
+        le = p1 + 1
+    # 剥掉行首的【請求項N】/ N、标记
+    head = text[ls:a]
+    hm = re.match(r'^\s*(?:[【\[［]\s*(?:請求項|权利要求)?\s*\d{1,4}\s*[】\]］]|\d{1,3}\s*[、.．])\s*', head)
+    if hm:
+        ls += hm.end()
+    seg_a = max(ls, a - max_pad)
+    seg_b = min(le, b + max_pad)
+    # 向外微调到英文单词/数字边界，避免半词截断
+    while seg_a > ls and text[seg_a - 1].isascii() and text[seg_a - 1].isalnum() and text[seg_a].isascii() and text[seg_a].isalnum():
+        seg_a -= 1
+    while seg_b < le and text[seg_b - 1].isascii() and text[seg_b - 1].isalnum() and text[seg_b].isascii() and text[seg_b].isalnum():
+        seg_b += 1
+    return text[seg_a:seg_b].strip()
+
+
+_OKURI = set('りきちみびひけめれじぎげ')
+_OKURI_WEAK = set('いうえくつるむぶぐね')  # 也常接在名词后（状況いかん），只出现一次时不足为凭
+
+
+def _verb_stem(t, s_all):
+    """汉字结尾、在原文里每次出现后面都紧跟送假名（繰り／離れ／通り…），且去掉末字后的前半段在原文里单独出现过 → 是从动词中间截断的残片。
+    后接助词（の／に／を…）或「し／さ／す／せ」（サ变：固定し）的不算。"""
+    if not re.search(KJ + '$', t):
+        return False
+    nxt = [s_all[m.end()] if m.end() < len(s_all) else '' for m in re.finditer(re.escape(t), s_all)]
+    if not nxt or not all(c in _OKURI or c in _OKURI_WEAK for c in nxt):
+        return False
+    if not (any(c in _OKURI for c in nxt) or len(nxt) >= 2):
+        return False
+    # 只截掉「独立词 + 动词首字」这种跨词残片（周期的繰／以上離／形状通）；
+    # 仕上・焼入・巻取・筋交 这类省略送假名的复合词，前半段本身不单独成词，保留。
+    head = t[:-1]
+    if len(head) < 2:
+        return False
+    return any(s_all[m.end():m.end() + 1] != t[-1] for m in re.finditer(re.escape(head), s_all))
 
 
 def _load_units(d):
@@ -61,8 +211,14 @@ def _load_units(d):
         fs, ft = d / ('原文_%s.txt' % sc), d / ('译文_%s.txt' % sc)
         if not (fs.is_file() and ft.is_file()):
             continue
-        su = pm.as_dict(pm.parse(fs.read_text(encoding='utf-8')), body=True)
-        tu = pm.as_dict(pm.parse(ft.read_text(encoding='utf-8')), body=True)
+        stxt = fs.read_text(encoding='utf-8-sig')
+        ttxt = ft.read_text(encoding='utf-8-sig')
+        if sc == 'claims':
+            su = cm.split_claims(stxt, keep_mark=False)
+            tu = cm.split_claims(ttxt, keep_mark=False)
+        else:
+            su = pm.as_dict(pm.parse(stxt), body=True)
+            tu = pm.as_dict(pm.parse(ttxt), body=True)
         for k in su:
             if k in tu:
                 units[(sc, k)] = (su[k], tu[k])
@@ -91,6 +247,56 @@ def _count(z, v, variants):
     return max(n, 0)
 
 
+def _is_head_of(t, t2):
+    """t 是复合词 t2 的中心词（日文中心词在词尾）：励磁コア ← コア；スコア 不算（コア 前接片假名）。"""
+    if t == t2 or len(t) < 2 or not t2.endswith(t):
+        return False
+    prev = t2[-len(t) - 1]
+    return not (re.fullmatch(r'[ァ-ヿ]', t[0]) and re.fullmatch(r'[ァ-ヿー]', prev))
+
+
+def review_flags(decided):
+    """不该直接标「确定」的条目 -> 原因。
+    1e05：模型对齐只有 1 处、没有第二处印证，可能是误译本身（カタストロフィック→过氧化氢）。
+    6d26：复合词译法不含上位词的译法（コア→铁芯 与 励磁コア→励磁芯），各路会按两条方向相反地改。"""
+    flags = {}
+    for t, r in decided.items():
+        if r.get('by') == '模型对齐' and r.get('n', 0) <= 1:
+            flags[t] = ('仅1处', '只出现 1 次，表内译法就是本案译文的写法，没有第二处印证，不代表译法已确认，按原文核对')
+    for t2, r2 in decided.items():
+        for t, r in decided.items():
+            # 上位词限片假名词或 3 字以上（「可能」「方向」「以降」这类两字后缀在中文里常改写，不比）；
+            # 复合词只出现 1 次的已按「仅1处」提示
+            if not (re.fullmatch(r'[ァ-ヿー・]+', t) or len(t) >= 3) or r2.get('n', 0) < 2:
+                continue
+            if _is_head_of(t, t2) and r['zh'] not in r2['zh']:
+                flags[t2] = ('待核', '与上位词「%s→%s」译法不一致，须人工确认用哪一种' % (t, r['zh']))
+    return flags
+
+
+def _user_gloss(d):
+    """客户随任务上传的术语表（门户 file3，已转成 md/csv/txt）与 agent 整理的 用户术语表.md：原文 → [译法]。"""
+    fs = [d / '用户术语表.md']
+    for p in (d, d.parent, d.parent.parent):
+        if (p / 'in').is_dir():
+            fs += sorted((p / 'in').glob('file3.*'))
+    ug = {}
+    for f in fs:
+        if not f.is_file() or f.suffix.lower() not in ('.md', '.csv', '.txt', '.tsv'):
+            continue
+        for line in f.read_text(encoding='utf-8-sig', errors='ignore').splitlines():
+            line = line.strip()
+            cells = [c.strip() for c in (line.strip('|').split('|') if line.startswith('|') else re.split(r'[,\t]', line))]
+            if len(cells) < 2 or not cells[0] or not cells[1] or not set(cells[0]) - set('-: ') or cells[0] in ('原文', '日文', '术语'):
+                continue
+            zs = ug.setdefault(cells[0], [])
+            for z in re.split(r'[/｜、；;]', cells[1]):
+                z = z.strip()
+                if z and z not in zs:
+                    zs.append(z)
+    return ug
+
+
 def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
     d = Path(d)
     out = Path(out) if out else d / 'internal_terminology.md'
@@ -102,8 +308,10 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
     S_all = '\n'.join(s for s, _ in units.values())
     T_all = '\n'.join(t for _, t in units.values())
     tb, charmap = _termbase()
+    ug = _user_gloss(d)
     sim = lambda t: ''.join(charmap.get(ch, ch) for ch in t)
 
+    trans_lang = _detect_trans_lang(T_all)
     cand_rows = list(csv.DictReader(open(candidates or d / 'candidates.csv', encoding='utf-8-sig')))
     terms, drop = {}, collections.Counter()
     for r in cand_rows:
@@ -112,37 +320,39 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
             continue
         if (r.get('source') or '') == 'rule:alphanum':
             drop['附图号/编号'] += 1; continue
-        if _frag(t):
+        par = (r.get('parent') or '').strip()
+        if _frag(t, par) or _verb_stem(t, S_all):
             drop['切词残片'] += 1; continue
-        terms[t] = {'from': '候选', 'cat': r.get('category') or ''}
+        terms[t] = {'from': '候选', 'cat': r.get('category') or '', 'parent': par, 'conf': (r.get('confidence') or '').strip()}
     hits = [k for k in tb if len(k) >= 2 and k in S_all and re.fullmatch(r'(' + KJ + r'+|[ァ-ヿー・]+)', k)]
     allk = set(hits) | set(terms)
     for k in hits:
         if k in terms:
             continue
-        n = S_all.count(k)
-        if sum(S_all.count(L) * L.count(k) for L in allk if len(L) > len(k) and k in L) >= n:
+        if not _src_matches(S_all, k, allk):
             drop['术语库反查·只在长词内'] += 1; continue
-        terms[k] = {'from': '术语库反查', 'cat': ''}
+        terms[k] = {'from': '术语库反查', 'cat': '', 'parent': '', 'conf': ''}
 
-    occ = {t: [u for u, (s, _) in units.items() if t in s] for t in terms}
+    occ = {t: [u for u, (s, _) in units.items() if _src_matches(s, t, allk, parent=terms[t].get('parent', ''))] for t in terms}
     decided, need = {}, []
     for t, info in terms.items():
         P = occ[t]
         if not P:
             continue
-        opts = list(tb.get(t, []))
-        if re.fullmatch(KJ + '+', t):
+        opts = list(ug.get(t, [])) + list(tb.get(t, []))
+        if trans_lang == 'zh' and re.fullmatch(KJ + '+', t):
             opts.append(sim(t))
         opts = [o for o in dict.fromkeys(opts) if o]
         c = collections.Counter()
         for u in P:
             s, z = units[u]
+            n_src = len(_src_matches(s, t, allk, parent=info.get('parent', '')))
             for v in opts:
-                c[v] += min(_count(z, v, opts), s.count(t))
+                c[v] += min(_count(z, v, opts), n_src)
         live = [v for v in c if c[v] > 0]
-        if len(live) == 1 and c[live[0]] >= sum(units[u][0].count(t) for u in P):
-            decided[t] = {'zh': live[0], 'n': c[live[0]], 'by': '术语库' if live[0] in tb.get(t, []) else '简体转写', 'votes': {}}
+        total_src = sum(len(_src_matches(units[u][0], t, allk, parent=info.get('parent', ''))) for u in P)
+        if len(live) == 1 and c[live[0]] >= total_src:
+            decided[t] = {'zh': live[0], 'n': c[live[0]], 'by': '用户术语表' if live[0] in ug.get(t, []) else '术语库' if live[0] in tb.get(t, []) else '简体转写', 'votes': {}}
         else:
             need.append(t)
 
@@ -152,7 +362,11 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
         need_set = set(need)
         jobs = []
         for u, (s, z) in units.items():
-            ts = {t: s.count(t) for t in need_set if t in s}
+            ts = {}
+            for t in need_set:
+                n_s = len(_src_matches(s, t, allk, parent=terms[t].get('parent', '')))
+                if n_s:
+                    ts[t] = n_s
             if ts:
                 jobs.append((u, ts))
 
@@ -190,36 +404,60 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
         vs = votes.get(t)
         if not vs:
             unaligned.append(t); continue
-        win = max(vs, key=lambda v: (len(vs[v]), T_all.count(v), len(v)))
-        decided[t] = {'zh': win, 'n': len(vs[win]), 'by': '模型对齐',
+        # 客户术语表的译法优先；票数打平时术语库/简体转写优先，最后才看全文出现次数
+        # （「上述」两处各译「上述」「所述」，旧版按全文次数选了「所述」，把译对的一处报成要改）
+        pref = set(ug.get(t, []))
+        known = set(tb.get(t, [])) | ({sim(t)} if re.fullmatch(KJ + '+', t) else set())
+        win = max(vs, key=lambda v: (v in pref, len(vs[v]), v in known, T_all.count(v), len(v)))
+        decided[t] = {'zh': win, 'n': len(vs[win]), 'by': '用户术语表' if win in pref else '模型对齐',
                       'votes': {v: us for v, us in vs.items() if v != win}}
 
+    flags = review_flags(decided)
     rows = sorted(decided.items(), key=lambda x: (-x[1]['n'], x[0]))
     lines = ['| 原文 | 译文 | 状态 | 备注 |', '|------|------|------|------|']
     for t, r in rows:
-        lines.append('| %s | %s | 确定 | 译文 %d 次（%s） |' % (t, r['zh'], r['n'], r['by']))
+        note = '译文 %d 次（%s）' % (r['n'], r['by'])
+        if t in flags:
+            lines.append('| %s | %s | %s | %s；%s |' % (t, r['zh'], flags[t][0], note, flags[t][1]))
+        else:
+            lines.append('| %s | %s | 确定 | %s |' % (t, r['zh'], note))
+    if flags:
+        log('术语表待核 %d 条（单次模型对齐或与上位词译法不一致）' % len(flags))
     out.write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
     var = collections.defaultdict(list)
-    for t, r in decided.items():
-        if re.search(r'[ぁ-ゟ]', t) or '法律' in (terms[t]['cat'] or ''):
-            continue
-        for v, us in r['votes'].items():
-            if len(v) < 2 or v in r['zh'] or r['zh'] in v:
+    if trans_lang == 'zh':
+        for t, r in decided.items():
+            if re.search(r'[ぁ-ゟ]', t) or '法律' in (terms[t]['cat'] or ''):
                 continue
-            for sc in ('spec', 'claims'):
-                ks = sorted({k for (s2, k) in us if s2 == sc})
-                if not ks:
+            par = terms[t].get('parent', '')
+            for v, us in r['votes'].items():
+                if len(v) < 2 or v in r['zh'] or r['zh'] in v or v in ug.get(t, []):
                     continue
-                s0, z0 = units[(sc, ks[0])]
-                i = s0.find(t); j = z0.find(v)
-                it = {'type': '术语不一致', 'source': 'translation', 'level': 'C', 'discovered_by': ['T'], 'origin': '术语表对齐',
-                      'description': '「%s」全文多数译作「%s」（%d 次），%s处作「%s」（%d 次），同一原文前后译法不一致。' % (
-                          t, r['zh'], r['n'], '、'.join(('【%04d】' % k) if sc == 'spec' else ('权%d' % k) for k in ks[:6]), v, len(us)),
-                      'src_text': s0[max(0, i - 20):i + len(t) + 20], 'trans_text': z0[max(0, j - 20):j + len(v) + 20],
-                      'suggestion': '「%s」统一为「%s」' % (v, r['zh'])}
-                it['paragraph' if sc == 'spec' else 'claim_no'] = ks[0]
-                var[sc].append(it)
+                for sc in ('spec', 'claims'):
+                    ks_all = sorted({k for (s2, k) in us if s2 == sc})
+                    if not ks_all:
+                        continue
+                    valid_hits = []
+                    for k in ks_all:
+                        s_k, z_k = units[(sc, k)]
+                        s_spans = _src_matches(s_k, t, allk, parent=par)
+                        z_spans = _valid_target_occ(z_k, v, r['zh'], t, s_k, allk, parent=par)
+                        if s_spans and z_spans:
+                            valid_hits.append((k, s_k, z_k, s_spans[0], z_spans[0]))
+                    if not valid_hits:
+                        continue
+                    k0, s0, z0, sp_s, sp_z = valid_hits[0]
+                    ks = [h[0] for h in valid_hits]
+                    it = {'type': '术语不一致', 'source': 'translation', 'level': 'C', 'discovered_by': ['T'], 'origin': '术语表对齐',
+                          'description': ('「%s」客户术语表译作「%s」（本案 %d 次），%s处作「%s」（%d 次），与术语表不一致。'
+                                          if r['by'] == '用户术语表' else
+                                          '「%s」全文多数译作「%s」（%d 次），%s处作「%s」（%d 次），同一原文前后译法不一致。') % (
+                              t, r['zh'], r['n'], '、'.join(('【%04d】' % k) if sc == 'spec' else ('权%d' % k) for k in ks[:6]), v, len(ks)),
+                          'src_text': _clean_quote(s0, sp_s), 'trans_text': _clean_quote(z0, sp_z),
+                          'suggestion': '「%s」统一为「%s」' % (v, r['zh'])}
+                    it['paragraph' if sc == 'spec' else 'claim_no'] = k0
+                    var[sc].append(it)
     for sc in ('spec', 'claims'):
         (out.parent / ('_term_variants_%s.json' % sc)).write_text(
             json.dumps({'issues': var.get(sc, [])}, ensure_ascii=False, indent=1), encoding='utf-8')

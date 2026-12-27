@@ -60,13 +60,16 @@ def load_units(path, scope='spec'):
     out = []
     for no, unit in para_mark.parse(raw, autonumber=True).units:
         body = []
+        lead = True
         for ln in unit.splitlines():
             s = ln.strip()
             if not s:
                 continue
-            # 同上：段号与正文同行时只剥标记、保留正文（v4.0.16）
-            m = re.match(r'^[【\[]\s*[0-9０-９]{1,4}\s*[】\]]\s*', s)
-            if m:
+            # 同上：段号与正文同行时只剥标记、保留正文（v4.0.16）；只剥本段开头的段号，
+            # 段内行首的「[8]根据[7]所述…」是方案编号，属于正文
+            m = re.match(r'^[【\[]\s*([0-9０-９]{1,4})\s*[】\]]\s*', s) if lead else None
+            lead = False
+            if m and (len(m.group(1)) == 4 or int(m.group(1)) == no):
                 s = s[m.end():].strip()
                 if not s:
                     continue
@@ -96,7 +99,13 @@ def main():
     ancA = [para_mark._anchor(t) for t in a_texts]
     ancB = [para_mark._anchor(t) for t in b_texts]
 
-    pairs = para_mark.align_by_anchor(a_texts, b_texts)
+    numbering_identical = [n for n, _ in A] == [n for n, _ in B]
+    # 权项号是法定编号：两侧编号完全一致时按号配对。跨语言（en>zh）锚点只剩数字，
+    # 内容 DP 会错配（196385：原文权16 配到译文权14，权14/15 落空）。
+    by_number = args.scope == 'claims' and numbering_identical and bool(A)
+    pairs = [(i, i) for i in range(len(A))] if by_number else para_mark.align_by_anchor(a_texts, b_texts)
+    # 代码段判据靠「CJK 占比低」，只在原文本身是中日文时成立；英文等拉丁文原文整篇 CJK 占比都≈0
+    src_is_cjk = cjk_ratio(' '.join(a_texts)) >= 0.3
 
     rows, json_rows = [], []
     code_blocks, src_only, trans_only, matched = [], [], [], 0
@@ -128,7 +137,7 @@ def main():
             # 实测会把 233078 的 13 段正常配对（如「本発明は、めっき鋼材に関する。」）
             # 全部误降级为漏译候选。
             num_conflict = bool(na) and bool(nb) and not (na & nb)
-            if num_conflict and score < 0.75:
+            if num_conflict and score < 0.75 and not by_number:
                 weak.append((a_no[i], b_no[j], score))
                 src_only.append(a_no[i])
                 trans_only.append(b_no[j])
@@ -146,7 +155,7 @@ def main():
                               'score': score, 'kind': 'matched'})
         elif i is not None:
             t = a_texts[i]
-            is_code = cjk_ratio(t) < args.code_cjk_max and len(t) >= args.code_min_len
+            is_code = src_is_cjk and cjk_ratio(t) < args.code_cjk_max and len(t) >= args.code_min_len
             kind = 'code_block' if is_code else 'src_only'
             (code_blocks if is_code else src_only).append(a_no[i])
             rows.append([a_no[i], '', '', kind, t[:36].replace('\n', ' '), ''])
@@ -221,7 +230,8 @@ def main():
         'trans_only': trans_only, 'code_blocks': code_blocks,
         'weak_match': [{'src_no': a, 'trans_no': b, 'score': sc} for a, b, sc in weak],
         'merged': merged,
-        'numbering_identical': [n for n, _ in A] == [n for n, _ in B],
+        'numbering_identical': numbering_identical,
+        'paired_by_number': by_number,
         'pairs': json_rows,
     }
     (out / f'_para_align_{args.scope}.json').write_text(

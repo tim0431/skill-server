@@ -8,8 +8,8 @@
   · risk_segment_selector 的 terminology_check（表定 vs 命中对照）→ 已并入
 
 现在一次切分、一次扫描，同时产出两张表（口径统一）：
-  _term_consistency.csv    一行 = 一个术语 × 一种写法（译法维度）
-  _term_count_mismatch.csv 一行 = 一处在句/段内的次数不等（频次维度）
+  _term_consistency_{scope}.csv    一行 = 一个术语 × 一种写法（译法维度）
+  _term_count_mismatch_{scope}.csv 一行 = 一处在句/段内的次数不等（频次维度）
 
 用法：
   python3 check_terms.py \
@@ -119,6 +119,7 @@ def main() -> int:
     ap.add_argument('--multi', default=None, help='多译文对照.csv（含首选）')
     ap.add_argument('--scope', default='full', choices=['spec', 'claim', 'claims', 'full'], type=lambda s: ('claims' if s == 'claim' else s))
     ap.add_argument('-o', '--out-dir', required=True, help='输出目录（写两张 CSV）')
+    ap.add_argument('--suffix', default='', help='可选文件名后缀（如 spec / claims），避免双 scope 互覆')
     ap.add_argument('--pair', default='ja>zh')
     args = ap.parse_args()
 
@@ -145,7 +146,9 @@ def main() -> int:
 
     outdir = Path(args.out_dir)
     outdir.mkdir(parents=True, exist_ok=True)
-    f1, f2 = outdir / '_term_consistency.csv', outdir / '_term_count_mismatch.csv'
+    # spec / claims 分别落盘，避免两次 scope 运行互相覆盖（generate_briefing 按 *_spec / *_claims 读取）
+    sfx = ('_' + args.suffix.lstrip('_')) if args.suffix else ('' if args.scope == 'full' else '_' + args.scope)
+    f1, f2 = outdir / ('_term_consistency%s.csv' % sfx), outdir / ('_term_count_mismatch%s.csv' % sfx)
     with open(f1, 'w', encoding='utf-8-sig', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['term_ja', 'std_zh', 'variant', 'count', 'locations',
                                           'issue_type', 'severity', 'note'])

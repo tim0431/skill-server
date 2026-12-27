@@ -240,6 +240,124 @@ check("【先行技術文献】" not in s10.get(1, "") and s10.get(2, "").starts
 eq(r10["trans_text"], cn10, "译文原样不动")
 eq(P.realign_numbered(r10["src_text"], r10["trans_text"])["adopted"], False, "统一后再跑不再改写")
 
+print("[11] 译文把原文多段并成一段（235543 实测形态：原文 83 段、译文 45 段）→ 按句重挂")
+jp11 = "".join(f"【{i:04d}】\n部材{i}{i}は、基板{i}{i}{i}を保持する。\n" for i in range(1, 9))
+cn11 = ("【0001】部件11保持基板111。部件22保持基板222。\n部件33保持基板333。\n"
+        "【0002】部件44保持基板444。部件55保持基板555。\n部件66保持基板666。\n"
+        "【0003】部件77保持基板777。\n【0004】部件88保持基板888。\n")
+r11 = P.realign_numbered(jp11, cn11)
+t11 = dict(P.parse(r11["trans_text"]).bodies)
+check(r11["adopted"] and r11["stats"].get("count_off"), "段数差得多 → 采纳重挂")
+check(all(f"部件{i}{i}保持" in t11.get(i, "") and t11.get(i, "").count("。") == 1 for i in range(1, 9)),
+      "同一行里的各句分别挂到原文各段")
+eq(r11["stats"].get("src_only"), [], "没有落空的原文段")
+eq(P.realign_numbered(r11["src_text"], r11["trans_text"])["adopted"], False, "重挂后再跑一次不再改写（幂等）")
+
+print("[12] 段数只差一段（235543 新版实测：原文多一段「【書類名】要約書」，其后各段错一位）→ 按内容重挂")
+jp12 = "".join(f"【{i:04d}】\n部材{i}{i}は、基板{i}{i}{i}を保持する。\n" for i in range(1, 7)) + \
+       "【0007】\n【書類名】要約書\n【0008】\n加熱部99は、ステージ88を加熱する。\n【0009】\n【選択図】図２\n"
+cn12 = "".join(f"【{i:04d}】部件{i}{i}保持基板{i}{i}{i}。\n" for i in range(1, 7)) + \
+       "【0007】加热部99对载置台88进行加热。\n【0008】【选择图】图2\n"
+r12 = P.realign_numbered(jp12, cn12)
+t12 = dict(P.parse(r12["trans_text"]).bodies)
+check(r12["adopted"] and r12["stats"].get("small_off"), "段数差一段 → 采纳重挂")
+check("加热部99" in t12.get(8, "") and "图2" in t12.get(9, ""), "摘要、选择图挂回原文【0008】【0009】")
+check(not t12.get(7, "") and all(f"部件{i}{i}" in t12.get(i, "") for i in range(1, 7)), "前文不动，标题段留空")
+eq(P.realign_numbered(r12["src_text"], r12["trans_text"])["adopted"], False, "重挂后再跑一次不再改写（幂等）")
+jp12b = "".join(f"【{i:04d}】\n部材{i}{i}は、基板{i}{i}{i}を保持する。\n" for i in range(1, 7))
+cn12b = "".join(f"【{i:04d}】部件{i}{i}保持基板{i}{i}{i}。\n" for i in range(1, 6))
+eq(P.realign_numbered(jp12b, cn12b)["adopted"], False, "只是末段漏译、证据未改善 → 维持按段号配对")
+
+print("[13] 段数差得多、译文段首是章节标题行（3636 实测：标题单独占段，其后编码/解码两段整体错一位）")
+jp13 = ("【0001】\n【課題を解決するための手段】\n符号化方法は、頂点11を符号化する。\n【0002】\n復号方法は、頂点11を復号する。\n"
+        + "".join(f"【{i:04d}】\n部材{i}{i}は、基板{i}{i}{i}を保持する。\n" for i in range(3, 11)))
+cn13 = ("【0001】用于解决课题的手段\n编码方法对顶点11进行编码。\n【0002】解码方法对顶点11进行解码。\n"
+        "【0003】部件33保持基板333。部件44保持基板444。部件55保持基板555。\n"
+        "【0004】部件66保持基板666。部件77保持基板777。部件88保持基板888。\n"
+        "【0005】部件99保持基板999。部件1010保持基板101010。\n")
+r13 = P.realign_numbered(jp13, cn13)
+t13 = dict(P.parse(r13["trans_text"]).bodies)
+check(r13["adopted"] and r13["stats"].get("count_off"), "段数差得多 → 采纳重挂")
+check("用于解决课题的手段" in t13.get(1, "") and "编码方法" in t13.get(1, ""), "标题行与其后的编码句同挂原文【0001】")
+check("解码方法" in t13.get(2, "") and "编码方法" not in t13.get(2, ""), "解码句挂原文【0002】，没有错一位")
+
+print("[14] 译者把「符号说明」挪到前面（c4f36e05 实测：译文【0017】附图说明后接附图标记说明，原文在末段）→ 该锚单独回填，其余照常重挂")
+jp14 = ("【0001】\n【図面の簡単な説明】\n【図１】部材11の断面図である。\n"
+        + "".join(f"【{i:04d}】\n部材{i}{i}は、基板{i}{i}{i}を保持する。\n" for i in range(2, 10))
+        + "【0010】\n【符号の説明】\n１０…基板、２０…部材\n")
+cn14 = ("【0001】附图说明\n图1是部件11的剖面图。\n附图标记说明\n10…基板、20…部件\n"
+        + "".join(f"【{i:04d}】部件{i}{i}保持基板{i}{i}{i}。\n" for i in range(2, 10)))
+r14 = P.realign_numbered(jp14, cn14)
+t14 = dict(P.parse(r14["trans_text"]).bodies)
+check(r14["adopted"], "符号说明位置不同不再否决重挂")
+check("附图标记说明" in t14.get(10, "") and "附图标记说明" not in t14.get(1, ""), "符号说明回填到原文末段")
+check("图1" in t14.get(1, "") and all(f"部件{i}{i}" in t14.get(i, "") for i in range(2, 10)), "其余各段不动")
+eq(P.realign_numbered(r14["src_text"], r14["trans_text"])["adopted"], False, "重挂后再跑一次不再改写（幂等）")
+
+print("[15] 「符号说明」标题在前一段段尾、清单被拆到下一段段首（364f 实测）→ 清单随标题回填原文末段")
+cn15 = ("【0001】附图说明\n图1是部件11的剖面图。\n附图标记说明\n"
+        "【0002】10…基板、20…部件、30…支架。\n部件22保持基板222。\n"
+        + "".join(f"【{i:04d}】部件{i}{i}保持基板{i}{i}{i}。\n" for i in range(3, 10)))
+jp15 = jp14.replace("１０…基板、２０…部材", "１０…基板、２０…部材、３０…支持体。")
+r15 = P.realign_numbered(jp15, cn15)
+t15 = dict(P.parse(r15["trans_text"]).bodies)
+check(r15["adopted"], "清单与标题分在两段也采纳重挂")
+check("附图标记说明" in t15.get(10, "") and "10…基板" in t15.get(10, ""), "标题与清单一起回填到原文末段")
+check("10…基板" not in t15.get(2, "") and "部件22" in t15.get(2, ""), "原文【0002】只剩正文")
+eq(P.realign_numbered(r15["src_text"], r15["trans_text"])["adopted"], False, "重挂后再跑一次不再改写（幂等）")
+jp15b = ("【0001】\n部材11は基板を保持する。\n" + "".join(f"【{i:04d}】\n部材{i}{i}は、基板{i}{i}{i}を保持する。\n" for i in range(2, 6))
+         + "【0006】\n【符号の説明】\n１０…基板、２０…部材、３０…支持体。\n")
+cn15b = ("【0001】部件11保持基板。\n" + "".join(f"【{i:04d}】部件{i}{i}保持基板{i}{i}{i}。\n" for i in range(2, 6))
+         + "【0006】附图标记说明\n10…基板、20…部件、30…支架。\n")
+eq(P.realign_numbered(jp15b, cn15b)["adopted"], False, "符号说明本来就在末段 → 不改写")
+
+print("[16] 重挂后译文_spec.txt 又被整体重写（364f 实测：主代理自拆版覆盖重挂结果）→ run_prescan 再调时重新挂回")
+import tempfile
+from pathlib import Path as _P
+import realign_spec_numbering as RSN
+with tempfile.TemporaryDirectory() as _d:
+    _b = _P(_d)
+    (_b / "原文_spec.txt").write_text(jp15, encoding="utf-8")
+    (_b / "译文_spec.txt").write_text(cn15, encoding="utf-8")
+    check(RSN.run(_b).get("adopted"), "首次重挂采纳")
+    _fixed = (_b / "译文_spec.txt").read_text(encoding="utf-8")
+    (_b / "internal_terminology.md").write_text("x", encoding="utf-8")
+    eq(RSN.run(_b).get("skipped"), "already done", "译文没被改写 → 跳过")
+    (_b / "译文_spec.txt").write_text(cn15, encoding="utf-8")
+    _r = RSN.run(_b)
+    check(_r.get("reapplied") and (_b / "译文_spec.txt").read_text(encoding="utf-8") == _fixed, "被覆盖后重新挂回原文段号")
+    eq(RSN.run(_b).get("skipped"), "already done", "挂回后再调不再改写")
+
+print("[17] 段数只差两段、译者把相邻两段并进一段（235540 实测：【0043】并入【0044】）→ 按句拆开回填")
+jp17 = "".join(f"【{i:04d}】\n部材{i}{i}は、基板{i}{i}{i}を保持する。\n" for i in range(1, 11))
+cn17 = ("".join(f"【{i:04d}】部件{i}{i}保持基板{i}{i}{i}。\n" for i in range(1, 4))
+        + "【0005】部件44保持基板444。\n部件55保持基板555。\n"
+        + "".join(f"【{i:04d}】部件{i}{i}保持基板{i}{i}{i}。\n" for i in range(6, 9))
+        + "【0010】部件99保持基板999。部件1010保持基板101010。\n")
+r17 = P.realign_numbered(jp17, cn17)
+t17 = dict(P.parse(r17["trans_text"]).bodies)
+check(r17["adopted"], "并段导致的空段 → 采纳重挂")
+check("部件44" in t17.get(4, "") and "部件55" in t17.get(5, "") and "部件55" not in t17.get(4, ""), "并进一段的两句分回各自原文段")
+check("部件99" in t17.get(9, "") and "部件1010" in t17.get(10, ""), "同一行里的两句也能拆开")
+eq(P.realign_numbered(r17["src_text"], r17["trans_text"])["adopted"], False, "重挂后再跑一次不再改写（幂等）")
+
+print("[18] 译文标题与正文首尾相接（c328 实测：主代理并段时「发明所要解决的课题然而，…」「附图标记说明30…」）→ 标题拆成单独行再配")
+check(P._split_embedded_heads(["发明所要解决的课题然而，存在改善的余地。"])[0] == ["发明所要解决的课题", "然而，存在改善的余地。"], "段首标题拆开")
+check(P._split_embedded_heads(["…的一例。附图标记说明30…第一层、40…第二层。"])[0][1] == "附图标记说明", "句中标题拆开")
+eq(P._split_embedded_heads(["在具体实施方式中说明。实施例1中使用了A。"])[1], 0, "正文里的「具体实施方式」「实施例」不拆")
+
+print("[19] 首次重挂未采纳、之后译文_spec.txt 被主代理改写 → run_prescan 再调时按新文本重挂")
+with tempfile.TemporaryDirectory() as _d:
+    _b = _P(_d)
+    (_b / "原文_spec.txt").write_text(jp15, encoding="utf-8")
+    (_b / "译文_spec.txt").write_text(cn15.replace("附图标记说明\n【0002】10…基板、20…部件、30…支架。", "【0002】"), encoding="utf-8")
+    _r0 = RSN.run(_b)
+    (_b / "internal_terminology.md").write_text("x", encoding="utf-8")
+    (_b / "译文_spec.txt").write_text(cn15, encoding="utf-8")
+    _r = RSN.run(_b)
+    check(_r.get("reapplied") and _r.get("adopted"), "未采纳过、译文改写后重新尝试并采纳")
+    eq(RSN.run(_b).get("skipped"), "already done", "再调不再改写")
+
 _total = PASS + FAIL
 if _total < 41:
     print(f"[FAIL] 用例数 {_total} < 41：用例被删除或未注册")

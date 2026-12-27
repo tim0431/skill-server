@@ -147,9 +147,8 @@ def normalize(rec, source_key=None, idx=None) -> dict:
 
 
 def collect(merged: dict) -> list[dict]:
-    """从 merged_issues.json 收集全部驳回记录（兼容六种历史键名 + 纯字符串），并去重。"""
+    """从 merged_issues.json 收集全部驳回记录（兼容六种历史键名 + 纯字符串）。"""
     out = []
-    seen = set()
     for key in LEGACY_KEYS:
         v = merged.get(key)
         if not isinstance(v, list):
@@ -162,15 +161,7 @@ def collect(merged: dict) -> list[dict]:
             if re.search(r"(无驳回|均为空|无需驳回|0 违规|全部校验通过)", text) and \
                     not re.search(r"(驳回|撤销|不列入)", text.replace("无驳回", "", 1)):
                 continue
-            norm_rec = normalize(rec, key, idx)
-            sig = (str(norm_rec.get("scope") or ""),
-                   str(norm_rec.get("loc") or "").strip(),
-                   str(norm_rec.get("kind") or "").strip(),
-                   re.sub(r"\s+", "", str(norm_rec.get("text") or "")[:120]))
-            if sig in seen:
-                continue
-            seen.add(sig)
-            out.append(norm_rec)
+            out.append(normalize(rec, key, idx))
     return out
 
 

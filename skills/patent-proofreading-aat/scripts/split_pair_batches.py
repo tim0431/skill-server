@@ -51,18 +51,26 @@ import para_mark  # noqa: E402
 SUSPECT_SCORE = 0.15
 
 
-def load_units(path):
+def load_units(path, scope='spec'):
     """[(no, 正文)] —— 与 align_paragraphs 同口径：剥段号标记与标题行。"""
     raw = Path(path).read_text(encoding='utf-8')
+    if scope == 'claims':
+        import claim_mark
+        c = claim_mark.split_claims(raw)
+        if isinstance(c, dict) and c:
+            return [(n, '\n'.join(l.strip() for l in str(t).splitlines() if l.strip())) for n, t in sorted(c.items())]
     out = []
     for no, unit in para_mark.parse(raw, autonumber=True).units:
         body = []
+        lead = True
         for ln in unit.splitlines():
             s = ln.strip()
             if not s:
                 continue
-            m = re.match(r'^[【\[]\s*[0-9０-９]{1,4}\s*[】\]]\s*', s)
-            if m:
+            # 只剥本段开头的段号；段内行首的「[8]根据[7]所述…」是方案编号，属于正文
+            m = re.match(r'^[【\[]\s*([0-9０-９]{1,4})\s*[】\]]\s*', s) if lead else None
+            lead = False
+            if m and (len(m.group(1)) == 4 or int(m.group(1)) == no):
                 s = s[m.end():].strip()
             if s:
                 body.append(s)
@@ -71,9 +79,11 @@ def load_units(path):
 
 
 def as_int(v):
+    # 8767：段号 0（【0000】摘要段）是合法段号，不是缺失。旧写 n>0 把 0 归 None，
+    # 下游真值判断又把 0 当 absent，整对误判 trans_only 且原文置空。0 须保留。
     try:
         n = int(str(v).strip())
-        return n if n > 0 else None
+        return n if n >= 0 else None
     except (TypeError, ValueError):
         return None
 
@@ -213,7 +223,7 @@ def build_pairs(align_json, src_map, trans_map):
         src_no = as_int(r.get('src_no'))
         trans_no = as_int(r.get('trans_no'))
         if kind == 'matched' and (src_no is None or trans_no is None):
-            kind = 'src_only' if src_no else 'trans_only'
+            kind = 'src_only' if src_no is not None else 'trans_only'
         score = r.get('score')
         # 配对存疑 = 锚点弱 **且** 长度严重失衡。
         # 只用 score 会误伤（228381 实测：5/118 对正确配对的 score<0.15，日文汉字与简体不同形，
@@ -221,8 +231,8 @@ def build_pairs(align_json, src_map, trans_map):
         # （合成件里「薄膜トランジスタ…」66 字 ↔ 「各所述像素包含开关元件」13 字 = 0.2）。
         sus = False
         if kind == 'matched' and (score is None or float(score) < SUSPECT_SCORE):
-            a = len(src_map.get(src_no, '')) if src_no else 0
-            b = len(trans_map.get(trans_no, '')) if trans_no else 0
+            a = len(src_map.get(src_no, '')) if src_no is not None else 0
+            b = len(trans_map.get(trans_no, '')) if trans_no is not None else 0
             ratio = (b / a) if a else 0.0
             sus = ratio < 0.45 or ratio > 2.2
         pairs.append({
@@ -231,8 +241,8 @@ def build_pairs(align_json, src_map, trans_map):
             'src_no': src_no,
             'trans_no': trans_no,
             'score': r.get('score'),
-            'src': src_map.get(src_no, '') if src_no else '',
-            'trans': trans_map.get(trans_no, '') if trans_no else '',
+            'src': src_map.get(src_no, '') if src_no is not None else '',
+            'trans': trans_map.get(trans_no, '') if trans_no is not None else '',
         })
     # 译文多出的段（trans_only）在 pairs 里已带 kind，无需补；此处只保证顺序稳定
     for i, p in enumerate(pairs, 1):
@@ -243,15 +253,15 @@ def build_pairs(align_json, src_map, trans_map):
 def _neighbor_src(pair, pairs):
     """同批内前后最近的、带段号的匹配对（跨批时可能取不到，返回 None）。"""
     i = pairs.index(pair)
-    prev = next((x for x in reversed(pairs[:i]) if x.get('src_no')), None)
-    nxt = next((x for x in pairs[i + 1:] if x.get('src_no')), None)
+    prev = next((x for x in reversed(pairs[:i]) if x.get('src_no') is not None), None)
+    nxt = next((x for x in pairs[i + 1:] if x.get('src_no') is not None), None)
     return (prev or {}).get('src_no'), (nxt or {}).get('src_no')
 
 
 def _neighbor_trans(pair, pairs):
     i = pairs.index(pair)
-    prev = next((x for x in reversed(pairs[:i]) if x.get('trans_no')), None)
-    nxt = next((x for x in pairs[i + 1:] if x.get('trans_no')), None)
+    prev = next((x for x in reversed(pairs[:i]) if x.get('trans_no') is not None), None)
+    nxt = next((x for x in pairs[i + 1:] if x.get('trans_no') is not None), None)
     return (prev or {}).get('trans_no'), (nxt or {}).get('trans_no')
 
 
@@ -293,7 +303,10 @@ INSTRUCTION = """# 段对逐对校对送审批 {name}（{n} 对）
 
 依次问，任一答「否」即为问题：
 
-1. **限定强度与情态**——原文「必须／优选／可以」哪一档？译文同档吗？（优选→可以 是典型弱化）
+1. **限定强度与情态**——只判**跨档**：原文「必须／优选／可以」哪一档，译文是否落到另一档
+   （强制↔推荐↔许可、能够↔必须等真正改变限定关系的才算）。**同档措辞不报**：原文为非强制的
+   推荐/选择性表达时，译文用「可以为／宜为／优选为／可以」等同档措辞均属译法选择，不得仅以
+   「宜为/优选为更准」建议替换「可以为」；是否同档以原文该表达在本领域实际承载的强度为准，不靠字面对应词。
    推测／可能／许可同样要对档：`～と考えられる`「可认为」、`～場合がある`「有时」、
    `～得る`「能够／可能」、`～てもよい`「也可以」、`～可能性がある`「有可能」——
    译成确定判断（「是」「会」）或整句丢掉情态，都算问题。
@@ -312,6 +325,9 @@ INSTRUCTION = """# 段对逐对校对送审批 {name}（{n} 对）
    正负号、上下标是否与原文一致。
 
 只报**有原文依据**的偏差：原文本身就含糊的，不因译文含糊而报。
+**忠实优先于清晰**：译文已按原文修饰/语序结构忠实直译、技术含义可还原的，不得仅以「中文更清晰/
+指代更明/语序更顺」要求重构（括号例示化、移主语、改修饰关系）；这类清晰化改写只有在译文确实
+改变或丢失了原文限定关系时才报。
 
 ⚠️ 这类错误的中文往往**比原文更通顺**（「可以为」比「优选为」顺），故「读着别扭才可疑」
 对其反向失效；也不要因为「只是语气」就判没问题。
@@ -420,9 +436,15 @@ def main():
     if not align_path.exists():
         print(f'错误：找不到对齐文件 {align_path}', file=sys.stderr)
         sys.exit(1)
+    if args.scope == 'spec':
+        for d in dict.fromkeys([Path(args.src).parent, Path(args.out_dir)]):
+            g = d / '_align_gate_spec.json'
+            if g.is_file() and json.loads(g.read_text(encoding='utf-8')).get('status') == 'blocked':
+                print('错误：段对齐状态为 blocked，请先重新调用 build_terminology（会自动记录告警并放行）后再切批', file=sys.stderr)
+                sys.exit(3)
     align_json = json.loads(align_path.read_text(encoding='utf-8'))
-    src_map = dict(load_units(args.src))
-    trans_map = dict(load_units(args.trans))
+    src_map = dict(load_units(args.src, args.scope))
+    trans_map = dict(load_units(args.trans, args.scope))
     req = load_sentence_requests(args.sentence_index)
 
     pairs = build_pairs(align_json, src_map, trans_map)
@@ -476,9 +498,9 @@ def main():
             src_no_prev, src_no_next = _neighbor_src(p, pairs)
             trans_no_prev, trans_no_next = _neighbor_trans(p, pairs)
             loc = []
-            if p['src_no']:
+            if p['src_no'] is not None:
                 loc.append(f"原文[{p['src_no']:04d}]")
-            if p['trans_no']:
+            if p['trans_no'] is not None:
                 loc.append(f"译文[{p['trans_no']:04d}]")
             _mark = '' if is_core else ' ｜【上下文·不判】'
             lines += [f"## {p['id']} ｜ {' ↔ '.join(loc) or '（无段号）'} ｜ kind={p['kind']}{_mark}", '']
@@ -492,12 +514,12 @@ def main():
             # 非 1:1 的段必须带邻域证据：改写稿常见的合段是「多段原文并进一段译文」，
             # 锚点在跨语言改写后会失效，脚本判不出，只能让 A1 对照邻段一眼确认。
             if p['kind'] in ('src_only', 'trans_only', 'weak_match'):
-                for tag, nb in (('上一对', src_map.get(src_no_prev) if src_no_prev else None),
-                                ('下一对', src_map.get(src_no_next) if src_no_next else None)):
+                for tag, nb in (('上一对', src_map.get(src_no_prev) if src_no_prev is not None else None),
+                                ('下一对', src_map.get(src_no_next) if src_no_next is not None else None)):
                     if nb:
                         lines += [f'（{tag}原文，仅供判断是否并入/移位）', '', nb[:600], '']
-                for tag, nb in (('上一对', trans_map.get(trans_no_prev) if trans_no_prev else None),
-                                ('下一对', trans_map.get(trans_no_next) if trans_no_next else None)):
+                for tag, nb in (('上一对', trans_map.get(trans_no_prev) if trans_no_prev is not None else None),
+                                ('下一对', trans_map.get(trans_no_next) if trans_no_next is not None else None)):
                     if nb:
                         lines += [f'（{tag}译文，仅供判断是否并入/移位）', '', nb[:600], '']
             if p.get('suspect'):

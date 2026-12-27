@@ -48,9 +48,9 @@ import sys
 from collections import Counter
 
 # 路权重：证据级 / 校验级 / 提示级
-ROUTE_WEIGHT = {"A1": 2.0, "A2": 2.0, "C": 1.5, "M": 1.0}
+ROUTE_WEIGHT = {"A1": 2.0, "A2": 2.0, "G": 2.0, "C": 1.5, "M": 1.0}
 # 证据级与校验级的路（参与即进正文）
-MAIN_ROUTES = {"A1", "A2", "C"}
+MAIN_ROUTES = {"A1", "A2", "G", "C"}  # G：通用逐段（对照原文），与 A1 同级
 # 提示级的路（单独出现则降为附录）
 HINT_ROUTES = {"M"}
 # 复核判「不成立」的结论词
@@ -88,7 +88,7 @@ def route_class(issue) -> str:
     base = {base_route(x) for x in routes(issue)}
     if base & MAIN_ROUTES:
         return "main"
-    if base & HINT_ROUTES:
+    if base & HINT_ROUTES and base <= HINT_ROUTES:  # 仅 M 一路；M + 其他任一路 = 有旁证，按正文
         verify = issue.get("verify") or {}
         verdict = str(verify.get("verdict", "")).strip()
         if verdict in DROP_VERDICTS:

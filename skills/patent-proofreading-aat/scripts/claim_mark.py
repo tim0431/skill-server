@@ -43,6 +43,7 @@ import re
 CLAIM_SECTION_TITLES = frozenset({
     "特許請求の範囲", "請求の範囲", "権利請求の範囲",
     "权利要求书", "權利要求書", "権利要求書",
+    "权利要求", "權利要求", "権利要求",
 })
 
 DOC_TITLE_PREFIXES = ("【書類名】", "[文件名]", "[書類名]", "【文件名】", "書類名")
@@ -220,7 +221,23 @@ def split_claims_list(text, loose=True, keep_mark=False):
             buf.append(line)
     if no is not None:
         out.append((no, "\n".join(buf).strip()))
-    return out
+    # 编号重复且后一条只有编号没有正文（Word 自动编号残留的空行「1、」）：丢掉空的那条，
+    # 否则 split_claims 的 dict 会让它覆盖真正的权1（235540 实测：权1 变空串，引用基础/符号对等全项误报）。
+    body = {}
+    for n, t in out:
+        if _claim_body(t, keep_mark):
+            body[n] = True
+    return [(n, t) for n, t in out if _claim_body(t, keep_mark) or not body.get(n)]
+
+
+def _claim_body(t, keep_mark):
+    if keep_mark:
+        lines = t.splitlines()
+        if not lines:
+            return False
+        end = claim_mark_end(lines[0]) or 0
+        t = lines[0].strip()[end:] + "\n".join(lines[1:])
+    return bool(t.strip())
 
 
 def split_claims(text, loose=True, keep_mark=False):

@@ -2,39 +2,18 @@
 # -*- coding: utf-8 -*-
 """aat_prepare.py —— AAT 句段直传来料适配（patent-proofreading-aat 专用）
 
-为什么要有这个脚本
-------------------
-主技能 patent-proofreading 的输入契约是「带【NNNN】编号、两侧已配对的原文/译文文本」。
-Word 来料需要 docx 转换 → para_mark 补号 → align_paragraphs 内容对齐三步才能得到它。
-AAT 来料天然满足这个契约：CAT.dataListFlat 每条句段自带 ID、原文、当前译文，且 AAT
-已经保证了一一对应。故本脚本把句段 JSON 直接实体化为下游认识的中间产物，**跳过**
-docx 转换 / 补号 / 内容对齐三步，其余预扫描 / 切批 / A1/A2/B / 报告全部照主流程跑。
+把 AAT 已对齐句段 JSON（in/file1.json）直接实体化为下游认识的中间产物，跳过
+docx 转换 / 补号 / 内容对齐三步。
 
-产物（写入 --workdir，门户里即 out/）
-------------------------------------
-- 原文.txt / 译文.txt                 合并全文（说明书＋权利要求书），build_review_data 内部再拆
-- 原文_spec.txt / 译文_spec.txt       说明书编号文本，单元号 = 句段序号（1..S），两侧同号
-- 原文_claims.txt / 译文_claims.txt   权利要求文本，保留【請求項N】/【权利要求N】标记
-- _para_align_spec.json               合成 matched 对齐（src_no=trans_no=句段序号，score=1.0）
-- _para_align_claims.json             合成 matched 对齐（按权项号）
-- aat_segment_map.json                句段序号/权项号 → AAT segId 映射（交付件，插件据此直接定位）
+分节策略（顺序无关的状态机）：
+- 支持 JP（说明书→权利要求→摘要→附图）、CN/WO（封面→摘要→权利要求→说明书[→附图]）、
+  US/PCT（权利要求→说明书→摘要）等任意排布；
+- 独立标题行触发分节切换（abstract / claims / spec / drawings），前置摘要不会吞掉后续正文；
+- 权利要求标题兼容「权利要求 / 权利要求书 / 特許請求の範囲 / CLAIMS」等；若标题句段译文侧
+  含错位噪声（如 [数学式1]），自动规范为对应语种的标准分节标题，确保下游 claim_mark 与
+  run_prescan --scope claims 稳定识别。
 
-段号处理口径（用户 2026-12-24 拍板）
-----------------------------------
-- 说明书：剥离行首原文段号【0021】，只留正文；合成单元号用句段序号，互不冲突。
-- 权利要求：保留【請求項N】行首结构，claim_mark 据此切项；地址用权项号。
-
-来料 JSON schema（插件提交）
-----------------------------
-{
-  "kind": "aat-segments",
-  "taskId": "...", "caseNo": "...", "srcLang": "ja", "trgLang": "zh",
-  "fileName": "...",
-  "segments": [ {"id": <segId>, "idx": <0基顺序>, "src": "<纯文本原文>", "trg": "<纯文本译文>"} ... ]
-}
-
-用法
-----
+用法：
     python3 scripts/aat_prepare.py --input in/file1.json --workdir out --case-no 233xxx
 """
 from __future__ import annotations
@@ -50,8 +29,28 @@ import claim_mark  # noqa: E402
 
 # 行首原文段号（说明书）：【0021】 / [0021] / 全角数字。只剥行首标记，保留正文。
 _SPEC_MARK_RE = re.compile(r'^[【\[]\s*[0-9０-９]{1,4}\s*[】\]]\s*')
-# 行首权项标记：【請求項N】 / 【权利要求N】 / [請求項N] 等（与 claim_mark 同口径）。
-_CLAIM_MARK_RE = re.compile(r'^[【\[［]\s*(?:权利要求|請求項|権利要求)\s*([0-9０-９]+)\s*[】\]］]')
+# 行首权项标记：【請求項N】 / 【权利要求N】 / Claim N / N. / N、
+_CLAIM_MARK_RE = re.compile(
+    r'^(?:[【\[［]\s*(?:权利要求|請求項|権利要求)\s*([0-9０-９]+)\s*[】\]］]|'
+    r'(?:Claim|CLAIM)\s+([0-9]+)\b|'
+    r'([0-9０-９]{1,3})\s*[、．.](?![0-9])\s*)'
+)
+_SPEC_TITLE_RE = re.compile(
+    r'^(?:【\s*書類名\s*】\s*)?(?:明細書|说明书|說明書|DESCRIPTION|SPECIFICATION|DETAILED\s+DESCRIPTION)\s*$',
+    re.I,
+)
+_CLAIMS_TITLE_RE = re.compile(
+    r'^(?:【\s*書類名\s*】\s*)?(?:特許請求の範囲|請求の範囲|権利請求の範囲|权利要求书|權利要求書|権利要求書|权利要求|權利要求|権利要求|CLAIMS|WHAT\s+IS\s+CLAIMED\s+IS:?)\s*$',
+    re.I,
+)
+_ABSTRACT_TITLE_RE = re.compile(
+    r'^(?:【\s*書類名\s*】\s*)?(?:要約書?|说明书摘要|說明書摘要|摘要|ABSTRACT)\s*$',
+    re.I,
+)
+_DRAWINGS_TITLE_RE = re.compile(
+    r'^(?:【\s*書類名\s*】\s*)?(?:図面|说明书附图|說明書附圖|附图|附圖|DRAWINGS)\s*$',
+    re.I,
+)
 
 
 def _half(s: str) -> str:
@@ -79,29 +78,56 @@ def first_line(text: str) -> str:
     return ''
 
 
-def is_claims_boundary(seg: dict) -> bool:
-    """该句段是否为权利要求书标题行（spec/claims 分界）。"""
+def _is_claims_title_str(line: str) -> bool:
+    if not line:
+        return False
+    try:
+        if claim_mark.is_claim_section_title(line):
+            return True
+    except Exception:
+        pass
+    return bool(_CLAIMS_TITLE_RE.fullmatch(line.strip()))
+
+
+def classify_heading(seg: dict) -> str | None:
+    """若句段是独立分节标题行，返回 'claims' | 'spec' | 'abstract' | 'drawings'；否则返回 None。"""
     for key in ('src', 'trg'):
         fl = first_line(seg.get(key, ''))
         if not fl:
             continue
-        try:
-            if claim_mark.is_claim_section_title(fl):
-                return True
-        except Exception:
-            pass
-        # 兜底：独立成行的常见标题写法
-        if re.fullmatch(r'(【書類名】\s*)?(特許請求の範囲|权利要求书|權利要求書|権利要求書)', fl):
-            return True
-    return False
+        # 带段号【0001】或权项号「1、…」的正文行不判为分节标题
+        if _SPEC_MARK_RE.match(fl):
+            continue
+        if _is_claims_title_str(fl):
+            return 'claims'
+        if _SPEC_TITLE_RE.fullmatch(fl):
+            return 'spec'
+        if _ABSTRACT_TITLE_RE.fullmatch(fl):
+            return 'abstract'
+        if _DRAWINGS_TITLE_RE.fullmatch(fl):
+            return 'drawings'
+    return None
+
+
+def is_claims_boundary(seg: dict) -> bool:
+    return classify_heading(seg) == 'claims'
+
+
+def is_spec_boundary(seg: dict) -> bool:
+    return classify_heading(seg) == 'spec'
 
 
 def claim_no_of(seg: dict):
     """从句段行首取权项号；取不到返回 None（属于上一权项的续句）。"""
     for key in ('src', 'trg'):
-        m = _CLAIM_MARK_RE.match(first_line(seg.get(key, '')))
+        fl = first_line(seg.get(key, ''))
+        if not fl or _SPEC_MARK_RE.match(fl):
+            continue
+        m = _CLAIM_MARK_RE.match(fl)
         if m:
-            return int(_half(m.group(1)))
+            num = m.group(1) or m.group(2) or m.group(3)
+            if num:
+                return int(_half(num))
     return None
 
 
@@ -116,13 +142,63 @@ def load_segments(path: Path) -> dict:
         s.setdefault('idx', i)
         s.setdefault('src', '')
         s.setdefault('trg', '')
-    # 按 idx 稳定排序，保证两侧与映射同序
     segs.sort(key=lambda s: s.get('idx', 0))
     return data
 
 
 def write_text(path: Path, text: str):
     path.write_text(text if text.endswith('\n') or not text else text + '\n', encoding='utf-8')
+
+
+def split_sections(segs: list[dict]) -> tuple[list[dict], list[dict], list[dict], list[dict], dict]:
+    """顺序无关状态机分节：兼容封面/摘要/权利要求/说明书/附图任意排布。
+    返回 (spec_segs, claim_segs, abstract_segs, drawing_segs, seg_scope_by_id)。
+    """
+    # 若全文无权利要求标题，但首段本身是权项且后文有说明书标题，初始态设为 claims
+    has_claims_hdr = any(classify_heading(s) == 'claims' for s in segs)
+    has_spec_hdr = any(classify_heading(s) == 'spec' for s in segs)
+    if not has_claims_hdr and has_spec_hdr and segs and claim_no_of(segs[0]) is not None:
+        cur_sec = 'claims'
+    else:
+        cur_sec = 'spec'
+
+    spec_segs, claim_segs, abstract_segs, drawing_segs = [], [], [], []
+    seg_scope_by_id = {}
+
+    for s in segs:
+        hdr = classify_heading(s)
+        if hdr is not None:
+            cur_sec = hdr
+        seg_scope_by_id[s['id']] = cur_sec
+        if cur_sec == 'spec':
+            spec_segs.append(s)
+        elif cur_sec == 'claims':
+            claim_segs.append(s)
+        elif cur_sec == 'abstract':
+            abstract_segs.append(s)
+        else:
+            drawing_segs.append(s)
+
+    return spec_segs, claim_segs, abstract_segs, drawing_segs, seg_scope_by_id
+
+
+def _default_claims_title(lang: str) -> str:
+    l = str(lang or '').lower()
+    if l.startswith('ja'):
+        return '【書類名】特許請求の範囲'
+    if l.startswith('en'):
+        return 'CLAIMS'
+    return '权利要求书'
+
+
+def _ensure_claims_title(claims_text: str, default_title: str) -> str:
+    """确保权利要求文本首行为可识别的权利要求分节标题且不重复拼接。"""
+    if not claims_text:
+        return ''
+    fl = first_line(claims_text)
+    if _is_claims_title_str(fl):
+        return claims_text
+    return f'{default_title}\n{claims_text}'
 
 
 def main():
@@ -138,10 +214,8 @@ def main():
     work = Path(args.workdir)
     work.mkdir(parents=True, exist_ok=True)
 
-    # 1. 找 spec/claims 分界
-    boundary = next((i for i, s in enumerate(segs) if is_claims_boundary(s)), len(segs))
-    spec_segs = segs[:boundary]
-    claim_segs = segs[boundary:]
+    # 1. 状态机分节（兼容封面/摘要/权利要求/说明书/附图任意排布）
+    spec_segs, claim_segs, abstract_segs, drawing_segs, seg_scope_by_id = split_sections(segs)
 
     # 2. 说明书：剥段号 + 顺序编号（两侧同号）
     spec_map = {}
@@ -153,35 +227,32 @@ def main():
     src_spec = '\n'.join(src_spec_lines)
     trg_spec = '\n'.join(trg_spec_lines)
 
-    # 3. 权利要求：保留权项标记，按权项号聚合 segId
+    # 3. 权利要求：保留权项标记，按权项号聚合 segId；标题行若含错位噪声则按语种规范
+    default_src_title = _default_claims_title(data.get('srcLang', ''))
+    default_trg_title = _default_claims_title(data.get('trgLang', ''))
     claims_map = {}
-    abstract_ids, drawing_ids = [], []
+    claims_head_ids = []
     cur = None
-    tail_sec = None
     src_claim_lines, trg_claim_lines = [], []
-    _END_RE = re.compile(r'【\s*書類名\s*】\s*(要約書|図面)|^\s*(?:要約書?|図面|说明书摘要|摘要|附图|说明书附图)\s*$')
     for s in claim_segs:
-        _fl = first_line(s.get('src', ''))
-        _ft = first_line(s.get('trg', ''))
-        _m = _END_RE.search(_fl) or _END_RE.search(_ft)
-        if _m and claim_no_of(s) is None:
-            cur = None
-            _tok = _m.group(0)
-            tail_sec = 'drawings' if ('図' in _tok or '图' in _tok) else 'abstract'
-        if tail_sec is None:
-            cn = claim_no_of(s)
-            if cn is not None:
-                cur = cn
-            if cur is not None:
-                claims_map.setdefault(cur, []).append(s['id'])
-            src_claim_lines.append(str(s['src']).strip())
-            trg_claim_lines.append(str(s['trg']).strip())
-        elif tail_sec == 'drawings':
-            drawing_ids.append(s['id'])
-        else:
-            abstract_ids.append(s['id'])
-    src_claims = '\n'.join(l for l in src_claim_lines if l)
-    trg_claims = '\n'.join(l for l in trg_claim_lines if l)
+        if classify_heading(s) == 'claims' and cur is None:
+            claims_head_ids.append(s['id'])
+            s_src = str(s['src']).strip()
+            s_trg = str(s['trg']).strip()
+            src_claim_lines.append(s_src if _is_claims_title_str(first_line(s_src)) else default_src_title)
+            trg_claim_lines.append(s_trg if _is_claims_title_str(first_line(s_trg)) else default_trg_title)
+            continue
+        cn = claim_no_of(s)
+        if cn is not None:
+            cur = cn
+        if cur is not None:
+            claims_map.setdefault(cur, []).append(s['id'])
+        src_claim_lines.append(str(s['src']).strip())
+        trg_claim_lines.append(str(s['trg']).strip())
+
+    src_claims = _ensure_claims_title('\n'.join(l for l in src_claim_lines if l), default_src_title)
+    trg_claims = _ensure_claims_title('\n'.join(l for l in trg_claim_lines if l), default_trg_title)
+
     # 用 claim_mark 复核权项号集合（与下游 load_units 同口径）
     try:
         src_claim_nos = sorted(claim_mark.split_claims(src_claims).keys())
@@ -190,12 +261,9 @@ def main():
     if not src_claim_nos:
         src_claim_nos = sorted(claims_map.keys())
 
-    # 4. 合并全文（保留权利要求书标题行，供 build_review_data 内部 split_spec_claims）
-    title_line = first_line(claim_segs[0]['src']) if claim_segs else ''
-    if not title_line and claim_segs:
-        title_line = first_line(claim_segs[0]['trg'])
-    src_full = src_spec + ('\n' + title_line + '\n' + src_claims if claim_segs else '')
-    trg_full = trg_spec + ('\n' + title_line + '\n' + trg_claims if claim_segs else '')
+    # 4. 合并全文（供 build_review_data 内部 split_spec_claims，不重复拼接标题）
+    src_full = '\n'.join(p for p in (src_spec, src_claims) if p)
+    trg_full = '\n'.join(p for p in (trg_spec, trg_claims) if p)
 
     write_text(work / '原文_spec.txt', src_spec)
     write_text(work / '译文_spec.txt', trg_spec)
@@ -223,6 +291,8 @@ def main():
         json.dumps(align_payload('claims', src_claim_nos), ensure_ascii=False, indent=1), encoding='utf-8')
 
     # 6. 句段映射（交付件，插件据此直接定位/采纳，不再文字匹配）
+    abstract_ids = [s['id'] for s in abstract_segs]
+    drawing_ids = [s['id'] for s in drawing_segs]
     seg_map = {
         'kind': 'aat-segment-map',
         'taskId': data.get('taskId', ''),
@@ -233,18 +303,19 @@ def main():
         'claimCount': len(src_claim_nos),
         'spec': {str(no): sid for no, sid in spec_map.items()},
         'claims': {str(cn): ids for cn, ids in claims_map.items()},
+        'claimsHead': claims_head_ids,
         'abstract': abstract_ids,
         'drawings': drawing_ids,
         'segments': [
             {'id': s['id'], 'idx': s.get('idx', i),
-             'scope': 'spec' if i < boundary else 'claims'}
+             'scope': seg_scope_by_id.get(s['id'], 'spec')}
             for i, s in enumerate(segs)
         ],
     }
     (work / 'aat_segment_map.json').write_text(
         json.dumps(seg_map, ensure_ascii=False, indent=1), encoding='utf-8')
 
-    print(f'✓ AAT 句段适配：共 {len(segs)} 句段 → 说明书 {len(spec_segs)} 段 / 权利要求 {len(src_claim_nos)} 项')
+    print(f'✓ AAT 句段适配：共 {len(segs)} 句段 → 说明书 {len(spec_segs)} 段 / 权利要求 {len(src_claim_nos)} 项 / 摘要 {len(abstract_ids)} 段 / 附图 {len(drawing_ids)} 段')
     print(f'   说明书单元号 1..{len(spec_segs)}（两侧同号，已剥原文段号）；权项号 {src_claim_nos[:12]}'
           + (' …' if len(src_claim_nos) > 12 else ''))
     print(f'   产物 → {work}/原文.txt 译文.txt 原文_spec.txt 译文_spec.txt 原文_claims.txt 译文_claims.txt')
