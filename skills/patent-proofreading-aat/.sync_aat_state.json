@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-27T00:48:59+00:00",
+  "updated_at": "2026-12-27T01:14:51+00:00",
   "shared_count": 99,
   "files": {
     "assets/report_template.html": "61404ff725ff34492f9e2495b02784b50bd9c80dfdf4c823489f51bae69a2ea1",
@@ -46,7 +46,7 @@
     "scripts/check_skill_doc.py": "f10917fadce801abd6976dee85c707255e5930d83f05360d93012c8a3c5f5566",
     "scripts/check_term_consistency.py": "0dd629956082a11ad85e53d28e6d0869350ab1b9b163f08f834d36cc5484a776",
     "scripts/check_terms.py": "d6154a5adff03de98520e9711aae20d11358354ca716854a248ccb451359210a",
-    "scripts/claim_mark.py": "85b38ca5c061cc6c4c33d1ffb47339a0c51ea062ec8b316583b6f8661b992f56",
+    "scripts/claim_mark.py": "bf514b0104d402bca87df1345d133556ce91d08cbc5cd022fb04e5c3e6992394",
     "scripts/count_term_occurrence.py": "442a8c5ce46c0625cf7f4908e1040f39cb4f551ac9591433ae1e8a4afbe93c11",
     "scripts/detect_jp_chars.py": "f55266b7d89b2eee7eecf04472c748c0d1d574f5d8df7d9def2e1da1468720bf",
     "scripts/detect_parallel_variants.py": "34a749d577819ab4577786bfdbfa3f3f8a87ca56e13aac334e64f0ea4ac6854b",
@@ -105,7 +105,7 @@
   "divergent": {
     "SKILL.md": {
       "main": "3040c4e255f9acaab0a9768dc54b382e1b3740a28e30e75149c9c6fd1e4339d8",
-      "aat": "bf814d0e47b727f50777a4f9cfaab755e5e6f39727f672570c0e22c47069606f"
+      "aat": "4397e71f8e9e17ea2b940448ae3a885e76bdea65d8cd94fc40c044394d390e78"
     },
     "scripts/finalize_report.py": {
       "main": "880d2873940b609e4f01605fb0757406b77b5643b69f178379f300f06aa42d63",
