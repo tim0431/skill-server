@@ -852,6 +852,9 @@ def main():
         suffix = "json" if args.json else "md"
         output_path = str(Path(args.terminology).parent /
                           f"{case_no}-consistency-report.{suffix}")
+    elif Path(output_path).is_dir():
+        fname = "_cross_consistency.json" if args.json else f"{case_no}-consistency-report.md"
+        output_path = str(Path(output_path) / fname)
 
     # v3.2.7：输出格式自动判定 —— 显式 --json，或输出文件名以 .json 结尾时输出 JSON。
     # 此前仅在显式 --json 时输出 JSON，但 SKILL.md Step 4 指引把结果写到
