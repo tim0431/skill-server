@@ -150,6 +150,8 @@ def main():
 
     text = Path(args.src).read_text(encoding='utf-8-sig')
     spec_text, claims_text = split_spec_claims(text)
+    if args.scope == 'claims' and not claims_text.strip() and text.strip():
+        claims_text = text
 
     # ── 防静默空跑 ──
     # 2026-09-24 起 split_paragraphs 统一走 para_mark（无段号输入会自动补号），

@@ -306,16 +306,45 @@ def check_deterministic_disposition(ws, agents, violations):
             except (TypeError, ValueError):
                 continue
         covered.setdefault(scope, set()).update(locs)
-    # 显式处置记录
+    def _expand_loc_set(loc_s: str) -> set:
+        """展开单段号、逗号合并串及区间写法（支持 1-5 / 1~5 / 1～5 / 【0001】-【0005】/ 权1-3）。"""
+        s_clean = str(loc_s or "").translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+        s_clean = re.sub(r"[【】\[\]（）()权项段]", " ", s_clean).strip()
+        out_set = set()
+        for part in re.split(r"[,，、;；\s]+", s_clean):
+            part = part.strip()
+            if not part:
+                continue
+            m = re.fullmatch(r"(\d+)\s*[-~～–—]\s*(\d+)", part)
+            if m:
+                lo, hi = int(m.group(1)), int(m.group(2))
+                if lo <= hi and hi - lo <= 10000:
+                    out_set.update(range(lo, hi + 1))
+                else:
+                    out_set.update((lo, hi))
+                continue
+            if part.isdigit():
+                out_set.add(int(part))
+        return out_set
+
+    # 显式处置记录（支持精确字符串匹配 + 区间/合并串展开匹配）
     recs = {}
+    rec_locs_typed = {}   # (scope, ctype) -> set of ints
+    rec_locs_any = {}     # scope -> set of ints
     rp = ws / "_det_dispositions.json"
     if rp.exists():
         try:
             data = json.loads(rp.read_text(encoding="utf-8"))
             for r in (data if isinstance(data, list) else data.get("dispositions") or []):
-                key = (str(r.get("scope") or "spec"), str(r.get("location") or ""),
-                       str(r.get("check_type") or ""))
-                recs[key] = r.get("reason") or ""
+                sc_r = str(r.get("scope") or "spec")
+                loc_r = str(r.get("location") or "").strip()
+                ct_r = str(r.get("check_type") or "").strip()
+                recs[(sc_r, loc_r, ct_r)] = r.get("reason") or ""
+                exp_r = _expand_loc_set(loc_r)
+                if exp_r:
+                    rec_locs_any.setdefault(sc_r, set()).update(exp_r)
+                    if ct_r:
+                        rec_locs_typed.setdefault((sc_r, ct_r), set()).update(exp_r)
         except Exception:
             recs = {}
     for path in sorted(_glob.glob(str(ws / "_deterministic_checks*.csv"))):
@@ -337,16 +366,13 @@ def check_deterministic_disposition(ws, agents, violations):
             loc = str(r.get("location") or "").strip()
             ctype = str(r.get("check_type") or "").strip()
             stats["total"] += 1
-            if (scope, loc, ctype) in recs or (scope, loc) in {(s_, l_) for s_, l_, _ in recs}:
+            loc_set = _expand_loc_set(loc)
+            if ((scope, loc, ctype) in recs
+                    or (scope, loc) in {(s_, l_) for s_, l_, _ in recs}
+                    or (loc_set and (loc_set & rec_locs_typed.get((scope, ctype), set())
+                                     or loc_set & rec_locs_any.get(scope, set())))):
                 stats["by_record"] += 1
                 continue
-            # location 可能是多段号合并串（如 "9,20,21"）：任一段号被 agent 覆盖即视为已处置
-            loc_set = set()
-            for _x in re.split(r"[,，、;；\s]+", loc):
-                try:
-                    loc_set.add(int(_x))
-                except ValueError:
-                    pass
             if loc_set & covered.get(scope, set()):
                 stats["by_issue"] += 1
                 continue

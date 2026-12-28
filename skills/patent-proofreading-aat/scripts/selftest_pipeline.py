@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -1025,6 +1026,130 @@ def _():
     sv2.apply_to_issues(rs_it, threshold=0.0001)
     assert rs_it[0]['display'] == 'main' and rs_it[0]['verdict'] == '成立' and rs_it[0]['b_verdict'] == '成立'
     assert rs_it[0]['review_verdict'] == '维持' and rs_it[0]['tier'] == '单源·复核维持' 
+
+
+
+@case('反向修改冲突拦截：同报告 A→B 与 B→A 按全文多数派/术语表只留一方')
+def _():
+    import apply_scorer_v2 as sv2
+    # 1) 精确短语反向冲突（模拟 783dfe10183d49c3）
+    iss1 = [
+        {'id': 'CL001', 'scope': 'claims', 'location': 1, 'source': 'translation', 'type': '术语漂移',
+         'src_text': '発泡成形品とする', 'trans_text': '成为发泡成型品',
+         'suggestion': '将「成为发泡成型品」改为「形成发泡成型品」',
+         'display': 'main', 'verdict': '成立', 'b_verdict': '成立', 'review_verdict': '维持', 'tier': '单源·复核维持'},
+        {'id': 'CL002', 'scope': 'claims', 'location': 6, 'source': 'translation', 'type': '术语漂移',
+         'src_text': '発泡成形品とする', 'trans_text': '形成发泡成型品',
+         'suggestion': '将权利要求6中的「形成发泡成型品」改为「成为发泡成型品」或「制成发泡成型品」，并与权利要求1统一。',
+         'display': 'main', 'verdict': '成立', 'b_verdict': '成立', 'review_verdict': '维持', 'tier': '单源·复核维持'},
+    ]
+    full_zh1 = '形成发泡成型品 ' * 6 + '成为发泡成型品 ' * 2
+    st1 = sv2.resolve_contradictions(iss1, full_zh=full_zh1)
+    assert st1['contradiction_excluded'] == 1, st1
+    assert iss1[0]['display'] == 'main' and iss1[1]['display'] == 'archive' and iss1[1]['verdict'] == '驳回'
+    # 2) 核心术语冲突：长句 1 vs 2 但核心词 存储(50) vs 储存(3)，应按核心词保留 储存→存储
+    iss2 = [
+        {'id': 'SP1', 'scope': 'spec', 'location': 10, 'source': 'translation', 'type': '术语不一致',
+         'src_text': '記憶する', 'trans_text': '存储于第一页的数据',
+         'suggestion': '将「存储于第一页的数据」改为「储存于第一页的数据」',
+         'display': 'main', 'verdict': '成立', 'b_verdict': '成立', 'review_verdict': '维持', 'tier': '单源·复核维持'},
+        {'id': 'SP2', 'scope': 'spec', 'location': 20, 'source': 'translation', 'type': '术语不一致',
+         'src_text': '記憶する', 'trans_text': '储存于第二页的数据',
+         'suggestion': '将「储存于第二页的数据」改为「存储于第二页的数据」',
+         'display': 'main', 'verdict': '成立', 'b_verdict': '成立', 'review_verdict': '维持', 'tier': '单源·复核维持'},
+    ]
+    full_zh2 = '存储 ' * 50 + '储存于第一页的数据 储存于第一页的数据 存储于第一页的数据'
+    st2 = sv2.resolve_contradictions(iss2, full_zh=full_zh2)
+    assert st2['contradiction_excluded'] == 1, st2
+    assert iss2[0]['display'] == 'archive' and iss2[1]['display'] == 'main'
+
+
+
+@case('15e1：权项编号译错（含「不连续」）不被误归档为段号体系差异')
+def _():
+    import apply_single_source_review as asr
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        issues = [
+            {'id': 'CL010', 'scope': 'claims', 'claim_no': 10, 'location': 10, 'type': '编号错误',
+             'level': 'A', 'source': 'translation', 'discovered_by': ['A1'],
+             'src_text': '【請求項10】', 'trans_text': '12、一种方法',
+             'description': '权项编号不连续：原文第10项译文错标为第12项'},
+            {'id': 'SP001', 'scope': 'spec', 'paragraph': 1, 'location': 1, 'type': '格式规范',
+             'level': 'C', 'source': 'translation', 'discovered_by': ['A2'],
+             'src_text': '【0001】', 'trans_text': '本发明',
+             'description': '译文未标注段落号，存在段落编号体系差异'},
+        ]
+        idx = {'bundle_all': ['CL010', 'SP001']}
+        rev = [{'seq': 1, 'verdict': '维持', 'reason': '权项号确有误译'},
+               {'seq': 2, 'verdict': '维持', 'reason': '未标段号'}]
+        (td / 'all.json').write_text(json.dumps({'issues': issues}, ensure_ascii=False), encoding='utf-8')
+        (td / 'idx.json').write_text(json.dumps(idx, ensure_ascii=False), encoding='utf-8')
+        (td / 'rev.json').write_text(json.dumps({'reviews': rev}, ensure_ascii=False), encoding='utf-8')
+        r = subprocess.run([sys.executable, str(HERE / 'apply_single_source_review.py'),
+                            '--issues', str(td / 'all.json'), '--index', str(td / 'idx.json'),
+                            '--review', f'all={td / "rev.json"}', '-o', str(td)],
+                           capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        out = {x['id']: x for x in json.loads((td / '_final_issues_reviewed.json').read_text(encoding='utf-8'))['issues']}
+        assert out['CL010']['display'] != 'archive' and out['CL010'].get('review_status') != '编号体系差异（不作问题）', out['CL010']
+        assert out['SP001']['display'] == 'archive' and out['SP001'].get('review_status') == '编号体系差异（不作问题）', out['SP001']
+
+
+@case('ffca：覆盖核销支持区间写法（1-5 / 1～5）与处置登记区间展开')
+def _():
+    import verify_coverage as vc
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / '_deterministic_checks_spec.csv').write_text(
+            'check_type,scope,location,severity,detail\n'
+            'num_parity,spec,1-3,B,test1\n'
+            'num_parity,spec,10～12,B,test2\n'
+            'num_parity,spec,25,B,test3\n',
+            encoding='utf-8',
+        )
+        (td / '_det_dispositions.json').write_text(
+            json.dumps([{'scope': 'spec', 'location': '20-30', 'check_type': 'num_parity', 'reason': '已核'}], ensure_ascii=False),
+            encoding='utf-8',
+        )
+        agents = [{'file': 'agentA1_spec_issues.json', 'issues': [{'paragraph': 2}, {'paragraph': 11}]}]
+        viols = []
+        st = vc.check_deterministic_disposition(td, agents, viols)
+        assert st['undisposed'] == 0 and not viols, (st, viols)
+
+
+@case('3edf：数字对账归一化零填充整数（００５０ ↔ 50）且真缺漏仍报警')
+def _():
+    import deterministic_checks as dc
+    rows_ok = []
+    dc.check_num_parity('spec', {1: '段落００５０に記載の図０１を参照。'}, {1: '参照第50段记载的图1。'}, rows_ok)
+    assert not rows_ok, rows_ok
+    rows_bad = []
+    dc.check_num_parity('spec', {1: '温度は５０℃である。'}, {1: '温度为60℃。'}, rows_bad)
+    assert len(rows_bad) == 1 and '50' in rows_bad[0]['detail'], rows_bad
+
+
+@case('9708 & 49ef：无标题权项文件预扫描不空跑 + 简报保留权1（含全角/空行）')
+def _():
+    import generate_briefing as gb
+    # 49ef: 空编号行 + 全角权项标记
+    c1 = gb.parse_claims('1、\n1、一种装置，其特征在于包括主控部。\n2、根据权利要求1所述的装置。')
+    assert 1 in c1 and '一种装置' in c1[1] and 2 in c1, c1
+    c2 = gb.parse_claims('【請求項１】第１の部材を備える装置。\n【請求項２】請求項１に記載の装置。')
+    assert 1 in c2 and 2 in c2 and '第１の部材' in c2[1], c2
+    # 9708: 无「权利要求」分节标题的独立 claims 文件跑 pre_scan & detect_structure_risks
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / 'src_c.txt').write_text('1. 制御部を備える装置。\n2. 請求項1に記載の装置。\n', encoding='utf-8')
+        (td / 'tr_c.txt').write_text('1、一种具备控制部的装置。\n2、根据权利要求1所述的装置。\n', encoding='utf-8')
+        r1 = subprocess.run([sys.executable, str(HERE / 'pre_scan.py'), '--src', str(td / 'src_c.txt'),
+                             '--trans', str(td / 'tr_c.txt'), '--scope', 'claims', '-o', str(td / 'ps.csv')],
+                            capture_output=True, text=True)
+        assert r1.returncode == 0 and (td / 'ps.csv').is_file(), (r1.returncode, r1.stderr)
+        r2 = subprocess.run([sys.executable, str(HERE / 'detect_structure_risks.py'), '--src', str(td / 'src_c.txt'),
+                             '--scope', 'claims', '-o', str(td / 'sr.csv')],
+                            capture_output=True, text=True)
+        assert r2.returncode == 0 and (td / 'sr.csv').is_file(), (r2.returncode, r2.stderr)
 
 
 def main():

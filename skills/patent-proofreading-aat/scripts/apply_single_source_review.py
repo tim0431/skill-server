@@ -622,12 +622,13 @@ def main():
         # v4.0.11：段号体系差异不再作为问题上报。
         # 两侧段号是各自排版产物（译文删段/并段必然导致编号不同），把它当缺陷报
         # 只会制造噪声——2026-11-20 报告里 232853 的 4 条「格式规范」全属此类。
-        _NUMKEY_STRICT = ('段落编号体系', '未标注段落号', '编号不连续', '段号体系', '段落编号')
+        _NUMKEY_STRICT = ('段落编号体系', '未标注段落号', '段号不连续', '段落编号不连续', '段号体系', '段落编号')
         _typ_s = str(i.get('type') or '')
         _desc_s = str(i.get('description') or '')
         _txt = _desc_s + _typ_s
-        if (('编号' in _typ_s or '格式' in _typ_s) and (
-                ('编号' in _typ_s and any(k in _txt for k in ('段落编号', '段落号', '段号', '未标注', '不连续')))
+        _is_claims_scope = (str(i.get('scope') or '') == 'claims') or ('权项' in _txt) or ('权利要求' in _txt)
+        if ((not _is_claims_scope) and ('编号' in _typ_s or '格式' in _typ_s) and (
+                ('编号' in _typ_s and any(k in _txt for k in ('段落编号', '段落号', '段号', '未标注', '段号不连续', '段落不连续')))
                 or any(k in _desc_s for k in _NUMKEY_STRICT))):
             # v4.2.7：归档必须同时改 tier —— 两份交付件分别读 tier（md）与 tier_html（HTML），
             # 只写 display 时该条目照旧出现在「单源·复核维持」必改清单里，n_main 一并虚高。

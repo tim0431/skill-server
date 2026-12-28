@@ -102,8 +102,13 @@ def strip_markers(text: str) -> str:
 
 
 def extract_numbers(text: str) -> Counter:
-    """数字/附图标记多重集（v4.4.9：统一走 textnorm.numbers，避免与 risk_segment_selector 各写一套）"""
-    return textnorm.numbers(strip_markers(text))
+    """数字/附图标记多重集（v4.4.9 统一走 textnorm.numbers；3edf 去纯整数前导零，如 ００５０ → 50）"""
+    raw = textnorm.numbers(strip_markers(text))
+    out = Counter()
+    for k, cnt in raw.items():
+        nk = k.lstrip("0") or "0" if k.isdigit() else k
+        out[nk] += cnt
+    return out
 
 
 # ---- v3.2.19 新增：汉字数字归一化（num_parity 补偿）----

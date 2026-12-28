@@ -141,15 +141,24 @@ def main():
     t_wall = time.monotonic()
     max_w = max(1, min(args.workers, len(jobs)))
     steps, products = [], {"antecedent": None} if sc == "spec" else {}
+    missing_prod_steps = set()
     with cf.ThreadPoolExecutor(max_workers=max_w) as ex:
         futs = [(ex.submit(run, name, cmd, args.verbose), prods) for name, cmd, prods in jobs]
         for fut, prods in futs:
-            steps.append(fut.result())
+            res = fut.result()
+            steps.append(res)
+            any_exists = False
             for k, p in prods.items():
-                products[k] = str(p) if p.exists() else None
+                if p.exists():
+                    products[k] = str(p)
+                    any_exists = True
+                else:
+                    products[k] = None
+            if prods and not any_exists and res["rc"] != 0:
+                missing_prod_steps.add(res["step"])
 
-    failed = [s["step"] for s in steps if s["rc"] not in (0, 2)]
-    found = [s["step"] for s in steps if s["rc"] == 2]
+    failed = [s["step"] for s in steps if s["rc"] not in (0, 2) or s["step"] in missing_prod_steps]
+    found = [s["step"] for s in steps if s["rc"] == 2 and s["step"] not in missing_prod_steps]
     summary = {
         "ok": not failed,
         "scope": sc,

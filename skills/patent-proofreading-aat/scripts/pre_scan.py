@@ -365,6 +365,12 @@ def main():
 
     src_spec, src_claims = split_spec_claims(src_text)
     trans_spec, trans_claims = split_spec_claims(trans_text)
+    # 9708：已拆出的独立 *_claims.txt 不带「权利要求」分节标题时，scope=claims 直接把整篇按权项编号切分
+    if args.scope == 'claims':
+        if not src_claims.strip() and src_text.strip():
+            src_claims = src_text
+        if not trans_claims.strip() and trans_text.strip():
+            trans_claims = trans_text
 
     # ── v3.2.13 防静默空跑 ──
     # 本脚本是整条预扫描链路的起点（briefing ③④、A2 的聚焦审阅都依赖它），

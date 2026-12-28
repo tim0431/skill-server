@@ -39,6 +39,11 @@ def build_units(src_text: str, trans_text: str, scope: str):
     """一次切分，返回 (src_units, trans_units)。权项号加偏移，避免与段号冲突。"""
     src_spec, src_claims = claim_mark.split_spec_claims(src_text)
     trans_spec, trans_claims = claim_mark.split_spec_claims(trans_text)
+    if scope == 'claims':
+        if not src_claims.strip() and src_text.strip():
+            src_claims = src_text
+        if not trans_claims.strip() and trans_text.strip():
+            trans_claims = trans_text
     s, t = [], []
     if scope in ('spec', 'full'):
         s += para_mark.parse(src_spec, autonumber=True).units

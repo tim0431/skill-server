@@ -52,7 +52,7 @@ KW = {
 }
 FUNC_CHARS = set("的地得了在中于和与及以等之其所而或并且对把被将从向为是也都就")
 HARD_REJECT_RE = re.compile(
-    r"不存在|无引用|固定套语|句中加句号|写法相同|白名单|无需修改|无须修改|不属缺陷|译文正确|改前改后一致|脚本预驳回"
+    r"不存在|无引用|反向修改冲突|反向冲突|多数派保留|已是多数|多数译法|主流译法|向少数译法|固定套语|句中加句号|写法相同|白名单|无需修改|无须修改|不属缺陷|译文正确|改前改后一致|脚本预驳回"
 )
 
 
@@ -366,25 +366,220 @@ def apply_to_issues(
     return stats
 
 
+_CONTRADICT_SUG_RE = re.compile(
+    r'[「"“]([^」"”]{1,50})[」"”]\s*(?:改为|统一为|修改为|替换为|改译为|改作|→)\s*[「"“]([^」"”]{1,50})[」"”]'
+)
+_CONTRADICT_DESC_RE = re.compile(
+    r'现译为[「「"“]([^」」"”]{1,50})[」」"”][，,\s]*应为[「「"“]([^」」"”]{1,50})[」」"”]'
+)
+_CONTRADICT_CONSIST_RE = re.compile(r'术语|一致|漂移|统一|平行句|格式|语体|写法')
+_CONTRADICT_GLOSSARY_RE = re.compile(r'客户术语表|术语对照|个人术语库|术语库')
+_CONTRADICT_STOP = frozenset({
+    '可以', '能够', '所述', '上述', '前述', '以下', '以上', '进行', '具有',
+    '包括', '包含', '其中', '并且', '以及', '或者', '通过', '利用', '关于',
+    '对于', '作为', '成为', '形成', '方式', '方法', '结构', '状态', '部分',
+})
+
+
+def _core_diff_pair(o: str, n: str) -> tuple[str, str]:
+    i = 0
+    while i < len(o) and i < len(n) and o[i] == n[i]:
+        i += 1
+    j = 0
+    while j < len(o) - i and j < len(n) - i and o[len(o) - 1 - j] == n[len(n) - 1 - j]:
+        j += 1
+    co = o[i:len(o) - j] if j else o[i:]
+    cn = n[i:len(n) - j] if j else n[i:]
+    return co.strip(), cn.strip()
+
+
+def _extract_edit_pairs(x: dict) -> tuple[set[tuple[str, str]], set[tuple[str, str]]]:
+    exact: set[tuple[str, str]] = set()
+    for r in (x.get('replacements') or []):
+        if isinstance(r, dict):
+            o = str(r.get('old') or '').strip()
+            n = str(r.get('new') or '').strip()
+            if o and n and o != n and len(o) <= 50 and len(n) <= 50:
+                exact.add((o, n))
+    for pat, fld in ((_CONTRADICT_SUG_RE, 'suggestion'), (_CONTRADICT_DESC_RE, 'description')):
+        for m in pat.finditer(str(x.get(fld) or '')):
+            o, n = m.group(1).strip(), m.group(2).strip()
+            if o and n and o != n:
+                exact.add((o, n))
+    core: set[tuple[str, str]] = set()
+    for o, n in exact:
+        co, cn = _core_diff_pair(o, n)
+        if len(co) >= 2 and len(cn) >= 2 and co != cn and co not in _CONTRADICT_STOP and cn not in _CONTRADICT_STOP:
+            core.add((co, cn))
+    return exact, core
+
+
+def _share_src_bigram(items_a: list[dict], items_b: list[dict]) -> bool:
+    toks_a: set[str] = set()
+    for x in items_a:
+        s = str(x.get('src_text') or '')
+        for m in re.findall(r'[\u3040-\u30ff\u4e00-\u9fffA-Za-z0-9]{2,}', s):
+            for k in range(len(m) - 1):
+                toks_a.add(m[k:k + 2])
+    if not toks_a:
+        return False
+    for x in items_b:
+        s = str(x.get('src_text') or '')
+        for m in re.findall(r'[\u3040-\u30ff\u4e00-\u9fffA-Za-z0-9]{2,}', s):
+            for k in range(len(m) - 1):
+                if m[k:k + 2] in toks_a:
+                    return True
+    return False
+
+
+def _pick_contradiction_winner(
+    a: str, b: str, items_ab: list[dict], items_ba: list[dict], full_zh: str
+) -> tuple[str, str, int, int, str]:
+    """返回 (win_dir, basis, count_a, count_b, count_term_pair)，win_dir 为 ab 或 ba。"""
+    gl_ab = any(_CONTRADICT_GLOSSARY_RE.search(f"{x.get('description') or ''} {x.get('b_reason') or ''}") for x in items_ab)
+    gl_ba = any(_CONTRADICT_GLOSSARY_RE.search(f"{x.get('description') or ''} {x.get('b_reason') or ''}") for x in items_ba)
+    ca_term, cb_term = _core_diff_pair(a, b)
+    if len(ca_term) >= 2 and len(cb_term) >= 2 and ca_term not in _CONTRADICT_STOP and cb_term not in _CONTRADICT_STOP:
+        qa, qb = ca_term, cb_term
+    else:
+        qa, qb = a, b
+    cnt_a = full_zh.count(qa) if full_zh else 0
+    cnt_b = full_zh.count(qb) if full_zh else 0
+    term_lbl = f'「{qa}」({cnt_a}次) vs 「{qb}」({cnt_b}次)'
+    if gl_ab and not gl_ba:
+        return 'ab', '术语表优先', cnt_a, cnt_b, term_lbl
+    if gl_ba and not gl_ab:
+        return 'ba', '术语表优先', cnt_a, cnt_b, term_lbl
+    if cnt_b > cnt_a:
+        return 'ab', '全文多数派', cnt_a, cnt_b, term_lbl
+    if cnt_a > cnt_b:
+        return 'ba', '全文多数派', cnt_a, cnt_b, term_lbl
+    def _rank_side(items):
+        multi = sum(1 for x in items if len(set(x.get('discovered_by') or [])) >= 2)
+        prob = sum(float(x.get('scorer_v2_prob') or 0.0) for x in items) / max(1, len(items))
+        first_loc = min((int(x.get('location')) if str(x.get('location') or '').isdigit() else 99999) for x in items)
+        return (len(items), multi, round(prob, 4), -first_loc)
+    return ('ab' if _rank_side(items_ab) >= _rank_side(items_ba) else 'ba'), '支持度优先', cnt_a, cnt_b, term_lbl
+
+
+def resolve_contradictions(issues: list[dict], full_zh: str = '') -> dict:
+    """拦截同份报告中反向互改冲突（A→B 与 B→A 同时处于有效态），按术语表/全文多数派只保留一方，另一方移入复核排除。"""
+    def _eligible_active(x: dict) -> bool:
+        if not isinstance(x, dict):
+            return False
+        if str(x.get('source') or 'translation') == 'original' or x.get('dup_of'):
+            return False
+        if '重复' in str(x.get('tier') or ''):
+            return False
+        return _is_active(x)
+
+    exact_map: dict[tuple[str, str], list[dict]] = {}
+    core_map: dict[tuple[str, str], list[dict]] = {}
+    for x in issues:
+        if not _eligible_active(x):
+            continue
+        ex, cr = _extract_edit_pairs(x)
+        for p in ex:
+            exact_map.setdefault(p, []).append(x)
+        for p in cr:
+            core_map.setdefault(p, []).append(x)
+
+    excluded_ids: list[str] = []
+    conflicts: list[dict] = []
+    seen_pairs: set[tuple[str, str]] = set()
+
+    def _demote_side(losers: list[dict], keep_a: str, keep_b: str, basis: str, term_lbl: str):
+        rsn = f'反向修改冲突排除（{basis}，{term_lbl}，统一保留「{keep_a}→{keep_b}」）'
+        for x in losers:
+            if not _eligible_active(x):
+                continue
+            if x.get('b_reason'):
+                x.setdefault('b_reason_orig', x['b_reason'])
+            x['display'] = 'archive'
+            x['verdict'] = '驳回'
+            x['b_verdict'] = '驳回'
+            x['review_verdict'] = '撤销'
+            x['tier'] = '不成立（复核撤销）'
+            x['review_reason'] = rsn
+            x['b_reason'] = rsn
+            x['contradiction_excluded'] = True
+            if x.get('id'):
+                excluded_ids.append(str(x['id']))
+
+    for kind, mp in (('core', core_map), ('exact', exact_map)):
+        for (a, b), ia in list(mp.items()):
+            if (b, a) not in mp or (a, b) in seen_pairs or (b, a) in seen_pairs:
+                continue
+            if kind == 'exact' and (len(a) < 2 or len(b) < 2):
+                continue
+            act_ab = [x for x in ia if _eligible_active(x)]
+            act_ba = [x for x in mp[(b, a)] if _eligible_active(x)]
+            if not act_ab or not act_ba:
+                continue
+            ids_ab = {id(x) for x in act_ab}
+            ids_ba = {id(x) for x in act_ba}
+            if ids_ab & ids_ba:
+                continue
+            if kind == 'core':
+                both_cons = all(_CONTRADICT_CONSIST_RE.search(str(x.get('type') or '')) for x in act_ab + act_ba)
+                if not (both_cons or _share_src_bigram(act_ab, act_ba)):
+                    continue
+            seen_pairs.add((a, b))
+            win, basis, ca, cb, term_lbl = _pick_contradiction_winner(a, b, act_ab, act_ba, full_zh)
+            if win == 'ab':
+                _demote_side(act_ba, a, b, basis, term_lbl)
+                conflicts.append({'kind': kind, 'keep': f'{a}→{b}', 'drop': f'{b}→{a}', 'basis': basis,
+                                  'counts': {a: ca, b: cb}, 'dropped_ids': [x.get('id') for x in act_ba]})
+            else:
+                _demote_side(act_ab, b, a, basis, term_lbl)
+                conflicts.append({'kind': kind, 'keep': f'{b}→{a}', 'drop': f'{a}→{b}', 'basis': basis,
+                                  'counts': {a: ca, b: cb}, 'dropped_ids': [x.get('id') for x in act_ab]})
+
+    return {'contradiction_pairs': len(conflicts), 'contradiction_excluded': len(excluded_ids),
+            'excluded_ids': excluded_ids, 'conflicts': conflicts}
+
+
+def _load_full_trans(parent: Path, trans_paths: list[Path] | None = None) -> str:
+    if trans_paths:
+        return '\n'.join(Path(tp).read_text(encoding='utf-8', errors='replace') for tp in trans_paths if Path(tp).is_file())
+    parts = []
+    for fn in ('译文_spec.txt', '译文_claims.txt'):
+        fp = parent / fn
+        if fp.is_file():
+            parts.append(fp.read_text(encoding='utf-8', errors='replace'))
+    if not parts and (parent / '译文_full.txt').is_file():
+        parts.append((parent / '译文_full.txt').read_text(encoding='utf-8', errors='replace'))
+    return '\n'.join(parts)
+
+
 def apply_to_file(
     reviewed_path: Path,
     src_paths: list[Path] | None = None,
     threshold: float | None = None,
     model_path: Path | None = None,
+    trans_paths: list[Path] | None = None,
+    contradictions_only: bool = False,
 ) -> dict:
     p = Path(reviewed_path)
     doc = json.loads(p.read_text(encoding="utf-8"))
     issues = doc.get("issues") if isinstance(doc, dict) else doc
     if not isinstance(issues, list):
         return {"ok": False, "error": "issues 格式无效"}
-    src_norm = ""
-    for sp in (src_paths or []):
-        sp = Path(sp)
-        if sp.is_file():
-            src_norm += _norm_ws(sp.read_text(encoding="utf-8", errors="replace"))
-    stats = apply_to_issues(issues, src_norm=src_norm, threshold=threshold, model_path=model_path)
+    if contradictions_only:
+        stats = {'mode': 'contradictions_only'}
+    else:
+        src_norm = ""
+        for sp in (src_paths or []):
+            sp = Path(sp)
+            if sp.is_file():
+                src_norm += _norm_ws(sp.read_text(encoding="utf-8", errors="replace"))
+        stats = apply_to_issues(issues, src_norm=src_norm, threshold=threshold, model_path=model_path)
+    full_zh = _load_full_trans(p.parent, trans_paths)
+    c_stats = resolve_contradictions(issues, full_zh=full_zh)
+    stats.update(c_stats)
     p.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
-    (p.parent / "_scorer_v2_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
+    if not contradictions_only:
+        (p.parent / "_scorer_v2_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
     return {"ok": True, **stats}
 
 
@@ -394,8 +589,17 @@ def main() -> int:
     ap.add_argument("--src", action="append", default=[], help="原文 txt 路径（可多次传入）")
     ap.add_argument("--threshold", type=float, default=None, help="判定阈值（默认取模型内置 0.175）")
     ap.add_argument("--model", default=None, help="scorer_v2_model.json 路径")
+    ap.add_argument("--trans", action="append", default=[], help="译文 txt 路径（用于反向冲突多数派统计）")
+    ap.add_argument("--contradictions-only", action="store_true", help="仅运行反向修改冲突拦截，不跑打分器")
     args = ap.parse_args()
-    res = apply_to_file(Path(args.issues), [Path(s) for s in args.src], args.threshold, Path(args.model) if args.model else None)
+    res = apply_to_file(
+        Path(args.issues),
+        [Path(s) for s in args.src],
+        args.threshold,
+        Path(args.model) if args.model else None,
+        trans_paths=[Path(t) for t in args.trans] if args.trans else None,
+        contradictions_only=args.contradictions_only,
+    )
     print(json.dumps(res, ensure_ascii=False))
     return 0 if res.get("ok") else 1
 

@@ -108,7 +108,14 @@ def auto_number_paragraphs(text: str, expected_count: int) -> dict[int, str]:
 
 
 def parse_claims(text: str) -> dict[int, str]:
-    """从权利要求文本中提取各条，返回 {claim_no: content}"""
+    """从权利要求文本中提取各条，返回 {claim_no: content}（49ef：优先复用 claim_mark.split_claims 统一实现）"""
+    try:
+        import claim_mark as _cm_gb
+        parsed = _cm_gb.split_claims(text, loose=True, keep_mark=True)
+        if parsed:
+            return {int(k): str(v).strip() for k, v in parsed.items() if str(v).strip()}
+    except Exception:
+        pass
     claims = {}
     # Match 【請求項N】/【権利要求N】/【权利要求N】/【N】 或 N、 pattern（支持日文纯数字方括号权项号）
     # 兼容半角方括号 [請求項N]/[权利要求N]/[技术方案N]/[技術方案N] 等译文变体
