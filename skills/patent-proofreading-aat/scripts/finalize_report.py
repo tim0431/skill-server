@@ -24,6 +24,7 @@
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -117,6 +118,46 @@ def main():
         steps.append(r)
         if r["rc"] != 0:
             failed.append("reapply_review")
+        # ── 1.6 打分器 v2 后置二值分栏 + 回填已生成的结构化修订
+        _sv2 = HERE / "apply_scorer_v2.py"
+        _sv2_m = HERE / "scorer_v2_model.json"
+        _rev_p = ws / "_final_issues_reviewed.json"
+        if (os.environ.get("PP_SCORER_V2", "1") != "0"
+                and _sv2.is_file() and _sv2_m.is_file() and _rev_p.is_file()):
+            sv2_cmd = [py, str(_sv2), "--issues", str(_rev_p)]
+            for _sf in ("原文_spec.txt", "原文_full.txt", "原文_claims.txt"):
+                _sp = find_one(ws, _sf)
+                if _sp:
+                    sv2_cmd += ["--src", str(_sp)]
+            r_sv2 = run("apply_scorer_v2", sv2_cmd)
+            steps.append(r_sv2)
+            if r_sv2["rc"] != 0:
+                failed.append("apply_scorer_v2")
+        _ag_p = ws / "_final_issues_reviewed.agent.json"
+        if _rev_p.is_file() and _ag_p.is_file():
+            try:
+                _ag_doc = json.loads(_ag_p.read_text(encoding="utf-8"))
+                _ag_by_id = {
+                    str(x.get("id")): x
+                    for x in (_ag_doc.get("issues") or [])
+                    if isinstance(x, dict) and x.get("id") and x.get("after_text")
+                }
+                if _ag_by_id:
+                    _rv_doc = json.loads(_rev_p.read_text(encoding="utf-8"))
+                    _copied = 0
+                    for _x in (_rv_doc.get("issues") or []):
+                        if not isinstance(_x, dict) or _x.get("after_text"):
+                            continue
+                        _prev = _ag_by_id.get(str(_x.get("id") or ""))
+                        if _prev:
+                            for _fk in ("replacements", "after_text", "revision_mode"):
+                                if _fk in _prev:
+                                    _x[_fk] = _prev[_fk]
+                            _copied += 1
+                    if _copied:
+                        _rev_p.write_text(json.dumps(_rv_doc, ensure_ascii=False, indent=1), encoding="utf-8")
+            except Exception:
+                pass
     # ── 2 排序
     reviewed = None
     for cand in ("_final_issues_reviewed.json", "_final_issues_weighted.json"):
@@ -132,6 +173,9 @@ def main():
         rank_cmd += ["--src-spec", str(_rs)]
     if _rc:
         rank_cmd += ["--src-claims", str(_rc)]
+    _b2f = find_one(ws, "_b2_verified.json")
+    if _b2f:
+        rank_cmd += ["--b2", str(_b2f)]
     r = run("rank_issues", rank_cmd)
     steps.append(r)
     if r["rc"] != 0:
