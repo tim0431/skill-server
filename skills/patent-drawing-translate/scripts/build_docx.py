@@ -98,11 +98,42 @@ def check_terms(figures, terms, variants_ok):
     for ja, cns in by_ja.items():
         if len(cns) == 1 and len(ja) >= 3 and JA_CHAR.search(ja) and not SENTENCE.search(ja) and ja not in glossary:
             glossary[ja] = next(iter(cns))
-    for term, tr in sorted(glossary.items(), key=lambda kv: -len(kv[0])):
-        if not tr:
-            continue
+    explicit_terms = {norm(k) for k, v in terms.items() if norm(k) and norm(k) not in skip and norm(v)}
+    kana_word = re.compile(r"^[\u30a0-\u30ff]+$")
+    ascii_word = re.compile(r"^[A-Za-z0-9]+$")
+    def _is_embedded_in_word(short_t, long_t):
+        # 仅当短词被包在更长的纯片假名/纯字母数字词内（如 インター⊂インターネット），
+        # 或长词来自显式术语表 terms 时，才视为词条覆盖而非复合词。
+        if long_t in explicit_terms:
+            return True
+        if kana_word.match(short_t):
+            for m in re.finditer(re.escape(short_t), long_t):
+                l_ch = long_t[m.start() - 1] if m.start() > 0 else ""
+                r_ch = long_t[m.end()] if m.end() < len(long_t) else ""
+                if (l_ch and kana_word.match(l_ch)) or (r_ch and kana_word.match(r_ch)):
+                    return True
+        if ascii_word.match(short_t):
+            for m in re.finditer(re.escape(short_t), long_t):
+                l_ch = long_t[m.start() - 1] if m.start() > 0 else ""
+                r_ch = long_t[m.end()] if m.end() < len(long_t) else ""
+                if (l_ch and ascii_word.match(l_ch)) or (r_ch and ascii_word.match(r_ch)):
+                    return True
+        return False
+
+    glossary_items = [(k, v) for k, v in sorted(glossary.items(), key=lambda kv: -len(kv[0])) if v]
+    for term, tr in glossary_items:
+        longer = [lt for lt, _ in glossary_items if len(lt) > len(term) and term in lt and _is_embedded_in_word(term, lt)]
         for no, ja, cn in cells:
-            if term in ja and tr not in cn:
+            if term not in ja:
+                continue
+            if longer:
+                masked = ja
+                for lt in longer:
+                    if lt in masked:
+                        masked = masked.replace(lt, "\x00" * len(lt))
+                if term not in masked:
+                    continue
+            if tr not in cn:
                 problems.append(f"{no}「{ja}」→「{cn}」：其中「{term}」应译作「{tr}」")
     return list(dict.fromkeys(problems))
 
