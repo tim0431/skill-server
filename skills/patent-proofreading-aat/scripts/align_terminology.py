@@ -61,6 +61,41 @@ def _frag(t, parent=''):
 
 
 _COMPOUND_MASKS = {'請求': ('請求項', '請求の範囲'), '重合体': ('共重合体',)}
+# 固定栏目或引用结构不计入单个词在正文中的出现次数。
+_SYMBOL_HEADING_JA = re.compile(r'(?m)^[ \t　]*(?:[【［\[][ \t　]*符号の説明[ \t　]*[】］\]]|符号の説明)[ \t　]*$')
+_SYMBOL_HEADING_ZH = re.compile(r'(?m)^[ \t　]*(?:[【［\[][ \t　]*附图(?:标记|标号)说明[ \t　]*[】］\]]|附图(?:标记|标号)说明)[ \t　]*$')
+_REF_JA = re.compile(r'請求項[ \t　]*(?P<first>\d{1,4})(?P<rest>(?:[ \t　]*(?:、|，|,|若しくは|もしくは|ないし|乃至|又は|または|及び|および|から|～|〜|－|–|-)[ \t　]*(?:請求項[ \t　]*)?\d{1,4})*)(?:[ \t　]*(?:の)?(?:いずれか(?:一項)?|何れか(?:一項)?|のうちの一項))?[ \t　]*に記載(?:の|された|する|される|されている|[、。])')
+_REF_ZH = re.compile(r'权利要求[ \t　]*\d{1,4}(?:[ \t　]*(?:、|，|,|或|及|和|至|到|～|〜|－|–|-)[ \t　]*(?:权利要求[ \t　]*)?\d{1,4})*(?:[ \t　]*(?:中)?(?:的)?(?:任意?一项|任一项|之一))?[ \t　]*(?:中)?[ \t　]*所述')
+_REF_ZH_SINGLE = re.compile(r'权利要求[ \t　]*(?P<num>\d{1,4})[ \t　]*(?:中)?[ \t　]*所述')
+
+
+def _without_fixed_context(text, term, target=False):
+    if term == '符号':
+        pattern = _SYMBOL_HEADING_ZH if target else _SYMBOL_HEADING_JA
+        # 保持换行和 span 偏移，便于从未改写的原文/译文准确取引文。
+        return pattern.sub(lambda m: ' ' * len(m[0]), text)
+    if term == '記載':
+        if target:
+            return _REF_ZH.sub(lambda m: m[0][:-2] + '  ', text)
+        return _REF_JA.sub(lambda m: m[0].replace('記載', '  '), text)
+    return text
+
+
+def fixed_phrase_preserves_translation(src, trans, suggestion):
+    """只兜底两种已定位的误报，不豁免编号、术语本体或其他内容错误。"""
+    words = re.findall(r'「([^」]+)」', suggestion or '')
+    if len(words) != 2:
+        return False
+    a, b = words
+    if _SYMBOL_HEADING_JA.fullmatch(src.strip()) and _SYMBOL_HEADING_ZH.fullmatch(trans.strip()):
+        return (a, b) in {('标记', '标号'), ('标号', '标记'),
+                          ('附图标记说明', '附图标号说明'), ('附图标号说明', '附图标记说明')} and a in trans
+    if (a, b) not in {('所述', '记作'), ('所述', '记载')}:
+        return False
+    ja, zh = list(_REF_JA.finditer(src)), list(_REF_ZH_SINGLE.finditer(trans))
+    return (len(ja) == len(zh) == 1 and not ja[0]['rest']
+            and not re.search(r'いずれか|何れか|のうち', ja[0][0])
+            and int(ja[0]['first']) == int(zh[0]['num']))
 
 
 def _detect_trans_lang(text):
@@ -107,7 +142,7 @@ def _mask_src_text(s, t, allk, parent=''):
 
 def _src_matches(s, t, allk, parent=''):
     """返回原文 s 中属于 t 的独立匹配 span 列表；纯片假名按假名词界匹配（防 メタ 命中 サンクメタル）。"""
-    ms = _mask_src_text(s, t, allk, parent=parent)
+    ms = _mask_src_text(_without_fixed_context(s, t), t, allk, parent=parent)
     if re.fullmatch(r'[ァ-ヿー・]+', t):
         pat = re.compile(r'(?<![ァ-ヿー])' + re.escape(t) + r'(?![ァ-ヿー])')
         return [m.span() for m in pat.finditer(ms)]
@@ -116,6 +151,7 @@ def _src_matches(s, t, allk, parent=''):
 
 def _valid_target_occ(z, v, r_zh, t, s, allk, parent=''):
     """校验译文段落 z 中对 v 的命中不是子串假阳性（Met/Meta in Thank-Metal、要求 in 权利要求、聚物 in 共聚物）。"""
+    z = _without_fixed_context(z, t, target=True) if _without_fixed_context(s, t) != s else z
     if re.search(r'[A-Za-z]', v):
         pat = re.compile(r'(?<![A-Za-z0-9])' + re.escape(v) + r'(?![A-Za-z0-9])')
         spans = [m.span() for m in pat.finditer(z)]
@@ -347,8 +383,9 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
         for u in P:
             s, z = units[u]
             n_src = len(_src_matches(s, t, allk, parent=info.get('parent', '')))
+            zz = _without_fixed_context(z, t, target=True) if _without_fixed_context(s, t) != s else z
             for v in opts:
-                c[v] += min(_count(z, v, opts), n_src)
+                c[v] += min(_count(zz, v, opts), n_src)
         live = [v for v in c if c[v] > 0]
         total_src = sum(len(_src_matches(units[u][0], t, allk, parent=info.get('parent', ''))) for u in P)
         if len(live) == 1 and c[live[0]] >= total_src:
@@ -375,6 +412,8 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
             s, z = units[u]
             prompt = ('【日文原文】\n' + s + '\n\n【中文译文】\n' + z + '\n\n【术语及出现次数】\n' +
                       '\n'.join('%s\t%d' % (t, n) for t, n in ts.items()))
+            if any(_without_fixed_context(s, t) != s for t in ts):
+                prompt += '\n只对齐正文独立用法；不要计入栏目标题「符号の説明」内的「符号」，也不要计入「請求項…に記載」引用套语内的「記載」。'
             err = None
             for _ in range(3):
                 try:
@@ -393,8 +432,13 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
                 for t, vs in (res or {}).items():
                     if t not in need_set or not isinstance(vs, list):
                         continue
-                    for v in vs:
-                        if isinstance(v, str) and v.strip() and v.strip() in z:
+                    s = units[u][0]
+                    spans = _src_matches(s, t, allk, parent=terms[t].get('parent', ''))
+                    if not spans:
+                        continue
+                    zz = _without_fixed_context(z, t, target=True) if _without_fixed_context(s, t) != s else z
+                    for v in vs[:len(spans)]:
+                        if isinstance(v, str) and v.strip() and v.strip() in zz:
                             votes[t][v.strip()].append(u)
                         else:
                             nul[t] += 1

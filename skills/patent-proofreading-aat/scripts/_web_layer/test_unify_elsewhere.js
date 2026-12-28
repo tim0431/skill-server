@@ -105,5 +105,41 @@ ok('仅参照提及不判跨处', isUnifyElsewhere({ claim_no: 10, source: 'tran
 ok('无锚点不判跨处', isUnifyElsewhere({ source: 'translation', suggestion: '权11 改为「X」。' }) === false);
 ok('段落本地不判跨处', isUnifyElsewhere({ para_no: 16, source: 'translation', suggestion: '【0016】改为「X」。' }) === false);
 
+
+// 2026-12-27：1aece881/b0886ef6 实测「改后误拼入整段」回归守卫
+const M_BIG_PARA = '（本公开的观点）对于上述的本公开，例如能够作为以下所示的观点来把握。[第1观点]一种L1_{0}型的FeNi有序合金。[第2观点]根据第1观点所述的合金。[第3观点]根据第2观点所述的合金。[第9观点]一种具有L1_{0}型的有序结构的L1_{0}型的FeNi有序合金的制造方法，包含：生成FeNi。';
+const M1 = {
+  para_no: 54, source: 'translation',
+  trans_text: '[第9观点]一种L1_{0}型的FeNi有序合金的制造方法，其是具有L1_{0}型的有序结构的L1_{0}型的FeNi有序合金的制造方法，包含：',
+  replacements: [{ old: '一种L1_{0}型的FeNi有序合金的制造方法，\n其是具有', new: '一种具有' }],
+  after_text: M_BIG_PARA,
+  suggestion: '将「一种L1_{0}型的FeNi有序合金的制造方法，其是具有」改为「一种具有」',
+};
+const m1_new = rvNewText(M1);
+ok('1aece881 SP032 换行词对命中且不拼整段', m1_new === '[第9观点]一种具有L1_{0}型的有序结构的L1_{0}型的FeNi有序合金的制造方法，包含：' && m1_new.indexOf('[第1观点]') < 0);
+
+const M2 = {
+  para_no: 6, source: 'translation',
+  trans_text: '为解决上述课题而完成的本发明的钽酸化合物分散液，并且含有元素X；及有机酸；该分散液通过动态光散射法测定的D50(体积累计基准)为100nm以下。',
+  replacements: [{ old: '及有机酸；该分散液通过动态光散射法测定的D50(体积累计基准)为100nm以下，', new: '及有机酸。该分散液通过动态光散射法测定的D50(体积累计基准)为100nm以下，' }],
+  after_text: '为解决上述课题而完成的本发明的钽酸化合物分散液，并且含有元素X；及有机酸。该分散液通过动态光散射法测定的D50(体积累计基准)为100nm以下。本发明的钽酸化合物分散液从保存稳定性优异的方面而言优选。另一段无关重复内容说明。',
+  suggestion: '将「及有机酸；该分散液通过」改为「及有机酸。该分散液通过」',
+};
+const m2_new = rvNewText(M2);
+ok('b0886ef6 SP031 句尾标点差异不拼整段', m2_new.indexOf('及有机酸。该分散液通过') >= 0 && m2_new.indexOf('另一段无关') < 0);
+
+const M3 = {
+  para_no: 61, source: 'translation',
+  trans_text: '另外，将相对于容许的X轴数值最接近积分范围的最小值的点至最接近最大值的点的Y轴数值之和的RMSD之比的最大值称为“RMSD基准值”。',
+  replacements: [
+    { old: '相对于容许的X轴数值最接近积分范围的最小值的点', new: '相对于X轴数值最接近积分范围的最小值的点' },
+    { old: '不存在的错位片段', new: '替换片段' },
+  ],
+  after_text: '将目视看到Y轴数值成为仅欲求出积分值的峰的数值而未与其他峰重叠的范围称为“RMSD范围”。使该RMSD范围包含于积分范围。另外，在一个积分范围中重叠有其他峰的情形时，可使RMSD范围为多个。另外，将相对于X轴数值最接近积分范围的最小值的点至最接近最大值的点的Y轴数值之和的RMSD之比的容许的最大值称为“RMSD基准值”。利用Excel规划求解功能进行拟合。',
+  suggestion: '将「相对于容许的X轴数值」改为「相对于X轴数值」，并将「RMSD之比的最大值」改为「RMSD之比的容许的最大值」',
+};
+const m3_new = rvNewText(M3);
+ok('b0886ef6 SP052 绝不把整段 after_text 塞进单句', m3_new.indexOf('RMSD范围') < 0 && m3_new.indexOf('Excel规划求解') < 0);
+
 console.log('通过 ' + pass + ' 例' + (fail ? '，失败 ' + fail + ' 例' : '，全部通过'));
 process.exit(fail ? 1 : 0);

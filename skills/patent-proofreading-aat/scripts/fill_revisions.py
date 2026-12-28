@@ -174,7 +174,10 @@ def fill_issues(issues: list, trans_maps: dict, chat_fn, batch_size: int = 25, l
             loc_i = None
         full_trg = (trans_maps.get(sc) or {}).get(loc_i) or it.get("trans_text") or ""
         full_trg = re.sub(r"^\s*[【\[]\s*[0-9０-９]{1,4}\s*[】\]]\s*", "", str(full_trg)).strip()
-        if not full_trg or not (it.get("suggestion") or "").strip():
+        sug_txt = (it.get("suggestion") or "").strip()
+        if not sug_txt and it.get("scorer_v2_action") == "rescued":
+            sug_txt = (it.get("description") or "").strip()
+        if not full_trg or not sug_txt:
             continue
         targets.append({
             "idx": len(targets) + 1,
@@ -182,7 +185,7 @@ def fill_issues(issues: list, trans_maps: dict, chat_fn, batch_size: int = 25, l
             "para": loc,
             "type": it.get("type") or "",
             "trg": full_trg,
-            "sug": it.get("suggestion") or "",
+            "sug": sug_txt,
             "desc": it.get("description") or "",
         })
     stats = {"candidates": len(targets), "filled": 0, "replacements": 0, "after_text": 0, "batches": 0, "errors": 0}

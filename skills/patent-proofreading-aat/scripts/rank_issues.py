@@ -171,8 +171,8 @@ def load_src(paths) -> str:
 
 
 def load_b2(path):
-    """B 回原文核证结论 → {(scope, 位置): verdict}。位置统一成整数段号/权项号。"""
-    out = {}
+    """B 回原文核证结论 → {'by_id': {issue_id: verdict}, 'by_loc': {(scope, 位置): verdict}}。"""
+    out = {"by_id": {}, "by_loc": {}}
     if not path or not Path(path).exists():
         return out
     d = json.loads(Path(path).read_text(encoding="utf-8-sig"))
@@ -180,13 +180,19 @@ def load_b2(path):
         for it in (d.get(key) or []):
             if not isinstance(it, dict):
                 continue
+            verdict = str(it.get("verdict") or "").strip()
+            if not verdict:
+                continue
+            iid = str(it.get("issue_id") or it.get("id") or "").strip()
+            if iid:
+                out["by_id"][iid] = verdict
             loc = it.get("location", it.get("paragraph", it.get("claim_no")))
             try:
                 loc = int(str(loc).strip("【】[] "))
             except (TypeError, ValueError):
                 continue
             scope = "claims" if str(it.get("scope") or "").startswith("claim") else "spec"
-            out[(scope, loc)] = str(it.get("verdict") or "").strip()
+            out["by_loc"][(scope, loc)] = verdict
     return out
 
 
@@ -221,9 +227,15 @@ def score_issue(issue, src_norm, b2) -> dict:
         proc.append("复核维持")
         total += W_REVIEW
 
-    # B 核证：只有 source_original 加分；translation_confirmed 是「B 否认该条」
+    # B 核证：优先按 issue_id 精确关联，缺 issue_id 时回退 (scope, loc)
     scope = "claims" if str(issue.get("scope") or "").startswith("claim") else "spec"
-    verdict = b2.get((scope, loc_of(issue)))
+    iid = str(issue.get("id") or issue.get("issue_id") or "").strip()
+    if isinstance(b2, dict) and ("by_id" in b2 or "by_loc" in b2):
+        verdict = (b2.get("by_id") or {}).get(iid) if iid else None
+        if not verdict:
+            verdict = (b2.get("by_loc") or {}).get((scope, loc_of(issue)))
+    else:
+        verdict = (b2 or {}).get((scope, loc_of(issue)))
     b_source_ok = verdict == "source_original"
     b_denied = verdict == "translation_confirmed"
     # v4.3.5：B 的两种结论对「原文类」与「译文类」方向相反，不能一刀切。
@@ -319,7 +331,7 @@ def main() -> int:
         print("[WARN] 未提供可读的原文（--src-spec/--src-claims）："
               "「逐字原文」闸门对全部条目计 0 分，确信度会整体偏低。"
               "请确认路径；若本就需要单语模式，可忽略。", file=sys.stderr)
-    if args.b2 and not b2:
+    if args.b2 and not (b2.get("by_id") or b2.get("by_loc")):
         print(f"[WARN] {args.b2} 未解析出任何核证结论：B 回原文核证这一路（1.5 分）未计入。",
               file=sys.stderr)
 
@@ -357,9 +369,12 @@ def main() -> int:
             skipped += 1
             continue
         _k = ("claims" if str(i.get("scope") or "").startswith("claim") else "spec", loc_of(i))
-        _b2 = {} if _loc_count.get(_k, 0) > 1 else b2
+        _iid = str(i.get("id") or i.get("issue_id") or "").strip()
+        _has_id_b2 = bool(_iid and _iid in (b2.get("by_id") or {}))
+        _ambig = (_loc_count.get(_k, 0) > 1) and (not _has_id_b2)
+        _b2 = {"by_id": b2.get("by_id") or {}, "by_loc": {} if _loc_count.get(_k, 0) > 1 else (b2.get("by_loc") or {})}
         rec = score_issue(i, src, _b2)
-        rec["b2_ambiguous"] = _loc_count.get(_k, 0) > 1
+        rec["b2_ambiguous"] = _ambig
         rec["issue"] = i
         rec["bucket"] = bucket_of(rec)
         rows.append(rec)
@@ -376,7 +391,8 @@ def main() -> int:
         "excluded": skipped,
         "summary": summary,
         "items": [{k: v for k, v in r.items() if k != "issue"} |
-                  {"location": r["issue"].get("location") or r["issue"].get("paragraph"),
+                  {"id": r["issue"].get("id") or r["issue"].get("issue_id") or "",
+                   "location": r["issue"].get("location") or r["issue"].get("paragraph"),
                    "type": r["issue"].get("type"),
                    "description": r["issue"].get("description")}
                   for r in rows],

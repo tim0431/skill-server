@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""apply_scorer_v2.py —— 零依赖纯 Python 打分器 v2（GBT2）复核后置二值分栏器。
+
+原则：
+- 严格二值输出：只留「需要改」与「复核排除」，绝不引入「待核验 / 可选润色」等中间态；
+- 硬护栏保护：永不动 source=original、dup_of 重复项；永不捞回硬驳回条目（引文不存在、固定套语、权利要求拆句、白名单虚词、改前改后相同、复核明言无需修改/不属缺陷）；
+- 零外部依赖（纯 Python 标准库，无 numpy），单案耗时 < 10 ms、0 token。
+"""
+from __future__ import annotations
+
+import argparse
+import bisect
+import difflib
+import json
+import math
+import os
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_MODEL = HERE / "scorer_v2_model.json"
+
+ROUTES = ["A1", "A2", "M", "T", "G", "P", "C", "L", "D"]
+TYPE_RULES = [
+    ("漏译", r"漏译|漏句|缺译"),
+    ("多译", r"多译|增译"),
+    ("数字编号", r"数字|数值|编号|附图标记|符号|单位|上下标"),
+    ("错译", r"错译|误译|译错"),
+    ("术语", r"术语"),
+    ("平行句型", r"平行句|句型|表述不统一|一致性"),
+    ("语体", r"语体|句式|欧化|措辞|表达"),
+    ("语病", r"病句|语法|句子不成立|残缺|杂糅|搭配"),
+    ("关系", r"施受|修饰|关系|限定|情态|范围|管辖|量化|保护范围"),
+    ("标点格式", r"标点|格式|括号|全半角"),
+]
+KW = {
+    "kw_语病": r"语病|成分残缺|读不通|句式杂糅|搭配不当|不成立",
+    "kw_漏译": r"漏译|未译|缺译",
+    "kw_错译": r"错译|误译|意思不同|含义不同|理解错",
+    "kw_关系": r"施受|修饰|管辖|限定|情态|被动|主动",
+    "kw_措辞": r"仅措辞|措辞|更顺|润色|偏好|更地道|更自然|风格",
+    "kw_无需": r"无需|无须|不必|保留现译|无误|正确",
+    "kw_同档": r"同档|同义|均可|皆可",
+    "kw_套语": r"固定句式|套语|栏目|标题",
+    "kw_统一": r"统一|一致|不一致|前后",
+    "kw_原文即": r"原文即|原文本身|忠实原文|照译",
+    "kw_数字": r"数字|数值|编号|单位|范围",
+    "kw_术语表": r"术语表|客户",
+    "kw_依据": r"依据：|原文「",
+}
+FUNC_CHARS = set("的地得了在中于和与及以等之其所而或并且对把被将从向为是也都就")
+HARD_REJECT_RE = re.compile(
+    r"不存在|无引用|固定套语|句中加句号|写法相同|白名单|无需修改|无须修改|不属缺陷|译文正确|改前改后一致|脚本预驳回"
+)
+
+
+def _norm_ws(s: str) -> str:
+    return re.sub(r"\s+", "", str(s or ""))
+
+
+def _routes_of(x: dict) -> set[str]:
+    rs: set[str] = set()
+    dbs = x.get("discovered_by") or []
+    if isinstance(dbs, str):
+        dbs = [dbs]
+    for t in dbs:
+        u = str(t).upper()
+        if "EXPAND" in u:
+            rs.add("EXPAND")
+            continue
+        if "DET_AUDIT" in u:
+            rs.add("DET")
+            continue
+        m = re.search(r"(A1|A2)", u)
+        if m:
+            rs.add(m.group(1))
+            continue
+        m = (
+            re.match(r"(?:AGENT)?([MTGPCLD])\b", u)
+            or re.match(r"(?:AGENT)?([MTGPCLD])[-_]", u)
+            or re.fullmatch(r"(?:AGENT)?([MTGPCLD])", u)
+        )
+        if m:
+            rs.add(m.group(1))
+    return rs
+
+
+def _type_class(x: dict) -> str:
+    t = f"{x.get('type') or ''} {x.get('type_agent') or ''}"
+    for name, pat in TYPE_RULES:
+        if re.search(pat, t):
+            return name
+    return "其他"
+
+
+def _parse_change(x: dict) -> dict | None:
+    olds, news = [], []
+    for r in x.get("replacements") or []:
+        if isinstance(r, dict):
+            olds.append(str(r.get("old") or ""))
+            news.append(str(r.get("new") or ""))
+    if not olds:
+        m = re.search(r"将「([\s\S]*?)」改为「([\s\S]*?)」", str(x.get("suggestion") or ""))
+        if m:
+            olds, news = [m.group(1)], [m.group(2)]
+    o, n = "".join(olds), "".join(news)
+    if not o and not n:
+        return None
+    sm = difflib.SequenceMatcher(None, o, n)
+    changed = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag != "equal":
+            changed.append(o[i1:i2] + n[j1:j2])
+    ch = "".join(changed)
+    return {
+        "len_old": len(o),
+        "len_new": len(n),
+        "edit_chars": len(ch),
+        "ratio": sm.ratio() if (o or n) else 1.0,
+        "func_only": bool(ch) and all(c in FUNC_CHARS or not c.strip() or re.match(r"[，,。、；;：:]", c) for c in ch),
+    }
+
+
+def _diff_parts(x: dict) -> tuple[str, str]:
+    olds, news = [], []
+    for r in x.get("replacements") or []:
+        if isinstance(r, dict):
+            olds.append(str(r.get("old") or ""))
+            news.append(str(r.get("new") or ""))
+    if not olds:
+        m = re.search(r"将「([\s\S]*?)」改为「([\s\S]*?)」", str(x.get("suggestion") or ""))
+        if m:
+            olds, news = [m.group(1)], [m.group(2)]
+    o, n = "".join(olds), "".join(news)
+    dels, ins = [], []
+    if o or n:
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, o, n, autojunk=False).get_opcodes():
+            if tag != "equal":
+                dels.append(o[i1:i2])
+                ins.append(n[j1:j2])
+    return "".join(dels), "".join(ins)
+
+
+def _unit_of(x: dict) -> tuple[str, int | None]:
+    sc = "claims" if str(x.get("scope") or "").startswith("claim") else "spec"
+    v = x.get("claim_no") if sc == "claims" else x.get("paragraph")
+    if v in (None, "", "None"):
+        v = x.get("location")
+    m = re.search(r"\d+", str(v or ""))
+    return sc, (int(m.group(0)) if m else None)
+
+
+def _sigmoid(z: float) -> float:
+    if z >= 30.0:
+        return 1.0
+    if z <= -30.0:
+        return 0.0
+    return 1.0 / (1.0 + math.exp(-z))
+
+
+class ScorerV2:
+    def __init__(self, model_path: Path | None = None):
+        p = Path(model_path) if model_path else DEFAULT_MODEL
+        self.cfg = json.loads(p.read_text(encoding="utf-8"))
+        self.fn: list[str] = self.cfg["feat_names"]
+        self.prior: float = float(self.cfg["prior"])
+        self.a: float = float(self.cfg["te_smooth"])
+        self.te_pat: dict = self.cfg["te_pat"]
+        self.te_sig: dict = self.cfg["te_sig"]
+        self.base: float = float(self.cfg["base"])
+        self.lr: float = float(self.cfg["lr"])
+        self.edges: list[list[float]] = self.cfg["edges"]
+        self.trees: list = self.cfg["trees"]
+        self.default_threshold: float = float(self.cfg.get("default_threshold", 0.175))
+
+    def _build_vec(self, x: dict, unit_cands: int, n_pool: int, src_verbatim: bool) -> list[float]:
+        f: dict[str, float] = {}
+        rs = _routes_of(x)
+        core = rs & set(ROUTES)
+        for r in ROUTES + ["EXPAND", "DET"]:
+            f[f"route_{r}"] = 1.0 if r in rs else 0.0
+        f["n_routes"] = float(len(core))
+        f["multi_route"] = 1.0 if len(core) >= 2 else 0.0
+        f["only_P"] = 1.0 if core == {"P"} else 0.0
+        f["only_M"] = 1.0 if core == {"M"} else 0.0
+        tc = _type_class(x)
+        for name, _ in TYPE_RULES + [("其他", "")]:
+            f[f"type_{name}"] = 1.0 if tc == name else 0.0
+        lv = str(x.get("level") or "B").upper()[:1]
+        for v in "ABC":
+            f[f"level_{v}"] = 1.0 if lv == v else 0.0
+        br = str(x.get("b_review") or "")
+        for v in ("成立", "降级", "驳回"):
+            f[f"b_{v}"] = 1.0 if br == v else 0.0
+        bv = str(x.get("b_vote") or "")
+        f["vote_flip_keep"] = 1.0 if bv.startswith("驳回/") and not bv.endswith("驳回") else 0.0
+        f["vote_double_rej"] = 1.0 if bv == "驳回/驳回" else 0.0
+        rv = str(x.get("review_verdict") or "")
+        f["rv_keep"] = 1.0 if rv.startswith("维持") else 0.0
+        f["rv_withdraw"] = 1.0 if rv.startswith("撤销") else 0.0
+        f["qc_yes"] = 1.0 if str(x.get("review_quote_check") or "").startswith("是") else 0.0
+        sck = str(x.get("review_src_check") or "")
+        f["src_support"] = 1.0 if sck.startswith("支持") else 0.0
+        f["src_nosupport"] = 1.0 if sck.startswith("不支持") else 0.0
+        tier = str(x.get("tier") or "")
+        for key, pat in (
+            ("tier_建议改", r"^建议改"),
+            ("tier_单源维持", r"复核维持"),
+            ("tier_建议不改", r"建议不改"),
+            ("tier_撤销", r"撤销|不成立"),
+            ("tier_C级", r"C级"),
+            ("tier_单语", r"单语"),
+            ("tier_不展示", r"不展示"),
+        ):
+            f[key] = 1.0 if re.search(pat, tier) else 0.0
+        f["mono_hint"] = 1.0 if x.get("route_class") == "mono_hint" else 0.0
+        n_m = x.get("n_merged")
+        if n_m is None:
+            n_m = len(x.get("merged_ids") or [])
+        f["n_merged"] = float(min(int(n_m or 0), 5))
+        f["has_src"] = 1.0 if str(x.get("src_text") or "").strip() else 0.0
+        f["src_verbatim"] = 1.0 if src_verbatim else 0.0
+        f["scope_claims"] = 1.0 if str(x.get("scope") or "").startswith("claim") else 0.0
+        chg = _parse_change(x)
+        f["has_fix"] = 1.0 if chg else 0.0
+        f["edit_chars_log"] = math.log1p(chg["edit_chars"]) if chg else 0.0
+        f["fix_ratio"] = chg["ratio"] if chg else 1.0
+        f["func_only"] = 1.0 if (chg and chg["func_only"]) else 0.0
+        f["trans_len_log"] = math.log1p(len(str(x.get("trans_text") or "")))
+        txt = f"{x.get('b_reason') or ''} {x.get('description') or ''}"
+        for k, pat in KW.items():
+            f[k] = 1.0 if re.search(pat, txt) else 0.0
+        f["unit_cands_log"] = math.log1p(unit_cands)
+        f["pool_log"] = math.log1p(n_pool)
+        d, n = _diff_parts(x)
+        f["chg_del_only"] = 1.0 if d and not n else 0.0
+        f["chg_ins_only"] = 1.0 if n and not d else 0.0
+        f["chg_sub"] = 1.0 if d and n else 0.0
+
+        vec = [f.get(k, 0.0) for k in self.fn]
+        k_pat = f"{d[:6]}→{n[:6]}" if (d or n) else ""
+        k_sig = f"{tc}|{'+'.join(sorted(core))}|{br}"
+        for k, tbl in ((k_pat, self.te_pat), (k_sig, self.te_sig)):
+            if not k or k not in tbl:
+                vec.extend([self.prior, 0.0])
+            else:
+                s_val, n_val = tbl[k]
+                vec.extend([(s_val + self.a * self.prior) / (n_val + self.a), math.log1p(max(n_val, 0.0))])
+        return vec
+
+    def predict_vec(self, vec: list[float]) -> float:
+        bins = [bisect.bisect_right(self.edges[j], vec[j]) for j in range(len(vec))]
+        score = self.base
+        lr = self.lr
+        for node in self.trees:
+            while isinstance(node, list):
+                node = node[2] if bins[node[0]] <= node[1] else node[3]
+            score += lr * node
+        return _sigmoid(score)
+
+    def score_issue(self, x: dict, unit_cands: int, n_pool: int, src_verbatim: bool) -> float:
+        return self.predict_vec(self._build_vec(x, unit_cands, n_pool, src_verbatim))
+
+
+def _is_hard_blocked(x: dict) -> bool:
+    if str(x.get("b_vote") or "") == "script":
+        return True
+    if str(x.get("review_quote_check") or "").strip().startswith("否"):
+        return True
+    if x.get("m_nosrc_archived"):
+        return True
+    rsn = f"{x.get('b_reason') or ''} {x.get('review_reason') or ''}"
+    return bool(HARD_REJECT_RE.search(rsn))
+
+
+def _is_active(x: dict) -> bool:
+    disp = str(x.get("display") or "")
+    if disp in ("hidden", "archive"):
+        return False
+    tier = str(x.get("tier") or "")
+    if any(k in tier for k in ("不展示", "不成立", "建议不改", "原文待确认", "重复")):
+        return False
+    rv = str(x.get("review_verdict") or "")
+    if rv.startswith("撤销") or rv.startswith("驳回"):
+        return False
+    return True
+
+
+def apply_to_issues(
+    issues: list[dict],
+    src_norm: str = "",
+    threshold: float | None = None,
+    model_path: Path | None = None,
+) -> dict:
+    """原地对 _final_issues_reviewed.json 的 issues 列表执行打分器 v2 二值分栏（需要改 / 复核排除）。"""
+    scorer = ScorerV2(model_path)
+    th = scorer.default_threshold if threshold is None else float(threshold)
+    eligible = [
+        x for x in issues
+        if isinstance(x, dict)
+        and str(x.get("source") or "translation") != "original"
+        and not x.get("dup_of")
+        and "重复" not in str(x.get("tier") or "")
+    ]
+    n_pool = len(eligible)
+    unit_cnt = Counter(_unit_of(x) for x in eligible)
+
+    stats = {
+        "model_version": scorer.cfg.get("version", "scorer-v2"),
+        "threshold": th,
+        "eligible": n_pool,
+        "kept_active": 0,
+        "demoted_to_excluded": 0,
+        "rescued_to_active": 0,
+        "hard_blocked_skipped": 0,
+        "rescued_ids": [],
+        "demoted_ids": [],
+    }
+    for x in eligible:
+        sq = _norm_ws(x.get("src_text") or "")
+        src_v = bool(sq and src_norm and sq in src_norm) if "src_verbatim" not in x else bool(x["src_verbatim"])
+        p = scorer.score_issue(x, unit_cnt[_unit_of(x)], n_pool, src_v)
+        x["scorer_v2_prob"] = round(p, 4)
+        was_active = _is_active(x)
+        if was_active:
+            if p < th:
+                if x.get("b_reason"):
+                    x["b_reason_orig"] = x["b_reason"]
+                x["display"] = "archive"
+                x["verdict"] = "驳回"
+                x["b_verdict"] = "驳回"
+                x["review_verdict"] = "撤销"
+                x["tier"] = "不成立（复核撤销）"
+                x["review_reason"] = f"打分器 v2 复核排除（分值 {p:.2f} < {th:.3f}）"
+                x["b_reason"] = x["review_reason"]
+                x["scorer_v2_action"] = "demoted"
+                stats["demoted_to_excluded"] += 1
+                if x.get("id"):
+                    stats["demoted_ids"].append(x["id"])
+            else:
+                x["scorer_v2_action"] = "kept"
+                stats["kept_active"] += 1
+        else:
+            if p >= th:
+                if _is_hard_blocked(x) or not str(x.get("trans_text") or "").strip():
+                    x["scorer_v2_action"] = "hard_blocked"
+                    stats["hard_blocked_skipped"] += 1
+                else:
+                    if x.get("b_reason"):
+                        x["b_reason_orig"] = x["b_reason"]
+                    x["display"] = "main"
+                    x["verdict"] = "成立"
+                    x["b_verdict"] = "成立"
+                    x["review_verdict"] = "维持"
+                    x["tier"] = "单源·复核维持"
+                    x["review_reason"] = f"打分器 v2 复核维持（分值 {p:.2f} ≥ {th:.3f}）"
+                    x["b_reason"] = x["review_reason"]
+                    x["scorer_v2_action"] = "rescued"
+                    stats["rescued_to_active"] += 1
+                    if x.get("id"):
+                        stats["rescued_ids"].append(x["id"])
+            else:
+                x["scorer_v2_action"] = "stayed_excluded"
+    return stats
+
+
+def apply_to_file(
+    reviewed_path: Path,
+    src_paths: list[Path] | None = None,
+    threshold: float | None = None,
+    model_path: Path | None = None,
+) -> dict:
+    p = Path(reviewed_path)
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    issues = doc.get("issues") if isinstance(doc, dict) else doc
+    if not isinstance(issues, list):
+        return {"ok": False, "error": "issues 格式无效"}
+    src_norm = ""
+    for sp in (src_paths or []):
+        sp = Path(sp)
+        if sp.is_file():
+            src_norm += _norm_ws(sp.read_text(encoding="utf-8", errors="replace"))
+    stats = apply_to_issues(issues, src_norm=src_norm, threshold=threshold, model_path=model_path)
+    p.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    (p.parent / "_scorer_v2_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
+    return {"ok": True, **stats}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="打分器 v2 后置二值分栏器（零依赖纯 Python）")
+    ap.add_argument("--issues", required=True, help="_final_issues_reviewed.json 路径")
+    ap.add_argument("--src", action="append", default=[], help="原文 txt 路径（可多次传入）")
+    ap.add_argument("--threshold", type=float, default=None, help="判定阈值（默认取模型内置 0.175）")
+    ap.add_argument("--model", default=None, help="scorer_v2_model.json 路径")
+    args = ap.parse_args()
+    res = apply_to_file(Path(args.issues), [Path(s) for s in args.src], args.threshold, Path(args.model) if args.model else None)
+    print(json.dumps(res, ensure_ascii=False))
+    return 0 if res.get("ok") else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

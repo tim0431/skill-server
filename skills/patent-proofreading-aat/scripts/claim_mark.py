@@ -1,3 +1,5 @@
+import os
+from pathlib import Path
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """权项起始标记的唯一实现（runner.py 与 scripts/*.py 共用）。
@@ -44,6 +46,7 @@ CLAIM_SECTION_TITLES = frozenset({
     "特許請求の範囲", "請求の範囲", "権利請求の範囲",
     "权利要求书", "權利要求書", "権利要求書",
     "权利要求", "權利要求", "権利要求",
+    "クレーム", "クレーム一覧", "CLAIMS", "Claims", "claims",
 })
 
 DOC_TITLE_PREFIXES = ("【書類名】", "[文件名]", "[書類名]", "【文件名】", "書類名")
@@ -73,8 +76,8 @@ _FW2HW = textnorm.FW_DIGITS
 # 只有在整篇文档兜底时才允许用到；弱标记（【N】/ N、）在正文里太常见，
 # 必须先把范围收敛到权项区再用。
 CLAIM_PATTERNS = (
-    (re.compile(r"^【(?:权利要求|請求項|権利要求)\s*([0-9]+)】\s*"), True),
-    (re.compile(r"^[\[［](?:权利要求|請求項|権利要求)\s*([0-9]+)[\]］]\s*"), True),
+    (re.compile(r"^【(?:权利要求|請求項|権利要求|技术方案|技術方案)\s*([0-9]+)】\s*"), True),
+    (re.compile(r"^[\[［](?:权利要求|請求項|権利要求|技术方案|技術方案)\s*([0-9]+)[\]］]\s*"), True),
     (re.compile(r"^[（(](?:附记|附記)\s*([0-9]+)[）)]\s*"), True),
     (re.compile(r"^(?:附记|附記)\s*([0-9]+)\s*[、.．:：]?\s*"), True),
     # 日文补正書常见【１】（補正あり）——无「請求項」字样，只有【N】。
@@ -209,10 +212,17 @@ def split_claims_list(text, loose=True, keep_mark=False):
     style = pick_style(lines, loose=loose)
     if style is None:
         return []
-    pat = CLAIM_PATTERNS[style][0]
+    pat, is_strong = CLAIM_PATTERNS[style]
+    extra_claim_pats = [CLAIM_PATTERNS[0][0], CLAIM_PATTERNS[1][0]] if not is_strong else []
     out, no, buf = [], None, []
     for line in lines:
-        m = pat.match(norm_line(line.strip()))
+        nl = norm_line(line.strip())
+        m = pat.match(nl)
+        if not m and extra_claim_pats:
+            for sp in extra_claim_pats:
+                m = sp.match(nl)
+                if m:
+                    break
         if m:
             if no is not None:
                 out.append((no, "\n".join(buf).strip()))
@@ -221,6 +231,19 @@ def split_claims_list(text, loose=True, keep_mark=False):
             buf.append(line)
     if no is not None:
         out.append((no, "\n".join(buf).strip()))
+    # 若首条识别出的权项号为 2（如开头漏标「1、」），尝试从其前正文恢复无项号首项权1
+    if os.environ.get("PP_CLAIM1_UNNUM", "1") != "0" and out and out[0][0] == 2:
+        pre_lines = []
+        for ln in lines:
+            if pat.match(norm_line(ln.strip())):
+                break
+            s_ln = ln.strip()
+            if not s_ln or is_claim_section_title(s_ln) or is_section_end_title(s_ln):
+                continue
+            pre_lines.append(ln)
+        pre_body = "\n".join(pre_lines).strip()
+        if len(pre_body) >= 15 and re.search(r"一种|其特征在于|包括|具备|方法|装置|系统|所述|を備え|ことを特徴", pre_body):
+            out.insert(0, (1, pre_body))
     # 编号重复且后一条只有编号没有正文（Word 自动编号残留的空行「1、」）：丢掉空的那条，
     # 否则 split_claims 的 dict 会让它覆盖真正的权1（235540 实测：权1 变空串，引用基础/符号对等全项误报）。
     body = {}

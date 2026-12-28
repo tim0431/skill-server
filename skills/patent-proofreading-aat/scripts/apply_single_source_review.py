@@ -320,6 +320,8 @@ def main():
                          "_rejected_review_items.json）。复核『成立』者恢复为交付条目")
     ap.add_argument("--no-dedup", action="store_true",
                     help="跳过同位置同类型重复登记标记（dup_of），供 AAT 保留全部重复条目")
+    ap.add_argument("--simulate-mono-hide", action="store_true",
+                    help="只读模拟：不修改默认交付产物，额外模拟将 route_class==mono_hint 条目降档归档(TIER_MONO/archive)后的第三口径统计")
     ap.add_argument("-o", "--output-dir", required=True)
     args = ap.parse_args()
 
@@ -525,6 +527,16 @@ def main():
             else:
                 tier = TIER_DROP if is_mono else (
                     TIER_SINGLE_DROP if i["single_source"] else TIER_WITHDRAWN)
+        elif i.get("m_nosrc_archived"):
+            # B 回填后仍无有效日文原文依据的单路 M 条目：降档归档（仍落盘保留，不出主表）
+            tier = TIER_MONO
+            i["display"] = "archive"
+            i["review_status"] = "单路M无原文依据（留档不出主表）"
+        elif i.get("subj_archived"):
+            # EXP 6：单路主观类（病句/语体/施受/句型/平行句）降参考栏（落盘保留，不出主表）
+            tier = TIER_MONO
+            i["display"] = "archive"
+            i["review_status"] = "单路主观类降参考栏（留档不出主表）"
         elif is_mono and not i.get("b_review"):
             # 2026-12-02：统一 B 已逐条回原文核证过的仅 M 条目，按 B 结论分档，不再降为单语提示
             tier = TIER_MONO
@@ -661,6 +673,58 @@ def main():
         "rejected_overturned": len(restored),
         "rejected_confirmed": len(confirmed),
     }
+
+    if args.simulate_mono_hide:
+        import copy as _copy
+        sim_issues = _copy.deepcopy(issues)
+        hidden_ids = []
+        hidden_no_src = 0
+        hidden_with_src = 0
+        default_main = 0
+        sim_main = 0
+        for orig_i, sim_i in zip(issues, sim_issues):
+            is_orig_main = (
+                not orig_i.get("dup_of")
+                and orig_i.get("display") not in ("hidden", "archive")
+                and orig_i.get("tier") not in (TIER_SINGLE_DROP, TIER_WITHDRAWN, TIER_DROP, TIER_MONO)
+            )
+            if is_orig_main:
+                default_main += 1
+            if sim_i.get("route_class") == "mono_hint" and is_orig_main:
+                sim_i["tier"] = TIER_MONO
+                sim_i["display"] = "archive"
+                sim_i["review_status"] = "模拟降档·单语提示（留档不进主表）"
+                hidden_ids.append(sim_i.get("id") or f"loc:{sim_i.get('paragraph') or sim_i.get('claim_no')}")
+                if str(sim_i.get("src_text") or "").strip():
+                    hidden_with_src += 1
+                else:
+                    hidden_no_src += 1
+            is_sim_main = (
+                not sim_i.get("dup_of")
+                and sim_i.get("display") not in ("hidden", "archive")
+                and sim_i.get("tier") not in (TIER_SINGLE_DROP, TIER_WITHDRAWN, TIER_DROP, TIER_MONO)
+            )
+            if is_sim_main:
+                sim_main += 1
+        sim_out = {
+            "mode": "simulate_mono_hide_readonly",
+            "default_main_count": default_main,
+            "simulated_main_count": sim_main,
+            "mono_hidden_count": len(hidden_ids),
+            "mono_hidden_no_src_text": hidden_no_src,
+            "mono_hidden_with_src_text": hidden_with_src,
+            "mono_hidden_ids": hidden_ids,
+            "simulated_issues": sim_issues,
+        }
+        (out / "_mono_hide_simulation.json").write_text(
+            json.dumps(sim_out, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        print(
+            f"[SIMULATE] mono_hide 只读模拟完成：主表 {default_main} → {sim_main} 条"
+            f"（降档归档 {len(hidden_ids)} 条：无 src_text {hidden_no_src} / 有 src_text {hidden_with_src}），"
+            f"已写出 _mono_hide_simulation.json（未改写默认交付产物）"
+        )
+        return 0
 
     (out / "_final_issues_reviewed.json").write_text(
         json.dumps({"issues": issues,

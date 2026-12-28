@@ -886,6 +886,147 @@ def _():
     assert len(rev) == 2 and all(not i.get('dup_of') for i in rev), rev
 
 
+@case('术语对齐：栏目固定标题和权项引用不与同形正文术语混比')
+def _():
+    import align_terminology as at
+    p = make_pair('term_fixed_context', n=4)
+    source = ['同一の符号を付す。', '符号を表示する。',
+              '説明文の内容を記載する。\n【符号の説明】', '説明文を次のように記載する。']
+    trans = ['赋予相同的标号。', '显示代号。', '记载说明文的内容。\n附图标记说明', '如下记载说明文。']
+    (p / '原文_spec.txt').write_text('\n'.join(f'【{n:04d}】{b}' for n, b in enumerate(source, 1)), encoding='utf-8')
+    (p / '译文_spec.txt').write_text('\n'.join(f'【{n:04d}】{b}' for n, b in enumerate(trans, 1)), encoding='utf-8')
+    (p / '原文_claims.txt').write_text('【請求項1】\n装置を備える。\n【請求項2】\n請求項１に記載の装置。\n', encoding='utf-8')
+    (p / '译文_claims.txt').write_text('1、具备装置。\n2、如权利要求1所述的装置。\n', encoding='utf-8')
+    (p / 'candidates.csv').write_text('original\n符号\n記載\n', encoding='utf-8')
+    seen = []
+    def chat(_, prompt):
+        req = prompt.split('【术语及出现次数】\n')[1].splitlines()
+        req = {line.split('\t')[0] for line in req if '\t' in line}
+        seen.append((req, prompt))
+        # 刻意给出原文该段里没有独立出现的「符号」词条，脚本也不能采纳。
+        return json.dumps({'符号': ['标号' if '标号' in prompt else '代号' if '代号' in prompt else '标记'],
+                           '記載': ['所述' if '权利要求1所述' in prompt else '记载']}, ensure_ascii=False)
+    at.build(p, chat=chat, workers=1, log=lambda _: None)
+    spec = json.loads((p / '_term_variants_spec.json').read_text())['issues']
+    claims = json.loads((p / '_term_variants_claims.json').read_text())['issues']
+    assert not claims, claims
+    assert not any(i.get('paragraph') == 3 for i in spec), spec
+    assert any(i.get('paragraph') in (1, 2) and '符号' in i['description'] for i in spec), spec
+    assert not any('符号' in req and '附图标记说明' in prompt for req, prompt in seen), seen
+    assert not any('記載' in req and '权利要求1所述' in prompt for req, prompt in seen), seen
+    assert at.verify(p / 'internal_terminology.md') is None
+
+
+@case('固定套语兜底：只去虚假改法，不掩盖错引编号和正文真实差异')
+def _():
+    import align_terminology as at
+    check = at.fixed_phrase_preserves_translation
+    assert check('【符号の説明】', '附图标记说明', '「标记」统一为「标号」')
+    assert not check('同一の符号', '相同的标记', '「标记」统一为「标号」')
+    assert not check('【符号の説明】', '装置说明', '「装置说明」改为「附图标记说明」')
+    assert check('請求項１に記載の装置。', '如权利要求1所述的装置', '「所述」统一为「记作」')
+    assert not check('請求項２に記載の装置。', '如权利要求1所述的装置', '「所述」统一为「记作」')
+    assert not check('請求項１又は２に記載の装置。', '如权利要求1所述的装置', '「所述」统一为「记作」')
+    src = '請求項１〜３のいずれか一項に記載の装置。説明を記載する。'
+    offset = src.rindex('記載')
+    assert at._src_matches(src, '記載', ()) == [(offset, offset + 2)]
+
+
+@case('编号防串栏：同权项两条相近问题按 issue_id 精确分栏（含 B2 关联）')
+def _():
+    p = TMP / 'issue_id_bucket'
+    p.mkdir(parents=True, exist_ok=True)
+    (p / '原文_claims.txt').write_text('【請求項１】部材Ａと部材Ｂとを備える装置。\n', encoding='utf-8')
+    (p / '译文_claims.txt').write_text('1. 一种具备部件A和部件B的装置。\n', encoding='utf-8')
+    same_desc = '术语不一致：同一技术部件在权利要求与说明书中译法存在差异，建议按全文主流译法统一以确保保护范围一致，请核对原文并修正该处表述。'
+    issues_data = {'issues': [
+        {'id': 'CL001', 'scope': 'claims', 'claim_no': 1, 'location': 1, 'source': 'translation',
+         'type': '术语不一致', 'level': 'B', 'description': same_desc + '（A）',
+         'src_text': '部材Ａ', 'trans_text': '部件A', 'suggestion': '将「部件A」改为「构件A」',
+         'discovered_by': ['A1', 'T'], 'review_verdict': '维持', 'display': 'show'},
+        {'id': 'CL002', 'scope': 'claims', 'claim_no': 1, 'location': 1, 'source': 'translation',
+         'type': '术语不一致', 'level': 'B', 'description': same_desc + '（B）',
+         'src_text': '部材Ｂ', 'trans_text': '部件B', 'suggestion': '将「部件B」改为「构件B」',
+         'discovered_by': ['A1'], 'review_verdict': '撤销', 'display': 'archive'},
+    ]}
+    (p / '_final_issues_reviewed.json').write_text(json.dumps(issues_data, ensure_ascii=False), encoding='utf-8')
+    b2_data = {'passed': [
+        {'issue_id': 'CL001', 'scope': 'claims', 'location': 1, 'verdict': 'source_original'},
+        {'issue_id': 'CL002', 'scope': 'claims', 'location': 1, 'verdict': 'translation_confirmed'},
+    ]}
+    (p / '_b2_verified.json').write_text(json.dumps(b2_data, ensure_ascii=False), encoding='utf-8')
+    r1 = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / 'rank_issues.py'),
+                         '--issues', str(p / '_final_issues_reviewed.json'),
+                         '--src-claims', str(p / '原文_claims.txt'),
+                         '--b2', str(p / '_b2_verified.json'), '-o', str(p)],
+                        capture_output=True, text=True)
+    assert r1.returncode == 0, r1.stderr
+    rk = json.loads((p / '_ranking.json').read_text(encoding='utf-8'))
+    by_id = {x['id']: x for x in rk['items']}
+    assert by_id['CL001']['b2_ambiguous'] is False and by_id['CL002']['b2_ambiguous'] is False, by_id
+    assert '已被否定' not in by_id['CL001']['bucket'] and '已被否定' in by_id['CL002']['bucket'], by_id
+    (p / '_cl_only.json').write_text(json.dumps({'agent_role': 'B', 'scope': 'claims', 'issues': issues_data['issues']}, ensure_ascii=False), encoding='utf-8')
+    r2 = subprocess.run([sys.executable, str(Path(__file__).resolve().parent / 'build_review_data.py'), '--case-no', 'UT-ID',
+                         '--src', str(p / '原文_claims.txt'), '--trans', str(p / '译文_claims.txt'),
+                         '--claim-issues', str(p / '_cl_only.json'), '--ranking', str(p / '_ranking.json'),
+                         '-o', str(p / '_review_data.json')], capture_output=True, text=True)
+    assert r2.returncode == 0, r2.stderr
+    rd = json.loads((p / '_review_data.json').read_text(encoding='utf-8'))
+    cl_sec = next(s for s in rd['sections'] if 'claims' in s)
+    cl_iss = cl_sec['claims'][0]['issues']
+    bmap = {x['text'][-3:]: x['bucket'] for x in cl_iss}
+    assert len(cl_iss) == 2 and bmap['（A）'] == by_id['CL001']['bucket'] and bmap['（B）'] == by_id['CL002']['bucket'], bmap
+
+
+@case('打分器v2：零依赖纯Python推理 + 严格二值 + 硬护栏禁捞硬驳回与原文缺陷')
+def _():
+    import apply_scorer_v2 as sv2
+    m = sv2.ScorerV2()
+    assert len(m.trees) == 300 and 0.1 <= m.default_threshold <= 0.3
+    issues = [
+        # 1) 原文缺陷永不被打分器修改
+        {'id': 'OR001', 'scope': 'spec', 'paragraph': 1, 'source': 'original', 'type': '原文笔误',
+         'discovered_by': ['A1'], 'trans_text': '测试', 'display': 'show', 'review_verdict': '维持'},
+        # 2) 硬驳回（固定套语）绝不捞回，即使给高分特征
+        {'id': 'CL001', 'scope': 'claims', 'claim_no': 1, 'source': 'translation', 'type': '术语不一致',
+         'discovered_by': ['A1', 'T'], 'trans_text': '如权利要求1所述', 'suggestion': '将「所述」改为「记作」',
+         'b_review': '驳回', 'b_reason': '固定套语译法正确，不与正文独立用法强行统一',
+         'display': 'archive', 'review_verdict': '撤销', 'tier': '不成立（复核撤销）'},
+        # 3) 引文不存在绝不捞回
+        {'id': 'SP001', 'scope': 'spec', 'paragraph': 2, 'source': 'translation', 'type': '错译',
+         'discovered_by': ['A1', 'G'], 'trans_text': '不存在文本', 'review_quote_check': '否',
+         'b_review': '驳回', 'b_reason': '引文在译文中不存在',
+         'display': 'archive', 'review_verdict': '撤销', 'tier': '不成立（复核撤销）'},
+        # 4) 常规正常条目（带有效改法）正常打分，且输出只能为 show/维持 或 archive/撤销
+        {'id': 'SP002', 'scope': 'spec', 'paragraph': 3, 'source': 'translation', 'type': '漏译',
+         'discovered_by': ['A1', 'A2'], 'src_text': '制御部', 'trans_text': '装置', 'suggestion': '将「装置」改为「控制部装置」',
+         'b_review': '成立', 'review_quote_check': '是', 'review_src_check': '支持',
+         'display': 'show', 'review_verdict': '维持', 'tier': '建议改'},
+    ]
+    st = sv2.apply_to_issues(issues, src_norm='制御部', threshold=0.175)
+    assert st['eligible'] == 3, st
+    assert issues[0]['display'] == 'show' and 'scorer_v2_prob' not in issues[0]
+    assert issues[1]['display'] == 'archive' and issues[1]['review_verdict'] == '撤销'
+    assert issues[2]['display'] == 'archive' and issues[2]['review_verdict'] == '撤销'
+    assert 0.0 <= issues[3]['scorer_v2_prob'] <= 1.0
+    assert issues[3]['display'] in ('show', 'main', 'archive')
+    assert issues[3]['review_verdict'] in ('维持', '撤销')
+    # 5) 验证降档/捞回字段与 apply_single_source_review 口径完全一致
+    dm_it = [{'id': 'DM1', 'scope': 'spec', 'paragraph': 4, 'source': 'translation', 'type': '语体',
+              'discovered_by': ['M'], 'trans_text': '测试文本', 'display': 'main',
+              'verdict': '成立', 'b_verdict': '成立', 'review_verdict': '维持', 'tier': '单源·复核维持'}]
+    sv2.apply_to_issues(dm_it, threshold=0.9999)
+    assert dm_it[0]['display'] == 'archive' and dm_it[0]['verdict'] == '驳回' and dm_it[0]['b_verdict'] == '驳回'
+    assert dm_it[0]['review_verdict'] == '撤销' and dm_it[0]['tier'] == '不成立（复核撤销）'
+    rs_it = [{'id': 'RS1', 'scope': 'spec', 'paragraph': 5, 'source': 'translation', 'type': '错译',
+              'discovered_by': ['A1'], 'trans_text': '测试文本', 'suggestion': '将「测试」改为「检验」',
+              'display': 'archive', 'verdict': '驳回', 'b_verdict': '驳回', 'review_verdict': '撤销',
+              'b_reason': '轻微语感差异', 'tier': '不成立（复核撤销）'}]
+    sv2.apply_to_issues(rs_it, threshold=0.0001)
+    assert rs_it[0]['display'] == 'main' and rs_it[0]['verdict'] == '成立' and rs_it[0]['b_verdict'] == '成立'
+    assert rs_it[0]['review_verdict'] == '维持' and rs_it[0]['tier'] == '单源·复核维持' 
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

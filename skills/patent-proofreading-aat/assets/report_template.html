@@ -1897,20 +1897,31 @@ function rvNewText(i) {
   const trans = i.trans_text || '';
   if (!trans || i.source === 'original' || rvTier(i) === '已被否定') return '';
   if (isUnifyElsewhere(i)) return '';   // 参照形式：不在本处伪造改写
-  // Method B：优先使用后端校验过的结构化修订（replacements 精确词对 → after_text 整句）
+  // Method B：优先使用后端校验过的结构化修订（replacements 精确词对 → after_text 同口径整句）
   if (Array.isArray(i.replacements) && i.replacements.length) {
     let cur = trans, ok = true;
     for (const r of i.replacements) {
-      const o = String(r && r.old || ''), n = String(r && r.new || '');
-      if (!o || cur.indexOf(o) < 0 || cur.indexOf(o) !== cur.lastIndexOf(o)) { ok = false; break; }
+      let o = String(r && r.old || ''), n = String(r && r.new || '');
+      if (!o) { ok = false; break; }
+      if (cur.indexOf(o) < 0 && /\r?\n/.test(o)) {
+        const o2 = o.replace(/\r?\n+/g, ''), n2 = n.replace(/\r?\n+/g, '');
+        if (o2 && cur.indexOf(o2) >= 0) { o = o2; n = n2; }
+      }
+      if (cur.indexOf(o) < 0 && o.length >= 4 && n.length >= 4 && o.slice(-1) === n.slice(-1) && /[，。；,.;]/.test(o.slice(-1))) {
+        const o3 = o.slice(0, -1), n3 = n.slice(0, -1);
+        if (cur.indexOf(o3) >= 0) { o = o3; n = n3; }
+      }
+      if (cur.indexOf(o) < 0 || cur.indexOf(o) !== cur.lastIndexOf(o)) { ok = false; break; }
       cur = cur.replace(o, n);
     }
     if (ok && cur !== trans) return cur;
   }
   if (typeof i.after_text === 'string' && i.after_text.trim() && i.after_text.trim() !== trans) {
     const _af = i.after_text.trim();
-    // 只有当 after_text 与当前 trans 是同口径全文/片段时才直接采用
-    if (_af.length >= trans.length * 0.5 && _af.indexOf('……') < 0) return _af;
+    const _maxLen = Math.max(trans.length * 1.6, trans.length + 60);
+    const _trLines = trans.split(/\r?\n+/).length, _afLines = _af.split(/\r?\n+/).length;
+    // 必须同时约束下限与上限、行数同口径：严禁把整段 after_text（500-800字）误拼进单句卡片
+    if (_af.length >= trans.length * 0.5 && _af.length <= _maxLen && _afLines <= _trLines + 1 && _af.indexOf('……') < 0) return _af;
   }
 
   const pairs = fixPairs(i);

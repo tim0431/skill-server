@@ -540,7 +540,7 @@ def _withdrawn(issue):
 
 
 def load_ranking(path):
-    """读 rank_issues.py 的 _ranking.json，返回 {(type, description前缀): 栏名}。"""
+    """读 rank_issues.py 的 _ranking.json，优先按 issue_id 索引，兼容回退 (type, description前缀)。"""
     if not path:
         return {}
     try:
@@ -548,13 +548,20 @@ def load_ranking(path):
     except Exception:
         return {}
     out = {}
+    by_id = {}
     for it in data.get('items') or []:
         if not isinstance(it, dict):
             continue
-        key = (str(it.get('type') or ''), str(it.get('description') or '')[:80])
         bucket = str(it.get('bucket') or '')
-        if bucket:
-            out[key] = bucket
+        if not bucket:
+            continue
+        iid = str(it.get('id') or it.get('issue_id') or '').strip()
+        if iid:
+            by_id[iid] = bucket
+        key = (str(it.get('type') or ''), str(it.get('description') or '')[:80])
+        out[key] = bucket
+    if by_id:
+        out['__by_id__'] = by_id
     return out
 
 
@@ -708,8 +715,10 @@ def build_section(section_id: str, title: str, issues: list[dict],
             # v3.5.0：级别不再读 agent 给的 `level`，改由「错误程度 × 证据门槛」算出
             # （旧字段仅在 grade_issue 内部不再使用；保留在原始 JSON 里供追溯）。
             level, tier, err_lv, ev = grade_issue(issue, src_norm)
+            _iid = str(issue.get('id') or issue.get('issue_id') or '').strip()
+            _rk_id_map = RANK_MAP.get('__by_id__', {}) if isinstance(RANK_MAP, dict) else {}
             _rk_key = (str(issue.get('type') or ''), str(issue.get('description') or '')[:80])
-            bucket = RANK_MAP.get(_rk_key, '') or (_bk if issue.get('display') == 'archive' else '')
+            bucket = (_rk_id_map.get(_iid, '') if _iid else '') or RANK_MAP.get(_rk_key, '') or (_bk if issue.get('display') == 'archive' else '')
             # 与 report_template.html 的 isMonoOnly 同口径：默认不渲染的单语提示不计入区块条数
             _by = norm_discovered_by(issue)
             _mono = (str(issue.get('source') or 'translation') != 'original'

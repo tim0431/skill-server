@@ -82,15 +82,23 @@ def parse_refs(text: str) -> list:
     return sorted(refs)
 
 
-def collect_refs(no: int, refs: dict, memo: dict) -> set:
-    """递归收集权 no 引用的所有节点（含间接引用），返回节点号集合。"""
+def collect_refs(no: int, refs: dict, memo: dict, visiting: set | None = None) -> set:
+    """递归收集权 no 引用的所有节点（含间接引用），带环检测防自引用/互引用 RecursionError。"""
     if no in memo:
         return memo[no]
+    vis = set() if visiting is None else visiting
+    if no in vis:
+        return set()
+    vis.add(no)
     result = set()
     for p in refs.get(no, []):
+        if p == no or p in vis:
+            continue
         result.add(p)
-        result |= collect_refs(p, refs, memo)
-    memo[no] = result
+        result |= collect_refs(p, refs, memo, vis)
+    vis.discard(no)
+    if visiting is None:
+        memo[no] = result
     return result
 
 
