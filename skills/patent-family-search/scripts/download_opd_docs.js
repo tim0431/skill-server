@@ -804,6 +804,21 @@ async function run(options) {
       return report;
     }
 
+    // 官方系统异常页：必须显式判失败，避免走成「成功（0 件）」覆盖此前已成功的报告
+    const isSystemError = resultText.includes('システムエラーが発生')
+      || resultText.includes('システムエラー')
+      || resultText.includes('一時的にご利用いただけません')
+      || /\bSystem\s+Error\b/i.test(resultText);
+    if (isSystemError) {
+      log('ERROR: J-PlatPat returned a system error page (システムエラー).');
+      report.success = false;
+      report.blocked = true;
+      report.errors.push('J-PlatPat OPD returned a system error page (システムエラーが発生しました)');
+      writeReport(outputDir, report);
+      await browser.close();
+      return report;
+    }
+
     // 检查是否有数据
     if (resultText.includes('該当するデータ') || resultText.includes('見つかりません') || resultText.includes('表示できません') || resultText.includes('0件')) {
       log('No data found for this number.');
@@ -856,11 +871,19 @@ async function run(options) {
       }
     }
     const expandedText = await resultPage.locator('body').innerText();
-    fs.writeFileSync(path.join(outputDir, 'document_list_expanded.txt'), expandedText);
 
 
     // 按同族解析文档
     const families = parseDocumentsByFamily(expandedText, country);
+    if (families.length === 0) {
+      log('ERROR: Parsed 0 family groups from OPD result page; keeping previous successful report/list if any.');
+      report.success = false;
+      report.errors.push('Parsed 0 family groups from J-PlatPat OPD result page');
+      writeReport(outputDir, report);
+      await browser.close();
+      return report;
+    }
+    fs.writeFileSync(path.join(outputDir, 'document_list_expanded.txt'), expandedText);
     log(`Parsed ${families.length} family groups from expanded text.`);
     for (const f of families) {
       log(`  ${f.family}: ${f.docs.length} documents`);
@@ -905,7 +928,7 @@ async function run(options) {
           group: doc.group || '',
           category: category,
           wanted: wanted,
-          candidate: !!wanted,
+          candidate: !!(isSelected && wanted),
           downloaded: false,
           skipped: !wanted,
           appNo: doc.appNo || '',

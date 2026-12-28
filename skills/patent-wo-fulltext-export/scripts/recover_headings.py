@@ -266,6 +266,81 @@ def _add_lit_prefix(raw_line, prefix):
     return f"{m.group(1)}{prefix}{m.group(2).lstrip()}"
 
 
+def _plain_index_map(html_text):
+    """把去除 HTML 标签与空白后的字符序列映射回原 HTML 索引。"""
+    norm_chars = []
+    raw_idx = []
+    i = 0
+    n = len(html_text)
+    while i < n:
+        if html_text[i] == "<":
+            j = html_text.find(">", i + 1)
+            if j != -1:
+                i = j + 1
+                continue
+        if html_text[i] == "&":
+            m_ent = re.match(r"&[^;]{1,10};", html_text[i:])
+            if m_ent:
+                decoded = html.unescape(m_ent.group(0))
+                for ch in decoded:
+                    nc = _norm(ch)
+                    if nc and not nc.isspace():
+                        norm_chars.append(nc)
+                        raw_idx.append(i)
+                i += len(m_ent.group(0))
+                continue
+        nc = _norm(html_text[i])
+        if nc and not nc.isspace():
+            norm_chars.append(nc)
+            raw_idx.append(i)
+        i += 1
+    return "".join(norm_chars), raw_idx
+
+
+def _apply_lit_prefixes(raw_line, entries):
+    """支持同一段内合并了多条特許/非特許文献时逐条拆行并补回前缀。"""
+    if not entries:
+        return raw_line, []
+    if len(entries) == 1:
+        return _add_lit_prefix(raw_line, entries[0][0]), [entries[0][0]]
+    m = re.match(r"^(\s*(?:<[^>]+>\s*)*[【\[][0-9０-９]{4}[】\]](?:\s*</[^>]+>)*)\s*(.*)$", raw_line, re.S)
+    if not m:
+        return raw_line, []
+    head_tag, body_html = m.group(1), m.group(2).lstrip()
+    norm_body, idx_map = _plain_index_map(body_html)
+    # 逐条锚定后续文献起点（严格递增）
+    anchors = [(0, entries[0][0])]
+    pos = 1
+    for pref, rest in entries[1:]:
+        n_rest = re.sub(r"\s+", "", _norm(rest))
+        if not n_rest:
+            continue
+        found = -1
+        for k in (14, 10, 7):
+            key = n_rest[:k]
+            if len(key) < 5:
+                continue
+            j = norm_body.find(key, pos)
+            if j != -1:
+                found = j
+                break
+        if found == -1:
+            # 退回仅补首条前缀，避免误切正文
+            return f"{head_tag}{entries[0][0]}{body_html}", [entries[0][0]]
+        anchors.append((idx_map[found], pref))
+        pos = found + 1
+    if len(anchors) < 2:
+        return f"{head_tag}{entries[0][0]}{body_html}", [entries[0][0]]
+    parts = []
+    used = []
+    for a_i, (start_raw, pref) in enumerate(anchors):
+        end_raw = anchors[a_i + 1][0] if a_i + 1 < len(anchors) else len(body_html)
+        seg = body_html[start_raw:end_raw].strip()
+        parts.append(f"{pref}{seg}")
+        used.append(pref)
+    return head_tag + "\n".join(parts), used
+
+
 def enrich_description(desc_html, pdf_path, title=""):
     """对照国际公开 PDF 恢复缺失的小标题、文献编号前缀与 [図N]。返回 (new_desc, info)。"""
     info = {"used_pdf": False, "headings": [], "prefixes": [], "fig_splits": 0, "pages_scanned": []}
@@ -410,10 +485,24 @@ def enrich_description(desc_html, pdf_path, title=""):
                     d = m_lit.group(2)
                     if re.search(r"[０-９]", paras[cur_idx][2]):
                         d = d.translate(_FULLWIDTH_DIGITS)
-                    prefix_fixes[cur_idx] = f"{m_lit.group(1)}{d}："
+                    pref = f"{m_lit.group(1)}{d}："
+                    lst = prefix_fixes.setdefault(cur_idx, [])
+                    if not any(p == pref for p, _ in lst):
+                        lst.append((pref, m_lit.group(3).strip()))
                 m_fig = re.match(r"^[【\[][図國較]\s*([0-9０-９A-Za-z]+)[】\]]\s*(.*)$", rest)
                 if m_fig:
                     ocr_figs_by_para.setdefault(cur_idx, []).append((m_fig.group(1), m_fig.group(2).strip()))
+            continue
+
+        m_lit_cont = re.match(r"^((?:特許|非特許)文献)\s*([0-9０-９]+)\s*[:：]\s*(.*)$", txt)
+        if m_lit_cont and cur_idx in prefix_fixes and not paras[cur_idx][2].startswith(("特許文献", "非特許文献")):
+            d = m_lit_cont.group(2)
+            if re.search(r"[０-９]", paras[cur_idx][2]):
+                d = d.translate(_FULLWIDTH_DIGITS)
+            pref = f"{m_lit_cont.group(1)}{d}："
+            lst = prefix_fixes[cur_idx]
+            if not any(p == pref for p, _ in lst):
+                lst.append((pref, m_lit_cont.group(3).strip()))
             continue
 
         m_fig_cont = re.match(r"^[【\[][図國較]\s*([0-9０-９A-Za-z]+)[】\]]\s*(.*)$", txt)
@@ -458,8 +547,9 @@ def enrich_description(desc_html, pdf_path, title=""):
             out_lines.append(f'<h3 class="wo-sec">{html.escape(h)}</h3>')
             info["headings"].append(h)
         if idx in prefix_fixes:
-            raw_ln = _add_lit_prefix(raw_ln, prefix_fixes[idx])
-            info["prefixes"].append(f"{num}:{prefix_fixes[idx]}")
+            raw_ln, used_prefs = _apply_lit_prefixes(raw_ln, prefix_fixes[idx])
+            for up in used_prefs:
+                info["prefixes"].append(f"{num}:{up}")
         if idx in fig_para_idxs and idx in ocr_figs_by_para:
             raw_ln, cnt = _split_fig_html(raw_ln, ocr_figs_by_para[idx])
             info["fig_splits"] += cnt
