@@ -98,6 +98,13 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .cite-adv-btn{flex:none;padding:7px 14px;border:0;border-radius:8px;background:#2f63f5;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
 .cite-adv-btn:hover{background:#2352d8}
 .cite-adv-btn:disabled{opacity:.55;cursor:not-allowed}
+.s5-doc-box{margin-top:16px;padding-top:16px;border-top:1px solid #e7edf6}
+.s5-doc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.s5-doc-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.s5-doc-tab{padding:6px 12px;border-radius:8px;border:1px solid #d5dff2;background:#fff;color:#475569;font-size:12.5px;font-weight:500;cursor:pointer}
+.s5-doc-tab.on{background:#eef3ff;border-color:#93b4fb;color:#1d4ed8;font-weight:600}
+.s5-doc-actions{display:flex;gap:8px;align-items:center}
+.s5-doc-body{max-height:520px;overflow:auto;padding:16px 20px;border-radius:10px;border:1px solid #e1e8f7;background:#fbfcff;font-size:13.5px;line-height:1.8;color:#1e293b;white-space:pre-wrap;overflow-wrap:anywhere}
 
 
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
@@ -466,8 +473,20 @@ function renderS5Chat(c){
       '<button type="button" class="chat-send" data-chat-send="'+esc(c.id)+'">发送</button></div>';
   }
   html+='</div>';
+  const docs=Array.isArray(c.s5_docs)?c.s5_docs:[];
+  if(docs.length){
+    if(!docs.some(d=>d.name===S5_DOC_TAB))S5_DOC_TAB=docs[0].name;
+    const cur=docs.find(d=>d.name===S5_DOC_TAB)||docs[0];
+    S5_DOC_TEXT_CACHE=cur.text||'';
+    html+='<div class="s5-doc-box"><div class="s5-doc-head"><div class="s5-doc-tabs">'+
+      docs.map(d=>'<button type="button" class="s5-doc-tab'+(d.name===cur.name?' on':'')+'" data-s5-doc="'+esc(d.name)+'">'+esc(d.label)+'</button>').join('')+
+      '</div><div class="s5-doc-actions"><button type="button" class="copy-btn" data-copy-s5doc="1">复制全文</button>'+
+      '<a class="copy-btn" style="text-decoration:none" href="/api/tasks/'+encodeURIComponent(c.id)+'/file/'+encodeURIComponent(cur.name)+'" download>下载</a></div></div>'+
+      '<div class="s5-doc-body">'+esc(cur.text||'')+'</div></div>';
+  }
   return html;
 }
+let S5_DOC_TAB='',S5_DOC_TEXT_CACHE='';
 function renderCards(s){
   const ch=s.children||[];
   $('progress').hidden=!ch.length;
@@ -476,10 +495,10 @@ function renderCards(s){
   $('zip-btn').href='/api/oa-suite/'+TID+'/zip';
   const activeAny=ch.some(c=>['queued','running'].includes(c.status)||(c.cite_compare&&c.cite_compare.status==='running'));
   const fin=!activeAny;
-  const sig=ACTIVE_TAB+'|'+ch.map(c=>{
+  const sig=ACTIVE_TAB+'|'+S5_DOC_TAB+'|'+ch.map(c=>{
     const ml=((c.conversation&&c.conversation.messages)||[]).length;
     const s4l=c.s4_data?((c.s4_data.summary||'').length+':'+(c.s4_data.rows||[]).length):'';
-    const ccs=c.cite_compare?(c.cite_compare.status+':'+(c.cite_compare.rows||[]).length+':'+(c.cite_compare.message||'')):'';return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+ccs+':'+(c.pending_digest||'')+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
+    const ccs=c.cite_compare?(c.cite_compare.status+':'+(c.cite_compare.rows||[]).length+':'+(c.cite_compare.message||'')):'';const dsig=(c.s5_docs||[]).map(d=>d.name+':'+(d.text||'').length).join(';');return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+ccs+':'+dsig+':'+(c.pending_digest||'')+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
   }).join(',');
   if(sig===LAST_SIG)return fin;
   // Don't blow away active composer focus or chat scroll position while polling
@@ -489,6 +508,8 @@ function renderCards(s){
   const prevScroll=oldChat?oldChat.scrollTop:null;
   const prevAtBottom=oldChat?(oldChat.scrollHeight-oldChat.scrollTop-oldChat.clientHeight<48):true;
   const prevMsgN=oldChat?oldChat.querySelectorAll('.msg-row').length:0;
+  const oldDoc=$('cards').querySelector('.s5-doc-body');
+  const prevDocScroll=oldDoc?oldDoc.scrollTop:0;
   LAST_SIG=sig;
   const tabs=[{id:'all',label:'全部总览',dot:''}].concat(ch.map(c=>({id:c.step,label:c.label,dot:c.status})));
   $('suite-tabs').innerHTML=tabs.map(t=>'<button type="button" role="tab" class="suite-tab'+(ACTIVE_TAB===t.id?' on':'')+'" data-tab="'+esc(t.id)+'">'+(t.dot?'<span class="dot '+esc(t.dot)+'"></span>':'')+esc(t.label)+'</button>').join('');
@@ -524,6 +545,9 @@ function renderCards(s){
       '</section>';
   }).join('');
   // Copy summary button
+  $('cards').querySelectorAll('[data-s5-doc]').forEach(b=>b.addEventListener('click',()=>{S5_DOC_TAB=b.dataset.s5Doc;LAST_SIG='';renderCards(s);}));
+  const dcopy=$('cards').querySelector('[data-copy-s5doc]');
+  if(dcopy)dcopy.addEventListener('click',()=>copyText(S5_DOC_TEXT_CACHE,dcopy));
   const cbtn=$('cards').querySelector('[data-copy-summary]');
   if(cbtn)cbtn.addEventListener('click',()=>copyText(SUMMARY_TEXT_CACHE,cbtn));
   const advBtn=$('cards').querySelector('[data-adv-oa]');
@@ -579,6 +603,8 @@ function renderCards(s){
       newChat.scrollTop=prevScroll;
     }
   }
+  const newDoc=$('cards').querySelector('.s5-doc-body');
+  if(newDoc&&prevDocScroll)newDoc.scrollTop=prevDocScroll;
   if(focused){
     const ta=$('cards').querySelector('textarea[data-chat-input="'+focused+'"]');
     if(ta){ta.value=draft;ta.focus();ta.selectionStart=ta.selectionEnd=draft.length;}

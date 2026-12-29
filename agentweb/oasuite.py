@@ -151,6 +151,44 @@ def _read_json(p):
 
 
 
+
+def _extract_s5_docs(out_dir):
+    if not out_dir or not out_dir.is_dir():
+        return []
+    priority = [
+        ("意见陈述", "意见陈述书"),
+        ("修改对照", "权利要求修改对照表"),
+        ("修改后的权利要求", "修改后的权利要求书"),
+        ("权利要求书", "权利要求书"),
+        ("答复", "答复意见"),
+        ("特征对比", "特征对比与论证"),
+    ]
+    exclude = {"oa-text.md", "claims-text.md", "result.md"}
+    found = []
+    for p in sorted(out_dir.glob("*.md"), key=lambda x: x.stat().st_mtime, reverse=True):
+        nm = p.name
+        if nm in exclude or nm.startswith(".") or "核对记录" in nm or "ledger" in nm.lower():
+            continue
+        rank = None
+        label = p.stem
+        for i, (kw, lbl) in enumerate(priority):
+            if kw in nm:
+                rank = i
+                label = lbl
+                break
+        if rank is None:
+            continue
+        try:
+            txt = p.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            continue
+        if not txt:
+            continue
+        found.append((rank, nm, label, txt[:80000]))
+    found.sort(key=lambda x: (x[0], x[1]))
+    return [{"name": nm, "label": lbl, "text": txt} for _, nm, lbl, txt in found]
+
+
 def _clean_cell_text(s):
     import html as _h
     s = re.sub(r'<[^>]+>', '', s or '')
@@ -261,6 +299,7 @@ def view(row, cfg, product_files, tail_fn=None):
             cite_compare = oasuite_compare.ensure_started(row, cid, cfg)
         conv = None
         can_message = False
+        s5_docs = []
         if step == 'S5':
             try:
                 conv = oa_chat.conversation(c, cfg)
@@ -270,6 +309,7 @@ def view(row, cfg, product_files, tail_fn=None):
             can_message = c['status'] in ('done', 'failed', 'blocked') or (
                 c['status'] == 'paused' and pend.get('kind') == 'oa_finished'
             )
+            s5_docs = _extract_s5_docs(Path(cfg['work_root']) / cid / 'out')
         log_tail = ''
         if tail_fn and c['status'] in ('running', 'queued', 'failed', 'paused', 'blocked'):
             try:
@@ -280,7 +320,7 @@ def view(row, cfg, product_files, tail_fn=None):
         item.update(
             status=c['status'], error=c['error'] or '',
             started=c['started'], finished=c['finished'],
-            files=c_files, s4_data=s4_data, cite_compare=cite_compare, conversation=conv,
+            files=c_files, s4_data=s4_data, cite_compare=cite_compare, conversation=conv, s5_docs=s5_docs,
             can_message=can_message, log_tail=log_tail,
             pending_kind=((res.get('pending') or {}).get('kind') or '') if c['status'] == 'paused' else '',
             pending_digest=((res.get('pending') or {}).get('digest') or '') if c['status'] == 'paused' else '',
