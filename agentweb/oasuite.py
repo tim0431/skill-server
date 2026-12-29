@@ -27,8 +27,10 @@ def _live_labels():
     try:
         names = db.skill_names() or {}
         for k, (sid, _) in STEPS.items():
-            if names.get(sid):
-                labels[k] = names[sid]
+            v = names.get(sid)
+            nm = v.get(name) if isinstance(v, dict) else v
+            if isinstance(nm, str) and nm.strip():
+                labels[k] = nm.strip()
     except Exception:
         pass
     return labels
