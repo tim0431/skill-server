@@ -122,8 +122,21 @@ def run(tid, params, workdir, log, cfg):
         parsed = json.loads((out / 'suite-parse.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         parsed = {'ok': False, 'error': '解析超时或失败'}
+    dirty = False
+    oa_d = parsed.setdefault('oa', {})
+    if not oa_d.get('对比文件'):
+        oa_f = wd / 'in' / (params.get('files') or {}).get('oa', '')
+        if oa_f.is_file():
+            body_cited = _scan_body_cited(oa_f)
+            if body_cited:
+                oa_d['对比文件'] = body_cited
+                ws = parsed.get('warnings')
+                if isinstance(ws, list):
+                    parsed['warnings'] = [w for w in ws if '未识别到对比文件' not in str(w)]
+                dirty = True
     cm = (params.get('intranet_info') or {}).get('case_meta') or {}
     if cm:
+        dirty = True
         info_d = parsed.setdefault('info', {})
         for k in ('我方案号', '对方案号', '申请人案号', '中文发明名称', '客户名称', '代理人', '事务所名称', '案件状态'):
             if cm.get(k) and not info_d.get(k):
@@ -135,6 +148,7 @@ def run(tid, params, workdir, log, cfg):
             oa_d['发明名称'] = cm['中文发明名称']
         if cm.get('客户名称') and not oa_d.get('申请人'):
             oa_d['申请人'] = cm['客户名称']
+    if dirty:
         (out / 'suite-parse.json').write_text(json.dumps(parsed, ensure_ascii=False, indent=1), encoding='utf-8')
         _chown(out / 'suite-parse.json')
     log('S1 解析%s：对比文件 %d 件' % ('完成' if parsed.get('ok') else '失败', len((parsed.get('oa') or {}).get('对比文件') or [])))
@@ -143,6 +157,33 @@ def run(tid, params, workdir, log, cfg):
 
 
 # ----------------------------------------------------------------- 视图
+
+def _scan_body_cited(oa_path):
+    """OA2/OA3 未引用新对比文件时首页表格为空，兜底从通知书正文提取「对比文件N（公开号）」。"""
+    text = ""
+    suf = oa_path.suffix.lower()
+    try:
+        if suf == ".pdf":
+            import pymupdf
+            doc = pymupdf.open(str(oa_path))
+            text = "\n".join(pg.get_text("text") for pg in doc)
+            doc.close()
+        elif suf == ".docx":
+            with zipfile.ZipFile(oa_path) as z:
+                raw = z.read("word/document.xml").decode("utf-8", errors="replace")
+            text = re.sub(r"<[^>]+>", "", raw)
+        elif suf in (".txt", ".md"):
+            text = oa_path.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        return []
+    seen = {}
+    for m in re.finditer(r"对比文件\s*(\d+)\s*[（(]\s*([A-Z]{2}[A-Z0-9./-]{4,22})\s*[）)]", text):
+        num, pn = m.group(1), re.sub(r"\s+", "", m.group(2)).upper()
+        if num not in seen:
+            seen[num] = pn
+    return [{"编号": k, "文件号": seen[k], "公开日期": ""} for k in sorted(seen, key=lambda x: int(x))]
+
+
 def _read_json(p):
     try:
         return json.loads(Path(p).read_text(encoding='utf-8'))
