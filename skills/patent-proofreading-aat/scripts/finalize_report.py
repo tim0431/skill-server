@@ -123,18 +123,18 @@ def main():
         _sv2_m = HERE / "scorer_v2_model.json"
         _rev_p = ws / "_final_issues_reviewed.json"
         if _sv2.is_file() and _rev_p.is_file():
-            if os.environ.get("PP_SCORER_V2", "1") != "0" and _sv2_m.is_file():
-                sv2_cmd = [py, str(_sv2), "--issues", str(_rev_p)]
-                for _sf in ("原文_spec.txt", "原文_full.txt", "原文_claims.txt"):
-                    _sp = find_one(ws, _sf)
-                    if _sp:
-                        sv2_cmd += ["--src", str(_sp)]
-                r_sv2 = run("apply_scorer_v2", sv2_cmd)
+            _sv2_srcs = []
+            for _sf in ("原文_spec.txt", "原文_full.txt", "原文_claims.txt"):
+                _sp = find_one(ws, _sf)
+                if _sp:
+                    _sv2_srcs += ["--src", str(_sp)]
+            if os.environ.get("PP_SCORER_V2", "0") != "0" and _sv2_m.is_file():
+                r_sv2 = run("apply_scorer_v2", [py, str(_sv2), "--issues", str(_rev_p)] + _sv2_srcs)
                 steps.append(r_sv2)
                 if r_sv2["rc"] != 0:
                     failed.append("apply_scorer_v2")
             else:
-                r_ct = run("resolve_contradictions", [py, str(_sv2), "--issues", str(_rev_p), "--contradictions-only"])
+                r_ct = run("post_review_guards", [py, str(_sv2), "--issues", str(_rev_p), "--contradictions-only"] + _sv2_srcs)
                 steps.append(r_ct)
         _ag_p = ws / "_final_issues_reviewed.agent.json"
         if _rev_p.is_file() and _ag_p.is_file():
@@ -163,6 +163,7 @@ def main():
                                 sys.path.insert(0, str(HERE))
                             import apply_scorer_v2 as _sv2_mod
                             _sv2_mod.resolve_contradictions(_rv_doc.get("issues") or [], full_zh=_sv2_mod._load_full_trans(ws))
+                            _sv2_mod.dedup_same_revision(_rv_doc.get("issues") or [])
                         _rev_p.write_text(json.dumps(_rv_doc, ensure_ascii=False, indent=1), encoding="utf-8")
             except Exception:
                 pass

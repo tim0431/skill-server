@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T05:31:18+00:00",
+  "updated_at": "2026-12-29T07:58:49+00:00",
   "shared_count": 102,
   "files": {
     "assets/report_template.html": "3742f8f9529cfe8c063978cdee653dbebb5c00741e7dd4c32368ed37f172d840",
@@ -37,7 +37,7 @@
     "scripts/align_sentences.py": "9a6d177d8fcbd5413dde86c1639a9f19d24f925b6072a396db3f1fbcfd11fc47",
     "scripts/align_terminology.py": "3d4cf2e5ac17cc1d6765b1a660e14145a3ec8e1f63dcf39d191f4040a90a9bad",
     "scripts/apply_hard_rules.py": "9d91fd9921abdbc7eef0a0cebd57dfe6407f6ea97ff73f09db512a8ed1c6d8c4",
-    "scripts/apply_scorer_v2.py": "a2281cc7ce639b883f980de4cffe71ef4a69003d7d1c6e081c289aa95ab6700c",
+    "scripts/apply_scorer_v2.py": "571f2e0c49873f3fbbc62c71a74e6b9a397113f5cb671fd4adc448dede58071d",
     "scripts/apply_single_source_review.py": "80327ae0344a0de17ab448d4bb496fad7021069837fad272b01b3bc2a59b86d7",
     "scripts/audit_rejections.py": "64c6a26595d4ad86ebb64a70178903e49190a916c588133241e50d8c13544587",
     "scripts/build_review_data.py": "062b9281fff7c8f6060f6cfdcec6f1d939d645113be040befeb3a251e1b3d555",
@@ -89,10 +89,10 @@
     "scripts/score_candidates.py": "b6913d4ef5c1aacdf4f85dc56a867d6c21d0ae255e665690f3dc892b5bb82ca0",
     "scripts/score_collocations.py": "cc242cf42ab80986dc04b4b576aa612e0e0c3b4f231b20ef428f7cc49be81fd3",
     "scripts/scorer_v2_model.json": "1dc98a0c355a7d0f4b48addd9e8eec9b85f1379209d8029eba5a18d371d400e3",
-    "scripts/selftest_pipeline.py": "2388d5218596baecda08de9f1b5619aaee7c5e1f3ac16327f796b219094ffb97",
+    "scripts/selftest_pipeline.py": "78ac7e3767fc516f14d139c5cfd2f5b639b83eb9d272f97289cb429bbd7580e8",
     "scripts/slim_terminology.py": "1ffe27cf5ac5529748aa50be10bf90818598fa6c55d9767beb04750bed8f5175",
     "scripts/source_guard.py": "c367e41e8050effe83bf38a1a9df22847bad55886d3a93505925c1e76b5fe4d8",
-    "scripts/split_pair_batches.py": "7e657b233e78d324ad0e473671a256deb33145ce886694efde28be39c6dbc0f6",
+    "scripts/split_pair_batches.py": "42db3ab39ae740ee53755cf6920c440f4b3170da4ecc422fb22cd2d1c107c644",
     "scripts/stat_file.py": "85f372d1efc7b05b3027319511a638b1b7508d0f398c23f0098ef0feb6e4b09b",
     "scripts/sync_aat.py": "eef432476d77d8b059a2926718af473bb54eab8934bd936c90255ddffdca48d4",
     "scripts/test_claim_mark.py": "60968b0467c3c51c2dc0235949c25d83629ff60aaf90de82efcfdcbb687864e0",
@@ -111,8 +111,8 @@
       "aat": "4397e71f8e9e17ea2b940448ae3a885e76bdea65d8cd94fc40c044394d390e78"
     },
     "scripts/finalize_report.py": {
-      "main": "65f3dbdb5d4f3d9604367ef1b857dd6ef46df814dfad4f6aaad40c7ba81016a0",
-      "aat": "b6a0f5b3c5c5aa2dcd8e8b412fd3737665f0d9d2a2852945ca94a94abc77d7d4"
+      "main": "9e48fa12e0fd935f8e8f5d70bae4b04db4e0009a0e045fb5b815bd9d4ba894d9",
+      "aat": "26a298794cd441cb8e4723832ad86ac6f4123a881301409bdc80bca728a5779a"
     },
     "scripts/merge_issues.py": {
       "main": "6840d64124930ce5f4fd25ceffbc32bc28b41edf83d9f85fd152b999a86b7564",

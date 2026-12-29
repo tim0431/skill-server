@@ -293,6 +293,7 @@ def apply_to_issues(
     src_norm: str = "",
     threshold: float | None = None,
     model_path: Path | None = None,
+    allow_rescue: bool | None = None,
 ) -> dict:
     """原地对 _final_issues_reviewed.json 的 issues 列表执行打分器 v2 二值分栏（需要改 / 复核排除）。"""
     scorer = ScorerV2(model_path)
@@ -319,6 +320,7 @@ def apply_to_issues(
         "rescued_ids": [],
         "demoted_ids": [],
     }
+    _do_rescue = (os.environ.get("PP_SCORER_V2_RESCUE", "0") == "1") if allow_rescue is None else bool(allow_rescue)
     for x in eligible:
         sq = _norm_ws(x.get("src_text") or "")
         src_v = bool(sq and src_norm and sq in src_norm) if "src_verbatim" not in x else bool(x["src_verbatim"])
@@ -344,7 +346,7 @@ def apply_to_issues(
                 x["scorer_v2_action"] = "kept"
                 stats["kept_active"] += 1
         else:
-            if p >= th:
+            if _do_rescue and p >= th:
                 if _is_hard_blocked(x) or not str(x.get("trans_text") or "").strip():
                     x["scorer_v2_action"] = "hard_blocked"
                     stats["hard_blocked_skipped"] += 1
@@ -540,6 +542,131 @@ def resolve_contradictions(issues: list[dict], full_zh: str = '') -> dict:
             'excluded_ids': excluded_ids, 'conflicts': conflicts}
 
 
+_FAITHFUL_ORDINAL_SRC_RE = re.compile(
+    r"(?:第[0-9０-９一二三四五六七八九十]+の前記|[0-9０-９一二三四五六七八九十]+以上の前記|複数の前記)"
+)
+_FAITHFUL_ORDINAL_CHG_RE = re.compile(
+    r"(?:第[0-9０-９一二三四五六七八九十]+所述|所述第[0-9０-９一二三四五六七八九十]+|"
+    r"[0-9０-９一二三四五六七八九十]+个?以上的?所述|多个的?所述)"
+)
+
+
+def guard_faithful_ordinal_said(issues: list[dict], src_norm: str = "") -> dict:
+    """后置确定性护栏：原文明确作「第Xの前記N／N以上の前記N／複数の前記N」时，
+    译文按原语序直译为「第一所述N／2个以上所述N／多个所述N」与原文完全一致，
+    若某条仅建议调换「第X所述↔所述第X」或插「的」，自动归入复核排除。"""
+    excluded = 0
+    for x in issues:
+        if not isinstance(x, dict) or not _is_active(x):
+            continue
+        if str(x.get("source") or "translation") == "original" or x.get("dup_of") or x.get("hard_rule_direct"):
+            continue
+        # 检查修改对或建议是否属于「第X所述 ↔ 所述第X」或「N个以上所述 ↔ N个以上的所述」
+        dels, ins = _diff_parts(x)
+        sug = str(x.get("suggestion") or "")
+        desc = str(x.get("description") or "")
+        reps = x.get("replacements") or []
+        is_ord_swap = False
+        if reps and all(isinstance(r, dict) for r in reps):
+            # 每条替换都只是「第X所述 ↔ 所述第X」或「N个以上所述 ↔ N个以上的所述」
+            all_ord = True
+            for r in reps:
+                o, n = _norm_ws(r.get("old")), _norm_ws(r.get("new"))
+                if not o or not n:
+                    all_ord = False; break
+                o_s = re.sub(r"所述|的", "", o)
+                n_s = re.sub(r"所述|的", "", n)
+                if not (_FAITHFUL_ORDINAL_CHG_RE.search(o) and _FAITHFUL_ORDINAL_CHG_RE.search(n) and o_s == n_s):
+                    all_ord = False; break
+            if all_ord:
+                is_ord_swap = True
+        if not is_ord_swap and _FAITHFUL_ORDINAL_CHG_RE.search(sug + " " + desc):
+            # 无结构化 replacements 时，检查 diff 是否仅涉及「所述/的/第X」换位
+            if (dels or ins) and re.fullmatch(r"[所述的第0-9０-９一二三四五六七八九十个以上多]+", dels + ins):
+                is_ord_swap = True
+        if not is_ord_swap:
+            continue
+        # 必须核实原文中确实存在「第Xの前記 / N以上の前記 / 複数の前記」
+        s_local = _norm_ws(x.get("src_text"))
+        has_src = bool(_FAITHFUL_ORDINAL_SRC_RE.search(s_local)) or (
+            not s_local and bool(_FAITHFUL_ORDINAL_SRC_RE.search(src_norm))
+        )
+        if not has_src:
+            continue
+        if x.get("b_reason"):
+            x.setdefault("b_reason_orig", x["b_reason"])
+        rsn = "与原文「第Xの前記／N以上の前記」语序一致，直译不破坏引用基础，无需修改"
+        x["display"] = "archive"
+        x["verdict"] = "驳回"
+        x["b_verdict"] = "驳回"
+        x["review_verdict"] = "撤销"
+        x["tier"] = "不成立（复核撤销）"
+        x["review_reason"] = rsn
+        x["b_reason"] = rsn
+        x["faithful_order_excluded"] = True
+        excluded += 1
+    return {"faithful_order_excluded": excluded}
+
+
+def dedup_same_revision(issues: list[dict]) -> dict:
+    """同段/同权项内完全相同的改后结果去重合并（如 A1 报「施受与主语」+ G 报「漏译」产出同一 after_text）。"""
+    def _rev_sig(x: dict) -> str:
+        at = _norm_ws(x.get("after_text"))
+        if len(at) >= 8:
+            return "AT:" + at
+        reps = [
+            (_norm_ws(r.get("old")), _norm_ws(r.get("new")))
+            for r in (x.get("replacements") or [])
+            if isinstance(r, dict) and (r.get("old") or r.get("new"))
+        ]
+        if reps:
+            return "RP:" + "|".join(f"{o}->{n}" for o, n in reps)
+        sq = _norm_ws(x.get("src_text"))
+        sg = _norm_ws(x.get("suggestion"))
+        if len(sq) >= 4 and len(sg) >= 6:
+            return f"SS:{sq}|{sg}"
+        return ""
+
+    seen: dict[tuple, dict] = {}
+    merged = 0
+    for x in issues:
+        if not isinstance(x, dict) or not _is_active(x):
+            continue
+        if x.get("dup_of") or str(x.get("source") or "translation") == "original":
+            continue
+        sc, loc = _unit_of(x)
+        if loc is None:
+            continue
+        sig = _rev_sig(x)
+        if not sig:
+            continue
+        key = (sc, loc, sig)
+        prev = seen.get(key)
+        if prev is None:
+            seen[key] = x
+            continue
+        # 优先保留硬规则直通、多路或说明更完整者，合并 discovered_by
+        def _rank(it: dict):
+            dbs = it.get("discovered_by") or []
+            n_db = len(set(dbs if isinstance(dbs, list) else [dbs]))
+            return (1 if it.get("hard_rule_direct") else 0, n_db, len(str(it.get("description") or "")))
+        winner, loser = (x, prev) if _rank(x) > _rank(prev) else (prev, x)
+        seen[key] = winner
+        w_dbs = winner.get("discovered_by")
+        w_dbs = [w_dbs] if isinstance(w_dbs, str) else list(w_dbs or [])
+        l_dbs = loser.get("discovered_by")
+        l_dbs = [l_dbs] if isinstance(l_dbs, str) else list(l_dbs or [])
+        for r in l_dbs:
+            if r and r not in w_dbs:
+                w_dbs.append(r)
+        winner["discovered_by"] = w_dbs
+        loser["dup_of"] = str(winner.get("id") or "merged")
+        loser["display"] = "hidden"
+        loser["tier"] = "重复（已合并）"
+        merged += 1
+    return {"same_revision_merged": merged}
+
+
 def _load_full_trans(parent: Path, trans_paths: list[Path] | None = None) -> str:
     if trans_paths:
         return '\n'.join(Path(tp).read_text(encoding='utf-8', errors='replace') for tp in trans_paths if Path(tp).is_file())
@@ -566,18 +693,25 @@ def apply_to_file(
     issues = doc.get("issues") if isinstance(doc, dict) else doc
     if not isinstance(issues, list):
         return {"ok": False, "error": "issues 格式无效"}
+    src_norm = ""
+    _src_list = list(src_paths or [])
+    if not _src_list:
+        for _sf in ("原文_spec.txt", "原文_claims.txt", "原文_full.txt"):
+            if (p.parent / _sf).is_file():
+                _src_list.append(p.parent / _sf)
+    for sp in _src_list:
+        sp = Path(sp)
+        if sp.is_file():
+            src_norm += _norm_ws(sp.read_text(encoding="utf-8", errors="replace"))
     if contradictions_only:
-        stats = {'mode': 'contradictions_only'}
+        stats = {'mode': 'post_rules_only'}
     else:
-        src_norm = ""
-        for sp in (src_paths or []):
-            sp = Path(sp)
-            if sp.is_file():
-                src_norm += _norm_ws(sp.read_text(encoding="utf-8", errors="replace"))
         stats = apply_to_issues(issues, src_norm=src_norm, threshold=threshold, model_path=model_path)
+    stats.update(guard_faithful_ordinal_said(issues, src_norm=src_norm))
     full_zh = _load_full_trans(p.parent, trans_paths)
     c_stats = resolve_contradictions(issues, full_zh=full_zh)
     stats.update(c_stats)
+    stats.update(dedup_same_revision(issues))
     try:
         if str(HERE) not in sys.path:
             sys.path.insert(0, str(HERE))

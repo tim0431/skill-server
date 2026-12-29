@@ -1024,6 +1024,8 @@ def _():
               'display': 'archive', 'verdict': '驳回', 'b_verdict': '驳回', 'review_verdict': '撤销',
               'b_reason': '轻微语感差异', 'tier': '不成立（复核撤销）'}]
     sv2.apply_to_issues(rs_it, threshold=0.0001)
+    assert rs_it[0]['display'] == 'archive'  # 默认禁反向捞回
+    sv2.apply_to_issues(rs_it, threshold=0.0001, allow_rescue=True)
     assert rs_it[0]['display'] == 'main' and rs_it[0]['verdict'] == '成立' and rs_it[0]['b_verdict'] == '成立'
     assert rs_it[0]['review_verdict'] == '维持' and rs_it[0]['tier'] == '单源·复核维持' 
 
@@ -1375,6 +1377,54 @@ def _():
         st = vc.check_deterministic_disposition(td, [], viols)
         assert st['by_auto_close'] == 1 and st['undisposed'] == 1, (st, viols)
         assert viols and 'spec:20:subsup_parity' in viols[0]['detail'], viols
+
+
+
+@case('fp-fix-1：同段相同改后结果自动去重合并（A1施受与主语 + G漏译 合并为一条）')
+def _():
+    import apply_scorer_v2 as sv2
+    issues = [
+        {
+            'id': 'SP001', 'scope': 'spec', 'paragraph': 24, 'type': '施受与主语',
+            'discovered_by': ['A1-pair'], 'display': 'main', 'verdict': '成立',
+            'after_text': '垂直扫描电路323使像素电路321向像素信号处理电路325输出电压信号。',
+            'description': '使役表明输出主体为像素电路',
+        },
+        {
+            'id': 'SP021', 'scope': 'spec', 'paragraph': 24, 'type': '漏译',
+            'discovered_by': ['G'], 'display': 'main', 'verdict': '成立',
+            'after_text': '垂直扫描电路323使像素电路321向像素信号处理电路325输出电压信号。',
+            'description': '使役被删',
+        },
+    ]
+    st = sv2.dedup_same_revision(issues)
+    assert st['same_revision_merged'] == 1, st
+    act = [x for x in issues if x['display'] == 'main']
+    assert len(act) == 1 and set(act[0]['discovered_by']) == {'A1-pair', 'G'}, act
+
+
+@case('fp-fix-2：原文第Xの前記／N以上の前記直译语序护栏自动排除误报，不伤真错')
+def _():
+    import apply_scorer_v2 as sv2
+    issues = [
+        {
+            'id': 'CL008', 'scope': 'claims', 'claim_no': 6, 'type': '中文语体与格式',
+            'display': 'main', 'verdict': '成立',
+            'src_text': '第1の前記光パルスを照射させ、第1の前記光パルスの照射後に',
+            'suggestion': '将「照射第一所述光脉冲，在第一所述光脉冲的照射之后」改为「照射所述第一光脉冲，在所述第一光脉冲的照射之后」',
+            'replacements': [{'old': '第一所述光脉冲', 'new': '所述第一光脉冲'}],
+        },
+        {
+            'id': 'CL001', 'scope': 'claims', 'claim_no': 10, 'type': '格式/符号不一致',
+            'display': 'main', 'verdict': '成立',
+            'src_text': '請求項1～9のいずれか一項に記載の',
+            'suggestion': '将「权利要求1~9」改为「权利要求1至9」',
+            'replacements': [{'old': '权利要求1~9', 'new': '权利要求1至9'}],
+        },
+    ]
+    st = sv2.guard_faithful_ordinal_said(issues)
+    assert st['faithful_order_excluded'] == 1, st
+    assert issues[0]['display'] == 'archive' and issues[1]['display'] == 'main', issues
 
 
 def main():
