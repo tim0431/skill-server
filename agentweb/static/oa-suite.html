@@ -420,9 +420,13 @@ function renderCards(s){
     const ccs=c.cite_compare?(c.cite_compare.status+':'+(c.cite_compare.rows||[]).length+':'+(c.cite_compare.message||'')):'';return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+ccs+':'+(c.pending_digest||'')+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
   }).join(',');
   if(sig===LAST_SIG)return fin;
-  // Don't blow away active composer focus while polling
+  // Don't blow away active composer focus or chat scroll position while polling
   const focused=document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.chatInput;
   const draft=focused?document.activeElement.value:'';
+  const oldChat=$('cards').querySelector('.chat-list');
+  const prevScroll=oldChat?oldChat.scrollTop:null;
+  const prevAtBottom=oldChat?(oldChat.scrollHeight-oldChat.scrollTop-oldChat.clientHeight<48):true;
+  const prevMsgN=oldChat?oldChat.querySelectorAll('.msg-row').length:0;
   LAST_SIG=sig;
   const tabs=[{id:'all',label:'全部总览',dot:''}].concat(ch.map(c=>({id:c.step,label:c.label,dot:c.status})));
   $('suite-tabs').innerHTML=tabs.map(t=>'<button type="button" role="tab" class="suite-tab'+(ACTIVE_TAB===t.id?' on':'')+'" data-tab="'+esc(t.id)+'">'+(t.dot?'<span class="dot '+esc(t.dot)+'"></span>':'')+esc(t.label)+'</button>').join('');
@@ -488,9 +492,18 @@ function renderCards(s){
     btn.addEventListener('click',send);
     if(ta)ta.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();send();}});
   });
-  if(focused&&draft){
+  const newChat=$('cards').querySelector('.chat-list');
+  if(newChat){
+    const newMsgN=newChat.querySelectorAll('.msg-row').length;
+    if(prevScroll===null||(newMsgN>prevMsgN&&prevAtBottom)){
+      newChat.scrollTop=newChat.scrollHeight;
+    }else{
+      newChat.scrollTop=prevScroll;
+    }
+  }
+  if(focused){
     const ta=$('cards').querySelector('textarea[data-chat-input="'+focused+'"]');
-    if(ta){ta.value=draft;ta.focus();}
+    if(ta){ta.value=draft;ta.focus();ta.selectionStart=ta.selectionEnd=draft.length;}
   }
   return fin;
 }
