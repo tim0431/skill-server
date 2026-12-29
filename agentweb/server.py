@@ -803,6 +803,21 @@ class Handler(BaseHTTPRequestHandler):
                 log_line('OASUITE-CONFIRM user=%s id=%s children=%s' % (u['username'], row['id'], ','.join(children)))
                 return self._json({'ok': True, 'children': children, 'errors': errors})
 
+            m = re.match(r"^/api/oa-suite/([0-9a-f]{16})/start-step$", p)
+            if m:
+                row = db.task_get(m.group(1))
+                if not row or row['kind'] != 'oasuite' or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                body = self._read_json(64 * 1024)
+                step = str((body or {}).get('step') or '').strip() if isinstance(body, dict) else ''
+                import oasuite
+                try:
+                    cid = oasuite.start_step(row, step, CFG, self._apply_chat_setting, JOBS.submit, log_line)
+                except ValueError as e:
+                    return self._err(400, str(e))
+                log_line('OASUITE-STEP user=%s id=%s step=%s child=%s' % (u['username'], row['id'], step, cid))
+                return self._json({'ok': True, 'step': step, 'id': cid})
+
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/cancel$", p)
             if m:
                 row = db.task_get(m.group(1))

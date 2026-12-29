@@ -15,10 +15,23 @@ import skill_runtime
 
 HERE = Path(__file__).resolve().parent
 STEPS = {
-    'S4': ('patent-family-search', '同族审查文件照会'),
-    'S5': ('patent-office-action', 'OA 答复分析'),
-    'S6': ('patent-oa-transfer-fill', 'Comment 模版'),
+    'S4': ('patent-family-search', '同族分析'),
+    'S5': ('patent-office-action', 'OA 辅助'),
+    'S6': ('patent-oa-transfer-fill', 'Comment模版'),
 }
+STEP_ORDER = ('S4', 'S5', 'S6')
+
+
+def _live_labels():
+    labels = {k: v[1] for k, v in STEPS.items()}
+    try:
+        names = db.skill_names() or {}
+        for k, (sid, _) in STEPS.items():
+            if names.get(sid):
+                labels[k] = names[sid]
+    except Exception:
+        pass
+    return labels
 FILE_SLOTS = {'oa': True, 'info': False, 'claims': False, 'opinion': False}
 DOC_RE = re.compile(r'^[A-Z]{2}[A-Z0-9./\-]{3,30}$')
 SAFE_NAME = re.compile(r'^[^/\\\x00-\x1f]{1,180}$')
@@ -136,106 +149,144 @@ def _read_json(p):
 
 
 
-def _clean_s4_html(raw_h, out_dir):
-    """S4 同族照会：只保留同族状态小结与同族表格，去掉换号依据/候选计数/补充说明等过程文字。"""
-    summary_text = ''
-    m_tbl = re.search(r'(<div class="table-wrap">.*?</table></div>)', raw_h, re.S)
-    table_html = m_tbl.group(1) if m_tbl else ''
+def _clean_cell_text(s):
+    import html as _h
+    s = re.sub(r'<[^>]+>', '', s or '')
+    s = _h.unescape(s).replace('\xa0', ' ').strip()
+    # 与同族技能干净表格对齐：去掉冗余括号说明（保留 ✅ 与核心号/日期）
+    s = re.sub(r'[（(](?:国際公開が国内公開を兼ねる|OPD\s*无书类信息|特許査定[^）)]*|Decision to grant[^）)]*|eGrant[^）)]*|Written Decision[^）)]*|拒絶査定[^）)]*)[）)]', '', s)
+    s = re.sub(r'\s*／\s*', ' / ', s)
+    s = re.sub(r'\s+', ' ', s).strip()
+    return s
+
+
+def _extract_s4_data(raw_h, out_dir):
+    """提取同族纯净小结文本与表格（与同族技能输出一致，去掉速查/换号依据/候选计数/补充说明等过程文字）。"""
+    import html as _h
+    summary_lines = []
+    headers, rows = [], []
+    # 解析表格
+    m_tbl = re.search(r'<table[^>]*>(.*?)</table>', raw_h, re.S | re.I)
+    if m_tbl:
+        tbl = m_tbl.group(1)
+        m_th = re.search(r'<thead[^>]*>(.*?)</thead>', tbl, re.S | re.I)
+        if m_th:
+            headers = [_clean_cell_text(x) for x in re.findall(r'<th[^>]*>(.*?)</th>', m_th.group(1), re.S | re.I)]
+        m_tb = re.search(r'<tbody[^>]*>(.*?)</tbody>', tbl, re.S | re.I)
+        for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', (m_tb.group(1) if m_tb else tbl), re.S | re.I):
+            tds = [_clean_cell_text(x) for x in re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S | re.I)]
+            if tds:
+                rows.append(tds)
+    # 提取小结（跳过过程行与标题行）
+    drop_kws = (
+        '已按门户', '速查', '只查询清单', '未下载任何文件', '换号依据', 'J-PlatPat OPD',
+        'out/同族一覧', 'out/download_report', '候选文件数', '补充说明', '智慧芽 search',
+        '检索对象', '同族状态日语小结', '同族状态小結', '同族状态小结', '同族表（', 'ファミリー件数',
+        '随后用', '已用 ',
+    )
     if m_tbl:
         before = raw_h[:m_tbl.start()]
         m_pre = re.search(r'<pre class="content">(.*?)</pre>', before, re.S)
         if m_pre:
-            paras = [p.strip() for p in re.split(r'\n\s*\n', m_pre.group(1)) if p.strip()]
-            keep = [
-                p for p in paras
-                if not any(k in p for k in ('换号依据', 'J-PlatPat OPD', 'out/同族一覧', 'out/download_report', '候选文件数', '补充说明', '智慧芽 search', '检索对象'))
-            ]
-            if keep:
-                summary_text = '\n\n'.join(keep)
-    if not summary_text:
+            txt = _h.unescape(m_pre.group(1))
+            for block in re.split(r'\n\s*\n', txt):
+                kept = []
+                for ln in block.splitlines():
+                    s = ln.strip().replace('**', '').replace('`', '')
+                    if not s or any(k in s for k in drop_kws):
+                        continue
+                    kept.append(s)
+                if kept:
+                    summary_lines.extend(kept)
+    # 兜底：从 同族一覧.md 提取「同族状態小結」
+    if not summary_lines:
         mp = Path(out_dir) / '同族一覧.md'
         if mp.is_file() and not mp.is_symlink():
             mt = mp.read_text(encoding='utf-8', errors='replace')
             ms = re.search(r'##\s*0\.\s*[^\n]*小[結结][^\n]*\n+(.*?)(?=\n##\s|\Z)', mt, re.S)
             if ms:
-                import html as _h
-                summary_text = _h.escape(ms.group(1).strip())
-    summary_text = summary_text.replace('**', '').replace('`', '')
-    css = (
-        '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<style>'
-        'body{background:#fff;color:#26354a;margin:0;padding:4px 0;font:14px/1.75 system-ui,-apple-system,sans-serif}'
-        '.summary{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 16px;color:#1f2d45}'
-        '.table-wrap{overflow:auto;margin:0;background:#fff;border:1px solid #dce4ef;border-radius:10px}'
-        'table.result-table{width:100%;border-collapse:collapse;min-width:560px}'
-        'table.result-table th,table.result-table td{border-bottom:1px solid #e7edf4;padding:10px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}'
-        'table.result-table th{background:#f0f4ff;color:#344b75;font-weight:600;white-space:nowrap}'
-        'table.result-table th:nth-child(1),table.result-table td:nth-child(1),'
-        'table.result-table th:nth-child(2),table.result-table td:nth-child(2),'
-        'table.result-table th:nth-child(3),table.result-table td:nth-child(3){white-space:nowrap}'
-        'table.result-table tr:last-child td{border-bottom:0}'
-        '</style>'
-    )
-    parts = [css]
-    if summary_text:
-        parts.append(f'<div class="summary">{summary_text}</div>')
-    if table_html:
-        parts.append(table_html)
-    return '<!DOCTYPE html><html lang="zh-CN">' + ''.join(parts) + '</html>'
-
+                for ln in ms.group(1).splitlines():
+                    s = ln.strip().replace('**', '').replace('`', '')
+                    if s and not any(k in s for k in drop_kws):
+                        summary_lines.append(s)
+    return {'summary': '\n'.join(summary_lines).strip(), 'headers': headers, 'rows': rows}
 
 def view(row, cfg, product_files, tail_fn=None):
     wd = Path(cfg['work_root']) / row['id']
     params = json.loads(row['params'] or '{}')
     parsed = _read_json(wd / 'out' / 'suite-parse.json') or {}
     confirmed = _read_json(wd / 'out' / 'suite.json')
+    labels = _live_labels()
+    children_map = params.get('children') or {}
+    child_errors = params.get('child_errors') or {}
     children = []
-    for step, cid in (params.get('children') or {}).items():
-        sid, label = STEPS.get(step, ('', step))
+    import oa_chat
+    for step in STEP_ORDER:
+        sid = STEPS[step][0]
+        label = labels[step]
+        cid = children_map.get(step) or ''
         item = {'step': step, 'label': label, 'skill_id': sid, 'id': cid if DOC_ID(cid) else ''}
-        c = db.task_get(cid) if item['id'] else None
+        if not item['id']:
+            err_msg = child_errors.get(step) or ''
+            item.update(status='failed' if err_msg else 'idle', error=err_msg, files=[])
+            children.append(item)
+            continue
+        c = db.task_get(cid)
         if not c:
-            item.update(status='failed', error=(params.get('child_errors') or {}).get(step) or '子任务未创建')
-        else:
+            item.update(status='failed', error=child_errors.get(step) or '子任务未创建', files=[])
+            children.append(item)
+            continue
+        try:
+            res = json.loads(c['result'] or '{}')
+        except ValueError:
+            res = {}
+        c_files = product_files(res.get('files') or [], 'skill', sid)
+        out_dir = Path(cfg['work_root']) / cid / 'out'
+        s4_data = None
+        if step == 'S4' and c['status'] in ('done', 'paused'):
+            hp = out_dir / 'result.html'
+            raw_h = ''
             try:
-                res = json.loads(c['result'] or '{}')
-            except ValueError:
-                res = {}
-            c_files = product_files(res.get('files') or [], 'skill', sid)
-            r_html = ''
-            if c['status'] in ('done', 'paused') and step != 'S6':
-                out_dir = Path(cfg['work_root']) / cid / 'out'
-                hp = out_dir / 'result.html'
-                try:
-                    if hp.is_file() and not hp.is_symlink():
-                        raw_h = hp.read_text(encoding='utf-8', errors='replace')
-                        if len(raw_h) <= 300_000:
-                            if step == 'S4':
-                                r_html = _clean_s4_html(raw_h, out_dir)
-                            else:
-                                raw_h = raw_h.replace('<h1>技能运行结果</h1>', '')
-                                inject = '<style>body{background:#fff!important;max-width:none!important;margin:0!important;padding:4px 0!important;font-size:14px!important;line-height:1.7!important}.content{border:0!important;padding:4px 0!important;margin:0 0 12px!important;background:#fff!important}.table-wrap{margin:12px 0!important}</style>'
-                                r_html = raw_h.replace('</style>', '</style>' + inject, 1) if '</style>' in raw_h else inject + raw_h
-                except OSError:
-                    r_html = ''
-            log_tail = ''
-            if tail_fn and c['status'] in ('running', 'queued', 'failed', 'paused', 'blocked'):
-                try:
-                    tlines = tail_fn(cid, 16)
-                    log_tail = '\n'.join(tlines) if isinstance(tlines, list) else str(tlines or '')
-                except Exception:
-                    log_tail = ''
-            item.update(status=c['status'], error=c['error'] or '', started=c['started'], finished=c['finished'],
-                        cost=c['cost'], files=c_files, result_html=r_html, log_tail=log_tail,
-                        question=((res.get('pending') or {}).get('question') or '') if c['status'] == 'paused' else '')
+                if hp.is_file() and not hp.is_symlink():
+                    raw_h = hp.read_text(encoding='utf-8', errors='replace')
+            except OSError:
+                raw_h = ''
+            if raw_h or (out_dir / '同族一覧.md').is_file():
+                s4_data = _extract_s4_data(raw_h, out_dir)
+        conv = None
+        can_message = False
+        if step == 'S5':
+            try:
+                conv = oa_chat.conversation(c, cfg)
+            except Exception:
+                conv = None
+            pend = (res.get('pending') or {})
+            can_message = c['status'] in ('done', 'failed', 'blocked') or (
+                c['status'] == 'paused' and pend.get('kind') == 'oa_finished'
+            )
+        log_tail = ''
+        if tail_fn and c['status'] in ('running', 'queued', 'failed', 'paused', 'blocked'):
+            try:
+                tlines = tail_fn(cid, 12)
+                log_tail = '\n'.join(tlines) if isinstance(tlines, list) else str(tlines or '')
+            except Exception:
+                log_tail = ''
+        item.update(
+            status=c['status'], error=c['error'] or '',
+            started=c['started'], finished=c['finished'],
+            files=c_files, s4_data=s4_data, conversation=conv,
+            can_message=can_message, log_tail=log_tail,
+            pending_kind=((res.get('pending') or {}).get('kind') or '') if c['status'] == 'paused' else '',
+            question=((res.get('pending') or {}).get('question') or '') if c['status'] == 'paused' else '',
+        )
         children.append(item)
     return {'parsed': parsed, 'confirmed': confirmed, 'children': children,
+            'labels': labels,
             'uploads': {k: v for k, v in (params.get('names') or {}).items()},
             'agent': params.get('agent') or '', 'case_no': params.get('case_no') or '',
             'has_opinion': bool((params.get('files') or {}).get('opinion') or params.get('opinion_text')),
             'mode': params.get('mode') or 'upload',
             'intranet_info': params.get('intranet_info') or None}
-
 
 def DOC_ID(x):
     return isinstance(x, str) and re.fullmatch(r'[0-9a-f]{16}', x) is not None
@@ -289,9 +340,9 @@ def normalize_confirm(body):
     for r in (f.get('结论性意见') if isinstance(f.get('结论性意见'), list) else [])[:30]:
         if isinstance(r, dict):
             out['结论性意见'].append({k: _clean(r.get(k), 60) for k in ('权利要求', '法条', '理由', '类别')})
-    steps = [s for s in (body.get('steps') or []) if s in STEPS]
+    steps = [s for s in (body.get('steps') or ['S4']) if s in STEPS]
     if not steps:
-        raise SuiteError('请至少勾选一个步骤')
+        steps = ['S4']
     return out, sorted(set(steps))
 
 
@@ -443,6 +494,46 @@ def confirm(row, body, cfg, apply_chat, jobs_submit, log_line):
                        params=json.dumps(params, ensure_ascii=False),
                        result=json.dumps({'files': [], 'suite': {'children': children, 'errors': errors}}, ensure_ascii=False))
     return children, errors
+
+
+
+
+def start_step(row, step, cfg, apply_chat, jobs_submit, log_line):
+    """在已确认的一站式 OA 任务中，按用户点击单独启动某一步（如 S5 OA 辅助 / S6 Comment模版）。"""
+    if step not in STEPS:
+        raise SuiteError('不支持的步骤')
+    wd = Path(cfg['work_root']) / row['id']
+    params = json.loads(row['params'] or '{}')
+    suite = _read_json(wd / 'out' / 'suite.json')
+    if not suite or not isinstance(suite.get('fields'), dict):
+        raise SuiteError('请先完成信息确认')
+    children = params.setdefault('children', {})
+    existing_cid = children.get(step)
+    if existing_cid and DOC_ID(existing_cid):
+        ec = db.task_get(existing_cid)
+        if ec and ec['status'] in ('queued', 'running', 'paused'):
+            raise SuiteError('该步骤正在运行中')
+    fields = suite['fields']
+    files = params.get('files') or {}
+    names = params.get('names') or {}
+    fields_file = wd / 'in' / 'suite-fields.json'
+    if not fields_file.is_file():
+        fields_file.write_text(json.dumps({
+            'oa': {k: fields[k] for k in ('申请号', '发文日', '申请人', '发明名称', 'oa_order', '对比文件', '结论性意见')},
+            'info': {'我方案号': fields.get('我方案号', ''), '对方案号': fields.get('对方案号', '')},
+        }, ensure_ascii=False, indent=1), encoding='utf-8')
+    attachments = [(slot, wd / 'in' / fn, names.get(slot) or fn) for slot, fn in files.items() if fn and (wd / 'in' / fn).is_file()]
+    attachments.append(('fields', fields_file, 'suite-fields.json'))
+    if params.get('opinion_text') and not files.get('opinion'):
+        op = wd / 'in' / 'opinion.txt'
+        if not op.is_file():
+            op.write_text(params['opinion_text'], encoding='utf-8')
+        attachments.append(('opinion', op, 'opinion.txt'))
+    cid = _create_child(row, row['username'], step, fields, cfg, attachments, apply_chat, jobs_submit, log_line)
+    children[step] = cid
+    (params.get('child_errors') or {}).pop(step, None)
+    db.task_update(row['id'], params=json.dumps(params, ensure_ascii=False))
+    return cid
 
 
 # ----------------------------------------------------------------- 打包
