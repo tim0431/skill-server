@@ -26,6 +26,7 @@ TARGET_COUNTRIES = ("JP", "US", "EP")
 OCR_PYTHON = "/opt/ocr-venv/bin/python3"
 _LOCK = threading.Lock()
 _RUNNING: set[str] = set()
+_SEM = threading.Semaphore(1)
 
 
 def _skills_dir(cfg: dict) -> Path:
@@ -136,31 +137,30 @@ def _ocr_pdf_pages_batch(tasks: list[tuple[str, int, int]]) -> dict[str, str]:
     """
     if not tasks or not os.path.isfile(OCR_PYTHON):
         return {}
-    helper = """
-import json, re, subprocess, sys, tempfile
-from pathlib import Path
-from rapidocr_onnxruntime import RapidOCR
+    helper = (
+        'import json, re, subprocess, sys, tempfile\n'
+        'from pathlib import Path\n'
+        'from rapidocr_onnxruntime import RapidOCR\n'
+        'REF_HIT = re.compile(r"\\b(?:US|EP|WO|JP|CN)\\s*(?:[12]\\d{3}\\s*/?\\s*\\d{5,7}|\\d{6,8})", re.I)\n'
+        'tasks = json.loads(sys.stdin.read())\n'
+        'ocr = RapidOCR()\n'
+        'out = {}\n'
+        'with tempfile.TemporaryDirectory(prefix="citeocr_") as td:\n'
+        '    for idx, (pdf_path, fp, lp) in enumerate(tasks):\n'
+        '        pref = str(Path(td) / f"p{idx}")\n'
+        '        subprocess.run(["pdftoppm", "-r", "110", "-png", "-f", str(fp), "-l", str(lp), pdf_path, pref], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)\n'
+        '        chunks = []\n'
+        '        for img in sorted(Path(td).glob(f"p{idx}*.png")):\n'
+        '            res, _ = ocr(str(img))\n'
+        '            if res:\n'
+        '                txt = "\\n".join(item[1] for item in res)\n'
+        '                chunks.append(txt)\n'
+        '                if REF_HIT.search(txt):\n'
+        '                    break\n'
+        '        out[pdf_path] = "\\n\\n".join(chunks)\n'
+        'print(json.dumps(out, ensure_ascii=False))\n'
+    )
 
-REF_HIT = re.compile(r"\b(?:US|EP|WO|JP|CN)\s*(?:[12]\d{3}\s*/?\s*\d{5,7}|\d{6,8})", re.I)
-tasks = json.loads(sys.stdin.read())
-ocr = RapidOCR()
-out = {}
-with tempfile.TemporaryDirectory(prefix="citeocr_") as td:
-    for idx, (pdf_path, fp, lp) in enumerate(tasks):
-        pref = str(Path(td) / f"p{idx}")
-        subprocess.run(
-            ["pdftoppm", "-r", "110", "-png", "-f", str(fp), "-l", str(lp), pdf_path, pref],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
-        )
-        imgs = sorted(Path(td).glob(f"p{idx}*.png"))
-        chunks = []
-        for img in imgs:
-            res, _ = ocr(str(img))
-            if res:
-                chunks.append("\\n".join(item[1] for item in res))
-        out[pdf_path] = "\\n\\n".join(chunks)
-print(json.dumps(out, ensure_ascii=False))
-"""
     done = subprocess.run(
         [OCR_PYTHON, "-c", helper],
         input=json.dumps(tasks), capture_output=True, text=True, timeout=240,
@@ -309,6 +309,11 @@ def _build_family_map_via_patsnap(refs: list[str], client, ref_match) -> dict:
 
 
 def _run_compare(parent_id: str, s4_cid: str, cfg: dict) -> None:
+    with _SEM:
+        _run_compare_body(parent_id, s4_cid, cfg)
+
+
+def _run_compare_body(parent_id: str, s4_cid: str, cfg: dict) -> None:
     work_root = Path(cfg["work_root"])
     parent_wd = work_root / parent_id
     s4_wd = work_root / s4_cid
@@ -550,6 +555,15 @@ def ensure_started(parent_row: dict, s4_cid: str, cfg: dict, force: bool = False
     parent_id = parent_row["id"]
     parent_wd = Path(cfg["work_root"]) / parent_id
     cur = read_status(parent_wd)
+    # 历史旧任务（超过 15 分钟且尚未跑过）不自动触发，避免翻看旧记录时并发打 OPD
+    if not force and cur is None:
+        fin = str(parent_row.get("finished") or parent_row.get("created") or "")
+        try:
+            ts = time.mktime(time.strptime(fin[:19], "%Y-%m-%d %H:%M:%S"))
+            if time.time() - ts > 900:
+                return {"status": "idle", "s4_id": s4_cid}
+        except Exception:
+            pass
     with _LOCK:
         if not force:
             if parent_id in _RUNNING:

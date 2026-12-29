@@ -333,7 +333,7 @@ function cmpCell(val){
 function renderCiteCompare(cc){
   if(!cc)return '';
   let body='';
-  if(cc.status==='running'){
+  if(cc.status==='idle'){body='<button type="button" class="copy-btn" data-retry-cmp="1">开始对比文件比较</button>';}else if(cc.status==='running'){
     body='<div class="cite-cmp-running"><span class="dot running"></span><span>'+esc(cc.message||'正在获取 JP / US / EP 审查意见并比对对比文件…')+'</span></div>';
   }else if(cc.status==='failed'){
     body='<div class="err" style="margin-bottom:8px">对比文件比较失败：'+esc(cc.error||'未知错误')+'</div>'+
