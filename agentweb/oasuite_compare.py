@@ -173,6 +173,15 @@ def _ocr_pdf_pages_batch(tasks: list[tuple[str, int, int]]) -> dict[str, str]:
         return {}
 
 
+def _norm_str(raw: str, ref_match) -> str:
+    res = ref_match.normalize_ref(raw)
+    if isinstance(res, tuple) and len(res) >= 2 and res[0] and res[1]:
+        return f"{res[0]}{res[1]}"
+    if isinstance(res, str) and res:
+        return res
+    return re.sub(r"\s+", "", str(raw or "")).upper()
+
+
 def _extract_foreign_refs(cmp_dir: Path, dl_rep: dict, own_numbers: set[str], ref_match) -> tuple[dict[str, list[dict]], dict[str, str]]:
     """从已下载的 JP / US / EP 审查意见 PDF 中抽取引用文献（文本层优先，扫描件定向 OCR）。"""
     import pymupdf
@@ -260,7 +269,7 @@ def _extract_foreign_refs(cmp_dir: Path, dl_rep: dict, own_numbers: set[str], re
             txt = pdf_texts.get(pdf_p, "")
             raw_refs = _extract_jp_refs_from_text(txt) if cty == "JP" else _extract_std_refs(txt)
             for r in raw_refs:
-                norm = ref_match.normalize_ref(r) or r
+                norm = _norm_str(r, ref_match) or r
                 if not norm or len(norm) < 6:
                     continue
                 digits = re.sub(r"[^0-9]", "", norm)
@@ -312,7 +321,7 @@ def _build_family_map_via_patsnap(refs: list[str], client, ref_match) -> dict:
         return {"version": 1, "groups": groups}
     seen_norm = set()
     for idx, raw_ref in enumerate(refs):
-        norm = ref_match.normalize_ref(raw_ref)
+        norm = _norm_str(raw_ref, ref_match)
         if not norm or norm in seen_norm:
             continue
         seen_norm.add(norm)
@@ -331,7 +340,7 @@ def _build_family_map_via_patsnap(refs: list[str], client, ref_match) -> dict:
                 pn = n if n.startswith(c) else f"{c}{n}"
                 if k and not pn.endswith(k):
                     pn = pn + k
-                members.add(ref_match.normalize_ref(pn) or pn)
+                members.add(_norm_str(pn, ref_match) or pn)
         if len(members) >= 2:
             groups.append({"id": f"G{idx+1:03d}", "source": "PatSnap-P014", "members": sorted(members)})
     return {"version": 1, "groups": groups}
@@ -371,7 +380,7 @@ def _run_compare_body(parent_id: str, s4_cid: str, cfg: dict) -> None:
             if doc:
                 cn_refs.append({
                     "label": f"D{c.get('编号') or idx}",
-                    "ref": ref_match.normalize_ref(doc) or doc,
+                    "ref": _norm_str(doc, ref_match) or doc,
                     "raw": doc,
                 })
 
