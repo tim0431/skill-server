@@ -146,7 +146,7 @@ html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-
 .td-dl-title{font-size:15px;font-weight:600;color:var(--pt-ink,#18243a);line-height:1.4}
 .td-dl-all{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--pt-muted,#53657f);cursor:pointer;user-select:none;font-variant-numeric:tabular-nums lining-nums}
 .td-dl-all input,.td-dl-row input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--pt-main,#4059df);cursor:pointer;flex:none}
-.td-dl-zip{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 18px;border:0;border-radius:9px;background:var(--pt-main,#4059df);color:#fff;font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums;transition:filter .16s ease,transform .12s ease}
+.td-dl-zip{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border:0;border-radius:7px;background:var(--pt-main,#4059df);color:#fff;font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums;transition:filter .16s ease,transform .12s ease}
 .td-dl-zip:hover:not(:disabled){filter:brightness(1.06)}
 .td-dl-zip:active:not(:disabled){transform:scale(.98)}
 .td-dl-zip:disabled{opacity:.45;cursor:not-allowed}
