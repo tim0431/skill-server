@@ -135,6 +135,55 @@ def _read_json(p):
         return None
 
 
+
+def _clean_s4_html(raw_h, out_dir):
+    """S4 同族照会：只保留同族状态小结与同族表格，去掉换号依据/候选计数/补充说明等过程文字。"""
+    summary_text = ''
+    m_tbl = re.search(r'(<div class="table-wrap">.*?</table></div>)', raw_h, re.S)
+    table_html = m_tbl.group(1) if m_tbl else ''
+    if m_tbl:
+        before = raw_h[:m_tbl.start()]
+        m_pre = re.search(r'<pre class="content">(.*?)</pre>', before, re.S)
+        if m_pre:
+            paras = [p.strip() for p in re.split(r'\n\s*\n', m_pre.group(1)) if p.strip()]
+            keep = [
+                p for p in paras
+                if not any(k in p for k in ('换号依据', 'J-PlatPat OPD', 'out/同族一覧', 'out/download_report', '候选文件数', '补充说明', '智慧芽 search', '检索对象'))
+            ]
+            if keep:
+                summary_text = '\n\n'.join(keep)
+    if not summary_text:
+        mp = Path(out_dir) / '同族一覧.md'
+        if mp.is_file() and not mp.is_symlink():
+            mt = mp.read_text(encoding='utf-8', errors='replace')
+            ms = re.search(r'##\s*0\.\s*[^\n]*小[結结][^\n]*\n+(.*?)(?=\n##\s|\Z)', mt, re.S)
+            if ms:
+                import html as _h
+                summary_text = _h.escape(ms.group(1).strip())
+    summary_text = summary_text.replace('**', '').replace('`', '')
+    css = (
+        '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<style>'
+        'body{background:#fff;color:#26354a;margin:0;padding:4px 0;font:14px/1.75 system-ui,-apple-system,sans-serif}'
+        '.summary{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 16px;color:#1f2d45}'
+        '.table-wrap{overflow:auto;margin:0;background:#fff;border:1px solid #dce4ef;border-radius:10px}'
+        'table.result-table{width:100%;border-collapse:collapse;min-width:560px}'
+        'table.result-table th,table.result-table td{border-bottom:1px solid #e7edf4;padding:10px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}'
+        'table.result-table th{background:#f0f4ff;color:#344b75;font-weight:600;white-space:nowrap}'
+        'table.result-table th:nth-child(1),table.result-table td:nth-child(1),'
+        'table.result-table th:nth-child(2),table.result-table td:nth-child(2),'
+        'table.result-table th:nth-child(3),table.result-table td:nth-child(3){white-space:nowrap}'
+        'table.result-table tr:last-child td{border-bottom:0}'
+        '</style>'
+    )
+    parts = [css]
+    if summary_text:
+        parts.append(f'<div class="summary">{summary_text}</div>')
+    if table_html:
+        parts.append(table_html)
+    return '<!DOCTYPE html><html lang="zh-CN">' + ''.join(parts) + '</html>'
+
+
 def view(row, cfg, product_files, tail_fn=None):
     wd = Path(cfg['work_root']) / row['id']
     params = json.loads(row['params'] or '{}')
@@ -154,15 +203,19 @@ def view(row, cfg, product_files, tail_fn=None):
                 res = {}
             c_files = product_files(res.get('files') or [], 'skill', sid)
             r_html = ''
-            if c['status'] in ('done', 'paused'):
-                hp = Path(cfg['work_root']) / cid / 'out' / 'result.html'
+            if c['status'] in ('done', 'paused') and step != 'S6':
+                out_dir = Path(cfg['work_root']) / cid / 'out'
+                hp = out_dir / 'result.html'
                 try:
                     if hp.is_file() and not hp.is_symlink():
                         raw_h = hp.read_text(encoding='utf-8', errors='replace')
                         if len(raw_h) <= 300_000:
-                            raw_h = raw_h.replace('<h1>技能运行结果</h1>', '')
-                            inject = '<style>body{background:#fff!important;max-width:none!important;margin:0!important;padding:4px 0!important;font-size:14px!important;line-height:1.7!important}.content{border:0!important;padding:4px 0!important;margin:0 0 12px!important;background:#fff!important}.table-wrap{margin:12px 0!important}</style>'
-                            r_html = raw_h.replace('</style>', '</style>' + inject, 1) if '</style>' in raw_h else inject + raw_h
+                            if step == 'S4':
+                                r_html = _clean_s4_html(raw_h, out_dir)
+                            else:
+                                raw_h = raw_h.replace('<h1>技能运行结果</h1>', '')
+                                inject = '<style>body{background:#fff!important;max-width:none!important;margin:0!important;padding:4px 0!important;font-size:14px!important;line-height:1.7!important}.content{border:0!important;padding:4px 0!important;margin:0 0 12px!important;background:#fff!important}.table-wrap{margin:12px 0!important}</style>'
+                                r_html = raw_h.replace('</style>', '</style>' + inject, 1) if '</style>' in raw_h else inject + raw_h
                 except OSError:
                     r_html = ''
             log_tail = ''
