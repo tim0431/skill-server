@@ -597,7 +597,7 @@ _TASK_ORDER = (" ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'queued' THEN 1
                "WHEN 'paused' THEN 2 ELSE 3 END, created DESC ")
 
 
-_HIDE_SUITE_CHILD = ' (params IS NULL OR params NOT LIKE "%\"suite_parent\"%") '
+_HIDE_SUITE_CHILD = """ (params IS NULL OR params NOT LIKE '%"suite_parent"%') """
 
 
 def task_list(username=None, limit=100):
