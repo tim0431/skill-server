@@ -258,7 +258,11 @@ def add_body_paras(doc, text, ascii_font, east_font):
             add_md_runs(p, line, 12, False, ascii_font, east_font)
 
 
-_OPINION_HEAD = re.compile(r'^\s*(?:#+\s*)?(?:\[\[\s*([234２３４])\s*\]\]|([234２３４])、[^\n]*)\s*$')
+_OPINION_HEAD = re.compile(
+    r'^\s*(?:(?:#+\s*)?\[\[\s*([234２３４])\s*\]\]'
+    r'|#+\s*([234２３４])、[^\n]*'
+    r'|([234２３４])、[^\n]*(?:方針|意見|補正|検討|指示|進め方|対応|所見|コメント|まとめ|その他|今後|結び)[^\n]*)\s*$'
+)
 
 
 def parse_opinion(text):
@@ -268,7 +272,7 @@ def parse_opinion(text):
     for line in (text or '').splitlines():
         m = _OPINION_HEAD.match(line)
         if m:
-            cur = (m.group(1) or m.group(2)).translate(str.maketrans('２３４', '234'))
+            cur = (m.group(1) or m.group(2) or m.group(3)).translate(str.maketrans('２３４', '234'))
             continue
         out[cur].append(line)
     return {k: '\n'.join(v).strip() for k, v in out.items()}
@@ -452,7 +456,7 @@ def build(fields, config, body_text, out_path, opinion=None):
 
     suffix = agent.get('case_suffix', '')
     my_case_no = info.get('我方案号', '')
-    if suffix:
+    if suffix and my_case_no and not my_case_no.lower().endswith(f"-{suffix.lower()}"):
         our_case_no = f"{my_case_no}-{suffix}"
     else:
         our_case_no = my_case_no

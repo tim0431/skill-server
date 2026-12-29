@@ -20,7 +20,10 @@ import unicodedata
 
 from PIL import Image
 
-LABEL = re.compile(r"[【\[［]\s*(表|化学式|化|数学式|数|式)\s*(\d+)\s*[】\]］]|^(表|化学式|数学式)\s*(\d+)$")
+LABEL = re.compile(
+    r"[【\[［]\s*(表|化学式|化|数学式|数|式)\s*(\d+(?:\s*[-－−]\s*\d+)?)\s*[】\]］]"
+    r"|^(表|化学式|数学式)\s*(\d+(?:\s*[-－−]\s*\d+)?)$"
+)
 
 
 def label_of(text):
@@ -30,7 +33,8 @@ def label_of(text):
         return None
     kind, n = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
     kind = {"化学式": "化", "数学式": "数"}.get(kind, kind)
-    return f"{kind}{int(n)}"
+    parts = [str(int(p)) for p in re.split(r"\s*[-－−]\s*", n.strip())]
+    return f"{kind}{'-'.join(parts)}"
 
 
 def save(blob_or_img, outdir, label, used, source, items):

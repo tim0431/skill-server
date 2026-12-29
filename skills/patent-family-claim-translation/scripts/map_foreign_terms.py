@@ -613,6 +613,12 @@ def map_exact_mode(parent_cn_text, parent_foreign_text, foreign_claims_text, lan
     并在 cn_context 里给出母案中文对应位置的原文，交给 AI 判断（不会出现 exact 而 target_cn 为空）。"""
     results = []
 
+    # 401c：目标语种为 EN 但母案外文实为日文（含大量假名）时，exact 模式跨语种字面匹配必全量 not_found，
+    # 自动切至 reverse 模式（用 EN→CN 词典与母案中文对齐）。
+    if lang == 'EN' and len(re.findall(r'[\u3040-\u30ff]', parent_foreign_text or '')) >= 10:
+        print("⚠️  母案外文为日文，与目标语种 EN 不一致，自动切至 reverse 模式按母案中文映射。", file=sys.stderr)
+        return map_reverse_mode(parent_cn_text, foreign_claims_text, lang)
+
     if lang == 'JP':
         claim_terms = extract_jp_terms(foreign_claims_text)
         parent_paras = split_paragraphs(parent_foreign_text, is_japanese=True)
