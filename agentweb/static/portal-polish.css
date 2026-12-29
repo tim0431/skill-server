@@ -146,8 +146,8 @@ html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-
 .td-dl-title{font-size:15px;font-weight:600;color:var(--pt-ink,#18243a);line-height:1.4}
 .td-dl-all{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--pt-muted,#53657f);cursor:pointer;user-select:none;font-variant-numeric:tabular-nums lining-nums}
 .td-dl-all input,.td-dl-row input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--pt-main,#4059df);cursor:pointer;flex:none}
-.td-dl-zip{display:inline-flex;align-items:center;justify-content:center;height:28px;padding:0 12px;border:1px solid color-mix(in srgb,var(--pt-main,#4059df) 28%,var(--pt-line,#e0e7f4));border-radius:8px;background:var(--pt-soft,#eef2ff);color:var(--pt-main,#4059df);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .12s ease}
-.td-dl-zip:hover:not(:disabled){background:var(--pt-main,#4059df);border-color:var(--pt-main,#4059df);color:#fff}
+.td-dl-zip{display:inline-flex;align-items:center;justify-content:center;height:30px;padding:0 12px;border:1px solid var(--pt-line,#d5dbe8);border-radius:8px;background:var(--pt-panel,#fff);color:var(--pt-ink,#344a67);font:inherit;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums;transition:background .16s ease,border-color .16s ease,color .16s ease,transform .12s ease}
+.td-dl-zip:hover:not(:disabled){background:var(--pt-soft,#eef2ff);border-color:var(--pt-main,#4059df);color:var(--pt-main,#4059df)}
 .td-dl-zip:active:not(:disabled){transform:scale(.98)}
 .td-dl-zip:disabled{opacity:.45;cursor:not-allowed}
 .td-dl-sub{margin:8px 0 0;font-size:12px;color:var(--pt-muted,#53657f)}
@@ -164,8 +164,8 @@ html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-
 :root[data-portal-theme="night"] .td-dl-card{background:var(--pt-panel,#171a23);border-color:var(--pt-line,#30374a)}
 :root[data-portal-theme="night"] .td-dl-tag{background:rgba(143,166,255,.14);color:#9db8ff}
 :root[data-portal-theme="night"] .td-dl-one{color:#8fa6ff}
-:root[data-portal-theme="night"] .td-dl-zip{background:rgba(143,166,255,.14);border-color:rgba(143,166,255,.32);color:#9db8ff}
-:root[data-portal-theme="night"] .td-dl-zip:hover:not(:disabled){background:#4059df;border-color:#4059df;color:#fff}
+:root[data-portal-theme="night"] .td-dl-zip{background:var(--pt-tint,#1c2030);border-color:var(--pt-line,#30374a);color:#e6e9f0}
+:root[data-portal-theme="night"] .td-dl-zip:hover:not(:disabled){background:rgba(143,166,255,.14);border-color:#8fa6ff;color:#9db8ff}
 
 /* 任务详情右侧区已有外框，去掉内层重复边框与重复标题，给长文件名多留出 40px+ 宽度 */
 .oa-task-files-box:has(.td-dl-card) > .oa-task-files-title,

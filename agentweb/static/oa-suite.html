@@ -18,7 +18,27 @@ input[type=text],select{width:100%;height:44px;background:#fcfdff;border:1px sol
 @media(max-width:950px){:root{--rail:72px}.rail{padding:24px 13px}.rail .brand{margin:0 6px 32px}.rail .brand>div:last-child,.rail-section,.rail-link span,.rail-note,.rail-foot{display:none}.rail-link{justify-content:center;padding:14px 10px}.hero h1{font-size:26px}.query-row{grid-template-columns:1fr;gap:19px}}
 @media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 17px;gap:8px}.breadcrumb{font-size:11px;gap:7px;max-width:calc(100% - 100px)}.who{max-width:74px;font-size:11px}.avatar,.header-link{display:none}.logout{font-size:11px}main{padding:24px 16px}.hero h1{font-size:26px;margin-top:8px}.hero p{font-size:11px}.scope-banner{padding:13px;gap:10px;font-size:11px}.scope-banner p{font-size:11px}.scope-icon{width:18px;height:18px}.panel-head{padding:16px 17px}.panel-head h2{font-size:15px}.mode-badge{font-size:11px;padding:4px 7px}.step-section{padding:20px 17px}.section-title small{display:none}.action-area{padding:17px}.action-row{flex-direction:column;align-items:stretch;gap:14px}.submit{width:100%;justify-content:center}.message{margin:0 17px 17px}.page-foot{font-size:11px}.load-status{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
-.optional{font-size:11px;color:#7b8ba3;margin-left:5px}</style>
+.optional{font-size:11px;color:#7b8ba3;margin-left:5px}
+/* === 2026-12-29 统一一站式 OA 与全站其余技能面板风格（遵循 portal-ui-design） === */
+.hero h1{font-size:24px!important;font-weight:600!important;letter-spacing:-.022em!important;line-height:1.3!important}
+.work-panel,.step-card,.dl-card{border-radius:var(--pp-r-card,14px)!important;border:1px solid var(--pt-line,#e0e7f4)!important;background:var(--pt-panel,#fff)!important;box-shadow:var(--pp-shadow,0 1px 2px #0f172a0a,0 2px 8px #0f172a08)!important}
+.panel-head,.step-card-head{background:var(--pt-tint,#f8faff)!important;border-bottom:1px solid var(--pt-line,#e0e7f4)!important;padding:16px 20px!important}
+.bridge-box,.case-box{background:var(--pt-tint,#f8faff)!important;border:1px solid var(--pt-line,#e0e7f4)!important;border-radius:var(--pp-r-ctl,10px)!important;padding:20px!important}
+.dl-card{margin-top:20px!important;padding:16px 20px!important}
+.dl-head{padding-bottom:12px!important;border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 75%,transparent)!important}
+.dl-title{font-size:15px!important;font-weight:600!important;color:var(--pt-ink,#18243a)!important}
+.dl-all{font-size:13px!important;color:var(--pt-muted,#53657f)!important}
+.dl-row{padding:11px 2px!important;gap:10px!important;font-size:13.5px!important;color:var(--pt-ink,#18243a)!important;border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 55%,transparent)!important}
+.dl-row:last-child{border-bottom:0!important}
+.dl-tag{padding:2px 8px!important;border-radius:999px!important;background:var(--pt-soft,#eef2ff)!important;color:var(--pt-main,#4059df)!important;font-size:12px!important}
+.dl-one{font-size:13px!important;font-weight:500!important;color:var(--pt-main,#4059df)!important}
+#dl-zip-go{height:30px!important;padding:0 12px!important;border:1px solid var(--pt-line,#d5dbe8)!important;border-radius:8px!important;background:var(--pt-panel,#fff)!important;color:var(--pt-ink,#344a67)!important;font-size:12px!important;font-weight:500!important;box-shadow:none!important}
+#dl-zip-go:hover:not(:disabled){background:var(--pt-soft,#eef2ff)!important;border-color:var(--pt-main,#4059df)!important;color:var(--pt-main,#4059df)!important}
+:root[data-portal-theme="night"] #dl-zip-go{background:var(--pt-tint,#1c2030)!important;border-color:var(--pt-line,#30374a)!important;color:#e6e9f0!important}
+:root[data-portal-theme="night"] #dl-zip-go:hover:not(:disabled){background:rgba(143,166,255,.14)!important;border-color:#8fa6ff!important;color:#9db8ff!important}
+:root[data-portal-theme="night"] .dl-tag{background:rgba(143,166,255,.14)!important;color:#9db8ff!important}
+:root[data-portal-theme="night"] .dl-one{color:#8fa6ff!important}
+</style>
 <style id="oa-suite">
 html.embed,html.embed body{background:transparent!important;background-image:none!important}html.embed .rail,html.embed header{display:none!important}html.embed main{margin-left:0!important;padding:0!important}html.embed .hero{display:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}.bridge-box{padding:16px 20px;border:1px solid #d7e2ff;border-radius:12px;background:#f7f9ff;margin-bottom:20px}.bridge-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bridge-row input{width:240px;font-size:15px;letter-spacing:1px}.bridge-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#5a6b85}.bridge-dot{width:8px;height:8px;border-radius:50%;background:#c5ccd8}.bridge-dot.on{background:#16a34a}.bridge-divider{display:flex;align-items:center;gap:12px;color:#8a96a8;font-size:12px;margin:20px 0 16px}.bridge-divider::before,.bridge-divider::after{content:"";flex:1;height:1px;background:#e6ebf2}.info-bar{padding:10px 14px;border-radius:8px;background:#f0f5ff;border:1px solid #d5e2ff;color:#274472;font-size:12px;line-height:1.6;margin-bottom:12px}
@@ -821,7 +841,7 @@ async function poll(){
 $('logout').addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'X-CSRF':'1'}});}finally{location.href='/login';}});
 </script>
 <link rel="stylesheet" href="/static/portal-rail.css?v=12">
-<link rel="stylesheet" href="/static/portal-polish.css?v=6">
+<link rel="stylesheet" href="/static/portal-polish.css?v=7">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <style id="skill-panel-polish">
