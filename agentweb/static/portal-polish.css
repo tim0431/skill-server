@@ -101,3 +101,40 @@ html body>header .pp-menu>button.portal-theme-trigger{justify-content:flex-start
 
 /* 上传区不显示「或将文件拖到此处」类说明 */
 .file-drop-hint{display:none!important}
+
+/* === 2026-12-29 排版精修（字阶 / 行宽 / 等宽数字 / 对比度与光学对齐；不动按钮与主题色） === */
+html body{
+  font-kerning:normal;
+  font-optical-sizing:auto;
+  line-height:1.65;
+}
+/* 1. 标题与正文换行防孤字 + 统一模块化字阶 */
+html body :is(h1,h2,h3,.card-title,.panel-head h2){text-wrap:balance}
+html body :is(p,.lede,.card-desc,.result-note,.hint,.foot-hint){text-wrap:pretty}
+html body :is(.page-hero,.page-head,.hero) h1{
+  font-size:24px;font-weight:600;letter-spacing:-.022em;line-height:1.3;
+}
+html body :is(.page-hero,.page-head,.hero) :is(p,.lede){
+  font-size:13.5px;line-height:1.65;max-width:62ch;margin-top:6px;
+}
+/* 2. 消除中文 11px 偏糊与表头过度拉宽字距 */
+html body :is(.eyebrow,.hint,.optional,.foot-hint,.result-note,.card .k,.card .s,.order-bar p,.mem-upload span){
+  font-size:12px;line-height:1.55;
+}
+html body .admin-page table th,html body table th{
+  font-size:12px;font-weight:600;letter-spacing:.02em;text-transform:none;
+}
+html body table td{vertical-align:middle;line-height:1.55}
+html body.workspace-page .skill-card .card-title{font-size:15px;font-weight:600;letter-spacing:-.01em;line-height:1.45}
+html body.workspace-page .skill-card .card-desc{font-size:13px;line-height:1.65;min-height:3.3em}
+/* 3. 全站等宽数字（案号/公开号/日期/计数/金额竖向对齐不跳动） */
+:is(table,td,th,.rail-task,.rail-task-list,.mono,time,.stat,.stat b,.cards .card b,.meta,.file-summary,.who,.chip,.badge,.count,.stage-number,.step-num,input[type=text],input[type=number]){
+  font-variant-numeric:tabular-nums lining-nums;
+}
+/* 4. 提升浅灰辅助文案可读对比度 + 限制长说明行宽（呼吸感） */
+:root:not([data-portal-theme="night"]) :is(.eyebrow,.optional,.foot-hint,.card .s,.hint){
+  color:color-mix(in srgb,var(--pt-muted,#53657f) 88%,transparent);
+}
+html body :is(.result-note,.order-bar p){max-width:68ch}
+/* 5. 图标与徽章光学居中 */
+html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-align:middle}
