@@ -712,25 +712,6 @@ def _refs_of(text, jp):
     return refs
 
 
-def check_multi_dep(scope, src_claims, trans_claims, rows):
-    """v4.6.4 #2：多项从属权利要求不得作为另一项多项从属权利要求的基础（专利法实施细则第二十二条第二款）。
-    日本法允许，原文与译文都可能「忠实」却在中国不合规 ⇒ 原文待确认类提请。优先按原文判。"""
-    claims, jp = (src_claims, True) if src_claims else (trans_claims, False)
-    refs = {no: _refs_of(t, jp) for no, t in claims.items()}
-    multi = {no for no, r in refs.items() if len(r) >= 2}
-    hit = []
-    for no in sorted(multi):
-        bad = sorted(r for r in refs[no] if r in multi and r != no)
-        if bad:
-            hit.append(f"权{no}（引用范围含 权{'、权'.join(map(str, bad))}）")
-    if hit:
-        rows.append({"check_type": "multi_dep", "scope": scope,
-                     "location": ",".join(re.findall(r"^权(\d+)", h)[0] for h in hit),
-                     "severity": "B",
-                     "detail": f"多项从属权利要求引用多项从属权利要求 {len(hit)} 处：{'；'.join(hit)}——中国专利法实施细则第二十二条第二款不允许（日本法允许），需提请客户/代理人调整引用关系",
-                     "src_snippet": "", "trans_snippet": ""})
-
-
 def check_abstract_said(trans_path, rows):
     """v4.6.4 #9：摘要常照搬权1而残留「所述」；摘要不是权利要求，一般不用「所述」。"""
     p = Path(trans_path).with_name("译文_abstract.txt")
@@ -828,7 +809,6 @@ def main():
     check_format_marks(args.scope, src_paras, trans_paras, src_text, trans_text, rows)
     if is_claims:
         check_func_words(args.scope, src_paras, trans_paras, rows)
-        check_multi_dep(args.scope, src_paras, trans_paras, rows)
         check_step_count(args.scope, src_paras, trans_paras, rows)
         check_qualifier_drop(args.scope, trans_paras, rows)
     else:

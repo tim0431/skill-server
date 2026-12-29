@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T07:58:49+00:00",
+  "updated_at": "2026-12-29T10:22:30+00:00",
   "shared_count": 102,
   "files": {
     "assets/report_template.html": "3742f8f9529cfe8c063978cdee653dbebb5c00741e7dd4c32368ed37f172d840",
@@ -53,7 +53,7 @@
     "scripts/detect_jp_chars.py": "bcaf3ee7f09d6d8e53858ffb143f842e06f860eef222c74a2a779d33e14de422",
     "scripts/detect_parallel_variants.py": "34a749d577819ab4577786bfdbfa3f3f8a87ca56e13aac334e64f0ea4ac6854b",
     "scripts/detect_structure_risks.py": "5e9110199ada144e90bc756a8d7ae3ad53301fda5885ff785a9e00026e4a939e",
-    "scripts/deterministic_checks.py": "ac8d3d545ec71b090ab39c6ba65b7265ee0b7867ef95a3ac9b55691083b1e2bb",
+    "scripts/deterministic_checks.py": "f3c0afb1bc834d8654146ef81047d836dd2cc799b62e11477bd9da009e491804",
     "scripts/diagnose.py": "232979cc9c6656386abf504a30b61b15f1836ea792feb0c079d9074be8f66f57",
     "scripts/docx_to_text_subsup.py": "a0f4088e26cd86a929906fca6719a1892e6f82cd23ba420e2027a0c43142bf40",
     "scripts/emit_issues.py": "421916a57280d69e63ae9b58ae97bd69bcdf84bfa22c2fb361ece86c0c286260",
@@ -112,7 +112,7 @@
     },
     "scripts/finalize_report.py": {
       "main": "9e48fa12e0fd935f8e8f5d70bae4b04db4e0009a0e045fb5b815bd9d4ba894d9",
-      "aat": "26a298794cd441cb8e4723832ad86ac6f4123a881301409bdc80bca728a5779a"
+      "aat": "109b4e8e089601ad6748c0ac68e711eccb1e21869b795815e36a88c9077279c9"
     },
     "scripts/merge_issues.py": {
       "main": "6840d64124930ce5f4fd25ceffbc32bc28b41edf83d9f85fd152b999a86b7564",
