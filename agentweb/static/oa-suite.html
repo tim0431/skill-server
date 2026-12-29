@@ -19,25 +19,11 @@ input[type=text],select{width:100%;height:44px;background:#fcfdff;border:1px sol
 @media(max-width:650px){:root{--rail:0px}.rail{display:none}header{height:59px;padding:0 17px;gap:8px}.breadcrumb{font-size:11px;gap:7px;max-width:calc(100% - 100px)}.who{max-width:74px;font-size:11px}.avatar,.header-link{display:none}.logout{font-size:11px}main{padding:24px 16px}.hero h1{font-size:26px;margin-top:8px}.hero p{font-size:11px}.scope-banner{padding:13px;gap:10px;font-size:11px}.scope-banner p{font-size:11px}.scope-icon{width:18px;height:18px}.panel-head{padding:16px 17px}.panel-head h2{font-size:15px}.mode-badge{font-size:11px;padding:4px 7px}.step-section{padding:20px 17px}.section-title small{display:none}.action-area{padding:17px}.action-row{flex-direction:column;align-items:stretch;gap:14px}.submit{width:100%;justify-content:center}.message{margin:0 17px 17px}.page-foot{font-size:11px}.load-status{align-items:flex-start}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .optional{font-size:11px;color:#7b8ba3;margin-left:5px}
-/* === 2026-12-29 统一一站式 OA 与全站其余技能面板风格（遵循 portal-ui-design） === */
+/* === 2026-12-29 统一一站式 OA 与全站其余技能面板风格（遵循 portal-ui-design，交付件下载直接复用 portal-polish.css .td-dl-*） === */
 .hero h1{font-size:24px!important;font-weight:600!important;letter-spacing:-.022em!important;line-height:1.3!important}
-.work-panel,.step-card,.dl-card{border-radius:var(--pp-r-card,14px)!important;border:1px solid var(--pt-line,#e0e7f4)!important;background:var(--pt-panel,#fff)!important;box-shadow:var(--pp-shadow,0 1px 2px #0f172a0a,0 2px 8px #0f172a08)!important}
+.work-panel,.step-card{border-radius:var(--pp-r-card,14px)!important;border:1px solid var(--pt-line,#e0e7f4)!important;background:var(--pt-panel,#fff)!important;box-shadow:var(--pp-shadow,0 1px 2px #0f172a0a,0 2px 8px #0f172a08)!important}
 .panel-head,.step-card-head{background:var(--pt-tint,#f8faff)!important;border-bottom:1px solid var(--pt-line,#e0e7f4)!important;padding:16px 20px!important}
 .bridge-box,.case-box{background:var(--pt-tint,#f8faff)!important;border:1px solid var(--pt-line,#e0e7f4)!important;border-radius:var(--pp-r-ctl,10px)!important;padding:20px!important}
-.dl-card{margin-top:20px!important;padding:16px 20px!important}
-.dl-head{padding-bottom:12px!important;border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 75%,transparent)!important}
-.dl-title{font-size:15px!important;font-weight:600!important;color:var(--pt-ink,#18243a)!important}
-.dl-all{font-size:13px!important;color:var(--pt-muted,#53657f)!important}
-.dl-row{padding:11px 2px!important;gap:10px!important;font-size:13.5px!important;color:var(--pt-ink,#18243a)!important;border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 55%,transparent)!important}
-.dl-row:last-child{border-bottom:0!important}
-.dl-tag{padding:2px 8px!important;border-radius:999px!important;background:var(--pt-soft,#eef2ff)!important;color:var(--pt-main,#4059df)!important;font-size:12px!important}
-.dl-one{font-size:13px!important;font-weight:500!important;color:var(--pt-main,#4059df)!important}
-#dl-zip-go{height:auto!important;padding:3px 10px!important;border:1px solid #d3ddf3!important;border-radius:7px!important;background:#fff!important;color:#44609e!important;font-size:12px!important;font-weight:500!important;line-height:1.5!important;box-shadow:none!important}
-#dl-zip-go:hover:not(:disabled){background:var(--pt-soft,#eef2ff)!important;border-color:var(--pt-main,#4059df)!important;color:var(--pt-main,#4059df)!important}
-:root[data-portal-theme="night"] #dl-zip-go{background:var(--pt-tint,#1c2030)!important;border-color:var(--pt-line,#30374a)!important;color:#e6e9f0!important}
-:root[data-portal-theme="night"] #dl-zip-go:hover:not(:disabled){background:rgba(143,166,255,.14)!important;border-color:#8fa6ff!important;color:#9db8ff!important}
-:root[data-portal-theme="night"] .dl-tag{background:rgba(143,166,255,.14)!important;color:#9db8ff!important}
-:root[data-portal-theme="night"] .dl-one{color:#8fa6ff!important}
 </style>
 <style id="oa-suite">
 html.embed,html.embed body{background:transparent!important;background-image:none!important}html.embed .rail,html.embed header{display:none!important}html.embed main{margin-left:0!important;padding:0!important}html.embed .hero{display:none}
@@ -135,19 +121,6 @@ html.embed,html.embed body{background:transparent!important;background-image:non
 .s6-op-box{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .s6-op-box label{font-size:12.5px;font-weight:600;color:#334155}
 .s6-op-box textarea{width:100%;min-height:110px;border:1px solid #d5dff2;border-radius:10px;padding:10px 12px;font:13px/1.65 inherit;background:#fcfdff;resize:vertical}
-.dl-card{margin-top:18px;border:1px solid #e2e8f4;border-radius:14px;background:#fff;padding:16px 20px}
-.dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid #edf2fa}
-.dl-head-left{display:flex;align-items:center;gap:14px}
-.dl-title{font-size:14.5px;font-weight:600;color:#1f2d45}
-.dl-all{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#475569;cursor:pointer;user-select:none}
-.dl-list{display:flex;flex-direction:column;divide-y:1px solid #edf2fa}
-.dl-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f1f5fb;font-size:13px;color:#1e293b}
-.dl-row:last-child{border-bottom:0}
-.dl-row label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
-.dl-tag{flex:none;padding:2px 8px;border-radius:6px;background:#eef3ff;color:#2c52b5;font-size:11.5px;font-weight:500}
-.dl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dl-one{flex:none;font-size:12px;color:var(--primary);text-decoration:none}
-.dl-one:hover{text-decoration:underline}
 .start-btn.sec{background:#fff;color:var(--primary);border:1px solid #c7d4f6;font-weight:500}
 .start-btn.sec:hover{background:#f3f6ff}
 .grant-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e8f6ee;color:#166534;font-size:11px;font-weight:600;vertical-align:middle}
@@ -624,22 +597,31 @@ function renderDlList(ch){
   const items=[];
   ch.forEach(c=>{(c.files||[]).forEach(f=>{
     const key=c.step+'/'+f.name;
-    items.push({key,step:c.step,label:c.label,cid:c.id,name:f.name});
+    items.push({key,step:c.step,label:c.label,cid:c.id,name:f.name,size:f.size});
     if(!DL_KNOWN.has(key)){DL_KNOWN.add(key);DL_SEL.add(key);}
   });});
   if(!items.length){box.hidden=true;return;}
   box.hidden=false;
+  box.className='td-dl-card';
   const curKeys=new Set(items.map(i=>i.key));
   for(const k of Array.from(DL_SEL)){if(!curKeys.has(k))DL_SEL.delete(k);}
-  const allOn=items.length>0&&items.every(i=>DL_SEL.has(i.key));
+  const multi=items.length>1;
+  const allOn=multi&&items.every(i=>DL_SEL.has(i.key));
   const cnt=items.filter(i=>DL_SEL.has(i.key)).length;
-  box.innerHTML='<div class="dl-head"><div class="dl-head-left"><span class="dl-title">交付件下载</span>'+
-    '<label class="dl-all"><input type="checkbox" id="dl-all-cb"'+(allOn?' checked':'')+'> 全选（'+cnt+'/'+items.length+'）</label></div>'+
-    '<button type="button" class="start-btn" id="dl-zip-go"'+(cnt?'':' disabled')+'>打包下载</button></div>'+
-    '<div class="dl-list">'+items.map(i=>'<div class="dl-row"><label><input type="checkbox" data-dl-key="'+esc(i.key)+'"'+(DL_SEL.has(i.key)?' checked':'')+'>'+
-      '<span class="dl-tag">'+esc(i.label)+'</span><span class="dl-name">'+esc(i.name)+'</span></label>'+
-      '<a class="dl-one" href="/api/tasks/'+encodeURIComponent(i.cid)+'/file/'+encodeURIComponent(i.name)+'" download>下载</a></div>').join('')+
-    '</div>';
+  const _fmtSize=(b)=>b==null?'':(b>=1048576?(b/1048576).toFixed(1)+' MB':(b>=1024?Math.round(b/1024)+' KB':b+' B'));
+  box.innerHTML='<div class="td-dl-head"><div class="td-dl-head-l"><span class="td-dl-title">交付件下载</span>'+
+    (multi?'<label class="td-dl-all"><input type="checkbox" id="dl-all-cb"'+(allOn?' checked':'')+'> 全选（'+cnt+'/'+items.length+'）</label>':'')+
+    '</div>'+
+    (multi?'<button type="button" class="td-dl-zip" id="dl-zip-go"'+(cnt?'':' disabled')+'>打包下载</button>':'')+
+    '</div>'+
+    '<div class="td-dl-list">'+items.map(i=>{
+      const href='/api/tasks/'+encodeURIComponent(i.cid)+'/file/'+encodeURIComponent(i.name);
+      const sz=i.size!=null?'<span class="td-dl-size">'+esc(_fmtSize(i.size))+'</span>':'';
+      return '<div class="td-dl-row">'+(multi
+        ?'<label><input type="checkbox" data-dl-key="'+esc(i.key)+'"'+(DL_SEL.has(i.key)?' checked':'')+'><span class="td-dl-name" title="'+esc(i.name)+'">'+esc(i.name)+'</span>'+sz+'</label>'
+        :'<div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0"><a class="td-dl-name" href="'+esc(href)+'" title="'+esc(i.name)+'">'+esc(i.name)+'</a>'+sz+'</div>')+
+        '<a class="td-dl-one" href="'+esc(href)+'" download>下载</a></div>';
+    }).join('')+'</div>';
   const allCb=$('dl-all-cb');
   if(allCb)allCb.addEventListener('change',()=>{
     if(allCb.checked)items.forEach(i=>DL_SEL.add(i.key));else DL_SEL.clear();
@@ -841,7 +823,7 @@ async function poll(){
 $('logout').addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'X-CSRF':'1'}});}finally{location.href='/login';}});
 </script>
 <link rel="stylesheet" href="/static/portal-rail.css?v=12">
-<link rel="stylesheet" href="/static/portal-polish.css?v=7">
+<link rel="stylesheet" href="/static/portal-polish.css?v=8">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <style id="skill-panel-polish">
@@ -1008,15 +990,6 @@ main p{font-size:12.5px}
 .s6-op-box{gap:8px;margin-top:0}
 .s6-op-box label{font-size:12px;font-weight:600;color:#4a5a75}
 .s6-op-box textarea{border-radius:8px;padding:16px;font-size:14px;line-height:1.65;min-height:112px;border:1px solid rgba(24,36,58,.14)}
-.dl-card{margin-top:32px;border-radius:12px;border:1px solid rgba(24,36,58,.1);padding:24px}
-.dl-head{padding-bottom:16px;gap:16px;border-bottom:1px solid rgba(24,36,58,.08)}
-.dl-head-left{gap:16px}
-.dl-title{font-size:15px;font-weight:600}
-.dl-all{font-size:14px;gap:8px}
-.dl-row{padding:12px 4px;gap:12px;font-size:14px;border-bottom:1px solid rgba(24,36,58,.06)}
-.dl-row input[type=checkbox],.dl-all input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--primary)}
-.dl-tag{padding:2px 8px;border-radius:999px;font-size:12px}
-.dl-one{font-size:12px;font-weight:500}
 /* Create page optical alignment */
 .case-box{padding:24px;border-radius:8px;border:1px solid rgba(24,36,58,.1);background:#f7f9fc}
 .case-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
