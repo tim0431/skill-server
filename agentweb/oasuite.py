@@ -283,6 +283,7 @@ def view(row, cfg, product_files, tail_fn=None):
             files=c_files, s4_data=s4_data, cite_compare=cite_compare, conversation=conv,
             can_message=can_message, log_tail=log_tail,
             pending_kind=((res.get('pending') or {}).get('kind') or '') if c['status'] == 'paused' else '',
+            pending_digest=((res.get('pending') or {}).get('digest') or '') if c['status'] == 'paused' else '',
             question=((res.get('pending') or {}).get('question') or '') if c['status'] == 'paused' else '',
         )
         children.append(item)

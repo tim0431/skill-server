@@ -392,13 +392,15 @@ function renderS5Chat(c){
   }
   html+='</div>';
   const showComposer=(c.status==='paused'&&c.question&&c.pending_kind!=='oa_finished')||c.can_message;
-  if(c.status==='paused'&&c.question&&c.pending_kind!=='oa_finished'){
+  const lastMsg=msgs.length?msgs[msgs.length-1]:null;
+  const qDup=lastMsg&&lastMsg.role!=='user'&&String(lastMsg.text||'').trim()===String(c.question||'').trim();
+  if(c.status==='paused'&&c.question&&c.pending_kind!=='oa_finished'&&!qDup){
     html+='<div class="inline-reply" style="margin-top:0;white-space:pre-wrap;line-height:1.7"><strong>需要确认：</strong>\n'+esc(c.question)+'</div>';
   }
   if(showComposer){
     const isResume=c.status==='paused'&&c.pending_kind!=='oa_finished';
     const ph=isResume?'在这里输入回复以继续…':'继续追问 OA 辅助（例如：补一条从权特征对比 / 调整修改方案）…';
-    html+='<div class="chat-composer"><textarea data-chat-input="'+esc(c.id)+'" data-chat-mode="'+(isResume?'resume':'message')+'" placeholder="'+ph+'"></textarea>'+
+    html+='<div class="chat-composer"><textarea data-chat-input="'+esc(c.id)+'" data-chat-mode="'+(isResume?'resume':'message')+'" data-chat-digest="'+esc(c.pending_digest||'')+'" placeholder="'+ph+'"></textarea>'+
       '<button type="button" class="chat-send" data-chat-send="'+esc(c.id)+'">发送</button></div>';
   }
   html+='</div>';
@@ -415,7 +417,7 @@ function renderCards(s){
   const sig=ACTIVE_TAB+'|'+ch.map(c=>{
     const ml=((c.conversation&&c.conversation.messages)||[]).length;
     const s4l=c.s4_data?((c.s4_data.summary||'').length+':'+(c.s4_data.rows||[]).length):'';
-    const ccs=c.cite_compare?(c.cite_compare.status+':'+(c.cite_compare.rows||[]).length+':'+(c.cite_compare.message||'')):'';return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+ccs+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
+    const ccs=c.cite_compare?(c.cite_compare.status+':'+(c.cite_compare.rows||[]).length+':'+(c.cite_compare.message||'')):'';return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+ccs+':'+(c.pending_digest||'')+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
   }).join(',');
   if(sig===LAST_SIG)return fin;
   // Don't blow away active composer focus while polling
@@ -479,7 +481,7 @@ function renderCards(s){
       const mode=ta.dataset.chatMode||'message';
       btn.disabled=true;
       try{
-        await api('/api/tasks/'+encodeURIComponent(cid)+'/'+mode,mode==='resume'?{answer:text}:{text});
+        await api('/api/tasks/'+encodeURIComponent(cid)+'/'+mode,mode==='resume'?{digest:ta.dataset.chatDigest||'',response:text}:{text});
         ta.value='';LAST_SIG='';poll();
       }catch(x){alert(x.message);btn.disabled=false;}
     };
