@@ -851,28 +851,28 @@ main p{font-size:12.5px}
 :root[data-portal-theme="night"] .s5-doc-body del{background:#3f1d24;color:#fca5a5}
 :root[data-portal-theme="night"] .s5-doc-body ins{background:#172b4d;color:#93c5fd}
 
-/* === Design System Token Override (interface-design + impeccable layout/typeset) === */
-/* 4-step type scale: 22px (h1) / 15px (section) / 14px (body/table/input) / 12px (meta/th/badge) */
-/* 4px spacing grid: 8px (tight) / 12px (cell) / 16px (inner) / 20px (card body) / 24px (group gap) */
-/* 3-step radius: 12px (card) / 8px (control/box) / 999px (pill) */
+/* === Design System Token Override (Strict 4/8/16/24/32px scale + 4-step type scale) === */
+/* Type: 22px (page h1) / 15px (section title) / 14px (body/table/input) / 12px (meta/th/badge) */
+/* Spacing: 4px / 8px (tight group) · 16px / 24px (component inner) · 32px (major section gap) */
+/* Radius: 12px (card) / 8px (control/box) / 999px (pill) */
 .hero{margin-bottom:24px}
 .hero h1{font-size:22px;line-height:1.35;letter-spacing:-0.02em;font-weight:650;margin:0}
 .work-panel{border-radius:12px;border:1px solid rgba(24,36,58,.09);box-shadow:0 1px 3px rgba(24,36,58,.04)}
-.panel-head{padding:16px 24px;gap:12px;border-bottom:1px solid rgba(24,36,58,.08)}
+.panel-head{padding:16px 24px;gap:8px;border-bottom:1px solid rgba(24,36,58,.08)}
 .panel-head h2{font-size:15px;font-weight:600;line-height:1.4;letter-spacing:-0.01em}
 .step-section{padding:24px}
 .section-title{margin-bottom:16px;gap:8px}
 .section-title h2,.section-title h3{font-size:15px;font-weight:600;line-height:1.4}
-.suite-tabs{gap:8px;margin:0 0 20px;padding-bottom:16px;border-bottom:1px solid rgba(24,36,58,.08)}
+.suite-tabs{gap:8px;margin:0 0 24px;padding-bottom:16px;border-bottom:1px solid rgba(24,36,58,.08)}
 .suite-tab{padding:8px 16px;border-radius:8px;font-size:14px;line-height:1.4;border:1px solid rgba(24,36,58,.12)}
-.step-stack{gap:24px}
+.step-stack{gap:32px}
 .step-card{border-radius:12px;border:1px solid rgba(24,36,58,.1);box-shadow:none}
 .step-card-head{padding:16px 24px;gap:8px;background:#fafbfe;border-bottom:1px solid rgba(24,36,58,.07)}
 .step-card-title{font-size:15px;font-weight:600;line-height:1.4;gap:8px}
-.step-badge{font-size:12px;line-height:1.4;padding:2px 8px;border-radius:999px}
-.step-body{padding:20px 24px}
-.summary-box{padding:16px 20px;border-radius:8px;background:#f7f9fc;border:0;margin-bottom:20px}
-.summary-head{margin-bottom:8px;gap:12px}
+.step-badge{font-size:12px;line-height:1.4;padding:4px 8px;border-radius:999px}
+.step-body{padding:24px}
+.summary-box{padding:16px 24px;border-radius:8px;background:#f7f9fc;border:0;margin-bottom:24px}
+.summary-head{margin-bottom:8px;gap:8px}
 .summary-title{font-size:12px;font-weight:600;color:#52627a;letter-spacing:.01em}
 .summary-text{font-size:14px;line-height:1.75;color:#18243a}
 .fam-wrap{border-radius:8px;border:1px solid rgba(24,36,58,.09);overflow:auto}
@@ -881,31 +881,32 @@ main p{font-size:12.5px}
 .fam-table td,.cmp-table td{padding:12px 16px;font-size:14px;color:#18243a;border-bottom:1px solid rgba(24,36,58,.06);vertical-align:middle;font-variant-numeric:tabular-nums}
 .fam-table tr:last-child td,.cmp-table tr:last-child td{border-bottom:0}
 .grant-badge{margin-left:8px;padding:2px 8px;font-size:12px;line-height:1.4;border-radius:999px}
-.cite-cmp-box{margin-top:24px;padding-top:24px;border-top:1px solid rgba(24,36,58,.08)}
-.cite-cmp-head{margin-bottom:12px}
+.cite-cmp-box{margin-top:32px;padding-top:32px;border-top:1px solid rgba(24,36,58,.08)}
+.cite-cmp-head{margin-bottom:16px}
 .cite-cmp-title{font-size:15px;font-weight:600;color:#18243a}
-.cite-cmp-sum{padding:12px 16px;border-radius:8px;background:#f7f9fc;border:0;margin-bottom:12px;font-size:14px;line-height:1.65;color:#334155}
-.cite-adv{padding:12px 16px;border-radius:8px;background:#eef2ff;border:1px solid rgba(64,89,223,.18);margin-bottom:16px;gap:16px;font-size:14px;line-height:1.6}
+.cite-cmp-sum{padding:16px;border-radius:8px;background:#f7f9fc;border:0;margin-bottom:16px;font-size:14px;line-height:1.65;color:#334155}
+.cite-adv{padding:16px;border-radius:8px;background:#eef2ff;border:1px solid rgba(64,89,223,.18);margin-bottom:16px;gap:16px;font-size:14px;line-height:1.6}
 .cite-adv-btn,.start-btn,.chat-send{height:36px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center}
 .copy-btn{height:32px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:500;display:inline-flex;align-items:center;justify-content:center}
 .chat-wrap{gap:16px}
-.chat-list{gap:12px;padding:4px 0}
+.chat-list{gap:16px;padding:4px 0}
 .msg-meta{font-size:12px;margin-bottom:4px}
 .msg-bubble{padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.7}
-.chat-composer{gap:12px;align-items:flex-end}
-.chat-composer textarea{border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6;min-height:44px}
-.s5-doc-box{margin-top:20px;padding-top:20px;border-top:1px solid rgba(24,36,58,.08)}
-.s5-doc-head{margin-bottom:12px;gap:12px}
+.chat-composer{gap:8px;align-items:flex-end}
+.chat-composer textarea{border-radius:8px;padding:12px 16px;font-size:14px;line-height:1.6;min-height:44px}
+.s5-doc-box{margin-top:24px;padding-top:24px;border-top:1px solid rgba(24,36,58,.08)}
+.s5-doc-head{margin-bottom:16px;gap:8px}
+.s5-doc-tabs,.s5-doc-actions{gap:8px}
 .s5-doc-tab{height:32px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:500;display:inline-flex;align-items:center}
 .s5-seg{border-radius:8px}
 .s5-seg button{height:30px;padding:0 12px;font-size:12px}
 .s5-tog{height:32px;padding:0 12px;border-radius:8px;font-size:12px}
-.s5-doc-body{padding:20px 24px;border-radius:8px;font-size:14px;line-height:1.8;border:1px solid rgba(24,36,58,.09)}
+.s5-doc-body{padding:24px;border-radius:8px;font-size:14px;line-height:1.8;border:1px solid rgba(24,36,58,.09)}
 .s6-op-box{gap:8px;margin-top:0}
 .s6-op-box label{font-size:12px;font-weight:600;color:#4a5a75}
-.s6-op-box textarea{border-radius:8px;padding:12px 16px;font-size:14px;line-height:1.65;min-height:112px;border:1px solid rgba(24,36,58,.14)}
-.dl-card{margin-top:24px;border-radius:12px;border:1px solid rgba(24,36,58,.1);padding:20px 24px}
-.dl-head{padding-bottom:16px;gap:12px;border-bottom:1px solid rgba(24,36,58,.08)}
+.s6-op-box textarea{border-radius:8px;padding:16px;font-size:14px;line-height:1.65;min-height:112px;border:1px solid rgba(24,36,58,.14)}
+.dl-card{margin-top:32px;border-radius:12px;border:1px solid rgba(24,36,58,.1);padding:24px}
+.dl-head{padding-bottom:16px;gap:16px;border-bottom:1px solid rgba(24,36,58,.08)}
 .dl-head-left{gap:16px}
 .dl-title{font-size:15px;font-weight:600}
 .dl-all{font-size:14px;gap:8px}
@@ -914,17 +915,18 @@ main p{font-size:12.5px}
 .dl-tag{padding:2px 8px;border-radius:999px;font-size:12px}
 .dl-one{font-size:12px;font-weight:500}
 /* Create page optical alignment */
-.case-box{padding:20px 24px;border-radius:8px;border:1px solid rgba(24,36,58,.1);background:#f7f9fc}
-.case-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.case-row input{height:40px;padding:0 12px;border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums}
-.case-row button{height:40px;padding:0 20px;border-radius:8px;font-size:14px;font-weight:500}
+.case-box{padding:24px;border-radius:8px;border:1px solid rgba(24,36,58,.1);background:#f7f9fc}
+.case-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.case-row input{height:40px;padding:0 16px;border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.case-row button{height:40px;padding:0 24px;border-radius:8px;font-size:14px;font-weight:500}
 .case-hint{margin-top:8px;font-size:12px;color:#52627a}
+.or-sep{margin:24px 0}
+.grid2{gap:16px 24px}
 .field label{font-size:12px;font-weight:600;color:#4a5a75;margin-bottom:8px}
-.field input[type=text]{height:40px;border-radius:8px;padding:0 12px;font-size:14px}
-.drop{border-radius:8px;min-height:64px;padding:12px 16px;font-size:14px}
+.field input[type=text]{height:40px;border-radius:8px;padding:0 16px;font-size:14px}
+.drop{border-radius:8px;min-height:64px;padding:16px;font-size:14px}
 .action-area{padding:16px 24px}
-.submit{height:40px;padding:0 20px;border-radius:8px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center}
-
+.submit{height:40px;padding:0 24px;border-radius:8px;font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center}
 </style>
 </body>
 </html>
