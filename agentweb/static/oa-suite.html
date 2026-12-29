@@ -105,6 +105,9 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .s5-doc-tab.on{background:#eef3ff;border-color:#93b4fb;color:#1d4ed8;font-weight:600}
 .s5-doc-actions{display:flex;gap:8px;align-items:center}
 .s5-doc-body{max-height:520px;overflow:auto;padding:16px 20px;border-radius:10px;border:1px solid #e1e8f7;background:#fbfcff;font-size:13.5px;line-height:1.8;color:#1e293b;white-space:pre-wrap;overflow-wrap:anywhere}
+.s6-op-box{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.s6-op-box label{font-size:12.5px;font-weight:600;color:#334155}
+.s6-op-box textarea{width:100%;min-height:110px;border:1px solid #d5dff2;border-radius:10px;padding:10px 12px;font:13px/1.65 inherit;background:#fcfdff;resize:vertical}
 
 
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
@@ -486,7 +489,7 @@ function renderS5Chat(c){
   }
   return html;
 }
-let S5_DOC_TAB='',S5_DOC_TEXT_CACHE='';
+let S5_DOC_TAB='',S5_DOC_TEXT_CACHE='',S6_OPINION_DRAFT=null;
 function renderCards(s){
   const ch=s.children||[];
   $('progress').hidden=!ch.length;
@@ -508,6 +511,9 @@ function renderCards(s){
   const prevScroll=oldChat?oldChat.scrollTop:null;
   const prevAtBottom=oldChat?(oldChat.scrollHeight-oldChat.scrollTop-oldChat.clientHeight<48):true;
   const prevMsgN=oldChat?oldChat.querySelectorAll('.msg-row').length:0;
+  const oldS6Op=$('cards').querySelector('[data-s6-opinion]');
+  const s6Focused=document.activeElement&&document.activeElement===oldS6Op;
+  if(oldS6Op)S6_OPINION_DRAFT=oldS6Op.value;
   const oldDoc=$('cards').querySelector('.s5-doc-body');
   const prevDocScroll=oldDoc?oldDoc.scrollTop:0;
   LAST_SIG=sig;
@@ -519,10 +525,19 @@ function renderCards(s){
   $('cards').innerHTML=visible.map(c=>{
     const stText=stLabel[c.status]||c.status;
     const files=c.files||[];
-    const canStart=c.status==='idle'||(c.step!=='S4'&&['canceled','failed'].includes(c.status));
+    const canStart=c.status==='idle'||(c.step==='S5'&&['canceled','failed'].includes(c.status))||(c.step==='S6'&&['canceled','failed','done'].includes(c.status));
     let body='';
     if(c.error)body+='<div class="err" style="margin-bottom:10px">'+esc(c.error)+'</div>';
-    if(c.status==='idle'){
+    if(c.step==='S6'){
+      if(['running','queued'].includes(c.status)){
+        body+=c.log_tail?'<pre class="live-log">'+esc(c.log_tail)+'</pre>':'<div class="hint">正在生成文档…</div>';
+      }else{
+        if(c.log_tail&&['failed','blocked'].includes(c.status))body+='<pre class="live-log">'+esc(c.log_tail)+'</pre>';
+        const opVal=S6_OPINION_DRAFT!==null?S6_OPINION_DRAFT:(s.opinion_text||'');
+        body+='<div class="s6-op-box"><label for="s6-opinion-input">写入 Comment 的具体意见（可选，中/日文均可；留空则仅生成模板框架）</label>'+
+          '<textarea id="s6-opinion-input" data-s6-opinion="1" placeholder="可将上方生成的答复思路或修改意见粘贴到这里，再点击右上角「开始」生成 Comment 文档…">'+esc(opVal)+'</textarea></div>';
+      }
+    }else if(c.status==='idle'){
       body+='<div class="idle-hint">尚未开始，点击右上角「开始」启动。</div>';
     }else if(c.step==='S4'){
       if(c.s4_data||c.cite_compare)body+=renderS4(c.s4_data,c.cite_compare,ch.find(x=>x.step==='S5'));
@@ -530,9 +545,6 @@ function renderCards(s){
       else if(c.log_tail&&['failed','blocked'].includes(c.status))body+='<pre class="live-log">'+esc(c.log_tail)+'</pre>';
     }else if(c.step==='S5'){
       body+=renderS5Chat(c);
-    }else if(c.step==='S6'){
-      if(['running','queued'].includes(c.status))body+=c.log_tail?'<pre class="live-log">'+esc(c.log_tail)+'</pre>':'<div class="hint">正在生成文档…</div>';
-      else if(c.log_tail&&['failed','blocked'].includes(c.status))body+='<pre class="live-log">'+esc(c.log_tail)+'</pre>';
     }
     return '<section class="step-card" id="step-'+esc(c.step)+'">'+
       '<div class="step-card-head"><div class="step-card-title"><span class="dot '+esc(c.status)+'"></span>'+esc(c.label)+'</div>'+
@@ -573,8 +585,14 @@ function renderCards(s){
   // Start buttons for S5 / S6 (or retry)
   $('cards').querySelectorAll('[data-start-step]').forEach(btn=>btn.addEventListener('click',async()=>{
     const step=btn.dataset.startStep;
+    const payload={step};
+    if(step==='S6'){
+      const opEl=$('cards').querySelector('[data-s6-opinion]');
+      payload.opinion_text=opEl?opEl.value.trim():'';
+      S6_OPINION_DRAFT=payload.opinion_text;
+    }
     btn.disabled=true;btn.textContent='启动中…';
-    try{await api('/api/oa-suite/'+TID+'/start-step',{step});LAST_SIG='';poll();}
+    try{await api('/api/oa-suite/'+TID+'/start-step',payload);LAST_SIG='';poll();}
     catch(x){alert(x.message);btn.disabled=false;btn.textContent='开始';}
   }));
   // S5 inline chat send
@@ -605,6 +623,11 @@ function renderCards(s){
   }
   const newDoc=$('cards').querySelector('.s5-doc-body');
   if(newDoc&&prevDocScroll)newDoc.scrollTop=prevDocScroll;
+  const newS6Op=$('cards').querySelector('[data-s6-opinion]');
+  if(newS6Op){
+    newS6Op.addEventListener('input',()=>{S6_OPINION_DRAFT=newS6Op.value;});
+    if(s6Focused){newS6Op.focus();newS6Op.selectionStart=newS6Op.selectionEnd=newS6Op.value.length;}
+  }
   if(focused){
     const ta=$('cards').querySelector('textarea[data-chat-input="'+focused+'"]');
     if(ta){ta.value=draft;ta.focus();ta.selectionStart=ta.selectionEnd=draft.length;}

@@ -332,6 +332,7 @@ def view(row, cfg, product_files, tail_fn=None):
             'uploads': {k: v for k, v in (params.get('names') or {}).items()},
             'agent': params.get('agent') or '', 'case_no': params.get('case_no') or '',
             'has_opinion': bool((params.get('files') or {}).get('opinion') or params.get('opinion_text')),
+            'opinion_text': params.get('opinion_text') or '',
             'mode': params.get('mode') or 'upload',
             'intranet_info': params.get('intranet_info') or None}
 
@@ -548,7 +549,7 @@ def confirm(row, body, cfg, apply_chat, jobs_submit, log_line):
 
 
 
-def start_step(row, step, cfg, apply_chat, jobs_submit, log_line, hint=''):
+def start_step(row, step, cfg, apply_chat, jobs_submit, log_line, hint='', opinion_text=None):
     """在已确认的一站式 OA 任务中，按用户点击单独启动某一步（如 S5 OA 辅助 / S6 Comment模版）。"""
     if step not in STEPS:
         raise SuiteError('不支持的步骤')
@@ -574,7 +575,19 @@ def start_step(row, step, cfg, apply_chat, jobs_submit, log_line, hint=''):
         }, ensure_ascii=False, indent=1), encoding='utf-8')
     attachments = [(slot, wd / 'in' / fn, names.get(slot) or fn) for slot, fn in files.items() if fn and (wd / 'in' / fn).is_file()]
     attachments.append(('fields', fields_file, 'suite-fields.json'))
-    if params.get('opinion_text') and not files.get('opinion'):
+    if step == 'S6' and opinion_text is not None:
+        params['opinion_text'] = opinion_text
+        op = wd / 'in' / 'opinion.txt'
+        if opinion_text:
+            op.write_text(opinion_text, encoding='utf-8')
+            attachments = [a for a in attachments if a[0] != 'opinion']
+            attachments.append(('opinion', op, 'opinion.txt'))
+        else:
+            if not files.get('opinion'):
+                attachments = [a for a in attachments if a[0] != 'opinion']
+                if op.is_file():
+                    op.unlink(missing_ok=True)
+    elif params.get('opinion_text') and not files.get('opinion'):
         op = wd / 'in' / 'opinion.txt'
         if not op.is_file():
             op.write_text(params['opinion_text'], encoding='utf-8')

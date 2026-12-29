@@ -811,9 +811,10 @@ class Handler(BaseHTTPRequestHandler):
                 body = self._read_json(64 * 1024)
                 step = str((body or {}).get('step') or '').strip() if isinstance(body, dict) else ''
                 hint = str((body or {}).get('hint') or '').strip()[:600] if isinstance(body, dict) else ''
+                opinion_text = str((body or {}).get('opinion_text') or '').strip()[:50000] if isinstance(body, dict) else None
                 import oasuite
                 try:
-                    cid = oasuite.start_step(row, step, CFG, self._apply_chat_setting, JOBS.submit, log_line, hint=hint)
+                    cid = oasuite.start_step(row, step, CFG, self._apply_chat_setting, JOBS.submit, log_line, hint=hint, opinion_text=opinion_text)
                 except ValueError as e:
                     return self._err(400, str(e))
                 log_line('OASUITE-STEP user=%s id=%s step=%s child=%s' % (u['username'], row['id'], step, cid))
