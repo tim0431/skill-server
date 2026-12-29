@@ -120,7 +120,7 @@ def _build_family_map_via_patsnap(refs: list[str], client, ref_match) -> dict:
 
 
 def _find_node() -> str:
-    for cand in ("/usr/bin/node", "/usr/local/bin/node"):
+    for cand in ("/opt/node20/bin/node", "/usr/local/bin/node", "/usr/bin/node"):
         if os.path.isfile(cand):
             return cand
     return "node"
