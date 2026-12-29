@@ -367,14 +367,12 @@ def _request(step, fields, has_claims, opinion_file, has_info=True):
                 '不要下载、不要 OCR、不要做複雑模式审查经过分析，也不要用 request_input 询问是否下载——'
                 '用户在结果页勾选地区点「确认下载」后会另发消息。脚本都是技能自带，不要自行重写抓取流程。')
     if step == 'S5':
-        return ('按 patent-office-action 技能全文模式分析上传的 OA 通知书（oa 附件）。'
+        return ('按 patent-office-action 技能对话模式处理上传的 OA 通知书（oa 附件）。请严格按 SKILL.md 第一步用 request_input 发出 CP-0 四种工作模式菜单让用户选择，不要跳过模式选择直接输出全文。'
                 '\n一站式 OA 面板 S1 已由用户确认：申请号 %s，第 %s 次 OA，对比文件 %s。案件字段见 suite-fields.json，以其为准，不要再另行识别对比文件。'
                 '\n申请文件和上述全部对比文件的正文按技能「正文获取」规则优先通过智慧芽获取（run_checked_script 的 fetch_fulltext 等），不要使用对比文件下载技能。'
                 % (app, fields['oa_order'] or '?', cited) +
                 ('\n当前权利要求以上传的权利要求文件为准。' if has_claims else
-                 '\n未上传当前权利要求：用智慧芽取本申请公开文本权利要求作为底本，并在「待核实」中写明权利要求可能已修改、需代理人核对当前版本。') +
-                '\n最后输出特征对比、争议焦点、论证要点（含建议答复方向）、待核实四节。未记载的事实标待核实，不提交答复。'
-                '材料齐全时不逐项确认，直接执行；只有缺关键材料时才暂停。')
+                 '\n未上传当前权利要求：用智慧芽取本申请公开文本权利要求作为底本，并在「待核实」中写明权利要求可能已修改、需代理人核对当前版本。'))
     lines = ['请按 /skills/patent-oa-transfer-fill/SKILL.md 把 OA 审查意见通知书（oa 附件）的内容填入「转OA意见」模板，'
              + ('结合案件信息列表（info 附件）的案号等信息，' if has_info else
                 '用户未上传案件信息列表：extract_fields/run.sh 的第二个参数传 -，页眉案号只用 suite-fields.json 里的值（空则留空），不要因此暂停，')

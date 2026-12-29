@@ -393,7 +393,7 @@ function renderS5Chat(c){
   html+='</div>';
   const showComposer=(c.status==='paused'&&c.question&&c.pending_kind!=='oa_finished')||c.can_message;
   if(c.status==='paused'&&c.question&&c.pending_kind!=='oa_finished'){
-    html+='<div class="inline-reply" style="margin-top:0"><strong>需要确认：</strong>'+esc(c.question)+'</div>';
+    html+='<div class="inline-reply" style="margin-top:0;white-space:pre-wrap;line-height:1.7"><strong>需要确认：</strong>\n'+esc(c.question)+'</div>';
   }
   if(showComposer){
     const isResume=c.status==='paused'&&c.pending_kind!=='oa_finished';
