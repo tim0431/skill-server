@@ -449,7 +449,7 @@ function renderS4(d,cc,s5){
   if(d){
     if(d.summary){
       SUMMARY_TEXT_CACHE=d.summary;
-      out+='<div class="summary-box"><div class="summary-head"><span class="summary-title">同族状态小结</span><button type="button" class="copy-btn" data-copy-summary="1">复制小结</button></div><div class="summary-text">'+esc(d.summary)+'</div></div>';
+      out+='<div class="summary-box"><div class="summary-head"><span class="summary-title">小结</span><button type="button" class="copy-btn" data-copy-summary="1">复制</button></div><div class="summary-text">'+esc(d.summary)+'</div></div>';
     }
     if((d.rows||[]).length){
       const th=(d.headers||[]).map(h=>'<th>'+esc(h)+'</th>').join('');

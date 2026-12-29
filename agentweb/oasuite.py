@@ -434,14 +434,25 @@ def _extract_s4_data(raw_h, out_dir):
             tds = [_clean_cell_text(x) for x in re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S | re.I)]
             if tds:
                 rows.append(tds)
-    # 提取小结（跳过过程行与标题行）
     drop_kws = (
         '已按门户', '速查', '只查询清单', '未下载任何文件', '换号依据', 'J-PlatPat OPD',
-        'out/同族一覧', 'out/download_report', '候选文件数', '补充说明', '智慧芽 search',
+        'out/同族一覧', 'out/download_report', '候选文件数', '补充说明', '智慧芽',
+        '申请号 → 公开号', 'APN:(', '公开文本', '命中 ',
         '检索对象', '同族状态日语小结', '同族状态小結', '同族状态小结', '同族表（', 'ファミリー件数',
         '随后用', '已用 ',
     )
-    if m_tbl:
+    # 优先从脚本生成的 同族一覧.md 提取纯净「同族状態小結」，彻底避免混入模型换号依据等过程文字
+    mp = Path(out_dir) / '同族一覧.md'
+    if mp.is_file() and not mp.is_symlink():
+        mt = mp.read_text(encoding='utf-8', errors='replace')
+        ms = re.search(r'##\s*0\.\s*[^\n]*小[結结][^\n]*\n+(.*?)(?=\n##\s|\Z)', mt, re.S)
+        if ms:
+            for ln in ms.group(1).splitlines():
+                s = ln.strip().lstrip('-•* ').replace('**', '').replace('`', '').strip()
+                if s and not s.startswith('>') and not any(k in s for k in drop_kws):
+                    summary_lines.append(s)
+    # 兜底：从回复正文提取小结（跳过过程行、换号依据与标题行）
+    if not summary_lines and m_tbl:
         before = raw_h[:m_tbl.start()]
         m_pre = re.search(r'<pre class="content">(.*?)</pre>', before, re.S)
         if m_pre:
@@ -455,17 +466,6 @@ def _extract_s4_data(raw_h, out_dir):
                     kept.append(s)
                 if kept:
                     summary_lines.extend(kept)
-    # 兜底：从 同族一覧.md 提取「同族状態小結」
-    if not summary_lines:
-        mp = Path(out_dir) / '同族一覧.md'
-        if mp.is_file() and not mp.is_symlink():
-            mt = mp.read_text(encoding='utf-8', errors='replace')
-            ms = re.search(r'##\s*0\.\s*[^\n]*小[結结][^\n]*\n+(.*?)(?=\n##\s|\Z)', mt, re.S)
-            if ms:
-                for ln in ms.group(1).splitlines():
-                    s = ln.strip().replace('**', '').replace('`', '')
-                    if s and not any(k in s for k in drop_kws):
-                        summary_lines.append(s)
     return {'summary': '\n'.join(summary_lines).strip(), 'headers': headers, 'rows': rows}
 
 def view(row, cfg, product_files, tail_fn=None):
