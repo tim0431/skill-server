@@ -137,10 +137,11 @@ def _ocr_pdf_pages_batch(tasks: list[tuple[str, int, int]]) -> dict[str, str]:
     if not tasks or not os.path.isfile(OCR_PYTHON):
         return {}
     helper = """
-import json, subprocess, sys, tempfile
+import json, re, subprocess, sys, tempfile
 from pathlib import Path
 from rapidocr_onnxruntime import RapidOCR
 
+REF_HIT = re.compile(r"\b(?:US|EP|WO|JP|CN)\s*(?:[12]\d{3}\s*/?\s*\d{5,7}|\d{6,8})", re.I)
 tasks = json.loads(sys.stdin.read())
 ocr = RapidOCR()
 out = {}
@@ -148,7 +149,7 @@ with tempfile.TemporaryDirectory(prefix="citeocr_") as td:
     for idx, (pdf_path, fp, lp) in enumerate(tasks):
         pref = str(Path(td) / f"p{idx}")
         subprocess.run(
-            ["pdftoppm", "-r", "130", "-png", "-f", str(fp), "-l", str(lp), pdf_path, pref],
+            ["pdftoppm", "-r", "110", "-png", "-f", str(fp), "-l", str(lp), pdf_path, pref],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30,
         )
         imgs = sorted(Path(td).glob(f"p{idx}*.png"))
