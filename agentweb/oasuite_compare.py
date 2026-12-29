@@ -226,7 +226,25 @@ def _extract_foreign_refs(cmp_dir: Path, dl_rep: dict, own_numbers: set[str], re
                     ocr_queue.append((pdf_p, 1, min(3, n_pages)))
 
     if ocr_queue:
-        pdf_texts.update(_ocr_pdf_pages_batch(ocr_queue))
+        cache_p = cmp_dir / "_ocr_cache.json"
+        cache = {}
+        if cache_p.is_file():
+            try:
+                cache = json.loads(cache_p.read_text(encoding="utf-8"))
+            except ValueError:
+                cache = {}
+        todo = [item for item in ocr_queue if item[0] not in cache]
+        for item in ocr_queue:
+            if item[0] in cache:
+                pdf_texts[item[0]] = cache[item[0]]
+        if todo:
+            fresh = _ocr_pdf_pages_batch(todo)
+            pdf_texts.update(fresh)
+            cache.update(fresh)
+            try:
+                _write_json(cache_p, cache)
+            except OSError:
+                pass
 
     foreign_refs: dict[str, list[dict]] = {c: [] for c in TARGET_COUNTRIES}
     cty_status: dict[str, str] = {}
@@ -256,24 +274,35 @@ def _extract_foreign_refs(cmp_dir: Path, dl_rep: dict, own_numbers: set[str], re
 
 
 def _load_patsnap_client(s4_cid: str, cfg: dict):
-    priv = Path(cfg["work_root"]).parent / "patsnap-private" / f"{s4_cid}.json"
-    if not priv.is_file():
-        pdir = Path(cfg["work_root"]).parent / "patsnap-private"
-        cands = sorted(pdir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True) if pdir.is_dir() else []
-        priv = cands[0] if cands else None
-    if not priv or not priv.is_file():
+    cands = [
+        Path(cfg["work_root"]).parent / "patsnap-private" / f"{s4_cid}.json",
+        _skills_dir(cfg) / "patsnap-search" / "config.json",
+        Path("/opt/skill-server/skills/patsnap-search/config.json"),
+    ]
+    pdir = Path(cfg["work_root"]).parent / "patsnap-private"
+    if pdir.is_dir():
+        cands.extend(sorted(pdir.glob("*.json"), key=lambda x: x.stat().st_mtime, reverse=True)[:3])
+    key = ""
+    for cp in cands:
+        if not cp.is_file():
+            continue
+        try:
+            d = json.loads(cp.read_text(encoding="utf-8"))
+            k = str(d.get("api_key") or d.get("apikey") or (d.get("patsnap") or {}).get("api_key") or "").strip()
+            if k:
+                key = k
+                break
+        except Exception:
+            continue
+    if not key:
         return None
     try:
         sc_dir = str(_scripts_dir(cfg))
         if sc_dir not in sys.path:
             sys.path.insert(0, sc_dir)
-        os.environ["PATSNAP_CONFIG"] = str(priv)
         import patsnap_fallback as pf
-        key = pf.load_api_key()
-        if not key:
-            return None
         return pf.PatsnapClient(key)
-    except Exception:
+    except BaseException:
         return None
 
 
@@ -539,7 +568,7 @@ def _run_compare_body(parent_id: str, s4_cid: str, cfg: dict) -> None:
             "rows": rows,
             "finished_at": time.strftime("%Y-%m-%d %H:%M:%S"),
         })
-    except Exception as e:
+    except BaseException as e:
         _write_json(st_file, {
             "status": "failed",
             "s4_id": s4_cid,
