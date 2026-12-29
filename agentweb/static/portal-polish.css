@@ -164,3 +164,15 @@ html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-
 :root[data-portal-theme="night"] .td-dl-card{background:var(--pt-panel,#171a23);border-color:var(--pt-line,#30374a)}
 :root[data-portal-theme="night"] .td-dl-tag{background:rgba(143,166,255,.14);color:#9db8ff}
 :root[data-portal-theme="night"] .td-dl-one{color:#8fa6ff}
+
+/* 任务详情右侧区已有外框，去掉内层重复边框与重复标题，给长文件名多留出 40px+ 宽度 */
+.oa-task-files-box:has(.td-dl-card) > .oa-task-files-title,
+.td-files-col:has(.td-dl-card) > h3,
+.oa-task-top:has(.td-dl-card) .oa-task-side-title,
+#oa-task-files .td-dl-card{border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
+#oa-task-files .td-dl-head{padding-bottom:10px}
+#oa-task-files .td-dl-row{padding:10px 0;gap:8px;font-size:13.5px}
+#oa-task-files .td-dl-row label{gap:8px}
+#oa-task-files .td-dl-tag{padding:2px 8px;font-size:11.5px}
+.oa-task-files:has(.td-dl-card) > .k, .oa-task-files:has(.td-dl-card) > h4, .oa-task-files:has(.td-dl-card) > .section-k, .oa-task-side:has(.td-dl-card) > .k{display:none}
+.td-files-sec:has(.td-dl-card) > h3{display:none}
