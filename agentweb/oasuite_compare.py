@@ -206,7 +206,10 @@ def _run_compare(parent_id: str, s4_cid: str, cfg: dict) -> None:
                 "--max-docs", "15",
                 "--output", str(cmp_dir),
             ]
-            done = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=str(sc_dir))
+            node_env = dict(os.environ)
+            node_env.setdefault("NODE_PATH", "/opt/skill-server/node-deps/node_modules")
+            node_env.setdefault("PLAYWRIGHT_BROWSERS_PATH", "/opt/skill-server/ms-playwright")
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=300, cwd=str(sc_dir), env=node_env)
             rep_p = cmp_dir / "download_report.json"
             if not rep_p.is_file():
                 err_tail = (done.stderr or done.stdout or "").strip()[-200:]
