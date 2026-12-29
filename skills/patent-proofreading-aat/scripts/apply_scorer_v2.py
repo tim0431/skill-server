@@ -608,6 +608,116 @@ def guard_faithful_ordinal_said(issues: list[dict], src_norm: str = "") -> dict:
     return {"faithful_order_excluded": excluded}
 
 
+
+_OA_DOC_HEADER_RE = re.compile(r"(?:审查意见通知书|驳回决定|补正通知书|检索报告)")
+_OA_DOC_META_RE = re.compile(r"(?:申请号|发文序号|国家知识产权局|审查员姓名|审查部门)")
+_OA_LAYOUT_TYPE_RE = re.compile(r"(?:分段错位|段落错位|段界|段落/字段错位|段对齐)")
+_OA_LAYOUT_DEMAND_RE = re.compile(
+    r"(?:"
+    r"译者并段|译者移段|译者拆段|段对齐核验"
+    r"|独立成段|分两段|为两段|分设二段|移至【\d{3,4}】|分列【|并入【\d{3,4}】|移入【\d{3,4}】|归【\d{3,4}】|放回【\d{3,4}】"
+    r"|同段连排|标注【\d{3,4}】|日期回【\d{3,4}】|日期另起【\d{3,4}】|另起【\d{3,4}】"
+    r"|并入了译文相邻段|与上段合并|与下段合并|并为一行|分为两行|分两行书写|分两段书写|另起一段"
+    r")"
+)
+_OA_CNIPA_BOILER_RE = re.compile(
+    r"(?:"
+    r"纸件申请[，,]?\s*回函请寄"
+    r"|电子申请[，,]?\s*应当通过"
+    r"|除另有规定外[，,]?\s*以纸件等其他形式提交的文件视为未提交"
+    r"|北京市海淀区蓟门桥西土城路"
+    r"|专利局复审和无效审理部收"
+    r"|专利业务办理系统"
+    r"|电子专利申请系统"
+    r"|本通知书正文部分共有\s*\d+\s*页"
+    r")"
+)
+
+
+def detect_oa_workspace(parent: Path, src_norm: str = "") -> bool:
+    parent = Path(parent)
+    if (parent / "原文_oa.txt").is_file() or (parent / "原文_oa_numbered.txt").is_file():
+        return True
+    head = (src_norm or "")[:3500]
+    if not head:
+        for fn in ("原文_spec.txt", "原文_oa_numbered.txt", "原文_oa.txt"):
+            fp = parent / fn
+            if fp.is_file():
+                head = fp.read_text(encoding="utf-8", errors="replace")[:3500]
+                break
+    return bool(_OA_DOC_HEADER_RE.search(head) and _OA_DOC_META_RE.search(head))
+
+
+def guard_oa_layout_and_boilerplate(issues: list[dict], is_oa: bool = False) -> dict:
+    """v4.8.4 OA 专项护栏（仅在 OA 审查意见/检索报告模式下触发，不影响普通专利说明书/权项）：
+    1) 拦截纯 PDF/Word 排版分段差异（分段错位 / 译者并段 / 移段 / 要求拆两段或加临时【00XX】段号）；
+    2) 拦截国知局红头与邮寄/电子申请格式页脚被误报为「漏译」。
+    """
+    if not is_oa:
+        return {"oa_guard_layout_demoted": 0, "oa_guard_boilerplate_demoted": 0}
+    layout_demoted = 0
+    boiler_demoted = 0
+    for x in issues:
+        if x.get("dup_of") or x.get("hard_rule_direct"):
+            continue
+        if (x.get("source") or "translation") == "original":
+            continue
+        if not _is_active(x):
+            continue
+        tp = str(x.get("type") or "") + " " + str(x.get("type_agent") or "")
+        # 仅看复核定稿后的 description（不混入合并前的 description_agent，避免误杀与 L 合并的真漏译/真格式错）
+        desc = str(x.get("description") or "")
+        sugg = str(x.get("suggestion") or "") + " " + str(x.get("review_min_fix") or "")
+        src = str(x.get("src_text") or "")
+        blob = desc + " " + sugg
+
+        # 1) 国知局红头 / 邮寄地址 / 电子申请格式页脚漏译
+        is_miss = any(k in tp for k in ("漏译", "缺译")) or ("L" in (x.get("discovered_by") or []) and "漏译" in blob)
+        src_compact = re.sub(r"\s+", "", src)
+        if is_miss and (
+            _OA_CNIPA_BOILER_RE.search(src + " " + desc)
+            or src_compact in ("国家知识产权局", "中华人民共和国国家知识产权局", "国家知识产权局专利局")
+        ):
+            x["review_verdict"] = "撤销"
+            x["b_verdict"] = "驳回"
+            x["verdict"] = "驳回"
+            x["review_status"] = "建议不改"
+            x["tier"] = "单源·建议不改"
+            x["tier_tag"] = "[单源·复核撤销]"
+            x["tier_html"] = ""
+            x["display"] = "archive"
+            x["review_reason"] = "国知局通知书红头或邮寄/电子申请格式页脚，涉外译文惯例不译，不作漏译。"
+            x["oa_guard_filtered"] = "cnipa_boilerplate"
+            boiler_demoted += 1
+            continue
+
+        # 2) OA 纯分段/并段/移段/假段号排版差异
+        is_layout_type = bool(_OA_LAYOUT_TYPE_RE.search(tp))
+        is_layout_demand = bool(_OA_LAYOUT_DEMAND_RE.search(blob)) and (
+            any(k in tp for k in ("格式", "多译", "增译", "分段", "排版", "错位"))
+            or ("L" in (x.get("discovered_by") or []) and "漏译" not in tp and "漏译" not in desc)
+        )
+        # 若只是把某句移入邻段/分两段（无实质错译/漏译），直接归档
+        if is_layout_type or is_layout_demand:
+            # 严禁误杀真漏译（含 L+A1 合并后 type 仍标「格式」但正文写明「无对应译文/漏译」的条目）
+            if not is_layout_type and ("漏译" in tp or "漏译" in desc or "现无对应译文" in desc):
+                continue
+            x["review_verdict"] = "撤销"
+            x["b_verdict"] = "驳回"
+            x["verdict"] = "驳回"
+            x["review_status"] = "建议不改"
+            x["tier"] = "单源·建议不改"
+            x["tier_tag"] = "[单源·复核撤销]"
+            x["tier_html"] = ""
+            x["display"] = "archive"
+            x["review_reason"] = "OA 无原生段落号，PDF 与 Word 排版分段/并段差异不作翻译错误，无需拆段或加临时段号。"
+            x["oa_guard_filtered"] = "oa_layout_align"
+            layout_demoted += 1
+    return {
+        "oa_guard_layout_demoted": layout_demoted,
+        "oa_guard_boilerplate_demoted": boiler_demoted,
+    }
+
 def dedup_same_revision(issues: list[dict]) -> dict:
     """同段/同权项内完全相同的改后结果去重合并（如 A1 报「施受与主语」+ G 报「漏译」产出同一 after_text）。"""
     def _rev_sig(x: dict) -> str:
@@ -708,6 +818,7 @@ def apply_to_file(
     else:
         stats = apply_to_issues(issues, src_norm=src_norm, threshold=threshold, model_path=model_path)
     stats.update(guard_faithful_ordinal_said(issues, src_norm=src_norm))
+    stats.update(guard_oa_layout_and_boilerplate(issues, is_oa=detect_oa_workspace(p.parent, src_norm=src_norm)))
     full_zh = _load_full_trans(p.parent, trans_paths)
     c_stats = resolve_contradictions(issues, full_zh=full_zh)
     stats.update(c_stats)

@@ -48,6 +48,10 @@ def apply_replacements(trg: str, reps) -> tuple:
         # c9e5：old 不带段号前缀时，剥离 new 开头误带回的 【N】/【00XX】 单元号，防渲染叠出【1】 【1】
         if not _LEAD_UNIT_MARK_RE.match(o) and _LEAD_UNIT_MARK_RE.match(n):
             n = _LEAD_UNIT_MARK_RE.sub("", n)
+        # v4.8.4 (d307fcc2 SP063/SP097)：禁止用极短片段（如 2 字「番号」）替换成整段长句，防句中硬塞乱句
+        if len(o) <= 3 and len(n) >= max(20, len(o) * 8) and trg.strip() != o.strip():
+            errs.append(f"tiny_old_huge_new:{o[:8]}")
+            continue
         cnt = cur.count(o)
         if cnt == 0:
             errs.append(f"miss:{o[:16]}")
@@ -58,6 +62,10 @@ def apply_replacements(trg: str, reps) -> tuple:
             cleaned.append({"old": o, "new": n})
     if errs or not cleaned or cur == trg:
         return None, errs or ["unchanged"]
+    # v4.8.4：校验替换后未新引入连续重复子串（任意 6~40 字叠句）
+    for _dm in re.finditer(r"(.{6,40})\1", cur):
+        if _dm.group(0) not in trg:
+            return None, [f"dup_intro:{_dm.group(1)[:16]}"]
     return cur, cleaned
 
 

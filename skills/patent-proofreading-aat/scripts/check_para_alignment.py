@@ -153,20 +153,68 @@ def _near(x, v):
     return max(sents, key=lambda t: para_mark._pair_sim(x["src"], t), default="").strip()
 
 
+
+_OA_HEADER_RE = re.compile(r"(?:审查意见通知书|驳回决定|补正通知书|检索报告)")
+_OA_META_RE = re.compile(r"(?:申请号|发文序号|国家知识产权局|审查员姓名|审查部门)")
+_CNIPA_BOILERPLATE_RE = re.compile(
+    r"(?:"
+    r"纸件申请[，,]?\s*回函请寄"
+    r"|电子申请[，,]?\s*应当通过"
+    r"|除另有规定外[，,]?\s*以纸件等其他形式提交的文件视为未提交"
+    r"|北京市海淀区蓟门桥西土城路"
+    r"|专利局复审和无效审理部收"
+    r"|专利业务办理系统"
+    r"|电子专利申请系统"
+    r"|本通知书正文部分共有\s*\d+\s*页"
+    r")"
+)
+
+
+def is_oa_mode(base: Path, src_text: str = "") -> bool:
+    """判定是否为无原生段号的 OA 审查意见/检索报告模式。"""
+    base = Path(base)
+    if (base / "原文_oa.txt").is_file() or (base / "原文_oa_numbered.txt").is_file():
+        return True
+    if not src_text:
+        for fn in ("原文_spec.txt", "原文_oa_numbered.txt", "原文_oa.txt"):
+            fp = base / fn
+            if fp.is_file():
+                src_text = fp.read_text(encoding="utf-8", errors="replace")[:3500]
+                break
+    head = (src_text or "")[:3500]
+    return bool(_OA_HEADER_RE.search(head) and _OA_META_RE.search(head))
+
+
+def is_cnipa_boilerplate(text: str) -> bool:
+    """国知局通知书固定红头与页脚邮寄/电子申请说明（涉外译文惯例不译）。"""
+    t = re.sub(r"\s+", "", text or "")
+    if not t:
+        return False
+    if t in ("国家知识产权局", "中华人民共和国国家知识产权局", "国家知识产权局专利局"):
+        return True
+    return bool(_CNIPA_BOILERPLATE_RE.search(text or ""))
+
 def _cards(base, scope, r):
-    """判为译者并段/拆段/移段/漏译的段，各出一条问题卡（agentL_{scope}_issues.json，送 B 复核），其余各路不必重复报。"""
+    """判为译者并段/拆段/移段/漏译的段，各出一条问题卡（agentL_{scope}_issues.json，送 B 复核），其余各路不必重复报。
+    v4.8.4：OA 模式无原生段号，跳过纯排版并段/拆段/移段卡，且豁免国知局红头/邮寄/电子申请格式页脚。"""
     f = base / f"agentL_{scope}_issues.json"
+    oa = is_oa_mode(base)
     out = []
     for x in r.get("suspects", []):
         v = x.get("verdict")
         if v not in _CARD:
             continue
+        if oa:
+            if v != "漏译":
+                continue
+            if is_cnipa_boilerplate(x.get("src", "")):
+                continue
         where = {"译者并段": "并入了译文相邻段", "译者拆段": "被拆成多段", "漏译": "在译文中找不到",
                  "译者移段": f"被移到了译文【{x.get('elsewhere_no') or 0:04d}】"}[v]
         out.append({"id": f"L-{scope}-{len(out) + 1:02d}", "scope": scope, "para_no": x["no"], "paragraph": x["no"],
                     "claim_no": None, "location": x["no"], "source": "translation", "type": _CARD[v],
                     "description": f"段对齐核验：原文【{x['no']:04d}】的内容{where}（{v}）。{x.get('reason', '')}",
-                    "suggestion": "按原文分段补译" if v == "漏译" else f"按原文分段，把该内容放回【{x['no']:04d}】独立成段",
+                    "suggestion": ("补译该段内容" if oa else "按原文分段补译") if v == "漏译" else f"按原文分段，把该内容放回【{x['no']:04d}】独立成段",
                     "src_text": x["src"][:200], "trans_text": _near(x, v)[:200],
                     "discovered_by": ["L"]})
     if out:

@@ -141,5 +141,19 @@ const M3 = {
 const m3_new = rvNewText(M3);
 ok('b0886ef6 SP052 绝不把整段 after_text 塞进单句', m3_new.indexOf('RMSD范围') < 0 && m3_new.indexOf('Excel规划求解') < 0);
 
+
+// 2026-12-29 d307fcc2 SP017：段中片段 trans_text 存在灰色前文 _lead 时，
+// 绝不可把整段 after_text 塞进片段槽位，防止前端叠出双份前半句。
+const M4 = {
+  para_no: 185, source: 'translation', revision_mode: 'replacements',
+  _ptrans: 'Ｘ：単独で請求項の新規性又は進歩性がないと考えられるものＹ：本調査報告における他のＹ類文献と組合せた後に請求項の進歩性がないと考えられるものＡ：一般的技術水準を示すもの。',
+  trans_text: '考えられるものＹ：本調査報告における他のＹ類文献',
+  replacements: [{ old: '考えられるものＹ：本調査報告における他のＹ類文献と組合せた後に請求項の進歩性がないと考えられるものＡ：一般的技術水準を示すもの。即ち請求項の一部の技術的特徴を反映するもの、又は関連する従来技術', new: '考えられるもの；' }],
+  after_text: 'Ｘ：単独で請求項の新規性又は進歩性がないと考えられるもの；',
+  suggestion: '将「考えられるものＹ：本調査報告における他のＹ類文献」改为「考えられるもの；」',
+};
+const m4_new = rvNewText(M4);
+ok('d307fcc2 SP017 段中片段不叠拼整段 after_text', m4_new.indexOf('Ｘ：単独で請求項') < 0);
+
 console.log('通过 ' + pass + ' 例' + (fail ? '，失败 ' + fail + ' 例' : '，全部通过'));
 process.exit(fail ? 1 : 0);

@@ -31,6 +31,32 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+
+_ZH_ONLY_RULES = frozenset({
+    "fullwidth_alnum",
+    "jp_math_symbol",
+    "jp_char_residual",
+    "jp_kana_residual",
+    "halfwidth_cjk_punct",
+})
+
+
+def _is_zh_target(text: str) -> bool:
+    sample = (text or "")[:20000]
+    if not sample.strip():
+        return True
+    kana = len(re.findall(r"[\u3040-\u30ff]", sample))
+    han = len(re.findall(r"[\u4e00-\u9fff]", sample))
+    ascii_a = len(re.findall(r"[A-Za-z]", sample))
+    cjk = kana + han
+    if kana >= 8 and cjk >= 20 and (kana / cjk) >= 0.20:
+        return False
+    tot = cjk + ascii_a
+    if ascii_a >= 80 and (ascii_a / tot) >= 0.80 and han < 10:
+        return False
+    return True
+
+
 AUTO_CLOSE_TYPES = (
     "fullwidth_alnum",
     "jp_math_symbol",
@@ -45,7 +71,7 @@ TYPE_META = {
     "fullwidth_alnum": {
         "code": "FW",
         "type": "全半角规范",
-        "match_re": re.compile(r"全角|半角|[Ａ-Ｚａ-ｚ０-９]"),
+        "match_re": re.compile(r"全角|半角|全半角"),
     },
     "jp_math_symbol": {
         "code": "JM",
@@ -60,7 +86,7 @@ TYPE_META = {
     "jp_kana_residual": {
         "code": "JK",
         "type": "日文假名残留",
-        "match_re": re.compile(r"假名|日文残留|未译|漏译|[\u3041-\u3096]"),
+        "match_re": re.compile(r"假名|日文残留|未译|[\u3041-\u3096]"),
     },
     "pair_symbol": {
         "code": "PS",
@@ -377,7 +403,13 @@ def apply_to_issues(ws: Path, issues: list[dict]) -> dict:
     trans_maps, src_maps = _load_unit_maps(ws)
     injected = promoted = locked = skipped_stale = 0
 
+    _full_trans_sample = "\n".join(
+        "\n".join(list(pm.values())[:40]) for pm in trans_maps.values() if pm
+    )
+    _zh_trg = _is_zh_target(_full_trans_sample)
     for (scope, loc, ctype), rows in sorted(cands.items()):
+        if not _zh_trg and ctype in _ZH_ONLY_RULES:
+            continue
         key = f"{scope}:{loc}:{ctype}"
         meta = TYPE_META[ctype]
 

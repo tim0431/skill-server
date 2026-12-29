@@ -1920,10 +1920,18 @@ function rvNewText(i) {
   }
   if (typeof i.after_text === 'string' && i.after_text.trim() && i.after_text.trim() !== trans) {
     const _af = i.after_text.trim();
+    const _ctx = (typeof transCtx === 'function') ? transCtx(i) : ['', ''];
+    const _lead = (_ctx && _ctx[0]) || '', _tail = (_ctx && _ctx[1]) || '';
+    // v4.8.4 (d307fcc2 SP017)：当 trans 只是段中截断片段（存在灰色前/后上下文 _lead/_tail）时：
+    // 1) revision_mode==='replacements' 且词对已在上方未命中 trans 时，after_text 是整段结果，绝不能塞进半句槽位；
+    // 2) after_text 若已包含 _lead 开头或 _tail 结尾，直接塞入会与灰色上下文叠出双份乱句，须拦截。
+    const _isParaModeMismatch = (i.revision_mode === 'replacements' && Boolean(_lead || _tail));
+    const _dupLead = (_lead.length >= 4 && _af.indexOf(_lead.slice(0, Math.min(_lead.length, 6))) === 0);
+    const _dupTail = (_tail.length >= 4 && _af.endsWith(_tail.slice(-Math.min(_tail.length, 6))));
     const _maxLen = Math.max(trans.length * 1.6, trans.length + 60);
     const _trLines = trans.split(/\r?\n+/).length, _afLines = _af.split(/\r?\n+/).length;
     // 必须同时约束下限与上限、行数同口径：严禁把整段 after_text（500-800字）误拼进单句卡片
-    if (_af.length >= trans.length * 0.5 && _af.length <= _maxLen && _afLines <= _trLines + 1 && _af.indexOf('……') < 0) return _af;
+    if (!_isParaModeMismatch && !_dupLead && !_dupTail && _af.length >= trans.length * 0.5 && _af.length <= _maxLen && _afLines <= _trLines + 1 && _af.indexOf('……') < 0) return _af;
   }
 
   const pairs = fixPairs(i);

@@ -563,6 +563,31 @@ _JP_MATH_INEQ_RE = re.compile(r"[≧≦]")
 _JP_MATH_INEQ_MAP = {"≧": "≥", "≦": "≤"}
 
 
+
+_KANA_RE = re.compile(r"[\u3040-\u30ff]")
+_HAN_RE = re.compile(r"[\u4e00-\u9fff]")
+_ASCII_ALPHA_RE = re.compile(r"[A-Za-z]")
+
+
+def is_zh_target(text: str) -> bool:
+    """判定译文目标语言是否为中文（而非 zh→ja 日文译文或 zh→en 英文译文）。
+    中文译文偶尔残留几个假名时假名占比 <0.5%；正常日文译文假名占比通常 35%~55%。
+    """
+    sample = (text or "")[:20000]
+    if not sample.strip():
+        return True
+    kana = len(_KANA_RE.findall(sample))
+    han = len(_HAN_RE.findall(sample))
+    ascii_a = len(_ASCII_ALPHA_RE.findall(sample))
+    cjk = kana + han
+    if kana >= 8 and cjk >= 20 and (kana / cjk) >= 0.20:
+        return False  # 日文译文（如中→日 OA）
+    tot = cjk + ascii_a
+    if ascii_a >= 80 and (ascii_a / tot) >= 0.80 and han < 10:
+        return False  # 英文/拉丁文译文
+    return True
+
+
 def check_fullwidth_alnum(scope, trans_paras, rows):
     """译文正文残留全角英文字母/数字（Ａ-Ｚａ-ｚ０-９）检测（16 案实测 359/359 改完、0 误报）。"""
     for no, text in trans_paras.items():
@@ -815,9 +840,10 @@ def main():
     check_subsup_parity(args.scope, src_paras, trans_paras, rows)
     check_pair_symbols(args.scope, trans_paras, rows, src_paras=src_paras)
     check_target_equals_source(args.scope, src_paras, trans_paras, rows)
-    check_fullwidth_halfwidth(args.scope, trans_paras, rows)
-    check_fullwidth_alnum(args.scope, trans_paras, rows)
-    check_jp_math_symbols(args.scope, trans_paras, rows)
+    if is_zh_target(trans_text):
+        check_fullwidth_halfwidth(args.scope, trans_paras, rows)
+        check_fullwidth_alnum(args.scope, trans_paras, rows)
+        check_jp_math_symbols(args.scope, trans_paras, rows)
     check_dup_punct(args.scope, trans_paras, rows)
     check_multiplicative_frame(args.scope, src_paras, trans_paras, rows)
     check_format_marks(args.scope, src_paras, trans_paras, src_text, trans_text, rows)

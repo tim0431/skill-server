@@ -74,23 +74,129 @@ def process(path: Path, outdir: Path, suffix: str) -> Path:
     return out
 
 
+
+# ── v4.8.4：直接从 file*-parsed.json 规范抽取 OA 段落（禁止手写脚本乱粘行） ──
+_OA_NEW_ITEM_RE = re.compile(
+    r"^(?:"
+    r"[A-Za-zＡ-Ｚ]\s*[：:]"                              # 检索报告 X：/Y：/A：/R：/P：/E：/T：/L：
+    r"|[0-9０-９]{1,2}\s*[.．、）)]"                       # 1. / １． / 2、
+    r"|[（(]\s*[0-9０-９一二三四五六七八九十]+\s*[）)]"     # （1） / (一)
+    r"|[①-⑳]"                                             # ① ②
+    r"|第[一二三四五六七八九十0-9０-９]+[项条页回次]"         # 第1项 / 第一回
+    r"|(?:权利要求|請求項|对比文件|引用文献|引例|审查员|審査官|审查部门|審査部門|申请人|出願人|申请号|出願番号|发文|発送|发明名称|発明の名称|表格填写|記入時の注意|国家知识产权局|纸件申请|电子申请|相关文件|関連書類)"
+    r"|20\d{2}\s*[年.\-/]"                                # 日期行
+    r")"
+)
+_SENT_END_RE = re.compile(r"[。！？；：:!?；;．.）】)》」』\"”]$")
+
+
+def extract_from_parsed(parsed_path: Path) -> list[str]:
+    """从 file*-parsed.json 规范抽取 OA 段落：
+    - Word(docx/doc)：严格保留原 Word 段落与单元格边界，绝不把无句号条目（如 X：/Y：/A：）粘成一段。
+    - PDF：仅对明显的句中软折行合并，绝不跨越条目头（X：/Y：/A：/1./（1）/表头/日期）粘连。
+    """
+    import json
+    doc = json.loads(parsed_path.read_text(encoding="utf-8"))
+    fmt = str(doc.get("format") or "").lower()
+    segs = doc.get("segments") or []
+    if not segs:
+        return split_paragraphs(str(doc.get("text") or ""))
+    is_pdf = (fmt == "pdf") or any(
+        isinstance(s, dict) and ":L" in str(s.get("locator") or "")
+        for s in segs[:20]
+    )
+    if not is_pdf:
+        # Word/DOCX/RTF：每个 segment 本身就是独立段落或表格单元格，直接保留
+        out = []
+        for s in segs:
+            t = str(s.get("text") or "").strip() if isinstance(s, dict) else str(s).strip()
+            if t:
+                out.append(t)
+        return out
+    # PDF：保守合并仅限同一页内明显句中折行
+    out = []
+    prev_page = None
+    for s in segs:
+        if not isinstance(s, dict):
+            continue
+        t = str(s.get("text") or "").strip()
+        if not t:
+            continue
+        loc = str(s.get("locator") or "")
+        page = loc.split(":", 1)[0] if ":" in loc else ""
+        is_table = loc.startswith("t")
+        if (
+            out
+            and not is_table
+            and page == prev_page
+            and len(out[-1]) >= 18
+            and not _SENT_END_RE.search(out[-1])
+            and not _OA_NEW_ITEM_RE.match(t)
+            and not _OA_NEW_ITEM_RE.match(out[-1][:4])
+        ):
+            joiner = (
+                ""
+                if (
+                    re.search(r"[\u4e00-\u9fff\u3040-\u30ff]$", out[-1])
+                    and re.match(r"^[\u4e00-\u9fff\u3040-\u30ff]", t)
+                )
+                else " "
+            )
+            out[-1] = out[-1] + joiner + t
+        else:
+            out.append(t)
+        prev_page = page
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="OA 文本自动加【段落号】")
-    ap.add_argument("--src", required=True, help="OA 中文原文 txt")
-    ap.add_argument("--trans", required=True, help="OA 译文（日文/英文）txt")
+    ap.add_argument("--src", default=None, help="OA 中文原文 txt")
+    ap.add_argument("--trans", default=None, help="OA 译文（日文/英文）txt")
+    ap.add_argument("--src-parsed", default=None, help="OA 原文 file1-parsed.json（推荐，防乱粘行）")
+    ap.add_argument("--trans-parsed", default=None, help="OA 译文 file2-parsed.json（推荐，保留 Word 原段落）")
     ap.add_argument("-o", "--outdir", default=".", help="输出目录")
     ap.add_argument("--suffix", default="_numbered", help="输出文件名后缀")
     args = ap.parse_args()
 
-    src = Path(args.src)
-    trans = Path(args.trans)
-    for p in (src, trans):
-        if not p.is_file():
-            print(f"[ERROR] 文件不存在: {p}", file=sys.stderr)
-            sys.exit(1)
-
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
+
+    if args.src_parsed:
+        sp = Path(args.src_parsed)
+        if not sp.is_file():
+            print(f"[ERROR] 文件不存在: {sp}", file=sys.stderr)
+            sys.exit(1)
+        src_paras = extract_from_parsed(sp)
+        src = outdir / "原文_oa.txt"
+        src.write_text("\n\n".join(src_paras), encoding="utf-8")
+        print(f"[OK] {sp.name} → {src.name}（{len(src_paras)} 段）")
+    else:
+        if not args.src:
+            print("[ERROR] 须传 --src 或 --src-parsed", file=sys.stderr)
+            sys.exit(1)
+        src = Path(args.src)
+        if not src.is_file():
+            print(f"[ERROR] 文件不存在: {src}", file=sys.stderr)
+            sys.exit(1)
+
+    if args.trans_parsed:
+        tp = Path(args.trans_parsed)
+        if not tp.is_file():
+            print(f"[ERROR] 文件不存在: {tp}", file=sys.stderr)
+            sys.exit(1)
+        trans_paras = extract_from_parsed(tp)
+        trans = outdir / "译文_oa.txt"
+        trans.write_text("\n\n".join(trans_paras), encoding="utf-8")
+        print(f"[OK] {tp.name} → {trans.name}（{len(trans_paras)} 段）")
+    else:
+        if not args.trans:
+            print("[ERROR] 须传 --trans 或 --trans-parsed", file=sys.stderr)
+            sys.exit(1)
+        trans = Path(args.trans)
+        if not trans.is_file():
+            print(f"[ERROR] 文件不存在: {trans}", file=sys.stderr)
+            sys.exit(1)
 
     src_out = process(src, outdir, args.suffix)
     trans_out = process(trans, outdir, args.suffix)

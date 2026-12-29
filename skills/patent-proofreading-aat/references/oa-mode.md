@@ -64,12 +64,15 @@ OA 译文的两类术语分开处理，**方向与主流程相反（中文→日
 OA 通知书原文/译文都**没有【00XX】段落号**，而预扫描三脚本与 briefing 的 spec 路径全部依赖【段落号】分割——不编号直接跑会退化为空输出（F14/F15 假触发，预扫描形同虚设）。
 
 ```bash
-# 原文/译文独立编号（不强行对齐），输出 *_numbered.txt
+# 推荐：直接从 file1-parsed.json / file2-parsed.json 规范抽取并独立编号（禁止手写临时脚本合并行，防 X/Y/A 粘连）
 python3 scripts/oa_numbering.py \
-    --src 原文_oa.txt --trans 译文_oa.txt \
-    -o workspace/{案号}/
-# → 原文_oa_numbered.txt + 译文_oa_numbered.txt
+    --src-parsed out/file1-parsed.json --trans-parsed out/file2-parsed.json \
+    -o out/
+# （已有纯文本时也兼容 --src 原文_oa.txt --trans 译文_oa.txt）
+# → 原文_oa.txt + 译文_oa.txt + 原文_oa_numbered.txt + 译文_oa_numbered.txt
 ```
+
+> ⚠️ **OA 排版与红头免报原则（v4.8.4）**：OA 无原生【0001】段号，PDF 与 Word 的分行/分格/并段差异（如 `2.` 与正文同行、对比文件号与日期同行、审查员姓名与代码合写为 `審査官：XXX（代码）`）不属译文错误，**严禁报「分段错位 / 译者并段 / 译者移段」或要求译文添加临时编号【00XX】**；国知局通知书页眉红头与底部邮寄/电子申请格式提示（「国家知识产权局」「纸件申请，回函请寄…」「电子申请，应当通过…视为未提交」）涉外译文惯例不译，**不得判漏译**。
 
 **第 1 步：三脚本预扫描（用 numbered 版，`--scope spec` 跑整篇）**
 

@@ -1551,6 +1551,131 @@ def _():
         assert '作为元素；以及' in issues[0].get('after_text', ''), issues[0]
 
 
+
+@case('oa-fixes-v484：OA规范抽取不粘X/Y/A、L路与后置护栏拦截分段错位与国知局页脚、短词换整句与重复子串拒拼')
+def _():
+    import copy as _cp
+    import importlib.util as _ilu
+
+    def _load(name):
+        sp = _ilu.spec_from_file_location(name, str(HERE / f"{name}.py"))
+        m = _ilu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        return m
+
+    oa_mod = _load("oa_numbering")
+    cpa_mod = _load("check_para_alignment")
+    sc2_mod = _load("apply_scorer_v2")
+    fr_mod = _load("fill_revisions")
+
+    d = TMP / "oa_fixes_v484"
+    d.mkdir(parents=True, exist_ok=True)
+
+    # 1) extract_from_parsed: Word 不粘 X/Y/A；PDF 不跨 X：/Y： 粘连，但合并普通句中折行
+    p_word = d / "file2-parsed.json"
+    p_word.write_text(json.dumps({
+        "format": "docx",
+        "segments": [
+            {"id": "s1", "locator": "p103", "text": "Ｘ：単独で請求項の新規性又は進歩性がないと考えられるもの"},
+            {"id": "s2", "locator": "p104", "text": "Ｙ：本調査報告における他のＹ類文献と組合せた後に請求項の進歩性がないと考えられるもの"},
+            {"id": "s3", "locator": "p105", "text": "Ａ：一般的技術水準を示すもの。"},
+        ],
+    }, ensure_ascii=False), encoding="utf-8")
+    wp = oa_mod.extract_from_parsed(p_word)
+    assert len(wp) == 3 and wp[0].startswith("Ｘ：") and wp[1].startswith("Ｙ：") and wp[2].startswith("Ａ："), f"Word 被错粘: {wp}"
+
+    p_pdf = d / "file1-parsed.json"
+    p_pdf.write_text(json.dumps({
+        "format": "pdf",
+        "segments": [
+            {"id": "s1", "locator": "p6:L22", "text": "X：单独影响权利要求的新颖性或创造性的文件；"},
+            {"id": "s2", "locator": "p6:L23", "text": "Y：与本检索报告中其他Y类文件组合后影响权利要求的创造性的文件；"},
+            {"id": "s3", "locator": "p6:L24", "text": "这是一句跨越两行的普通长说明文字没有任何标点符号结尾的"},
+            {"id": "s4", "locator": "p6:L25", "text": "后半句内容在此结束。"},
+        ],
+    }, ensure_ascii=False), encoding="utf-8")
+    pp = oa_mod.extract_from_parsed(p_pdf)
+    assert len(pp) == 3 and pp[0].startswith("X：") and pp[1].startswith("Y：") and "后半句内容在此结束。" in pp[2], f"PDF 分段异常: {pp}"
+
+    # 2) check_para_alignment: OA 模式下跳过译者并段/移段 & 国知局页脚，但保留正文真漏译
+    oa_ws = d / "oa_ws"
+    oa_ws.mkdir(parents=True, exist_ok=True)
+    (oa_ws / "原文_oa.txt").write_text("国家知识产权局\n\n第一次审查意见通知书\n\n申请号：202380064192X", encoding="utf-8")
+    cpa_mod._cards(oa_ws, "spec", {
+        "paras": 10,
+        "suspects": [
+            {"no": 2, "verdict": "漏译", "src": "纸件申请，回函请寄：100088 北京市海淀区蓟门桥西土城路6号", "trans": "", "trans_prev": "", "trans_next": "", "reason": "页脚"},
+            {"no": 5, "verdict": "译者并段", "src": "审查员姓名：李俊祺", "trans": "審査官：李俊祺（30083418）", "trans_prev": "", "trans_next": "", "reason": "与代码合并"},
+            {"no": 8, "verdict": "漏译", "src": "权利要求11要求保护一种墨水组，引用文献1未公开该质量比率。", "trans": "", "trans_prev": "", "trans_next": "", "reason": "正文整段漏译"},
+        ],
+    })
+    l_doc = json.loads((oa_ws / "agentL_spec_issues.json").read_text(encoding="utf-8"))
+    l_iss = l_doc.get("issues") or []
+    assert len(l_iss) == 1 and l_iss[0]["para_no"] == 8 and l_iss[0]["type"] == "漏译" and "按原文分段" not in l_iss[0]["suggestion"], f"OA L卡过滤异常: {l_iss}"
+
+    # 3) guard_oa_layout_and_boilerplate: OA 模式拦排版+页脚，普通说明书不误伤
+    sample_iss = [
+        {"id": "SP1", "type": "分段错位", "description": "原文【0185】仅X条，译文并入Y和A", "suggestion": "移入【0186】", "src_text": "X：单独影响", "display": "main", "b_verdict": "成立", "review_verdict": "降级", "discovered_by": ["A1-pair"]},
+        {"id": "SP2", "type": "漏译", "description": "译文无「国家知识产权局」", "suggestion": "补译", "src_text": "国家知识产权局", "display": "main", "b_verdict": "成立", "review_verdict": "维持", "discovered_by": ["L"]},
+        {"id": "SP3", "type": "错译", "description": "将「对比文件1」误译为「对比文件2」", "suggestion": "改为「引例1」", "src_text": "对比文件1", "display": "main", "b_verdict": "成立", "review_verdict": "维持", "discovered_by": ["A1-pair"]},
+    ]
+    non_oa = _cp.deepcopy(sample_iss)
+    st0 = sc2_mod.guard_oa_layout_and_boilerplate(non_oa, is_oa=False)
+    assert st0["oa_guard_layout_demoted"] == 0 and st0["oa_guard_boilerplate_demoted"] == 0
+    assert all(x["display"] == "main" for x in non_oa)
+
+    oa_res = _cp.deepcopy(sample_iss)
+    st1 = sc2_mod.guard_oa_layout_and_boilerplate(oa_res, is_oa=True)
+    assert st1["oa_guard_layout_demoted"] == 1 and st1["oa_guard_boilerplate_demoted"] == 1, st1
+    assert oa_res[0]["display"] == "archive" and oa_res[1]["display"] == "archive" and oa_res[2]["display"] == "main"
+
+    # 4) fill_revisions: 拒绝 2 字「番号」换 43 字整句 & 新引入连续重复
+    trg = "５、本通知書は下記引例を引用する（その番号は今後の審査過程においても継続して使用する）。"
+    app1, errs1 = fr_mod.apply_replacements(trg, [{"old": "番号", "new": "\n本通知書は下記引例を引用する（その番号は今後の審査過程においても継続して使用する）。"}])
+    assert app1 is None and any("tiny_old_huge_new" in e for e in errs1), f"应拦极短词换整句: {app1} {errs1}"
+    app2, errs2 = fr_mod.apply_replacements(
+        "単独で請求項の新規性がないと考えられるもの",
+        [{"old": "と考えられるもの", "new": "単独で請求項の新規性がないと考えられるもの"}],
+    )
+    assert app2 is None and any("dup_intro" in e for e in errs2), f"应拦新引入重复子串: {app2} {errs2}"
+
+
+
+@case('oa-zh-only-hardrules：中译日OA译文跳过中文专属全半角/日文残留硬规则，中文译文照常直出')
+def _():
+    import importlib.util as _ilu
+
+    def _load(name):
+        sp = _ilu.spec_from_file_location(name, str(HERE / f"{name}.py"))
+        m = _ilu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        return m
+
+    dc_mod = _load("deterministic_checks")
+    ahr_mod = _load("apply_hard_rules")
+
+    ja_oa = "【0001】本願の請求項１は特許法第２２条第３項に規定する進歩性を有しない。ＩＰＣ分類：Ｂ６５Ｇ１／０４。"
+    zh_tr = "【0001】本发明包括元素;以及第１驱动部（Ｄ＝１０ｍｍ），其中および其余部分相同。"
+    assert dc_mod.is_zh_target(ja_oa) is False, "日文 OA 译文不应判为中文目标"
+    assert dc_mod.is_zh_target(zh_tr) is True, "中文译文含少量残留假名仍应判为中文目标"
+
+    d = TMP / "oa_zh_only_hr"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "原文_spec.txt").write_text("【0001】本申请的权利要求1不具备创造性。", encoding="utf-8")
+    (d / "译文_spec.txt").write_text(ja_oa, encoding="utf-8")
+    (d / "_deterministic_checks_spec.csv").write_text(
+        "check_type,scope,location,severity,detail,src_snippet,trans_snippet\n"
+        "fullwidth_alnum,spec,1,B,全角数字残留,,請求項１\n"
+        "halfwidth_cjk_punct,spec,1,B,中文半角标点,,分類;\n",
+        encoding="utf-8",
+    )
+    issues = [{"id": "SP1", "scope": "spec", "location": 1, "paragraph": 1, "type": "错译",
+               "description": "原文写权利要求1，现译請求項１误对应他段", "display": "archive", "b_verdict": "驳回"}]
+    st_r = ahr_mod.apply_to_issues(d, issues)
+    assert st_r["hard_rule_injected"] == 0 and st_r["hard_rule_promoted"] == 0, st_r
+    assert len(issues) == 1 and issues[0]["display"] == "archive"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')
