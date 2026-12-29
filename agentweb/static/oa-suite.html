@@ -26,7 +26,7 @@ input[type=text],select{width:100%;height:44px;background:#fcfdff;border:1px sol
 .bridge-box,.case-box{background:var(--pt-tint,#f8faff)!important;border:1px solid var(--pt-line,#e0e7f4)!important;border-radius:var(--pp-r-ctl,10px)!important;padding:20px!important}
 </style>
 <style id="oa-suite">
-html.embed,html.embed body{background:transparent!important;background-image:none!important}html.embed .rail,html.embed header,html.embed #dl-card{display:none!important}html.embed main{margin-left:0!important;padding:0!important}html.embed .hero{display:none}
+html.embed,html.embed body{background:transparent!important;background-image:none!important}html.embed .rail,html.embed header,html.embed #dl-card,html.embed #task-panel>.panel-head{display:none!important}html.embed main{margin-left:0!important;padding:0!important}html.embed .hero{display:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}.bridge-box{padding:16px 20px;border:1px solid #d7e2ff;border-radius:12px;background:#f7f9ff;margin-bottom:20px}.bridge-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bridge-row input{width:240px;font-size:15px;letter-spacing:1px}.bridge-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#5a6b85}.bridge-dot{width:8px;height:8px;border-radius:50%;background:#c5ccd8}.bridge-dot.on{background:#16a34a}.bridge-divider{display:flex;align-items:center;gap:12px;color:#8a96a8;font-size:12px;margin:20px 0 16px}.bridge-divider::before,.bridge-divider::after{content:"";flex:1;height:1px;background:#e6ebf2}.info-bar{padding:10px 14px;border-radius:8px;background:#f0f5ff;border:1px solid #d5e2ff;color:#274472;font-size:12px;line-height:1.6;margin-bottom:12px}
 .suite-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 20px;padding-bottom:12px;border-bottom:1px solid #e6ebf2}
 .suite-tab{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #dfe5ef;border-radius:10px;background:#fff;color:#4f5f78;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s}
@@ -827,7 +827,7 @@ async function poll(){
 $('logout').addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'X-CSRF':'1'}});}finally{location.href='/login';}});
 </script>
 <link rel="stylesheet" href="/static/portal-rail.css?v=12">
-<link rel="stylesheet" href="/static/portal-polish.css?v=11">
+<link rel="stylesheet" href="/static/portal-polish.css?v=12">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <style id="skill-panel-polish">
