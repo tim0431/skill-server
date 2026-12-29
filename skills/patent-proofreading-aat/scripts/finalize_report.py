@@ -336,7 +336,7 @@ def main():
                             sev_det = str(r.get("severity") or "B").strip().upper()
                             if (ct == "table_gap"
                                     or (ct in ("fullwidth_alnum", "jp_math_symbol", "jp_char_residual",
-                                               "jp_kana_residual", "pair_symbol", "dup_punct") and sev_det != "C")
+                                               "jp_kana_residual", "halfwidth_cjk_punct", "pair_symbol", "dup_punct") and sev_det != "C")
                                     or (sc_det, loc, ct) in recs):
                                 continue
                             undisposed_det.append({

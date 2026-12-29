@@ -1502,6 +1502,55 @@ def _():
         assert viols and 'spec:30:subsup_parity' in viols[0]['detail'] and 'spec:30:num_parity' in viols[0]['detail'], viols
 
 
+
+@case('fewshot-1：动态贴例检索严格排除同案（LOCO）且按类型+2-gram返回3正3反')
+def _():
+    import fewshot_retriever as fsr
+    pool = fsr.load_pool()
+    if not pool:
+        return  # 无外部判例库文件时优雅跳过（如离线沙盒）
+    assert len(pool) >= 100, len(pool)
+    bt = [{
+        'by': 'A1', 'loc': 12,
+        'raw': {
+            'scope': 'spec', 'type': '术语不一致', 'discovered_by': ['A1'],
+            'suggestion': '将「绝缘传输部」统一改为「绝缘传递部」',
+            'description': '同一日文术语全文译法前后不一致',
+        },
+    }]
+    pos, neg = fsr.retrieve_for_batch(bt, pool, scope='spec', exclude_case='SB-235243-TEST', k_pos=3, k_neg=3)
+    assert len(pos) == 3 and len(neg) == 3, (len(pos), len(neg))
+    assert all(x['case'] != '235243' for x in pos + neg), '同案泄漏'
+    blk = fsr.format_fewshot_block(pos, neg)
+    assert '【本所资深二校真实判例参考' in blk and '终审：成立' in blk and '终审：驳回' in blk, blk[:120]
+
+
+@case('hard-rules-6：中文紧邻半角分号/逗号直通主表并生成精确全角替换，不伤正常英文冒号')
+def _():
+    import deterministic_checks as dc
+    import apply_hard_rules as ahr
+    rows = []
+    trans = {
+        1: '【0001】将多项式而得到的结果作为元素;以及p个以上的评价部。',
+        2: '【0002】如图1所示(CPU):频率为10MHz。',
+    }
+    dc.check_fullwidth_halfwidth('spec', trans, rows)
+    hp = [r for r in rows if r['check_type'] == 'halfwidth_cjk_punct']
+    assert len(hp) == 1 and hp[0]['location'] == '1', rows
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / '译文_spec.txt').write_text('【0001】将多项式而得到的结果作为元素;以及p个以上的评价部。\n', encoding='utf-8')
+        (td / '_deterministic_checks_spec.csv').write_text(
+            'check_type,scope,location,severity,detail,src_snippet,trans_snippet\n'
+            'halfwidth_cjk_punct,spec,1,B,中文紧邻半角标点 1 处（素;、;以）,,作为元素;以及\n',
+            encoding='utf-8',
+        )
+        issues = []
+        st = ahr.apply_to_issues(td, issues)
+        assert st['hard_rule_injected'] == 1 and len(issues) == 1, (st, issues)
+        assert '作为元素；以及' in issues[0].get('after_text', ''), issues[0]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

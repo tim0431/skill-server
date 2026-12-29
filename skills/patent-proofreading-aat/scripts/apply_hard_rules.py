@@ -38,6 +38,7 @@ AUTO_CLOSE_TYPES = (
     "jp_kana_residual",
     "pair_symbol",
     "dup_punct",
+    "halfwidth_cjk_punct",
 )
 
 TYPE_META = {
@@ -71,6 +72,11 @@ TYPE_META = {
         "type": "重复标点",
         "match_re": re.compile(r"重复标点|标点重复|叠用|多余标点|、、|，，|。。|；；"),
     },
+    "halfwidth_cjk_punct": {
+        "code": "HP",
+        "type": "标点规范",
+        "match_re": re.compile(r"半角标点|半角分号|半角逗号|全半角|;.*；|,.*，"),
+    },
 }
 
 _FW_ALNUM_RUN = re.compile(r"[Ａ-Ｚａ-ｚ０-９]+")
@@ -78,6 +84,8 @@ _JP_MATH_MAP = {"≧": "≥", "≦": "≤"}
 _JP_GLOSS_RE = re.compile(r"[（(]\s*(?:日文|日语|原文)\s*[:：][^）)]{0,80}[）)]")
 _HIRA_RE = re.compile(r"[\u3041-\u3096]+")
 _DUP_PUNCT_RE = re.compile(r"([，。、；：！？])\1+")
+_HW_CJK_PUNCT_RE = re.compile(r"(?<=[\u4e00-\u9fff])([;,?!])|([;,?!])(?=[\u4e00-\u9fff])")
+_HW_TO_FW_PUNCT = {";": "；", ",": "，", "?": "？", "!": "！"}
 _MISMATCH_PAREN_RE = re.compile(r"\(([^（）()]{1,80})）|（([^（）()]{1,80})\)")
 _LEADING_MARK_RE = re.compile(r"^\s*(?:[【\[［]\s*-?\s*[0-9０-９]{1,4}\s*[】\]］]\s*)+")
 _LEADING_CLAIM_RE = re.compile(r"^\s*(?:【(?:請求項|权利要求|请求项)\s*[0-9０-９]+】|[0-9０-９]+\s*[、．.）)])\s*")
@@ -316,6 +324,25 @@ def _build_revision_fields(ctype: str, body: str, rows: list[dict]) -> tuple[str
             suggestion = "删除重复叠用的标点（" + "、".join(f"「{r['old']}」→「{r['new']}」" for r in replacements[:4]) + "）"
         else:
             suggestion = "修正相邻冲突或叠用的标点符号"
+    elif ctype == "halfwidth_cjk_punct" and body:
+        m_all = list(_HW_CJK_PUNCT_RE.finditer(body))
+        if m_all:
+            trans_text = _clause_around(body, m_all[0].start())
+            after_text = _HW_CJK_PUNCT_RE.sub(lambda m: _HW_TO_FW_PUNCT[m.group(1) or m.group(2)], body)
+            seen_ctx = set()
+            for m in m_all[:8]:
+                ch = m.group(1) or m.group(2)
+                fw = _HW_TO_FW_PUNCT[ch]
+                lo = max(0, m.start() - 2)
+                hi = min(len(body), m.end() + 2)
+                old_seg = body[lo:hi]
+                rel = m.start() - lo
+                new_seg = old_seg[:rel] + fw + old_seg[rel + 1:]
+                if old_seg not in seen_ctx and body.count(old_seg) == 1:
+                    replacements.append({"old": old_seg, "new": new_seg})
+                    seen_ctx.add(old_seg)
+            uniq_p = list(dict.fromkeys((m.group(1) or m.group(2)) for m in m_all))
+            suggestion = "将中文紧邻的半角标点改为全角（" + "、".join(f"「{p}」→「{_HW_TO_FW_PUNCT[p]}」" for p in uniq_p) + "）"
 
     if not suggestion:
         suggestion = description
@@ -444,6 +471,9 @@ def apply_to_issues(ws: Path, issues: list[dict]) -> dict:
                 if not any(not _in_spans(m.start(), sp) for m in _HIRA_RE.finditer(body)):
                     skipped_stale += 1
                     continue
+            if ctype == "halfwidth_cjk_punct" and not _HW_CJK_PUNCT_RE.search(body):
+                skipped_stale += 1
+                continue
 
         trans_text, description, suggestion, replacements, after_text, revision_mode = _build_revision_fields(
             ctype, body, rows

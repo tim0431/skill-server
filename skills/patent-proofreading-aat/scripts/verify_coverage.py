@@ -294,7 +294,7 @@ def check_deterministic_disposition(ws, agents, violations):
     import glob as _glob
     AUTO_CLOSE_TYPES = {
         "fullwidth_alnum", "jp_math_symbol", "jp_char_residual",
-        "jp_kana_residual", "pair_symbol", "dup_punct",
+        "jp_kana_residual", "pair_symbol", "dup_punct", "halfwidth_cjk_punct",
     }
     stats = {"total": 0, "by_issue": 0, "by_record": 0, "by_auto_close": 0, "undisposed": 0, "files": []}
     # 位置+语义索引：按 check_type 核验同段是否确有对应类型的问题，防止无关术语/语体条目盖掉上下标/数字/引用号候选
@@ -318,6 +318,7 @@ def check_deterministic_disposition(ws, agents, violations):
         "jp_math_symbol": re.compile(r"≧|≦|不等号|双横线|符号"),
         "jp_char_residual": re.compile(r"日文|汉字|字形|残留"),
         "jp_kana_residual": re.compile(r"日文|假名|残留|未译"),
+        "halfwidth_cjk_punct": re.compile(r"半角|分号|逗号|标点|全半角"),
     }
     covered = {}        # scope -> set of ints (未知 check_type 兜底)
     covered_blobs = {}  # (scope, loc_int) -> list of issue text blobs

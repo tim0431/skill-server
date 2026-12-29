@@ -507,14 +507,28 @@ def check_fullwidth_halfwidth(scope, trans_paras, rows):
     中文译文中半角标点紧邻汉字即视为混用；连续双空格、全角空格残留一并报告。
     用汉字上下文约束降噪，避开纯数字/英文缩写场景。仅查译文侧。
     """
-    re_cjk_half = re.compile(r'[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]')
+    # 100% 客观半角标点错误（中文紧邻半角 ; , ? !，16 案实测 5/5 改完、0 误报）拆为独立硬规则类型 halfwidth_cjk_punct
+    re_cjk_strict = re.compile(r'[\u4e00-\u9fff][;,?!]|[;,?!][\u4e00-\u9fff]')
+    re_cjk_colon = re.compile(r'[\u4e00-\u9fff]:|:[\u4e00-\u9fff]')
     # 只报「半角括号包裹中文内容」（如 (中央处理器) 应改全角）；
     # 不报「中文+英文缩写注释」（如 中央处理器(CPU)，括号内为英文属可接受写法）
     re_paren_cjk = re.compile(r'\([\u4e00-\u9fff]|[\u4e00-\u9fff]\)')
     re_double_space = re.compile(r' {2,}')
     for no, text in trans_paras.items():
-        hits = re_cjk_half.findall(text)
-        hits += re_paren_cjk.findall(text)
+        body = _strip_body_markers(text, scope)
+        s_matches = list(re_cjk_strict.finditer(body))
+        if s_matches:
+            shits = [m.group(0) for m in s_matches]
+            m0 = s_matches[0]
+            snip = body[max(0, m0.start() - 18):m0.end() + 18].replace("\n", " ")
+            rows.append({
+                "check_type": "halfwidth_cjk_punct", "scope": scope, "location": str(no),
+                "severity": "B",
+                "detail": f"中文紧邻半角标点 {len(s_matches)} 处（{'、'.join(dict.fromkeys(shits[:6]))}），应改为中文全角标点",
+                "src_snippet": "",
+                "trans_snippet": snip,
+            })
+        hits = re_cjk_colon.findall(text) + re_paren_cjk.findall(text)
         if hits:
             rows.append({
                 "check_type": "fullwidth_halfwidth", "scope": scope, "location": str(no),

@@ -76,6 +76,7 @@
 | `flag_single_source.py` | 单源条目与驳回复核送审包打包 |
 | `apply_single_source_review.py` | 独立复核结论按 id 回填、去重标记与分档（支持 `--no-dedup`） |
 | `apply_scorer_v2.py` | 零依赖纯 Python 打分器 v2 后置二值分栏器（搭配 `scorer_v2_model.json`，硬护栏保护，由门户 `review_b` 自动调用） |
+| `fewshot_retriever.py` | B 复核动态贴例检索器（从人工判例库按类型与 2-gram 相似度检索 Top-3 正例+Top-3 反例，严格跨案排除防泄漏，注入 user 消息开头保住 Prefix Cache） |
 | `apply_hard_rules.py` | 100% 客观硬错直通闭环器（全角字母数字、双横线不等号 ≧/≦、日文汉字/平假名残留、译文独有括号未闭合、重复标点直通主表，由 `apply_scorer_v2.py` 自动调用） |
 | `route_weight.py` | 各路实测命中率、路权重与展示门槛 |
 | `pattern_merge.py` | 病句定级下限与同型合并（支持 `no_dedup`） |
