@@ -38,8 +38,8 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .step-files{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid #f0f3f8;background:#fcfdff}.step-files:last-child{border-bottom:0}
 .dl-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid #d7e0ed;border-radius:8px;background:#fff;color:#27406b;font-size:12px;font-weight:500;text-decoration:none}
 .dl-pill:hover{border-color:#6d8cf8;background:#f4f7ff}
-.dl-pill.primary{background:#2f63f5;border-color:#2f63f5;color:#fff}
-.dl-pill.primary:hover{background:#2352d8}
+.dl-pill.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.dl-pill.primary:hover{background:#334bc8}
 .step-body{padding:16px 20px}
 .step-frame{width:100%;border:0;display:block;background:#fff;min-height:80px}
 .live-log{margin:0;padding:12px 14px;border-radius:10px;background:#f4f6fa;border:1px solid #e3e8f0;color:#3d4e66;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
@@ -59,8 +59,8 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .fam-table td:nth-child(4),.fam-table td:nth-child(5){white-space:normal;overflow-wrap:anywhere}
 .fam-table th{background:#f0f4ff;color:#344b75;font-weight:600}
 .fam-table tr:last-child td{border-bottom:0}
-.start-btn{padding:7px 16px;border:0;border-radius:8px;background:#2f63f5;color:#fff;font-size:13px;font-weight:600;cursor:pointer}
-.start-btn:hover{background:#2352d8}
+.start-btn{padding:7px 16px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.start-btn:hover{background:#334bc8}
 .start-btn:disabled{opacity:.6;cursor:not-allowed}
 .idle-hint{color:#708099;font-size:13px;padding:4px 0}
 .chat-wrap{display:flex;flex-direction:column;gap:12px}
@@ -79,8 +79,8 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .chat-composer{display:flex;gap:10px;align-items:flex-end;padding-top:10px;border-top:1px solid #edf1f7}
 .chat-composer textarea{flex:1;min-height:44px;max-height:140px;padding:10px 12px;border:1px solid #d4dde9;border-radius:10px;font:13.5px/1.5 system-ui;resize:vertical;box-sizing:border-box}
 .chat-composer textarea:focus{outline:none;border-color:#6d8cf8;box-shadow:0 0 0 3px rgba(109,140,248,.14)}
-.chat-send{padding:10px 18px;border:0;border-radius:10px;background:#2f63f5;color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.chat-send:hover{background:#2352d8}
+.chat-send{padding:10px 18px;border:0;border-radius:10px;background:var(--primary);color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.chat-send:hover{background:#334bc8}
 .chat-send:disabled{opacity:.55;cursor:not-allowed}
 .cite-cmp-box{margin-top:20px;padding-top:16px;border-top:1px solid #e7edf6}
 .cite-cmp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
@@ -95,8 +95,8 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .cmp-hit{color:#1565c0;font-weight:500}
 .cite-adv{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:10px;background:#eef4ff;border:1px solid #c9dbff;margin-bottom:12px;font-size:13.5px;line-height:1.6;color:#1e3a8a}
 .cite-adv-txt{flex:1;min-width:0}
-.cite-adv-btn{flex:none;padding:7px 14px;border:0;border-radius:8px;background:#2f63f5;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
-.cite-adv-btn:hover{background:#2352d8}
+.cite-adv-btn{flex:none;padding:7px 14px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cite-adv-btn:hover{background:#334bc8}
 .cite-adv-btn:disabled{opacity:.55;cursor:not-allowed}
 .s5-doc-box{margin-top:16px;padding-top:16px;border-top:1px solid #e7edf6}
 .s5-doc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -109,7 +109,7 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .s5-doc-body ins{color:#1565c0;text-decoration:underline;background:#e8f1ff;padding:0 2px;border-radius:3px}
 .s5-seg{display:inline-flex;border:1px solid #d5dff2;border-radius:8px;overflow:hidden;background:#fff}
 .s5-seg button{border:0;background:transparent;padding:5px 10px;font-size:12px;color:#475569;cursor:pointer;font-weight:500}
-.s5-seg button.on{background:#2f63f5;color:#fff}
+.s5-seg button.on{background:var(--primary);color:#fff}
 .s5-tog{padding:5px 11px;border-radius:8px;border:1px solid #d5dff2;background:#fff;color:#475569;font-size:12px;font-weight:500;cursor:pointer}
 .s5-tog.on{background:#fff4e5;border-color:#f59e0b;color:#b45309;font-weight:600}
 .s6-op-box{display:flex;flex-direction:column;gap:6px;margin-top:4px}
@@ -126,8 +126,11 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .dl-row label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
 .dl-tag{flex:none;padding:2px 8px;border-radius:6px;background:#eef3ff;color:#2c52b5;font-size:11.5px;font-weight:500}
 .dl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dl-one{flex:none;font-size:12px;color:#2f63f5;text-decoration:none}
+.dl-one{flex:none;font-size:12px;color:var(--primary);text-decoration:none}
 .dl-one:hover{text-decoration:underline}
+.start-btn.sec{background:#fff;color:var(--primary);border:1px solid #c7d4f6;font-weight:500}
+.start-btn.sec:hover{background:#f3f6ff}
+.grant-badge{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e8f6ee;color:#166534;font-size:11px;font-weight:600;vertical-align:middle}
 
 
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
@@ -182,14 +185,14 @@ function uiText(value){
 
   <form class="work-panel" id="upload-form" hidden novalidate>
     <section class="step-section">
-      <div class="section-title"><span class="step-num">01</span><h2>获取或上传材料</h2></div>
+      <div class="section-title"><h2>获取材料</h2></div>
       <div class="bridge-box" id="bridge-box">
         <div class="bridge-row">
           <input type="text" id="case-no" maxlength="6" inputmode="numeric" placeholder="输入 6 位数字案号，如 218844" aria-label="永新六位数字案号">
-          <button class="submit" id="fetch-submit" type="button">自动获取并解析 →</button>
+          <button class="submit" id="fetch-submit" type="button">获取材料</button>
           <span class="bridge-status" id="bridge-status"><span class="bridge-dot" id="bridge-dot"></span><span id="bridge-text">检测内网桥接…</span></span>
         </div>
-        <div class="hint" style="margin-top:8px">自动从永新内网只读拉取该案最新的审查意见通知书和最新权利要求。</div>
+        <div class="hint" style="margin-top:8px">输入 6 位案号，自动获取最新 OA 通知书和权利要求。</div>
       </div>
       <div class="bridge-divider">或手动上传文件</div>
       <div class="grid2">
@@ -199,7 +202,7 @@ function uiText(value){
         <div class="field"><label for="agent">指名代理人 <span class="optional">选填</span></label><input type="text" id="agent" maxlength="40" placeholder="留空按当前账号落款"></div>
       </div>
     </section>
-    <div class="action-area"><div class="action-row"><button class="submit" id="submit" type="submit">开始解析 <span aria-hidden="true">→</span></button></div></div>
+    <div class="action-area"><div class="action-row"><button class="submit" id="submit" type="submit">开始解析</button></div></div>
     <div class="msg" id="upload-error" role="alert" hidden></div>
   </form>
 
@@ -208,7 +211,7 @@ function uiText(value){
     <div class="status-line" id="task-status"></div>
     <form id="confirm-form" hidden novalidate>
       <section class="step-section">
-        <div class="section-title"><span class="step-num">S1</span><h2>确认解析结果</h2></div>
+        <div class="section-title"><h2>核对案件信息</h2></div>
         <div id="warns"></div>
         <div class="grid2">
           <div class="field"><label>申请号 <span class="required">必填</span></label><input type="text" data-f="申请号" maxlength="20"></div>
@@ -226,14 +229,10 @@ function uiText(value){
         <button type="button" class="ghost mini" id="add-cited" style="margin-top:8px">+ 添加对比文件</button>
         <h3 style="font-size:14px;margin:18px 0 6px">确认后自动开始</h3>
         <div class="steps"><label><input type="checkbox" data-step="S4" checked>同族分析</label><label><input type="checkbox" data-step="S5">OA 辅助</label><label><input type="checkbox" data-step="S6">Comment模版</label></div>
-        <div class="hint" style="margin-top:6px">默认先开始「同族分析」，「OA 辅助」与「Comment模版」可在结果页点击「开始」按需启动。</div>
-        <h3 style="font-size:14px;margin:18px 0 6px">具体意见 <span class="optional">选填，用于 Comment 第 2–4 节</span></h3>
-        <div class="grid2">
-          <div class="field"><label class="drop" data-drop style="min-height:120px"><input type="file" id="f-opinion" accept=".pdf,.docx,.txt,.md"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
-          <div class="field"><textarea id="opinion-text" maxlength="20000" placeholder="或直接粘贴（中文或日文），可用 [[2]] / [[3]] / [[4]] 标明章节"></textarea></div>
-        </div>
+        
+
       </section>
-      <div class="action-area"><div class="action-row"><button class="submit" id="confirm-btn" type="submit">确认并开始 <span aria-hidden="true">→</span></button></div></div>
+      <div class="action-area"><div class="action-row"><button class="submit" id="confirm-btn" type="submit">确认并继续</button></div></div>
       <div class="msg" id="confirm-error" role="alert" hidden></div>
     </form>
     <section class="step-section" id="progress" hidden>
@@ -276,7 +275,7 @@ async function checkBridge(){
     const d=await api('/api/oa-suite/bridge-status');
     const on=!!d.online;
     $('bridge-dot').classList.toggle('on',on);
-    $('bridge-text').textContent=on?'内网桥接已连接':'内网桥接未连接';
+    $('bridge-text').textContent=on?'永新内网已连接':'永新内网未连接';
   }catch(_){$('bridge-text').textContent='桥接状态未知';}
 }
 $('fetch-submit').addEventListener('click',async()=>{
@@ -287,7 +286,7 @@ $('fetch-submit').addEventListener('click',async()=>{
   try{
     const d=await api('/api/tasks',{kind:'oasuite',mode:'intranet',case_no:cn,agent:$('agent').value,files:{}});
     location.href='/?task='+encodeURIComponent(d.id);
-  }catch(x){err.textContent=x.message;err.hidden=false;$('fetch-submit').disabled=false;$('fetch-submit').textContent='自动获取并解析 →';}
+  }catch(x){err.textContent=x.message;err.hidden=false;$('fetch-submit').disabled=false;$('fetch-submit').textContent='获取材料';}
 });
 $('case-no').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('fetch-submit').click();}});
 $('upload-form').addEventListener('submit',async e=>{
@@ -454,7 +453,7 @@ function renderS4(d,cc,s5){
     }
     if((d.rows||[]).length){
       const th=(d.headers||[]).map(h=>'<th>'+esc(h)+'</th>').join('');
-      const tb=d.rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
+      const tb=d.rows.map(r=>'<tr>'+r.map((v,idx)=>{const s=String(v||'');if(idx===4&&s.includes('✅')){const clean=s.replace(/\s*✅\s*/g,'').trim();return '<td>'+esc(clean)+'<span class="grant-badge">已授权</span></td>';}return '<td>'+esc(s)+'</td>';}).join('')+'</tr>').join('');
       out+='<div class="fam-wrap"><table class="fam-table"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table></div>';
     }
   }
@@ -472,15 +471,14 @@ function renderS5Chat(c){
     const role=m.role==='user'?'user':'assistant';
     const text=String(m.text||'');
     if(idx===0&&role==='user'&&text.length>140){
-      const firstLine=text.split('\n')[0];
-      html+='<details class="msg-fold"><summary>已发起 '+esc(c.label)+'：'+esc(firstLine.slice(0,60))+'</summary><pre>'+esc(text)+'</pre></details>';
       return;
     }
     html+='<div class="msg-row '+role+'"><div class="msg-meta">'+(role==='user'?'我':esc(c.label))+'</div><div class="msg-bubble">'+esc(text)+'</div></div>';
   });
   if(['running','queued'].includes(c.status)&&msgs.length){
-    const lastLog=c.log_tail?c.log_tail.split('\n').slice(-1)[0]:'';
-    html+='<div class="chat-running"><span class="dot running"></span><span>正在处理中…'+(lastLog?' '+esc(lastLog.replace(/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s*/,'')):'')+'</span></div>';
+    const rawLog=c.log_tail?c.log_tail.split('\n').slice(-1)[0].replace(/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s*/,''):'';
+    const cleanLog=(rawLog&&!/独立技能工作进程|worker|subprocess/i.test(rawLog))?rawLog:'';
+    html+='<div class="chat-running"><span class="dot running"></span><span>'+(cleanLog?esc(cleanLog):'正在分析材料…')+'</span></div>';
   }
   html+='</div>';
   const showComposer=(c.status==='paused'&&c.question&&c.pending_kind!=='oa_finished')||c.can_message;
@@ -528,7 +526,7 @@ function renderS5Chat(c){
     html+='<div class="s5-doc-box"><div class="s5-doc-head"><div class="s5-doc-tabs">'+
       docs.map(d=>'<button type="button" class="s5-doc-tab'+(d.name===cur.name?' on':'')+'" data-s5-doc="'+esc(d.name)+'">'+esc(d.label)+'</button>').join('')+
       '</div><div class="s5-doc-actions">'+
-      (isClaims&&cur.diff_ops?'<button type="button" class="s5-tog'+(S5_DOC_DIFF?' on':'')+'" data-s5-diff="1">'+(S5_DOC_DIFF?'✓ 显示修订标记':'显示修订标记')+'</button>':'')+
+      (isClaims&&cur.diff_ops?'<button type="button" class="s5-tog'+(S5_DOC_DIFF?' on':'')+'" data-s5-diff="1">'+'修订标记'+'</button>':'')+
       '<div class="s5-seg"><button type="button" class="'+(lang==='zh'?'on':'')+'" data-s5-lang="zh">中文</button><button type="button" class="'+(lang==='ja'?'on':'')+'" data-s5-lang="ja">日文</button></div>'+
       '<button type="button" class="copy-btn" data-copy-s5doc="1">复制全文</button>'+
       '<button type="button" class="copy-btn" data-dl-s5doc="1">下载</button></div></div>'+
@@ -634,11 +632,11 @@ function renderCards(s){
       }else{
         if(c.log_tail&&['failed','blocked'].includes(c.status))body+='<pre class="live-log">'+esc(c.log_tail)+'</pre>';
         const opVal=S6_OPINION_DRAFT!==null?S6_OPINION_DRAFT:(s.opinion_text||'');
-        body+='<div class="s6-op-box"><label for="s6-opinion-input">写入 Comment 的具体意见（可选，中/日文均可；留空则仅生成模板框架）</label>'+
-          '<textarea id="s6-opinion-input" data-s6-opinion="1" placeholder="可将上方生成的答复思路或修改意见粘贴到这里，再点击右上角「开始」生成 Comment 文档…">'+esc(opVal)+'</textarea></div>';
+        body+='<div class="s6-op-box"><label for="s6-opinion-input">具体意见（选填，中/日文均可）</label>'+
+          '<textarea id="s6-opinion-input" data-s6-opinion="1" placeholder="粘贴要写入 Comment 的答复意见；留空只生成模板框架">'+esc(opVal)+'</textarea></div>';
       }
     }else if(c.status==='idle'){
-      body+='<div class="idle-hint">尚未开始，点击右上角「开始」启动。</div>';
+      body+='';
     }else if(c.step==='S4'){
       if(c.s4_data||c.cite_compare)body+=renderS4(c.s4_data,c.cite_compare,ch.find(x=>x.step==='S5'));
       else if(['running','queued'].includes(c.status))body+=c.log_tail?'<pre class="live-log">'+esc(c.log_tail)+'</pre>':'<div class="hint">正在查询同族信息…</div>';
@@ -650,7 +648,7 @@ function renderCards(s){
       '<div class="step-card-head"><div class="step-card-title"><span class="dot '+esc(c.status)+'"></span>'+esc(c.label)+'</div>'+
       '<span class="step-badge '+esc(c.status)+'">'+esc(stText)+'</span>'+
       '<span class="grow"></span>'+
-      (canStart?'<button type="button" class="start-btn" data-start-step="'+esc(c.step)+'">'+(c.status==='idle'?'开始':'重新开始')+'</button>':'')+
+      (canStart?'<button type="button" class="start-btn'+(c.status==='idle'?'':' sec')+'" data-start-step="'+esc(c.step)+'">'+(c.status==='idle'?'开始':'重新开始')+'</button>':'')+
       '</div>'+
       (files.length?'<div class="step-files">'+files.map(f=>filePill(c.id,f)).join('')+'</div>':'')+
       (body?'<div class="step-body">'+body+'</div>':'')+
@@ -750,9 +748,9 @@ async function poll(){
     const d=await api('/api/tasks/'+TID);const t=d.task||d;const s=t.suite||{};
     $('task-title').textContent=t.title||'一站式 OA';$('task-panel').hidden=false;$('load-status').hidden=true;
     const st=$('task-status');
-    if(['queued','running'].includes(t.status)){st.textContent='正在解析…';}
-    else if(t.status==='paused'&&s.parsed){st.textContent='请核对解析结果';showConfirm(s);again=false;}
-    else if(t.status==='done'){const fin=renderCards(s);const ch=s.children||[];const anyIdle=ch.some(c=>c.status==='idle');st.textContent=fin?(anyIdle?'「同族分析」已完成，其他步骤可按需点击「开始」。':'全部步骤已完成。'):'进行中…';again=!fin;}
+    if(['queued','running'].includes(t.status)){st.hidden=false;st.textContent='正在解析…';}
+    else if(t.status==='paused'&&s.parsed){st.hidden=true;showConfirm(s);again=false;}
+    else if(t.status==='done'){const fin=renderCards(s);st.hidden=true;st.textContent='';again=!fin;}
     else{st.textContent=(STATUS[t.status]||t.status)+(t.error?'：'+t.error:'');again=false;}
   }catch(x){$('task-status').textContent=x.message;}
   if(again)TIMER=setTimeout(poll,5000);
@@ -814,6 +812,44 @@ main p{font-size:12.5px}
 :root[data-portal-theme="night"] .mode-btn,
 :root[data-portal-theme="night"] .ghost,
 :root[data-portal-theme="night"] button.ghost{color:#cbd5e8;border-color:#2e394f}
+
+:root[data-portal-theme="night"] .step-card,
+:root[data-portal-theme="night"] .dl-card,
+:root[data-portal-theme="night"] .work-panel{background:#161b26;border-color:#2a3345}
+:root[data-portal-theme="night"] .step-card-head,
+:root[data-portal-theme="night"] .dl-head,
+:root[data-portal-theme="night"] .panel-head,
+:root[data-portal-theme="night"] .cite-cmp-box,
+:root[data-portal-theme="night"] .s5-doc-box{border-color:#263044}
+:root[data-portal-theme="night"] .step-card-title,
+:root[data-portal-theme="night"] .summary-title,
+:root[data-portal-theme="night"] .cite-cmp-title,
+:root[data-portal-theme="night"] .dl-title,
+:root[data-portal-theme="night"] .dl-row,
+:root[data-portal-theme="night"] .s6-op-box label{color:#e2e8f5}
+:root[data-portal-theme="night"] .summary-box,
+:root[data-portal-theme="night"] .cite-cmp-sum,
+:root[data-portal-theme="night"] .s5-doc-body,
+:root[data-portal-theme="night"] .msg-row.assistant .msg-bubble{background:#111622;border-color:#2a3345;color:#dbe4f3}
+:root[data-portal-theme="night"] .msg-row.user .msg-bubble{background:#1e2b4d;border-color:#32487a;color:#dbeafe}
+:root[data-portal-theme="night"] .cite-adv{background:#182442;border-color:#2f467a;color:#cfe0ff}
+:root[data-portal-theme="night"] .fam-table th,
+:root[data-portal-theme="night"] .cmp-table th{background:#1c2436;color:#cbd5e8;border-color:#2a3345}
+:root[data-portal-theme="night"] .fam-table td,
+:root[data-portal-theme="night"] .cmp-table td,
+:root[data-portal-theme="night"] .dl-row{border-color:#242e42;color:#dbe4f3}
+:root[data-portal-theme="night"] .suite-tab,
+:root[data-portal-theme="night"] .s5-doc-tab,
+:root[data-portal-theme="night"] .s5-seg,
+:root[data-portal-theme="night"] .s5-tog,
+:root[data-portal-theme="night"] .copy-btn,
+:root[data-portal-theme="night"] .start-btn.sec{background:#1a2233;border-color:#303d56;color:#cbd5e8}
+:root[data-portal-theme="night"] .suite-tab.on,
+:root[data-portal-theme="night"] .s5-doc-tab.on{background:#223156;border-color:#4f6ef7;color:#dbeafe}
+:root[data-portal-theme="night"] .grant-badge{background:#133522;color:#86efac}
+:root[data-portal-theme="night"] .dl-tag{background:#1e2b4d;color:#93c5fd}
+:root[data-portal-theme="night"] .s5-doc-body del{background:#3f1d24;color:#fca5a5}
+:root[data-portal-theme="night"] .s5-doc-body ins{background:#172b4d;color:#93c5fd}
 </style>
 </body>
 </html>

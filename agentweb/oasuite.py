@@ -717,7 +717,7 @@ def confirm(row, body, cfg, apply_chat, jobs_submit, log_line):
     params['child_errors'] = errors
     params['confirmed'] = True
     title = fields.get('我方案号') or fields['申请号']
-    db.task_transition(row['id'], 'running', 'done', finished=db.now(), title=('一站式OA · ' + title)[:80],
+    db.task_transition(row['id'], 'running', 'done', finished=db.now(), title=(title or '一站式 OA')[:80],
                        params=json.dumps(params, ensure_ascii=False),
                        result=json.dumps({'files': [], 'suite': {'children': children, 'errors': errors}}, ensure_ascii=False))
     return children, errors

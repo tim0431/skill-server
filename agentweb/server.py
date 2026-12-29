@@ -1507,7 +1507,7 @@ class Handler(BaseHTTPRequestHandler):
         for slot,file,name,raw in decoded:
             (wd/'in'/file).write_bytes(raw)
             params['files'][slot]=file;params['names'][slot]=name
-        title='一站式OA · '+(params['case_no'] or params['names'].get('oa',''))[:60]
+        title=(params['case_no'] or params['names'].get('oa','') or '一站式 OA')[:60]
         db.task_add(tid,u['username'],'oasuite',title,params)
         JOBS.submit(tid,'oasuite');log_line('TASK-NEW user=%s kind=oasuite id=%s' % (u['username'],tid))
         return self._json({'ok':True,'id':tid})
