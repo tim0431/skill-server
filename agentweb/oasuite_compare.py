@@ -110,7 +110,7 @@ def _extract_std_refs(text: str) -> list[str]:
     for m in re.finditer(r"\bUS\s*([12]\d{3})\s*/\s*(\d{6,7})\s*([AB]\d?)?\b", nt, re.I):
         kind = (m.group(3) or "A1").upper()
         out.append(f"US{m.group(1)}{int(m.group(2)):07d}{kind}")
-    for m in re.finditer(r"\bUS\s*([12]\d{3})(\d{7})\s*([AB]\d?)?\b", nt, re.I):
+    for m in re.finditer(r"\bUS\s*([12]\d{3})(\d{6,7})\s*([AB]\d?)?\b", nt, re.I):
         kind = (m.group(3) or "A1").upper()
         out.append(f"US{m.group(1)}{m.group(2)}{kind}")
     # US 7+ digit grant number (e.g. US 8,598,902 B2)
