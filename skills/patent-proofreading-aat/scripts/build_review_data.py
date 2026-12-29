@@ -753,8 +753,11 @@ def build_section(section_id: str, title: str, issues: list[dict],
             _rk_key = (str(issue.get('type') or ''), str(issue.get('description') or '')[:80])
             bucket = (_rk_id_map.get(_iid, '') if _iid else '') or RANK_MAP.get(_rk_key, '') or (_bk if issue.get('display') == 'archive' else '')
             # 与 report_template.html 的 isMonoOnly 同口径：默认不渲染的单语提示不计入区块条数
+            # 57f5：经 B 回原文核证并补齐有效原文引文（src_text）的 M 条目直接进主表，不再隐藏
             _by = norm_discovered_by(issue)
+            _has_verified_src = bool(str(issue.get('src_text') or '').strip())
             _mono = (str(issue.get('source') or 'translation') != 'original'
+                     and not _has_verified_src
                      and (_by == ['M'] or (issue.get('route_class') == 'mono_hint' and not _by)))
             if _mono and bucket in bucket_count:
                 mono_count += 1
@@ -797,6 +800,7 @@ def build_section(section_id: str, title: str, issues: list[dict],
                 'highlight': str(issue.get('trans_text') or '')[:30],
                 'src_text': _src_txt,
                 'src_auto': _src_auto,
+                'src_verified': _has_verified_src,
                 'trans_text': issue.get('trans_text', ''),
             })
 

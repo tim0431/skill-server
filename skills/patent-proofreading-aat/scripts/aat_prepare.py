@@ -19,6 +19,7 @@ docx 转换 / 补号 / 内容对齐三步。
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -315,7 +316,32 @@ def main():
     (work / 'aat_segment_map.json').write_text(
         json.dumps(seg_map, ensure_ascii=False, indent=1), encoding='utf-8')
 
+    # 7. 5351/7111：自动转换同目录 AAT 术语表 in/file2.csv → out/用户术语表.md，供 align_terminology 直接并入
+    aat_csv = Path(args.input).resolve().parent / 'file2.csv'
+    aat_terms_n = 0
+    if aat_csv.is_file():
+        _hdr_set = {'原文', '日文', '术语', 'source', 'src', 'ja', 'jp', 'term', 'source_term'}
+        _pairs = []
+        try:
+            for row in csv.reader(aat_csv.read_text(encoding='utf-8-sig', errors='ignore').splitlines()):
+                if len(row) < 2:
+                    continue
+                k, v = row[0].strip(), row[1].strip()
+                if not k or not v or k.lower() in _hdr_set:
+                    continue
+                _pairs.append((k, v))
+        except Exception:
+            _pairs = []
+        if _pairs:
+            md_lines = ['# AAT 术语表（自动由 in/file2.csv 转换）', '', '| 原文 | 译文 |', '|---|---|']
+            for k, v in _pairs:
+                md_lines.append(f'| {k.replace("|", "｜")} | {v.replace("|", "｜")} |')
+            (work / '用户术语表.md').write_text('\n'.join(md_lines) + '\n', encoding='utf-8')
+            aat_terms_n = len(_pairs)
+
     print(f'✓ AAT 句段适配：共 {len(segs)} 句段 → 说明书 {len(spec_segs)} 段 / 权利要求 {len(src_claim_nos)} 项 / 摘要 {len(abstract_ids)} 段 / 附图 {len(drawing_ids)} 段')
+    if aat_terms_n:
+        print(f'   术语 → 已将 {aat_csv.name}（{aat_terms_n} 条）转为 {work}/用户术语表.md')
     print(f'   说明书单元号 1..{len(spec_segs)}（两侧同号，已剥原文段号）；权项号 {src_claim_nos[:12]}'
           + (' …' if len(src_claim_nos) > 12 else ''))
     print(f'   产物 → {work}/原文.txt 译文.txt 原文_spec.txt 译文_spec.txt 原文_claims.txt 译文_claims.txt')

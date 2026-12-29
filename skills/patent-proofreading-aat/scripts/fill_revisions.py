@@ -22,6 +22,7 @@ SYS_PROMPT = (
 )
 
 _ALLOW_NUM_DIFF_KEYS = ("标记", "编号", "漏译", "补", "数字", "数值", "附图", "单位")
+_LEAD_UNIT_MARK_RE = re.compile(r"^\s*(?:[【\[［]\s*[0-9０-９]{1,4}\s*[】\]］]\s*)+")
 
 
 def _nums(s: str) -> list:
@@ -44,6 +45,9 @@ def apply_replacements(trg: str, reps) -> tuple:
         if not o:
             errs.append("empty_old")
             continue
+        # c9e5：old 不带段号前缀时，剥离 new 开头误带回的 【N】/【00XX】 单元号，防渲染叠出【1】 【1】
+        if not _LEAD_UNIT_MARK_RE.match(o) and _LEAD_UNIT_MARK_RE.match(n):
+            n = _LEAD_UNIT_MARK_RE.sub("", n)
         cnt = cur.count(o)
         if cnt == 0:
             errs.append(f"miss:{o[:16]}")
@@ -99,6 +103,8 @@ def resolve_revision(trg: str, replacements=None, after_text=None, suggestion: s
         }
     if isinstance(after_text, str) and after_text.strip():
         a = after_text.strip()
+        if not _LEAD_UNIT_MARK_RE.match(trg) and _LEAD_UNIT_MARK_RE.match(a):
+            a = _LEAD_UNIT_MARK_RE.sub("", a).strip()
         if not validate_after_text(trg, a, suggestion):
             return {
                 "replacements": [],

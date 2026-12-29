@@ -98,7 +98,7 @@ python3 $SC/lang_detect.py out/原文.txt out/译文.txt
 python3 $SC/extract_candidates_ja.py out/原文.txt --translation out/译文.txt -o out/candidates.csv
 # 2. 对齐锁定（自动读 out/candidates.csv、out/原文_*.txt、out/译文_*.txt，写 out/internal_terminology.md 与 .internal_terminology.sha256）
 python3 $SC/align_terminology.py --dir out --candidates out/candidates.csv -o out/internal_terminology.md
-# 3. 如有 AAT 术语表 in/file2.csv，用 update_terminology.py 并入（以本申请中文既有文本为最高基准）
+# 3. 如有 AAT 术语表 in/file2.csv，aat_prepare 已自动转为 out/用户术语表.md，align_terminology 会自动并入（无需再调 update_terminology.py）
 # 4. 术语表瘦身（-w 指定工作区，无需重复拼 out/ 前缀；产出 out/_terminology_slim.md）
 python3 $SC/slim_terminology.py -w out --stats
 ```

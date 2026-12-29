@@ -1427,6 +1427,55 @@ def _():
     assert issues[0]['display'] == 'archive' and issues[1]['display'] == 'main', issues
 
 
+
+@case('bugfix-5351：术语对齐 _user_gloss 自动读取 AAT in/file2.csv（source/target 列）')
+def _():
+    import align_terminology as at
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / 'in').mkdir()
+        (td / 'out').mkdir()
+        (td / 'in' / 'file2.csv').write_text('source,target\n絶縁伝達部,绝缘传递部\n"導通,経路",导通路径\n', encoding='utf-8-sig')
+        ug = at._user_gloss(td / 'out')
+        assert ug.get('絶縁伝達部') == ['绝缘传递部'], ug
+        assert ug.get('導通,経路') == ['导通路径'], ug
+
+
+@case('bugfix-c9e5：局部替换与改后文本自动剥离 new 开头误带的【N】段号前缀')
+def _():
+    import fill_revisions as fr
+    rv = fr.resolve_revision('说明书', replacements=[{'old': '说明书', 'new': '【1】 【书类名】说明书'}])
+    assert rv and rv['after_text'] == '【书类名】说明书', rv
+    rv2 = fr.resolve_revision('一种装置。', after_text='【0001】一种改进装置。')
+    assert rv2 and rv2['after_text'] == '一种改进装置。', rv2
+
+
+@case('bugfix-19fe：编号家族「数」加词边界，不把アミノ酸数100個误判为公式编号数100')
+def _():
+    import deterministic_checks as dc
+    rows = []
+    dc.check_family_seq('spec', {1: 'アミノ酸数100個のペプチド。'}, {1: '氨基酸数100个的肽。'}, rows)
+    assert not rows, rows
+    rows2 = []
+    dc.check_family_seq('spec', {1: '【数1】式と【数3】式と【数4】式。'}, {1: '【数1】式和【数3】式和【数4】式。'}, rows2)
+    assert any(r['check_type'] == 'family_seq' and '缺 [2]' in r['detail'] for r in rows2), rows2
+
+
+@case('bugfix-57f5：仅 M 路发现但已回原文补齐 src_text 的条目不再被 build_review_data 隐藏为单语提示')
+def _():
+    import build_review_data as brd
+    issues = [
+        {'id': 'CL1', 'scope': 'claims', 'claim_no': 1, 'type': '病句', 'discovered_by': ['M'],
+         'src_text': 'について規定する', 'trans_text': '关于规定', 'description': '介词悬空', 'display': 'main'},
+        {'id': 'CL2', 'scope': 'claims', 'claim_no': 1, 'type': '语体', 'discovered_by': ['M'],
+         'src_text': '', 'trans_text': '规定', 'description': '措辞可更顺', 'display': 'main'},
+    ]
+    sec = brd.build_section('claims', '权利要求书', issues, {1: 'について規定する'}, {1: '关于规定'}, is_claim=True)
+    its = sec['claims'][0]['issues']
+    by_t = {x['type']: x for x in its}
+    assert by_t['病句']['src_verified'] is True and by_t['语体']['src_verified'] is False, by_t
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

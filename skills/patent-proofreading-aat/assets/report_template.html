@@ -1758,6 +1758,8 @@ function isMonoOnly(i) {
   // S040/S042/S047）是**进入交付**的。若把 mono 判据提前，这 3 条会被静默藏掉，
   // 交付条数从 52 掉到 49。故此处必须保留 source 优先。
   if (i.source === 'original') return false;
+  // 57f5：经 B 回原文核证并补齐有效原文引文（非自动反推）的 M 条目直接进主表展示
+  if (i.src_verified || (i.src_text && !i.src_auto)) return false;
   const by = i.discovered_by || [];
   if (i.route_class === 'mono_hint' && (by.length === 0 || (by.length === 1 && by[0] === 'M'))) return true;
   return by.length === 1 && by[0] === 'M';

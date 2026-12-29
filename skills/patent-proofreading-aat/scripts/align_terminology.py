@@ -311,19 +311,34 @@ def review_flags(decided):
 
 
 def _user_gloss(d):
-    """客户随任务上传的术语表（门户 file3，已转成 md/csv/txt）与 agent 整理的 用户术语表.md：原文 → [译法]。"""
+    """客户随任务上传的术语表（门户 file3、AAT 术语表 in/file2.csv/.tsv）与 用户术语表.md：原文 → [译法]。"""
     fs = [d / '用户术语表.md']
     for p in (d, d.parent, d.parent.parent):
         if (p / 'in').is_dir():
             fs += sorted((p / 'in').glob('file3.*'))
+            for ext in ('csv', 'tsv'):
+                f2 = p / 'in' / f'file2.{ext}'
+                if f2.is_file() and f2 not in fs:
+                    fs.append(f2)
+    _HDR = {'原文', '日文', '术语', 'source', 'src', 'ja', 'jp', 'term', 'source_term'}
     ug = {}
     for f in fs:
         if not f.is_file() or f.suffix.lower() not in ('.md', '.csv', '.txt', '.tsv'):
             continue
-        for line in f.read_text(encoding='utf-8-sig', errors='ignore').splitlines():
-            line = line.strip()
-            cells = [c.strip() for c in (line.strip('|').split('|') if line.startswith('|') else re.split(r'[,\t]', line))]
-            if len(cells) < 2 or not cells[0] or not cells[1] or not set(cells[0]) - set('-: ') or cells[0] in ('原文', '日文', '术语'):
+        if f.suffix.lower() == '.csv':
+            try:
+                rows_iter = list(csv.reader(f.read_text(encoding='utf-8-sig', errors='ignore').splitlines()))
+            except Exception:
+                rows_iter = []
+        else:
+            rows_iter = [
+                (ln.strip().strip('|').split('|') if ln.strip().startswith('|') else re.split(r'[,\t]', ln.strip()))
+                for ln in f.read_text(encoding='utf-8-sig', errors='ignore').splitlines()
+                if ln.strip()
+            ]
+        for raw_cells in rows_iter:
+            cells = [str(c).strip() for c in raw_cells]
+            if len(cells) < 2 or not cells[0] or not cells[1] or not set(cells[0]) - set('-: ') or cells[0].lower() in _HDR:
                 continue
             zs = ug.setdefault(cells[0], [])
             for z in re.split(r'[/｜、；;]', cells[1]):
