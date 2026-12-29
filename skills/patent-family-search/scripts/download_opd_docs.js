@@ -918,10 +918,10 @@ async function run(options) {
         // wanted 与「本次是否选中该国」解耦：先照会后下载的两步流程里，
         // 第一步需要知道每个国家「如果下载能拿到几件」。
         const appExcluded = !!doc.appNo && excludeApps.has(doc.appNo);
-        const wanted = !finalDisp && !appExcluded && officeOk &&
-                       (isWantedDocument(doc.name, family.family) || usPairedClaims || matchesInclude(doc.name));
         const category = usPairedClaims ? 'amendment' : docCategory(doc.name, family.family);
         const officeOk = !onlyOffice || category === 'office';
+        const wanted = !finalDisp && !appExcluded && officeOk &&
+                       (isWantedDocument(doc.name, family.family) || usPairedClaims || matchesInclude(doc.name));
         const rec = {
           family: family.family,
           name: doc.name,
