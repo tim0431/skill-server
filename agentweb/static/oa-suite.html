@@ -1011,8 +1011,57 @@ main p{font-size:12.5px}
 .drop-text{pointer-events:none;color:#64748b;font-size:13px}
 .drop.over{border-color:var(--primary)!important;background:#eef2ff!important;border-style:dashed!important}
 .field input[type=text]{height:44px!important;border-radius:8px;padding:0 16px;font-size:14px}
-#upload-form #submit{background:#fff!important;color:var(--primary)!important;border:1px solid #c7d4f6!important;box-shadow:none!important}
-#upload-form #submit.ready{background:var(--primary)!important;color:#fff!important;border-color:var(--primary)!important}
+#upload-form #submit{background:var(--pt-panel,#fff)!important;color:var(--pt-ink,#18243a)!important;border:1px solid var(--pt-line,#dce3f0)!important;box-shadow:none!important}
+#upload-form #submit.ready{background:var(--pt-main,#4059df)!important;color:#fff!important;border-color:var(--pt-main,#4059df)!important}
+
+/* === 2026-12-29 一站式 OA 全页去蓝降噪 & 与全站主题/按钮彻底统一 === */
+.suite-tabs{border-bottom-color:var(--pt-line,#e0e7f4)}
+.suite-tab{height:34px;padding:0 14px;border-radius:8px;border:1px solid var(--pt-line,#e0e7f4);background:var(--pt-panel,#fff);color:var(--pt-muted,#53657f);font-size:13px;font-weight:500}
+.suite-tab:hover{background:var(--pt-tint,#f8faff);border-color:color-mix(in srgb,var(--pt-ink,#18243a) 22%,var(--pt-line,#e0e7f4));color:var(--pt-ink,#18243a)}
+.suite-tab.on{background:var(--pt-tint,#f8faff);border-color:color-mix(in srgb,var(--pt-ink,#18243a) 28%,var(--pt-line,#e0e7f4));color:var(--pt-ink,#18243a);font-weight:600}
+
+.s5-doc-box,.cite-cmp-box,.chat-composer{border-top-color:var(--pt-line,#e0e7f4)}
+.s5-doc-tab{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--pt-line,#e0e7f4);background:var(--pt-panel,#fff);color:var(--pt-muted,#53657f);font-size:12px;font-weight:500;display:inline-flex;align-items:center}
+.s5-doc-tab:hover{background:var(--pt-tint,#f8faff);color:var(--pt-ink,#18243a)}
+.s5-doc-tab.on{background:var(--pt-tint,#f8faff);border-color:color-mix(in srgb,var(--pt-ink,#18243a) 28%,var(--pt-line,#e0e7f4));color:var(--pt-ink,#18243a);font-weight:600}
+
+.s5-seg{display:inline-flex;align-items:center;gap:2px;height:30px;padding:2px;border:1px solid var(--pt-line,#e0e7f4);border-radius:8px;background:var(--pt-tint,#f5f7fb)}
+.s5-seg button{height:24px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--pt-muted,#53657f);font-size:12px;font-weight:500;box-shadow:none}
+.s5-seg button:hover:not(.on){color:var(--pt-ink,#18243a)}
+.s5-seg button.on{background:var(--pt-panel,#fff);color:var(--pt-ink,#18243a);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+
+.copy-btn,.s5-tog,.start-btn.sec,.dl-pill{
+  height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--pt-line,#e0e7f4);
+  background:var(--pt-panel,#fff);color:var(--pt-ink,#18243a);font-size:12px;font-weight:500;
+  display:inline-flex;align-items:center;justify-content:center;box-shadow:none;transition:background .15s,border-color .15s,color .15s;
+}
+.copy-btn:hover,.s5-tog:hover,.start-btn.sec:hover,.dl-pill:hover{
+  background:var(--pt-tint,#f8faff);border-color:color-mix(in srgb,var(--pt-main,#4059df) 45%,var(--pt-line,#e0e7f4));color:var(--pt-main,#4059df);
+}
+.s5-tog.on{background:var(--pt-tint,#f8faff);border-color:color-mix(in srgb,var(--pt-ink,#18243a) 28%,var(--pt-line,#e0e7f4));color:var(--pt-ink,#18243a);font-weight:600}
+
+.chat-send,.start-btn:not(.sec),.cite-adv-btn{
+  background:var(--pt-main,#4059df);color:#fff;border:0;border-radius:8px;font-weight:500;box-shadow:none;
+}
+.chat-send:hover:not(:disabled),.start-btn:not(.sec):hover:not(:disabled),.cite-adv-btn:hover:not(:disabled){
+  background:var(--pt-strong,#3248bd);
+}
+
+.summary-box,.cite-cmp-sum,.s5-doc-body,.info-bar,.cite-adv,.chat-running,.cite-cmp-running,.msg-fold{
+  background:var(--pt-tint,#f8faff);border:1px solid var(--pt-line,#e0e7f4);color:var(--pt-ink,#18243a);
+}
+.msg-row.user .msg-bubble{background:var(--pt-soft,#eef2ff);color:var(--pt-ink,#18243a);border:1px solid var(--pt-line,#e0e7f4)}
+.msg-row.assistant .msg-bubble{background:var(--pt-tint,#f8faff);color:var(--pt-ink,#18243a);border:1px solid var(--pt-line,#e0e7f4)}
+.fam-wrap,.chat-tbl-wrap{border-color:var(--pt-line,#e0e7f4);background:var(--pt-panel,#fff)}
+.fam-table th,.cmp-table th,.chat-tbl th{background:var(--pt-tint,#f8faff);color:var(--pt-muted,#53657f);border-bottom-color:var(--pt-line,#e0e7f4)}
+.fam-table td,.cmp-table td,.chat-tbl td{color:var(--pt-ink,#18243a);border-bottom-color:color-mix(in srgb,var(--pt-line,#e0e7f4) 65%,transparent)}
+.step-card-title,.cite-cmp-title,.chat-h{color:var(--pt-ink,#18243a)}
+.summary-title,.s6-op-box label,.msg-meta,.idle-hint{color:var(--pt-muted,#53657f)}
+.chat-composer textarea,.s6-op-box textarea{background:var(--pt-panel,#fff);border-color:var(--pt-line,#e0e7f4);color:var(--pt-ink,#18243a)}
+.chat-composer textarea:focus,.s6-op-box textarea:focus{border-color:var(--pt-focus,#8496f5);box-shadow:0 0 0 3px color-mix(in srgb,var(--pt-main,#4059df) 14%,transparent)}
+:root[data-portal-theme="night"] .copy-btn:hover,:root[data-portal-theme="night"] .s5-tog:hover,:root[data-portal-theme="night"] .start-btn.sec:hover{
+  color:color-mix(in srgb,var(--pt-main,#4059df) 72%,#fff);
+}
 </style>
 </body>
 </html>
