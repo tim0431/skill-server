@@ -460,6 +460,45 @@ function renderS4(d,cc,s5){
   if(cc)out+=renderCiteCompare(cc,d,s5);
   return out;
 }
+function fmtInlineMd(s){
+  return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>');
+}
+function renderChatMd(text){
+  const lines=String(text||'').replace(/\r\n/g,'\n').split('\n');
+  const splitRow=ln=>ln.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c=>c.trim());
+  const isSep=ln=>/^\s*\|?[\s:\-]+(\|[\s:\-]+)+\|?\s*$/.test(ln);
+  let out='',buf=[],hasTbl=false;
+  const flush=()=>{
+    if(!buf.length)return;
+    const t=buf.join('\n').trim();
+    if(t)out+='<div class="chat-p">'+fmtInlineMd(t)+'</div>';
+    buf=[];
+  };
+  for(let i=0;i<lines.length;i++){
+    const ln=lines[i];
+    if(ln.includes('|')&&i+1<lines.length&&isSep(lines[i+1])){
+      flush();
+      hasTbl=true;
+      const ths=splitRow(ln);
+      i+=2;
+      const rows=[];
+      while(i<lines.length&&lines[i].trim()&&lines[i].includes('|')){
+        rows.push(splitRow(lines[i]));
+        i++;
+      }
+      i--;
+      out+='<div class="chat-tbl-wrap"><table class="chat-tbl"><thead><tr>'+ths.map(h=>'<th>'+fmtInlineMd(h)+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(r=>'<tr>'+ths.map((_,ci)=>'<td>'+fmtInlineMd(r[ci]||'')+'</td>').join('')+'</tr>').join('')+
+        '</tbody></table></div>';
+      continue;
+    }
+    const hm=ln.match(/^\s{0,3}#{1,6}\s+(.+)$/);
+    if(hm){flush();out+='<div class="chat-h">'+fmtInlineMd(hm[1])+'</div>';continue;}
+    buf.push(ln);
+  }
+  flush();
+  return {html:out||esc(text),hasTbl};
+}
 function renderS5Chat(c){
   const conv=c.conversation||{};
   const msgs=Array.isArray(conv.messages)?conv.messages:[];
@@ -473,7 +512,12 @@ function renderS5Chat(c){
     if(idx===0&&role==='user'&&text.length>140){
       return;
     }
-    html+='<div class="msg-row '+role+'"><div class="msg-meta">'+(role==='user'?'我':esc(c.label))+'</div><div class="msg-bubble">'+esc(text)+'</div></div>';
+    if(role==='assistant'){
+      const md=renderChatMd(text);
+      html+='<div class="msg-row assistant'+(md.hasTbl?' has-tbl':'')+'"><div class="msg-meta">'+esc(c.label)+'</div><div class="msg-bubble">'+md.html+'</div></div>';
+    }else{
+      html+='<div class="msg-row user"><div class="msg-meta">我</div><div class="msg-bubble">'+esc(text)+'</div></div>';
+    }
   });
   if(['running','queued'].includes(c.status)&&msgs.length){
     const rawLog=c.log_tail?c.log_tail.split('\n').slice(-1)[0].replace(/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\s*/,''):'';
@@ -850,6 +894,10 @@ main p{font-size:12.5px}
 :root[data-portal-theme="night"] .dl-tag{background:#1e2b4d;color:#93c5fd}
 :root[data-portal-theme="night"] .s5-doc-body del{background:#3f1d24;color:#fca5a5}
 :root[data-portal-theme="night"] .s5-doc-body ins{background:#172b4d;color:#93c5fd}
+:root[data-portal-theme="night"] .chat-h{color:#e2e8f5}
+:root[data-portal-theme="night"] .chat-tbl-wrap{background:#111622;border-color:#2a3345}
+:root[data-portal-theme="night"] .chat-tbl th{background:#1c2436;color:#cbd5e8;border-color:#2a3345}
+:root[data-portal-theme="night"] .chat-tbl td{color:#dbe4f3;border-color:#242e42}
 
 /* === Design System Token Override (Strict 4/8/16/24/32px scale + 4-step type scale) === */
 /* Type: 22px (page h1) / 15px (section title) / 14px (body/table/input) / 12px (meta/th/badge) */
@@ -892,6 +940,17 @@ main p{font-size:12.5px}
 .chat-list{gap:16px;padding:4px 0}
 .msg-meta{font-size:12px;margin-bottom:4px}
 .msg-bubble{padding:12px 16px;border-radius:12px;font-size:14px;line-height:1.7}
+.msg-row.has-tbl{max-width:100%;width:100%}
+.msg-row.has-tbl .msg-bubble{width:100%;white-space:normal}
+.chat-p{margin:0 0 8px;white-space:pre-wrap}
+.chat-p:last-child{margin-bottom:0}
+.chat-h{font-size:14px;font-weight:600;color:#18243a;margin:12px 0 8px}
+.chat-tbl-wrap{overflow:auto;margin:12px 0;border:1px solid rgba(24,36,58,.1);border-radius:8px;background:#fff}
+.chat-tbl{width:100%;border-collapse:collapse;font-size:13px;line-height:1.6}
+.chat-tbl th{padding:10px 12px;font-size:12px;font-weight:600;color:#4a5a75;background:#f5f7fc;border-bottom:1px solid rgba(24,36,58,.08);text-align:left;white-space:nowrap}
+.chat-tbl td{padding:10px 12px;color:#18243a;border-bottom:1px solid rgba(24,36,58,.06);vertical-align:top;overflow-wrap:anywhere}
+.chat-tbl tr:last-child td{border-bottom:0}
+.chat-tbl td:first-child{white-space:nowrap;font-weight:500}
 .chat-composer{gap:8px;align-items:flex-end}
 .chat-composer textarea{border-radius:8px;padding:12px 16px;font-size:14px;line-height:1.6;min-height:44px}
 .s5-doc-box{margin-top:24px;padding-top:24px;border-top:1px solid rgba(24,36,58,.08)}
