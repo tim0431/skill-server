@@ -54,7 +54,7 @@ def main(argv=None) -> int:
     if args.sources and Path(args.sources).is_dir():
         vc = HERE / "verify_citations.py"
         if vc.is_file():
-            checks.append(("引证核验", [py, str(vc), "--scan", str(draft), "--sources", args.sources]))
+            checks.append(("引证核验", [py, str(vc), "--scan", str(draft), "--src-dir", args.sources]))
         aus = HERE / "audit_statements.py"
         if aus.is_file():
             checks.append(("陈述审计", [py, str(aus), str(draft), "--sources", args.sources]))
