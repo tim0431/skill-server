@@ -138,3 +138,100 @@ html body.workspace-page .skill-card .card-desc{font-size:13px;line-height:1.65;
 html body :is(.result-note,.order-bar p){max-width:68ch}
 /* 5. 图标与徽章光学居中 */
 html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-align:middle}
+
+/* === 2026-12-29 全站统一「交付件下载」界面（克制降噪、零写死色、适配全主题与暗夜，遵循 portal-ui-design） === */
+.td-dl-card{margin-top:20px;border:1px solid var(--pt-line,#e0e7f4);border-radius:var(--pp-r-card,14px);background:var(--pt-panel,#fff);padding:16px 20px;box-shadow:var(--pp-shadow,0 1px 2px #0f172a0a,0 2px 8px #0f172a08)}
+.td-dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 75%,transparent)}
+.td-dl-head-l{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.td-dl-title{font-size:15px;font-weight:600;color:var(--pt-ink,#18243a);line-height:1.4}
+.td-dl-all{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--pt-muted,#53657f);cursor:pointer;user-select:none;font-variant-numeric:tabular-nums lining-nums}
+.td-dl-all input[type=checkbox],.td-dl-row input[type=checkbox]{
+  appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;flex:none;cursor:pointer;
+  border-radius:4px;border:1.5px solid color-mix(in srgb,var(--pt-muted,#53657f) 42%,var(--pt-line,#d5dbe8));
+  background:var(--pt-panel,#fff);display:inline-grid;place-items:center;transition:border-color .15s,background .15s;
+}
+.td-dl-all input[type=checkbox]:hover,.td-dl-row input[type=checkbox]:hover{border-color:var(--pt-main,#4059df)}
+.td-dl-all input[type=checkbox]:checked,.td-dl-row input[type=checkbox]:checked{
+  background:var(--pt-tint,#f3f5f9);
+  border-color:color-mix(in srgb,var(--pt-muted,#53657f) 68%,var(--pt-line,#d5dbe8));
+}
+.td-dl-all input[type=checkbox]:checked::after,.td-dl-row input[type=checkbox]:checked::after{
+  content:"";width:12px;height:12px;display:block;background:var(--pt-ink,#18243a);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.2L4.9 8.6L9.6 3.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px 12px no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.2L4.9 8.6L9.6 3.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px 12px no-repeat;
+}
+/* 统一全站次级轮廓按钮：反馈问题 / 打包下载 / 选择文件 像素级一致且自动适配全主题与暗夜 */
+.td-dl-zip,#oa-task-view #oa-task-report,#oa-task-view .td-fb-btn{
+  height:30px;padding:0 12px;border-radius:8px;font-size:12px!important;font-weight:500;line-height:1!important;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;box-shadow:none;cursor:pointer;
+  background:var(--pt-panel,#fff);border:1px solid var(--pt-line,#dce3f0);color:var(--pt-ink,#2a3a54)!important;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.td-dl-zip:hover:not(:disabled),#oa-task-view #oa-task-report:hover,#oa-task-view .td-fb-btn:hover{
+  background:var(--pt-tint,#f5f7fc);
+  border-color:color-mix(in srgb,var(--pt-main,#4059df) 45%,var(--pt-line,#dce3f0));
+  color:var(--pt-main,#4059df)!important;
+}
+.td-dl-zip:active:not(:disabled){transform:scale(.98)}
+.td-dl-zip:disabled{opacity:.45;cursor:not-allowed}
+.td-dl-sub{margin:8px 0 0;font-size:12px;color:var(--pt-muted,#53657f)}
+.td-dl-list{display:flex;flex-direction:column;padding-top:4px}
+.td-dl-row{
+  display:flex;align-items:center;gap:12px;padding:8px;margin:0 -8px;border-radius:8px;
+  border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 50%,transparent);
+  font-size:13.5px;color:var(--pt-ink,#18243a);transition:background .12s;
+}
+.td-dl-row:hover{background:var(--pt-tint,#f8faff)}
+.td-dl-row:last-child{border-bottom:0}
+.td-dl-row label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
+.td-dl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pt-ink,#18243a);font-weight:450;text-decoration:none}
+.td-dl-name:hover{text-decoration:underline}
+.td-dl-size{flex:none;font-size:12px;color:var(--pt-muted,#53657f);font-variant-numeric:tabular-nums lining-nums}
+.td-dl-one{
+  flex:none;font-size:12.5px;font-weight:500;color:var(--pt-muted,#53657f);
+  padding:2px 8px;line-height:20px;border-radius:6px;text-decoration:none;white-space:nowrap;
+  transition:color .15s,background .15s;
+}
+.td-dl-row:hover .td-dl-one,.td-dl-one:hover{
+  color:var(--pt-main,#4059df);background:var(--pt-soft,#eef2ff);text-decoration:none;
+}
+:root[data-portal-theme="night"] .td-dl-zip:hover:not(:disabled),
+:root[data-portal-theme="night"] #oa-task-view #oa-task-report:hover,
+:root[data-portal-theme="night"] #oa-task-view .td-fb-btn:hover{
+  color:color-mix(in srgb,var(--pt-main,#4059df) 72%,#fff)!important;
+}
+:root[data-portal-theme="night"] .td-dl-one{color:var(--pt-muted,#b2bbcc)}
+:root[data-portal-theme="night"] .td-dl-row:hover .td-dl-one,
+:root[data-portal-theme="night"] .td-dl-one:hover{
+  color:color-mix(in srgb,var(--pt-main,#4059df) 72%,#fff);
+  background:color-mix(in srgb,var(--pt-main,#4059df) 18%,transparent);
+}
+
+/* 任务详情右侧区已有外框，去掉内层重复边框与重复标题，给长文件名留足空间 */
+.oa-task-files-box:has(.td-dl-card) > .oa-task-files-title,
+.td-files-col:has(.td-dl-card) > h3,
+.oa-task-top:has(.td-dl-card) .oa-task-side-title,
+.oa-task-files:has(.td-dl-card) > .k,
+.oa-task-files:has(.td-dl-card) > h4,
+.oa-task-files:has(.td-dl-card) > .section-k,
+.oa-task-side:has(.td-dl-card) > .k,
+.td-files-sec:has(.td-dl-card) > h3,
+body.task-embed-detail:not(.oasuite-embed-detail) .td-files-sec > h3{display:none!important}
+body.task-embed-detail:not(.oasuite-embed-detail) #oa-task-view .td-files-sec{justify-content:center}
+body.task-embed-detail:not(.oasuite-embed-detail) #oa-task-view .td-files-sec > #oa-fb{margin-top:0!important;padding-top:0!important}
+body.oasuite-embed-detail #oa-task-files{display:flex!important}
+#oa-task-files .td-dl-card{margin-top:0;border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
+/* 严格遵循 4px 间距档位：左右两栏 20px 对称留白、按钮顶对齐、分割线 0px 错位 */
+#oa-task-view .oa-task-top{padding:20px;gap:0 20px;margin-bottom:16px}
+#oa-task-view .oa-task-top-main{gap:0 12px}
+#oa-task-view .oa-task-top h2{margin:0;line-height:30px}
+#oa-task-view .oa-task-meta{margin-top:12px;padding-top:12px;gap:8px 16px}
+#oa-task-view .td-files-sec{margin-left:0;padding-left:20px;border-left-color:var(--pt-line,#e0e7f4)}
+#oa-task-files .td-dl-head{min-height:30px;padding-bottom:12px}
+@media(min-width:901px){#oa-task-view .td-files-sec>#oa-fb{padding-top:12px}}
+/* 聊天追问主按钮统一为克制深墨主按钮（与全站安静灰白风格协调，不突兀标蓝） */
+#oa-task-view.oa-chat-mode #oa-task-resume:not(:disabled){
+  height:34px;padding:0 16px;border-radius:8px;font-size:13px;font-weight:500;border:0;box-shadow:none;
+  background:var(--pt-ink,#18243a);color:var(--pt-panel,#fff);transition:opacity .15s;
+}
+#oa-task-view.oa-chat-mode #oa-task-resume:not(:disabled):hover{opacity:.88}

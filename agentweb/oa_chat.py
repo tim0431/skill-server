@@ -5,7 +5,7 @@ system prompts, reasoning blocks, document extracts and audit trace stay private
 import sys
 sys.dont_write_bytecode = True
 import hashlib, json, os, pathlib, re, sqlite3, subprocess, threading, resource
-WORK_ROOT = pathlib.Path('/opt/skill-server/agentweb/work')
+WORK_ROOT = (pathlib.Path(__file__).resolve().parent / 'work').resolve()
 SDK = pathlib.Path('/opt/skill-server/experiments/deepagents-0.7.39-v1/venv/bin/python')
 MAX_BYTES = 96 * 1024 * 1024
 _CACHE = {}; _LOCK = threading.Lock()
