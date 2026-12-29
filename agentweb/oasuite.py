@@ -353,7 +353,7 @@ def normalize_confirm(body):
     return out, sorted(set(steps))
 
 
-def _request(step, fields, has_claims, opinion_file, has_info=True):
+def _request(step, fields, has_claims, opinion_file, has_info=True, hint=''):
     cited = '、'.join('D%s %s' % (c['编号'], c['文件号']) for c in fields['对比文件']) or '（无）'
     app = fields['申请号']
     if step == 'S4':
@@ -368,7 +368,12 @@ def _request(step, fields, has_claims, opinion_file, has_info=True):
                 '不要下载、不要 OCR、不要做複雑模式审查经过分析，也不要用 request_input 询问是否下载——'
                 '用户在结果页勾选地区点「确认下载」后会另发消息。脚本都是技能自带，不要自行重写抓取流程。')
     if step == 'S5':
-        return ('按 patent-office-action 技能对话模式处理上传的 OA 通知书（oa 附件）。请严格按 SKILL.md 第一步用 request_input 发出 CP-0 四种工作模式菜单让用户选择，不要跳过模式选择直接输出全文。'
+        lead = (
+            f'按 patent-office-action 技能处理上传的 OA 通知书（oa 附件）。用户已明确要求：{hint}。请严格按「用户需求优先于模式流程」原则直接围绕该要求推进（如拉取目标国授权权利要求、与本案对比文件逐项比对并给出对应修改方案与论证要点），不必再发 CP-0 模式菜单。'
+            if hint else
+            '按 patent-office-action 技能对话模式处理上传的 OA 通知书（oa 附件）。请严格按 SKILL.md 第一步用 request_input 发出 CP-0 四种工作模式菜单让用户选择，不要跳过模式选择直接输出全文。'
+        )
+        return (lead +
                 '\n一站式 OA 面板 S1 已由用户确认：申请号 %s，第 %s 次 OA，对比文件 %s。案件字段见 suite-fields.json，以其为准，不要再另行识别对比文件。'
                 '\n申请文件和上述全部对比文件的正文按技能「正文获取」规则优先通过智慧芽获取（run_checked_script 的 fetch_fulltext 等），不要使用对比文件下载技能。'
                 % (app, fields['oa_order'] or '?', cited) +
@@ -391,12 +396,12 @@ def _request(step, fields, has_claims, opinion_file, has_info=True):
     return '\n'.join(lines)
 
 
-def _create_child(parent, username, step, fields, cfg, attachments, apply_chat, jobs_submit, log_line):
+def _create_child(parent, username, step, fields, cfg, attachments, apply_chat, jobs_submit, log_line, hint=''):
     sid, label = STEPS[step]
     has_claims = any(a[0] == 'claims' for a in attachments)
     opinion = next((a[2] for a in attachments if a[0] == 'opinion'), '')
     has_info = any(a[0] == 'info' for a in attachments)
-    params = skill_runtime.validate_request({'skill_id': sid, 'request': _request(step, fields, has_claims, opinion, has_info)}, cfg)
+    params = skill_runtime.validate_request({'skill_id': sid, 'request': _request(step, fields, has_claims, opinion, has_info, hint=hint)}, cfg)
     params = apply_chat(params)
     tid = uuid.uuid4().hex[:16]
     wd = Path(cfg['work_root']) / tid
@@ -503,7 +508,7 @@ def confirm(row, body, cfg, apply_chat, jobs_submit, log_line):
 
 
 
-def start_step(row, step, cfg, apply_chat, jobs_submit, log_line):
+def start_step(row, step, cfg, apply_chat, jobs_submit, log_line, hint=''):
     """在已确认的一站式 OA 任务中，按用户点击单独启动某一步（如 S5 OA 辅助 / S6 Comment模版）。"""
     if step not in STEPS:
         raise SuiteError('不支持的步骤')
@@ -534,7 +539,7 @@ def start_step(row, step, cfg, apply_chat, jobs_submit, log_line):
         if not op.is_file():
             op.write_text(params['opinion_text'], encoding='utf-8')
         attachments.append(('opinion', op, 'opinion.txt'))
-    cid = _create_child(row, row['username'], step, fields, cfg, attachments, apply_chat, jobs_submit, log_line)
+    cid = _create_child(row, row['username'], step, fields, cfg, attachments, apply_chat, jobs_submit, log_line, hint=hint)
     children[step] = cid
     (params.get('child_errors') or {}).pop(step, None)
     db.task_update(row['id'], params=json.dumps(params, ensure_ascii=False))

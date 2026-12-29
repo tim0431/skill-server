@@ -810,9 +810,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(404, "任务不存在")
                 body = self._read_json(64 * 1024)
                 step = str((body or {}).get('step') or '').strip() if isinstance(body, dict) else ''
+                hint = str((body or {}).get('hint') or '').strip()[:600] if isinstance(body, dict) else ''
                 import oasuite
                 try:
-                    cid = oasuite.start_step(row, step, CFG, self._apply_chat_setting, JOBS.submit, log_line)
+                    cid = oasuite.start_step(row, step, CFG, self._apply_chat_setting, JOBS.submit, log_line, hint=hint)
                 except ValueError as e:
                     return self._err(400, str(e))
                 log_line('OASUITE-STEP user=%s id=%s step=%s child=%s' % (u['username'], row['id'], step, cid))

@@ -93,6 +93,11 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .cmp-table tr:last-child td{border-bottom:0}
 .cmp-muted{color:#8b97aa}
 .cmp-hit{color:#1565c0;font-weight:500}
+.cite-adv{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;border-radius:10px;background:#eef4ff;border:1px solid #c9dbff;margin-bottom:12px;font-size:13.5px;line-height:1.6;color:#1e3a8a}
+.cite-adv-txt{flex:1;min-width:0}
+.cite-adv-btn{flex:none;padding:7px 14px;border:0;border-radius:8px;background:#2f63f5;color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cite-adv-btn:hover{background:#2352d8}
+.cite-adv-btn:disabled{opacity:.55;cursor:not-allowed}
 
 
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
@@ -323,14 +328,67 @@ function fallbackCopy(txt,done){
   const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
   document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}finally{ta.remove();}
 }
-let CMP_SUMMARY_CACHE='';
+let ADV_OA_CACHE=null;
 function cmpCell(val){
   const v=String(val||'');
   if(!v||v==='—'||v==='未引'||v==='无同族'||v==='暂无 OA'||v==='未取到审查文件')return '<span class="cmp-muted">'+esc(v||'—')+'</span>';
   if(v.startsWith('同一文献')||v.startsWith('同族 '))return '<span class="cmp-hit">'+esc(v)+'</span>';
   return esc(v);
 }
-function renderCiteCompare(cc){
+function buildCiteAdvice(s4,cc,s5){
+  if(!cc||cc.status!=='done')return null;
+  const rows=(cc.rows||[]).filter(r=>r.cn&&r.cn!=='—');
+  if(!rows.length)return null;
+  const grantMap={};
+  ((s4&&s4.rows)||[]).forEach(r=>{
+    const cty=String(r[0]||'').trim().toUpperCase();
+    const st=String(r[4]||'').trim();
+    if(!cty||!st||st==='—'||st==='-')return;
+    const isG=/✅|已授权|登録|B1|B2|C0|C1|Patent/i.test(st)&&!/未授权|驳回|撤回/.test(st);
+    const num=(st.match(/[A-Z]{2}\d+[A-Z]\d?/)||[''])[0];
+    if(!grantMap[cty]||(isG&&!grantMap[cty].granted))grantMap[cty]={granted:isG,num};
+  });
+  const cands=[];
+  ['EP','JP','US'].forEach(cty=>{
+    const k=cty.toLowerCase();
+    const hits=[],misses=[];
+    rows.forEach(r=>{
+      const v=String(r[k]||'');
+      const lbl=(String(r.cn).match(/D\d+/)||[String(r.cn).split(/\s+/)[0]])[0];
+      if(v.startsWith('同一文献')||v.startsWith('同族 '))hits.push(lbl);
+      else misses.push(lbl);
+    });
+    if(hits.length){
+      const g=grantMap[cty]||{granted:false,num:''};
+      cands.push({cty,hits,misses,allHit:misses.length===0,granted:g.granted,num:g.num});
+    }
+  });
+  if(!cands.length)return null;
+  cands.sort((a,b)=>(b.granted-a.granted)||(b.hits.length-a.hits.length));
+  const best=cands[0];
+  const refTag=best.num?`${best.cty} 同族（${best.num}）`:`${best.cty} 同族`;
+  const hitTxt=best.hits.join('、');
+  let text='',btnLabel='',hint='';
+  if(best.granted&&best.allHit){
+    text=`建议：${refTag}已克服全部共用对比文件 ${hitTxt} 并获授权，建议优先参照 ${best.cty} 授权权利要求作相同修改。`;
+    btnLabel=`按 ${best.cty} 授权权要启动 OA 辅助`;
+    hint=`按 ${best.cty} 授权权利要求${best.num?'（'+best.num+'）':''}修改以克服共用对比文件 ${hitTxt}`;
+  }else if(best.granted){
+    text=`建议：${refTag}已克服 ${hitTxt} 并获授权，可优先参照 ${best.cty} 授权权利要求克服 ${hitTxt}；CN 另引的 ${best.misses.join('、')} 需额外核查。`;
+    btnLabel=`按 ${best.cty} 授权权要启动 OA 辅助`;
+    hint=`参照 ${best.cty} 授权权利要求${best.num?'（'+best.num+'）':''}修改以克服共用对比文件 ${hitTxt}，并同时核查 CN 另引的 ${best.misses.join('、')}`;
+  }else{
+    text=`建议：CN 与 ${best.cty} 共用对比文件 ${hitTxt}（${best.cty} 目前尚未授权），可参考 ${best.cty} 审查阶段的答复与修改思路，需自行核实能否克服。`;
+    btnLabel=`参考 ${best.cty} 审查意见启动 OA 辅助`;
+    hint=`参考 ${best.cty} 同族针对共用对比文件 ${hitTxt} 的答复与修改思路进行分析`;
+  }
+  const s5st=s5?s5.status:'idle';
+  const busy=s5st==='running'||s5st==='queued';
+  if(busy)btnLabel='OA 辅助进行中';
+  else if(s5st==='paused'||s5st==='done')btnLabel=best.granted?`发给 OA 辅助：按 ${best.cty} 授权权要修改`:`发给 OA 辅助：参考 ${best.cty} 意见`;
+  return {text,btnLabel,hint,busy,s5};
+}
+function renderCiteCompare(cc,s4,s5){
   if(!cc)return '';
   let body='';
   if(cc.status==='idle'){body='<button type="button" class="copy-btn" data-retry-cmp="1">开始对比文件比较</button>';}else if(cc.status==='running'){
@@ -339,9 +397,13 @@ function renderCiteCompare(cc){
     body='<div class="err" style="margin-bottom:8px">对比文件比较失败：'+esc(cc.error||'未知错误')+'</div>'+
       '<button type="button" class="copy-btn" data-retry-cmp="1">重试比较</button>';
   }else if(cc.status==='done'){
-    CMP_SUMMARY_CACHE=cc.summary||'';
     if(cc.summary){
-      body+='<div class="cite-cmp-sum"><span>'+esc(cc.summary)+'</span><button type="button" class="copy-btn" data-copy-cmp="1">复制结论</button></div>';
+      body+='<div class="cite-cmp-sum"><span>'+esc(cc.summary)+'</span></div>';
+    }
+    const adv=buildCiteAdvice(s4,cc,s5);
+    ADV_OA_CACHE=adv;
+    if(adv){
+      body+='<div class="cite-adv"><div class="cite-adv-txt">'+esc(adv.text)+'</div><button type="button" class="cite-adv-btn" data-adv-oa="1"'+(adv.busy?' disabled':'')+'>'+esc(adv.btnLabel)+'</button></div>';
     }
     const rows=cc.rows||[];
     if(rows.length){
@@ -353,7 +415,7 @@ function renderCiteCompare(cc){
   }
   return '<div class="cite-cmp-box"><div class="cite-cmp-head"><span class="cite-cmp-title">对比文件比较（CN / JP / US / EP）</span></div>'+body+'</div>';
 }
-function renderS4(d,cc){
+function renderS4(d,cc,s5){
   let out='';
   if(d){
     if(d.summary){
@@ -366,7 +428,7 @@ function renderS4(d,cc){
       out+='<div class="fam-wrap"><table class="fam-table"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table></div>';
     }
   }
-  if(cc)out+=renderCiteCompare(cc);
+  if(cc)out+=renderCiteCompare(cc,d,s5);
   return out;
 }
 function renderS5Chat(c){
@@ -442,7 +504,7 @@ function renderCards(s){
     if(c.status==='idle'){
       body+='<div class="idle-hint">尚未开始，点击右上角「开始」启动。</div>';
     }else if(c.step==='S4'){
-      if(c.s4_data||c.cite_compare)body+=renderS4(c.s4_data,c.cite_compare);
+      if(c.s4_data||c.cite_compare)body+=renderS4(c.s4_data,c.cite_compare,ch.find(x=>x.step==='S5'));
       else if(['running','queued'].includes(c.status))body+=c.log_tail?'<pre class="live-log">'+esc(c.log_tail)+'</pre>':'<div class="hint">正在查询同族信息…</div>';
       else if(c.log_tail&&['failed','blocked'].includes(c.status))body+='<pre class="live-log">'+esc(c.log_tail)+'</pre>';
     }else if(c.step==='S5'){
@@ -464,8 +526,24 @@ function renderCards(s){
   // Copy summary button
   const cbtn=$('cards').querySelector('[data-copy-summary]');
   if(cbtn)cbtn.addEventListener('click',()=>copyText(SUMMARY_TEXT_CACHE,cbtn));
-  const cmpBtn=$('cards').querySelector('[data-copy-cmp]');
-  if(cmpBtn)cmpBtn.addEventListener('click',()=>copyText(CMP_SUMMARY_CACHE,cmpBtn));
+  const advBtn=$('cards').querySelector('[data-adv-oa]');
+  if(advBtn&&ADV_OA_CACHE)advBtn.addEventListener('click',async()=>{
+    const adv=ADV_OA_CACHE;if(!adv||adv.busy)return;
+    advBtn.disabled=true;advBtn.textContent='正在启动…';
+    try{
+      const s5=adv.s5;
+      if(s5&&s5.id&&s5.status==='paused'&&s5.pending_kind!=='oa_finished'){
+        await api('/api/tasks/'+encodeURIComponent(s5.id)+'/resume',{digest:s5.pending_digest||'',response:adv.hint});
+      }else if(s5&&s5.id&&(s5.status==='done'||s5.can_message)){
+        await api('/api/tasks/'+encodeURIComponent(s5.id)+'/message',{text:adv.hint});
+      }else{
+        await api('/api/oa-suite/'+TID+'/start-step',{step:'S5',hint:adv.hint});
+      }
+      if(ACTIVE_TAB==='S4')ACTIVE_TAB='all';
+      LAST_SIG='';await poll();
+      const el=document.getElementById('step-S5');if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+    }catch(x){alert(x.message);advBtn.disabled=false;advBtn.textContent=adv.btnLabel;}
+  });
   const rBtn=$('cards').querySelector('[data-retry-cmp]');
   if(rBtn)rBtn.addEventListener('click',async()=>{rBtn.disabled=true;rBtn.textContent='重试中…';try{await api('/api/oa-suite/'+TID+'/retry-compare',{});LAST_SIG='';poll();}catch(x){alert(x.message);rBtn.disabled=false;rBtn.textContent='重试比较';}});
   // Start buttons for S5 / S6 (or retry)
