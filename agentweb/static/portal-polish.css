@@ -138,3 +138,29 @@ html body.workspace-page .skill-card .card-desc{font-size:13px;line-height:1.65;
 html body :is(.result-note,.order-bar p){max-width:68ch}
 /* 5. 图标与徽章光学居中 */
 html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-align:middle}
+
+/* === 2026-12-29 全站统一「交付件下载」界面（适配全主题与暗夜，遵循 portal-ui-design） === */
+.td-dl-card{border:1px solid var(--pt-line,#e0e7f4);border-radius:var(--pp-r-card,14px);background:var(--pt-panel,#fff);padding:16px 20px}
+.td-dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 75%,transparent)}
+.td-dl-head-l{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.td-dl-title{font-size:15px;font-weight:600;color:var(--pt-ink,#18243a);line-height:1.4}
+.td-dl-all{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--pt-muted,#53657f);cursor:pointer;user-select:none;font-variant-numeric:tabular-nums lining-nums}
+.td-dl-all input,.td-dl-row input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--pt-main,#4059df);cursor:pointer;flex:none}
+.td-dl-zip{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 18px;border:0;border-radius:9px;background:var(--pt-main,#4059df);color:#fff;font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums;transition:filter .16s ease,transform .12s ease}
+.td-dl-zip:hover:not(:disabled){filter:brightness(1.06)}
+.td-dl-zip:active:not(:disabled){transform:scale(.98)}
+.td-dl-zip:disabled{opacity:.45;cursor:not-allowed}
+.td-dl-sub{margin:8px 0 0;font-size:12px;color:var(--pt-muted,#53657f)}
+.td-dl-list{display:flex;flex-direction:column}
+.td-dl-row{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid color-mix(in srgb,var(--pt-line,#e0e7f4) 55%,transparent);font-size:14px;color:var(--pt-ink,#18243a)}
+.td-dl-row:last-child{border-bottom:0;padding-bottom:4px}
+.td-dl-row label{display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer}
+.td-dl-tag{flex:none;padding:2px 10px;border-radius:999px;background:var(--pt-soft,#eef2ff);color:var(--pt-main,#4059df);font-size:12px;font-weight:500;line-height:1.4;white-space:nowrap}
+.td-dl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pt-ink,#18243a);text-decoration:none}
+.td-dl-name:hover{text-decoration:underline}
+.td-dl-size{flex:none;font-size:12px;color:var(--pt-muted,#53657f);font-variant-numeric:tabular-nums lining-nums}
+.td-dl-one{flex:none;font-size:13px;font-weight:500;color:var(--pt-main,#4059df);text-decoration:none;white-space:nowrap}
+.td-dl-one:hover{text-decoration:underline}
+:root[data-portal-theme="night"] .td-dl-card{background:var(--pt-panel,#171a23);border-color:var(--pt-line,#30374a)}
+:root[data-portal-theme="night"] .td-dl-tag{background:rgba(143,166,255,.14);color:#9db8ff}
+:root[data-portal-theme="night"] .td-dl-one{color:#8fa6ff}

@@ -3040,20 +3040,72 @@ function renderDetail(t) {
     // v4.6.16：列表前先给状态，避免「文件清单比任务状态晚几秒」被误读为缺失。
     // 实测 70ef3e3d：EP.zip/JP.zip 在任务完成后 3 秒才落盘，清单里没有，
     // 用户看到列表以为没打包，实际磁盘上有。
-    const head = t.status === 'done'
-      ? '共 ' + dlFiles.length + ' 个文件'
-      : '任务' + (isActive(t.status) ? '进行中' : '未完成') + ' · 当前 ' + dlFiles.length + ' 个文件，后续可能继续增加';
-    filesEl.innerHTML = '<div class="hint">' + esc(head) + '</div>' + dlFiles.map(f => {
-      const href = '/api/tasks/' + encodeURIComponent(t.id) + '/file/' +
-        encodeURIComponent(f.name);
-      const size = f.size != null ? '<span class="hint">' + esc(fmtSize(f.size)) + '</span>' : '';
-      const ext = (String(f.name).match(/\.([A-Za-z0-9]{1,5})$/) || ['', '文件'])[1].toUpperCase();
-      const extCls = /^(DOCX?|RTF)$/.test(ext) ? 'doc' : /^(HTML?)$/.test(ext) ? 'web' : /^(PDF)$/.test(ext) ? 'pdf'
-        : /^(ZIP|7Z|RAR)$/.test(ext) ? 'zip' : /^(XLSX?|CSV)$/.test(ext) ? 'xls' : 'txt';
-      return '<div class="file-row td-file"><span class="td-ext td-ext-' + extCls + '">' + esc(ext) + '</span>' +
-        '<span class="td-file-main"><a class="link file-name" href="' + esc(href) + '" title="' + esc(f.name) + '">' + esc(f.name) + '</a>' + size + '</span>' +
-        '<a class="td-dl" href="' + esc(href) + '" download aria-label="下载 ' + esc(f.name) + '">下载</a></div>';
-    }).join('');
+    const _dlState = window._TD_DL_SEL || (window._TD_DL_SEL = new Map());
+    const _allNames = dlFiles.map(f => f.name);
+    if (!_dlState.has(t.id)) {
+      _dlState.set(t.id, new Set(_allNames));
+      _dlState.set('__seen_' + t.id, new Set(_allNames));
+    } else {
+      const _cur = _dlState.get(t.id);
+      const _valid = new Set(_allNames);
+      for (const k of Array.from(_cur)) { if (!_valid.has(k)) _cur.delete(k); }
+      const _seenKey = '__seen_' + t.id;
+      const _seen = _dlState.get(_seenKey) || new Set();
+      for (const n of _allNames) { if (!_seen.has(n)) { _cur.add(n); _seen.add(n); } }
+      _dlState.set(_seenKey, _seen);
+    }
+    const _fileTag = (name) => {
+      const low = String(name || '').toLowerCase();
+      if (low.endsWith('.html') || low.endsWith('.htm')) return '校对报告';
+      if (low.endsWith('.docx') || low.endsWith('.doc')) return /comment|コメント|转文/.test(low) ? '转文文书' : 'Word 文书';
+      if (low.endsWith('.pdf')) return 'PDF 文献';
+      if (low.endsWith('.zip') || low.endsWith('.7z')) return '打包文件';
+      if (low.endsWith('.xlsx') || low.endsWith('.csv')) return '数据表格';
+      if (low.endsWith('.md')) return /同族/.test(name) ? '同族分析' : 'Markdown';
+      return '交付文件';
+    };
+    const _renderDlCard = () => {
+      const sel = _dlState.get(t.id) || new Set();
+      const multi = dlFiles.length > 1;
+      const cnt = dlFiles.filter(f => sel.has(f.name)).length;
+      const allOn = multi && cnt === dlFiles.length;
+      const statusSub = t.status === 'done' ? ''
+        : '<div class="td-dl-sub">任务' + (isActive(t.status) ? '进行中' : '未完成') + ' · 当前 ' + dlFiles.length + ' 个文件，后续可能继续增加</div>';
+      const headHtml = '<div class="td-dl-head"><div class="td-dl-head-l"><span class="td-dl-title">交付件下载</span>' +
+        (multi ? '<label class="td-dl-all"><input type="checkbox" data-td-all' + (allOn ? ' checked' : '') + '> 全选（' + cnt + '/' + dlFiles.length + '）</label>' : '') +
+        '</div>' +
+        (multi ? '<button type="button" class="td-dl-zip" data-td-zip' + (cnt ? '' : ' disabled') + '>打包下载所选（' + cnt + ' 项）</button>' : '') +
+        '</div>' + statusSub;
+      const rowsHtml = '<div class="td-dl-list">' + dlFiles.map(f => {
+        const href = '/api/tasks/' + encodeURIComponent(t.id) + '/file/' + encodeURIComponent(f.name);
+        const size = f.size != null ? '<span class="td-dl-size">' + esc(fmtSize(f.size)) + '</span>' : '';
+        const tag = '<span class="td-dl-tag">' + esc(_fileTag(f.name)) + '</span>';
+        const cb = multi ? '<input type="checkbox" data-td-f="' + esc(f.name) + '"' + (sel.has(f.name) ? ' checked' : '') + '>' : '';
+        return '<div class="td-dl-row">' +
+          (multi
+            ? '<label>' + cb + tag + '<span class="td-dl-name" title="' + esc(f.name) + '">' + esc(f.name) + '</span>' + size + '</label>'
+            : '<div style="display:flex;align-items:center;gap:12px;flex:1;min-width:0">' + tag + '<a class="td-dl-name" href="' + esc(href) + '" title="' + esc(f.name) + '">' + esc(f.name) + '</a>' + size + '</div>') +
+          '<a class="td-dl-one" href="' + esc(href) + '" download aria-label="单独下载 ' + esc(f.name) + '">单独下载</a></div>';
+      }).join('') + '</div>';
+      filesEl.innerHTML = '<div class="td-dl-card">' + headHtml + rowsHtml + '</div>';
+      const allCb = filesEl.querySelector('[data-td-all]');
+      if (allCb) allCb.addEventListener('change', () => {
+        if (allCb.checked) _allNames.forEach(n => sel.add(n)); else sel.clear();
+        _renderDlCard();
+      });
+      filesEl.querySelectorAll('[data-td-f]').forEach(cb => cb.addEventListener('change', () => {
+        if (cb.checked) sel.add(cb.dataset.tdF); else sel.delete(cb.dataset.tdF);
+        _renderDlCard();
+      }));
+      const zipBtn = filesEl.querySelector('[data-td-zip]');
+      if (zipBtn) zipBtn.addEventListener('click', () => {
+        const picked = dlFiles.filter(f => sel.has(f.name)).map(f => f.name);
+        if (!picked.length) return;
+        const qs = picked.map(n => 'f=' + encodeURIComponent(n)).join('&');
+        location.href = '/api/tasks/' + encodeURIComponent(t.id) + '/zip?' + qs;
+      });
+    };
+    _renderDlCard();
   }
 
   renderFeedbackEntry(t, files);
@@ -4378,7 +4430,7 @@ boot();
 })();
 </script>
 <link rel="stylesheet" href="/static/portal-rail.css?v=13">
-<link rel="stylesheet" href="/static/portal-polish.css?v=6">
+<link rel="stylesheet" href="/static/portal-polish.css?v=7">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <script id="task-report-js">

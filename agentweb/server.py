@@ -525,6 +525,53 @@ class Handler(BaseHTTPRequestHandler):
                     view = {'list': False}
                 return self._json({"ok": True, **view})
 
+            m = re.match(r"^/api/tasks/([0-9a-f]{16})/zip$", p)
+            if m:
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                tid = m.group(1)
+                row = db.task_get(tid)
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                from urllib.parse import parse_qs as _pqs, urlsplit as _us
+                import io as _io, zipfile as _zf
+                _zqs = _pqs(_us(self.path).query)
+                sel = [x for x in (_zqs.get("f") or []) if x]
+                try:
+                    declared = json.loads(row["result"] or "{}").get("files", [])
+                except ValueError:
+                    declared = []
+                allowed_names = {f.get("name") for f in declared if f.get("name")}
+                base = (Path(CFG["work_root"]) / tid / "out").resolve()
+                want = sel if sel else [f.get("name") for f in declared if f.get("name")]
+                buf = _io.BytesIO()
+                added = 0
+                seen_n = set()
+                with _zf.ZipFile(buf, "w", _zf.ZIP_DEFLATED) as zf:
+                    for name in want:
+                        if name in seen_n or not _SAFE_NAME.match(name):
+                            continue
+                        if name not in allowed_names and not re.fullmatch(r"[A-Z]{2}\.zip", name):
+                            continue
+                        target = (base / name).resolve()
+                        try:
+                            target.relative_to(base)
+                        except ValueError:
+                            continue
+                        if not target.is_file() or (base / name).is_symlink():
+                            continue
+                        zf.writestr(name, target.read_bytes())
+                        seen_n.add(name)
+                        added += 1
+                if not added:
+                    return self._err(404, "未找到可打包的交付文件")
+                case_tag = re.sub(r"[^0-9A-Za-z_-]", "", (row.get("title") or "").strip())[:32] or tid[:8]
+                return self._send(200, buf.getvalue(), ctype="application/zip", extra=[
+                    ("Content-Disposition", f'attachment; filename="deliverables-{case_tag}.zip"'),
+                    ("Cache-Control", "no-store, private"),
+                ])
+
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/(file|view)/(.+)$", p)
             if m:
                 u = self._session_user()
