@@ -331,11 +331,12 @@ $('confirm-form').addEventListener('submit',async e=>{
   fields.结论性意见=REJ;
   const steps=[...document.querySelectorAll('[data-step]')].filter(i=>i.checked).map(i=>i.dataset.step);
   if(!fields.对比文件.length&&steps.includes('S5')&&!confirm('没有对比文件，答复分析可能无法进行。仍然继续？'))return;
-  if($('f-opinion').files.length&&$('opinion-text').value.trim()){err.textContent='具体意见请二选一：上传文件或粘贴文本';err.hidden=false;return;}
+  const opFileEl=$('f-opinion'),opTextEl=$('opinion-text');
+  if(opFileEl&&opTextEl&&opFileEl.files.length&&opTextEl.value.trim()){err.textContent='具体意见请二选一：上传文件或粘贴文本';err.hidden=false;return;}
   $('confirm-btn').disabled=true;
-  try{const opinion=await readFile($('f-opinion'));
+  try{const opinion=opFileEl?await readFile(opFileEl):null;
     if(opinion&&opinion.b64.length>27*1024*1024)throw new Error('具体意见文件最多 20MB');
-    await api('/api/oa-suite/'+TID+'/confirm',{fields,steps,opinion:opinion||undefined,opinion_text:$('opinion-text').value});$('confirm-form').hidden=true;poll();}
+    await api('/api/oa-suite/'+TID+'/confirm',{fields,steps,opinion:opinion||undefined,opinion_text:opTextEl?opTextEl.value:''});$('confirm-form').hidden=true;poll();}
   catch(x){err.textContent=x.message;err.hidden=false;$('confirm-btn').disabled=false;}
 });
 let ACTIVE_TAB='all';
