@@ -611,7 +611,27 @@ def normalize_confirm(body):
     return out, sorted(set(steps))
 
 
-def _request(step, fields, has_claims, opinion_file, has_info=True, hint=''):
+def _get_s4_summary(parent_row, cfg):
+    params = json.loads(parent_row["params"] or "{}")
+    s4_cid = (params.get("children") or {}).get("S4")
+    if not s4_cid or not DOC_ID(s4_cid):
+        return ""
+    c = db.task_get(s4_cid)
+    if not c or c["status"] != "done":
+        return ""
+    out_dir = Path(cfg["work_root"]) / s4_cid / "out"
+    raw_h = ""
+    hp = out_dir / "result.html"
+    if hp.is_file() and not hp.is_symlink():
+        try:
+            raw_h = hp.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
+    data = _extract_s4_data(raw_h, out_dir)
+    return (data.get("summary") or "").strip()
+
+
+def _request(step, fields, has_claims, opinion_file, has_info=True, hint='', family_summary_file=''):
     cited = '、'.join('D%s %s' % (c['编号'], c['文件号']) for c in fields['对比文件']) or '（无）'
     app = fields['申请号']
     if step == 'S4':
@@ -645,8 +665,12 @@ def _request(step, fields, has_claims, opinion_file, has_info=True, hint=''):
              '（写入 _oa_fields.json 时覆盖脚本提取结果中的对应字段）。']
     if fields.get('指名代理人'):
         lines.append('指名代理人：' + fields['指名代理人'])
-    if opinion_file:
+    if opinion_file and family_summary_file:
+        lines.append('具体意见：见附件 %s（中文或日文），同族分析小结（日语）：见附件 %s。按 SKILL.md「具体意见」一节写 out/opinion.md 并加 --opinion out/opinion.md 生成：具体意见按约定写入 [[2]]/[[3]]（中文忠实译成日文，日文原样整理，不扩写）；若具体意见未单独提供 [[4]]，务必将 %s 中的同族日语小结原样写入 [[4]] 节（「４、パテントファミリーの審査経緯」）。' % (opinion_file, family_summary_file, family_summary_file))
+    elif opinion_file:
         lines.append('具体意见：见附件 %s（中文或日文）。按 SKILL.md「具体意见」一节写 out/opinion.md 并加 --opinion 生成；中文忠实译成日文，日文原样整理，不扩写。' % opinion_file)
+    elif family_summary_file:
+        lines.append('同族分析小结（日语，已自动附带）：见附件 %s。请务必将该日语小结原样写入 out/opinion.md 的 [[4]] 节（即「４、パテントファミリーの審査経緯」），并在生成 docx 时加 --opinion out/opinion.md；用户未提供其他具体意见，故 [[2]]、[[3]] 节留空，不要自行编写弊社意见。' % family_summary_file)
     else:
         lines.append('用户未提供具体意见：２、３、４节留空，不传 --opinion，不要自行编写意见。')
     lines.append('角色与路径：只处理上传的材料；落款按【当前门户账号】，填写了指名代理人的按指名；引例不补日文同族；'
@@ -658,14 +682,15 @@ def _create_child(parent, username, step, fields, cfg, attachments, apply_chat, 
     sid, label = STEPS[step]
     has_claims = any(a[0] == 'claims' for a in attachments)
     opinion = next((a[2] for a in attachments if a[0] == 'opinion'), '')
+    fam_sum = next((a[2] for a in attachments if a[0] == 'family_summary'), '')
     has_info = any(a[0] == 'info' for a in attachments)
-    params = skill_runtime.validate_request({'skill_id': sid, 'request': _request(step, fields, has_claims, opinion, has_info, hint=hint)}, cfg)
+    params = skill_runtime.validate_request({'skill_id': sid, 'request': _request(step, fields, has_claims, opinion, has_info, hint=hint, family_summary_file=fam_sum)}, cfg)
     params = apply_chat(params)
     tid = uuid.uuid4().hex[:16]
     wd = Path(cfg['work_root']) / tid
     (wd / 'in').mkdir(parents=True)
     params['attachments'] = []
-    wanted = {'S4': (), 'S5': ('oa', 'claims', 'fields'), 'S6': ('oa', 'info', 'opinion', 'fields')}[step]
+    wanted = {'S4': (), 'S5': ('oa', 'claims', 'fields'), 'S6': ('oa', 'info', 'opinion', 'fields', 'family_summary')}[step]
     for slot, src, name in attachments:
         if slot not in wanted:
             continue
@@ -809,6 +834,13 @@ def start_step(row, step, cfg, apply_chat, jobs_submit, log_line, hint='', opini
         if not op.is_file():
             op.write_text(params['opinion_text'], encoding='utf-8')
         attachments.append(('opinion', op, 'opinion.txt'))
+    if step == 'S6':
+        s4_sum = _get_s4_summary(row, cfg)
+        if s4_sum:
+            fs_p = wd / 'in' / 'family-summary.txt'
+            fs_p.write_text(s4_sum, encoding='utf-8')
+            attachments = [a for a in attachments if a[0] != 'family_summary']
+            attachments.append(('family_summary', fs_p, 'family-summary.txt'))
     cid = _create_child(row, row['username'], step, fields, cfg, attachments, apply_chat, jobs_submit, log_line, hint=hint)
     children[step] = cid
     (params.get('child_errors') or {}).pop(step, None)
