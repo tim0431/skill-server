@@ -194,18 +194,64 @@ def _read_json(p):
 
 
 def _strip_md(text):
+    """彻底清除 Markdown 语法（标题 #、加粗 **、表格 |---|、引用 >、列表 - 等），输出可直接粘贴到 Word 的纯净正文。"""
     if not text:
         return ""
+    lines = text.replace("\r\n", "\n").split("\n")
+    is_sep = lambda s: bool(re.fullmatch(r"\s*\|?[\s:\-]+(\|[\s:\-]+)+\|?\s*", s))
+    split_row = lambda s: [c.strip() for c in s.strip().strip("|").split("|")]
+
+    def _clean_inline(s):
+        s = re.sub(r"<br\s*/?>", " ", s, flags=re.I)
+        s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", s)
+        s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
+        s = re.sub(r"__(.+?)__", r"\1", s)
+        s = re.sub(r"(?<![\w\*])\*([^\*\n]+?)\*(?![\w\*])", r"\1", s)
+        s = re.sub(r"`([^`]+)`", r"\1", s)
+        return s
+
     out_lines = []
-    for ln in text.replace("\r\n", "\n").split("\n"):
+    i = 0
+    n = len(lines)
+    while i < n:
+        ln = lines[i]
         s = ln.strip()
-        if re.fullmatch(r"[-*_]{3,}", s):
+        # 1. Markdown 表格块
+        if "|" in s and i + 1 < n and is_sep(lines[i + 1]):
+            hdr = [_clean_inline(c) for c in split_row(s)]
+            i += 2
+            trows = []
+            while i < n and lines[i].strip() and "|" in lines[i]:
+                trows.append([_clean_inline(c) for c in split_row(lines[i])])
+                i += 1
+            if len(hdr) == 2:
+                # 两列键值表（如 项目|内容）直接转为「键：值」
+                generic_hdr = hdr[0] in ("项目", "字段", "名称", "项", "条目") and hdr[1] in ("内容", "信息", "值", "说明", "详情")
+                if not generic_hdr and any(hdr):
+                    out_lines.append(f"{hdr[0]}：{hdr[1]}")
+                for r in trows:
+                    if len(r) >= 2 and r[0]:
+                        out_lines.append(f"{r[0]}：{r[1]}")
+                    elif r:
+                        out_lines.append(" ".join(x for x in r if x))
+            else:
+                if any(hdr):
+                    out_lines.append("\t".join(hdr))
+                for r in trows:
+                    out_lines.append("\t".join(r))
             continue
+        # 2. 水平分隔线
+        if re.fullmatch(r"[-*_]{3,}", s):
+            i += 1
+            continue
+        # 3. 标题、引用、无序列表前缀
         ln = re.sub(r"^\s{0,3}#{1,6}\s+", "", ln)
-        ln = re.sub(r"\*\*(.+?)\*\*", r"\1", ln)
-        ln = re.sub(r"__(.+?)__", r"\1", ln)
-        ln = re.sub(r"`([^`]+)`", r"\1", ln)
+        ln = re.sub(r"^\s*>+\s?", "", ln)
+        ln = re.sub(r"^(\s*)[-*+]\s+", r"\1", ln)
+        ln = _clean_inline(ln)
         out_lines.append(ln)
+        i += 1
+
     res = "\n".join(out_lines)
     res = re.sub(r"\n{3,}", "\n\n", res).strip()
     return res
