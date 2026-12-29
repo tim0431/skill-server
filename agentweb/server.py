@@ -274,6 +274,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         p = urlparse(self.path).path
         try:
+            if p == "/api/internal/intranet/next":
+                import intranet_bridge
+                if not intranet_bridge.enabled():
+                    return self._err(404, "未启用")
+                if not intranet_bridge.verify_request(self.client_address[0], self.headers.get("X-Bridge-Token")):
+                    return self._err(403, "拒绝访问")
+                task = intranet_bridge.next_request(wait_s=20.0)
+                return self._json({"ok": True, "task": task})
             if p == "/favicon.ico":
                 return self._serve_static("favicon.svg", public=True)
             if p in ("/login", "/login/"):
@@ -475,6 +483,12 @@ class Handler(BaseHTTPRequestHandler):
                     v['conversation'] = chat
                 return self._json({"ok": True, "task": v})
 
+            if p == "/api/oa-suite/bridge-status":
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                import intranet_bridge
+                return self._json({"ok": True, "enabled": intranet_bridge.enabled(), "online": intranet_bridge.is_online()})
             m = re.match(r"^/api/oa-suite/([0-9a-f]{16})/zip$", p)
             if m:
                 u = self._session_user()
@@ -631,6 +645,16 @@ class Handler(BaseHTTPRequestHandler):
             if (Path(CFG['work_root']).parent / '.oa-chat-release-lock').exists():
                 self.close_connection = True
                 return self._err(503, '界面更新校验中，请稍后重试；本次操作尚未提交。')
+            m_br = re.match(r"^/api/internal/intranet/([0-9a-f]{16})/result$", p)
+            if m_br:
+                import intranet_bridge
+                if not intranet_bridge.enabled():
+                    return self._err(404, "未启用")
+                if not intranet_bridge.verify_request(self.client_address[0], self.headers.get("X-Bridge-Token")):
+                    return self._err(403, "拒绝访问")
+                body = self._read_json(45 * 1024 * 1024)
+                ok = intranet_bridge.submit_result(m_br.group(1), body)
+                return self._json({"ok": ok})
             if not self._same_origin():
                 return self._err(403, "不允许跨站请求")
             if p == "/api/login":
@@ -1345,7 +1369,7 @@ class Handler(BaseHTTPRequestHandler):
                 if params.get('workflow')=='cited_download' and not raw:raise ValueError('不能上传空通知书')
                 if len(raw)>20*1024*1024 or total>25*1024*1024:raise ValueError('单文件最多20MB，附件合计最多25MB')
                 decoded.append((slot+suffix,name,raw))
-            if len(db.q("SELECT id FROM tasks WHERE username=? AND status IN ('running','queued','paused')",(u['username'],)))>=4:raise ValueError('每人最多4个排队或运行任务')
+            if len(db.q("SELECT id FROM tasks WHERE username=? AND status IN ('running','queued','paused')",(u['username'],)))>=int(CFG.get('max_user_tasks',4)):raise ValueError('每人最多%d个排队或运行任务'%int(CFG.get('max_user_tasks',4)))
         except ValueError as e:return self._err(400,str(e))
         except Exception:return self._err(503,'技能目录或上传暂时不可用')
         tid=uuid.uuid4().hex[:16];wd=Path(CFG['work_root'])/tid
@@ -1411,7 +1435,18 @@ class Handler(BaseHTTPRequestHandler):
                 if len(raw)>20*1024*1024 or total>25*1024*1024:raise ValueError('单文件最多20MB，附件合计最多25MB')
                 decoded.append((slot,slot+suffix,name,raw))
             got={d[0] for d in decoded}
-            if 'oa' not in got:raise ValueError('请上传 OA 通知书')
+            case_no=str(body.get('case_no') or '').strip()
+            mode=str(body.get('mode') or '').strip()
+            if 'oa' not in got and (mode=='intranet' or re.fullmatch(r'\d{6}',case_no)):
+                if not re.fullmatch(r'\d{6}',case_no):raise ValueError('请输入 6 位数字案号')
+                import intranet_bridge
+                if not intranet_bridge.enabled() or not intranet_bridge.is_online():
+                    raise ValueError('内网桥接未在线，请先在电脑上启动桥接脚本，或改用下方手动上传')
+                mode='intranet'
+            elif 'oa' not in got:
+                raise ValueError('请上传 OA 通知书（或输入 6 位数字案号从内网自动获取）')
+            else:
+                mode='upload'
             opinion_text=str(body.get('opinion_text') or '').strip()
             if len(opinion_text)>20000:raise ValueError('具体意见最多 20000 字')
             if 'opinion' in got and opinion_text:raise ValueError('具体意见请二选一：上传文件或粘贴文本')
@@ -1421,11 +1456,11 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError as e:return self._err(400,str(e))
         tid=uuid.uuid4().hex[:16];wd=Path(CFG['work_root'])/tid
         (wd/'in').mkdir(parents=True)
-        params={'files':{},'names':{},'opinion_text':opinion_text,'agent':agent,'case_no':str(body.get('case_no') or '')[:60]}
+        params={'files':{},'names':{},'opinion_text':opinion_text,'agent':agent,'case_no':case_no[:60],'mode':mode}
         for slot,file,name,raw in decoded:
             (wd/'in'/file).write_bytes(raw)
             params['files'][slot]=file;params['names'][slot]=name
-        title='一站式OA · '+(params['case_no'] or params['names']['oa'])[:60]
+        title='一站式OA · '+(params['case_no'] or params['names'].get('oa',''))[:60]
         db.task_add(tid,u['username'],'oasuite',title,params)
         JOBS.submit(tid,'oasuite');log_line('TASK-NEW user=%s kind=oasuite id=%s' % (u['username'],tid))
         return self._json({'ok':True,'id':tid})

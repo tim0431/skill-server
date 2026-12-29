@@ -45,7 +45,43 @@ def run(tid, params, workdir, log, cfg):
     out.mkdir(exist_ok=True)
     out.chmod(0o700)
     _chown(out)
-    files = params.get('files') or {}
+    in_dir = workdir / 'in'
+    in_dir.mkdir(exist_ok=True)
+    files = params.setdefault('files', {})
+    names = params.setdefault('names', {})
+    if not files.get('oa') and params.get('mode') == 'intranet':
+        import intranet_bridge
+        res = intranet_bridge.fetch_case(params.get('case_no'), log=log, timeout=90)
+        if not res.get('ok'):
+            err = res.get('error') or '内网拉取失败'
+            log('内网拉取失败：' + err)
+            return {'status': 'failed', 'files': [], 'error': err}
+        oa_f = res['oa']
+        oa_name = 'oa' + oa_f['suffix']
+        (in_dir / oa_name).write_bytes(oa_f['raw'])
+        _chown(in_dir / oa_name)
+        files['oa'] = oa_name
+        names['oa'] = oa_f['name']
+        info = {
+            'case_no': params.get('case_no'),
+            'total_files': res.get('total_files') or 0,
+            'oa': {k: oa_f[k] for k in ('name', 'desc', 'category', 'date')},
+            'claims': None,
+            'warnings': res.get('warnings') or [],
+        }
+        cl_f = res.get('claims')
+        if cl_f:
+            cl_name = 'claims' + cl_f['suffix']
+            (in_dir / cl_name).write_bytes(cl_f['raw'])
+            _chown(in_dir / cl_name)
+            files['claims'] = cl_name
+            names['claims'] = cl_f['name']
+            info['claims'] = {k: cl_f[k] for k in ('name', 'desc', 'category', 'date')}
+            log('已获取 OA（%s %s）和权利要求（%s %s）' % (oa_f['desc'], oa_f['date'], cl_f['desc'], cl_f['date']))
+        else:
+            log('已获取 OA（%s %s）；未找到权利要求书' % (oa_f['desc'], oa_f['date']))
+        params['intranet_info'] = info
+        db.task_update(tid, params=json.dumps(params, ensure_ascii=False))
     payload = {'oa': 'in/' + files['oa'], 'info': ('in/' + files['info']) if files.get('info') else '',
                'extract_src': (_skills_dir(cfg) / 'patent-oa-transfer-fill' / 'extract_fields.py').read_text(encoding='utf-8')}
     env = {'PATH': '/usr/bin:/bin', 'LANG': 'C.UTF-8', 'HOME': str(out), 'TMPDIR': str(out), 'PYTHONDONTWRITEBYTECODE': '1'}
@@ -107,7 +143,9 @@ def view(row, cfg, product_files):
     return {'parsed': parsed, 'confirmed': confirmed, 'children': children,
             'uploads': {k: v for k, v in (params.get('names') or {}).items()},
             'agent': params.get('agent') or '', 'case_no': params.get('case_no') or '',
-            'has_opinion': bool((params.get('files') or {}).get('opinion') or params.get('opinion_text'))}
+            'has_opinion': bool((params.get('files') or {}).get('opinion') or params.get('opinion_text')),
+            'mode': params.get('mode') or 'upload',
+            'intranet_info': params.get('intranet_info') or None}
 
 
 def DOC_ID(x):
