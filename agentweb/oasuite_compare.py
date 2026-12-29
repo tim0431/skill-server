@@ -343,7 +343,21 @@ def _build_family_map_via_patsnap(refs: list[str], client, ref_match) -> dict:
                 members.add(_norm_str(pn, ref_match) or pn)
         if len(members) >= 2:
             groups.append({"id": f"G{idx+1:03d}", "source": "PatSnap-P014", "members": sorted(members)})
-    return {"version": 1, "groups": groups}
+    by_ref = {}
+    for g in groups:
+        gid = g["id"]
+        # Merge into existing group id if any member already mapped
+        existing = {by_ref[ref_match.family_key(m)] for m in g["members"] if ref_match.family_key(m) in by_ref}
+        target_gid = sorted(existing)[0] if existing else gid
+        if len(existing) > 1:
+            for k, v in list(by_ref.items()):
+                if v in existing:
+                    by_ref[k] = target_gid
+        for m in g["members"]:
+            fk = ref_match.family_key(m)
+            if fk:
+                by_ref[fk] = target_gid
+    return {"version": 1, "groups": groups, "by_ref": by_ref}
 
 
 def _run_compare(parent_id: str, s4_cid: str, cfg: dict) -> None:
@@ -501,7 +515,8 @@ def _run_compare_body(parent_id: str, s4_cid: str, cfg: dict) -> None:
                     continue
                 matches = []
                 for fr in foreign_refs[cty]:
-                    rel = ref_match.classify(c["ref"], fr["ref"], fmap)
+                    res = ref_match.classify(c["ref"], fr["ref"], fmap)
+                    rel = res.get("verdict") if isinstance(res, dict) else res
                     if rel in ("same", "family"):
                         used_foreign[cty].add(fr["ref"])
                         tags_s = "/".join(fr["tags"])
@@ -528,7 +543,8 @@ def _run_compare_body(parent_id: str, s4_cid: str, cfg: dict) -> None:
                     continue
                 placed = False
                 for grp in unmatched_groups:
-                    rel = ref_match.classify(grp["anchor"], fr["ref"], fmap)
+                    res = ref_match.classify(grp["anchor"], fr["ref"], fmap)
+                    rel = res.get("verdict") if isinstance(res, dict) else res
                     if rel in ("same", "family"):
                         grp["by_cty"].setdefault(cty, []).append((fr, rel))
                         placed = True
