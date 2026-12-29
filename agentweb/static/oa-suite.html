@@ -827,7 +827,7 @@ async function poll(){
 $('logout').addEventListener('click',async()=>{try{await fetch('/api/logout',{method:'POST',credentials:'same-origin',headers:{'X-CSRF':'1'}});}finally{location.href='/login';}});
 </script>
 <link rel="stylesheet" href="/static/portal-rail.css?v=12">
-<link rel="stylesheet" href="/static/portal-polish.css?v=10">
+<link rel="stylesheet" href="/static/portal-polish.css?v=11">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <style id="skill-panel-polish">
@@ -1025,6 +1025,9 @@ main p{font-size:12.5px}
 .suite-tab.on{background:var(--pt-tint,#f8faff);border-color:color-mix(in srgb,var(--pt-ink,#18243a) 28%,var(--pt-line,#e0e7f4));color:var(--pt-ink,#18243a);font-weight:600}
 
 .s5-doc-box,.cite-cmp-box,.chat-composer{border-top-color:var(--pt-line,#e0e7f4)}
+.chat-list{min-height:120px}
+.chat-composer{gap:12px;padding-top:12px}
+.s5-doc-box{margin-top:20px;padding-top:20px}
 .s5-doc-tab{height:30px;padding:0 12px;border-radius:8px;border:1px solid var(--pt-line,#e0e7f4);background:var(--pt-panel,#fff);color:var(--pt-muted,#53657f);font-size:12px;font-weight:500;display:inline-flex;align-items:center}
 .s5-doc-tab:hover{background:var(--pt-tint,#f8faff);color:var(--pt-ink,#18243a)}
 .s5-doc-tab.on{background:var(--pt-tint,#f8faff);border-color:color-mix(in srgb,var(--pt-ink,#18243a) 28%,var(--pt-line,#e0e7f4));color:var(--pt-ink,#18243a);font-weight:600}

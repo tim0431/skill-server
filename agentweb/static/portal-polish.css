@@ -188,7 +188,7 @@ html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-
 .td-dl-size{flex:none;font-size:12px;color:var(--pt-muted,#53657f);font-variant-numeric:tabular-nums lining-nums}
 .td-dl-one{
   flex:none;font-size:12.5px;font-weight:500;color:var(--pt-muted,#53657f);
-  padding:4px 8px;border-radius:6px;text-decoration:none;white-space:nowrap;
+  padding:2px 8px;line-height:20px;border-radius:6px;text-decoration:none;white-space:nowrap;
   transition:color .15s,background .15s;
 }
 .td-dl-row:hover .td-dl-one,.td-dl-one:hover{
@@ -220,6 +220,14 @@ body.task-embed-detail:not(.oasuite-embed-detail) #oa-task-view .td-files-sec{ju
 body.task-embed-detail:not(.oasuite-embed-detail) #oa-task-view .td-files-sec > #oa-fb{margin-top:0!important;padding-top:0!important}
 body.oasuite-embed-detail #oa-task-files{display:flex!important}
 #oa-task-files .td-dl-card{margin-top:0;border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
+/* 严格遵循 4px 间距档位：左右两栏 20px 对称留白、按钮顶对齐、分割线 0px 错位 */
+#oa-task-view .oa-task-top{padding:20px;gap:0 20px;margin-bottom:16px}
+#oa-task-view .oa-task-top-main{gap:0 12px}
+#oa-task-view .oa-task-top h2{margin:0;line-height:30px}
+#oa-task-view .oa-task-meta{margin-top:12px;padding-top:12px;gap:8px 16px}
+#oa-task-view .td-files-sec{margin-left:0;padding-left:20px;border-left-color:var(--pt-line,#e0e7f4)}
+#oa-task-files .td-dl-head{min-height:30px;padding-bottom:12px}
+@media(min-width:901px){#oa-task-view .td-files-sec>#oa-fb{padding-top:12px}}
 /* 聊天追问主按钮统一为克制深墨主按钮（与全站安静灰白风格协调，不突兀标蓝） */
 #oa-task-view.oa-chat-mode #oa-task-resume:not(:disabled){
   height:34px;padding:0 16px;border-radius:8px;font-size:13px;font-weight:500;border:0;box-shadow:none;
