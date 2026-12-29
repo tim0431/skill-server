@@ -195,9 +195,9 @@ function uiText(value){
       </div>
       <div class="bridge-divider">或手动上传文件</div>
       <div class="grid2">
-        <div class="field"><label for="f-oa">OA 通知书 <span class="required">必填</span></label><label class="drop" data-drop><input type="file" id="f-oa" accept=".pdf,.docx"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
-        <div class="field"><label for="f-info">案件信息列表 <span class="optional">选填</span></label><label class="drop" data-drop><input type="file" id="f-info" accept=".pdf,.docx,.txt"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
-        <div class="field"><label for="f-claims">当前权利要求 <span class="optional">选填</span></label><label class="drop" data-drop><input type="file" id="f-claims" accept=".pdf,.docx,.txt,.md"><span class="drop-text"><b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
+        <div class="field"><label for="f-oa">OA 通知书 <span class="required">必填</span></label><label class="drop" data-drop><input type="file" id="f-oa" accept=".pdf,.docx"><span class="drop-text">拖拽文件至此，或 <b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
+        <div class="field"><label for="f-info">案件信息列表 <span class="optional">选填</span></label><label class="drop" data-drop><input type="file" id="f-info" accept=".pdf,.docx,.txt"><span class="drop-text">拖拽文件至此，或 <b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
+        <div class="field"><label for="f-claims">当前权利要求 <span class="optional">选填</span></label><label class="drop" data-drop><input type="file" id="f-claims" accept=".pdf,.docx,.txt,.md"><span class="drop-text">拖拽文件至此，或 <b>选择文件</b></span><span class="drop-file"><span class="drop-name"></span><button type="button" class="drop-clear" aria-label="移除">×</button></span></label></div>
         <div class="field"><label for="agent">指名代理人 <span class="optional">选填</span></label><input type="text" id="agent" maxlength="40" placeholder="留空按当前账号落款"></div>
       </div>
     </section>
@@ -255,13 +255,15 @@ async function api(url,body){
   let d;try{d=await r.json();}catch(e){throw new Error('服务返回异常，请到“我的任务”确认是否已提交');}
   if(!r.ok||!d||d.ok===false)throw new Error(d&&d.error||'请求失败');return d;
 }
-function setDrop(z){const i=z.querySelector('input'),f=i.files&&i.files[0];z.classList.toggle('has',!!f);z.querySelector('.drop-name').textContent=f?f.name:'';}
+function syncManualSubmit(){const sb=$('submit'),oa=$('f-oa');if(sb&&oa)sb.classList.toggle('ready',Boolean(oa.files&&oa.files.length));}
+function setDrop(z){const i=z.querySelector('input'),f=i.files&&i.files[0];z.classList.toggle('has',!!f);z.querySelector('.drop-name').textContent=f?f.name:'';syncManualSubmit();}
 function okExt(i,f){const acc=(i.accept||'').split(',').filter(Boolean);return !acc.length||acc.some(a=>f.name.toLowerCase().endsWith(a.trim()));}
 document.querySelectorAll('[data-drop]').forEach(z=>{const i=z.querySelector('input');
   i.addEventListener('change',()=>setDrop(z));
   z.querySelector('.drop-clear').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();i.value='';setDrop(z);});
   ['dragenter','dragover'].forEach(t=>z.addEventListener(t,e=>{e.preventDefault();z.classList.add('over');}));
-  ['dragleave','dragend'].forEach(t=>z.addEventListener(t,()=>z.classList.remove('over')));
+  z.addEventListener('dragleave',e=>{if(!z.contains(e.relatedTarget))z.classList.remove('over');});
+  z.addEventListener('dragend',()=>z.classList.remove('over'));
   z.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();z.classList.remove('over');const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(!f)return;
     if(!okExt(i,f)){alert('只支持 '+i.accept.replace(/,/g,' / '));return;}
     const dt=new DataTransfer();dt.items.add(f);i.files=dt.files;setDrop(z);});
@@ -1013,6 +1015,8 @@ main p{font-size:12.5px}
 .bridge-row input{height:40px;width:240px;padding:0 16px;border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums;border:1px solid rgba(24,36,58,.16);background:#fff}
 .bridge-divider{margin:24px 0;font-size:12px;color:#64748b}
 .drop{border-radius:8px;min-height:44px!important;height:44px;padding:0 16px!important;font-size:14px}
+.drop-text{pointer-events:none;color:#64748b;font-size:13px}
+.drop.over{border-color:var(--primary)!important;background:#eef2ff!important;border-style:dashed!important}
 .field input[type=text]{height:44px!important;border-radius:8px;padding:0 16px;font-size:14px}
 #upload-form #submit{background:#fff!important;color:var(--primary)!important;border:1px solid #c7d4f6!important;box-shadow:none!important}
 #upload-form #submit.ready{background:var(--primary)!important;color:#fff!important;border-color:var(--primary)!important}
