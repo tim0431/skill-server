@@ -138,10 +138,17 @@ def fetch_case(case_no, log=None, timeout=90.0):
         cl_f = _decode_file(res.get("claims"), CLAIMS_EXTS, "权利要求") if res.get("claims") else None
     except Exception as e:
         return {"ok": False, "error": f"桥接文件校验失败：{e}"}
+    raw_meta = res.get("case_meta") if isinstance(res.get("case_meta"), dict) else {}
+    meta = {}
+    for k in ("我方案号", "对方案号", "申请人案号", "中文发明名称", "客户名称", "申请号", "代理人", "事务所名称", "案件状态"):
+        v = str(raw_meta.get(k) or "").strip()[:200]
+        if v:
+            meta[k] = v
     return {
         "ok": True,
         "oa": oa_f,
         "claims": cl_f,
+        "case_meta": meta,
         "total_files": int(res.get("total_files") or 0),
         "warnings": [str(w)[:200] for w in (res.get("warnings") or [])[:5]],
     }

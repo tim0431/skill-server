@@ -67,6 +67,7 @@ def run(tid, params, workdir, log, cfg):
             'total_files': res.get('total_files') or 0,
             'oa': {k: oa_f[k] for k in ('name', 'desc', 'category', 'date')},
             'claims': None,
+            'case_meta': res.get('case_meta') or {},
             'warnings': res.get('warnings') or [],
         }
         cl_f = res.get('claims')
@@ -106,6 +107,21 @@ def run(tid, params, workdir, log, cfg):
         parsed = json.loads((out / 'suite-parse.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         parsed = {'ok': False, 'error': '解析超时或失败'}
+    cm = (params.get('intranet_info') or {}).get('case_meta') or {}
+    if cm:
+        info_d = parsed.setdefault('info', {})
+        for k in ('我方案号', '对方案号', '申请人案号', '中文发明名称', '客户名称', '代理人', '事务所名称', '案件状态'):
+            if cm.get(k) and not info_d.get(k):
+                info_d[k] = cm[k]
+        oa_d = parsed.setdefault('oa', {})
+        if cm.get('申请号') and not oa_d.get('申请号'):
+            oa_d['申请号'] = cm['申请号']
+        if cm.get('中文发明名称') and not oa_d.get('发明名称'):
+            oa_d['发明名称'] = cm['中文发明名称']
+        if cm.get('客户名称') and not oa_d.get('申请人'):
+            oa_d['申请人'] = cm['客户名称']
+        (out / 'suite-parse.json').write_text(json.dumps(parsed, ensure_ascii=False, indent=1), encoding='utf-8')
+        _chown(out / 'suite-parse.json')
     log('S1 解析%s：对比文件 %d 件' % ('完成' if parsed.get('ok') else '失败', len((parsed.get('oa') or {}).get('对比文件') or [])))
     return {'status': 'paused', 'files': [],
             'pending': {'kind': 'oasuite_confirm', 'question': '请在一站式 OA 面板核对解析结果并确认对比文件。'}}
