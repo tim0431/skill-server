@@ -2291,7 +2291,7 @@ function resetDetail() {
 }
 
 function hideTaskEmbed() {
-  document.body.classList.remove('task-embed-detail');
+  document.body.classList.remove('task-embed-detail', 'oasuite-embed-detail');
   const box = document.getElementById('oa-task-embed');
   if (box) box.hidden = true;
   const frame = document.getElementById('oa-task-frame');
@@ -2312,6 +2312,7 @@ function renderFamilyEmbed(t) {
   document.getElementById('oa-task-view').hidden = false;
   document.body.classList.remove('proofread-detail');
   document.body.classList.add('task-embed-detail');
+  document.body.classList.toggle('oasuite-embed-detail', t.kind === 'oasuite');
   document.getElementById('oa-task-eyebrow').textContent = detailEyebrow(t);
   document.getElementById('oa-task-title').textContent = taskTitle(t);
   renderRenameBtn(t);
@@ -2336,8 +2337,85 @@ function renderFamilyEmbed(t) {
   frame.title = t.kind === 'oasuite' ? '一站式 OA' : '同族分析';
   if (frame.getAttribute('src') !== _src) frame.src = _src;
   box.hidden = false;
+  if (t.kind === 'oasuite') {
+    const _initItems = [];
+    ((t.suite && t.suite.children) || []).forEach(c => {
+      (c.files || []).forEach(f => _initItems.push({ key: c.step + '/' + f.name, cid: c.id, name: f.name, size: f.size }));
+    });
+    renderOaSuiteTopFiles(String(t.id), _initItems, t.status);
+  }
   renderRailTasks(TASK_ROWS);
 }
+
+function renderOaSuiteTopFiles(tid, items, status) {
+  if (String(DETAIL_ID || '') !== String(tid || '')) return;
+  const filesEl = document.getElementById('oa-task-files');
+  if (!filesEl) return;
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) {
+    filesEl.innerHTML = '<div class="hint">' + (status === 'done' ? '暂无交付文件。' : '文件生成中，完成后可在此下载。') + '</div>';
+    return;
+  }
+  const _dlState = window._TD_DL_SEL || (window._TD_DL_SEL = new Map());
+  const _allKeys = list.map(i => i.key);
+  if (!_dlState.has('suite_' + tid)) {
+    _dlState.set('suite_' + tid, new Set(_allKeys));
+    _dlState.set('suite_seen_' + tid, new Set(_allKeys));
+  } else {
+    const _cur = _dlState.get('suite_' + tid);
+    const _valid = new Set(_allKeys);
+    for (const k of Array.from(_cur)) { if (!_valid.has(k)) _cur.delete(k); }
+    const _seen = _dlState.get('suite_seen_' + tid) || new Set();
+    for (const k of _allKeys) { if (!_seen.has(k)) { _cur.add(k); _seen.add(k); } }
+    _dlState.set('suite_seen_' + tid, _seen);
+  }
+  const draw = () => {
+    const sel = _dlState.get('suite_' + tid) || new Set();
+    const multi = list.length > 1;
+    const cnt = list.filter(i => sel.has(i.key)).length;
+    const allOn = multi && cnt === list.length;
+    const headHtml = '<div class="td-dl-head"><div class="td-dl-head-l"><span class="td-dl-title">交付件下载</span>' +
+      (multi ? '<label class="td-dl-all"><input type="checkbox" data-td-all' + (allOn ? ' checked' : '') + '> 全选（' + cnt + '/' + list.length + '）</label>' : '') +
+      '</div>' +
+      (multi ? '<button type="button" class="td-dl-zip" data-td-zip' + (cnt ? '' : ' disabled') + '>打包下载</button>' : '') +
+      '</div>';
+    const rowsHtml = '<div class="td-dl-list">' + list.map(i => {
+      const href = '/api/tasks/' + encodeURIComponent(i.cid) + '/file/' + encodeURIComponent(i.name);
+      const sz = i.size != null ? '<span class="td-dl-size">' + esc(fmtSize(i.size)) + '</span>' : '';
+      const cb = multi ? '<input type="checkbox" data-td-f="' + esc(i.key) + '"' + (sel.has(i.key) ? ' checked' : '') + '>' : '';
+      return '<div class="td-dl-row">' +
+        (multi
+          ? '<label>' + cb + '<span class="td-dl-name" title="' + esc(i.name) + '">' + esc(i.name) + '</span>' + sz + '</label>'
+          : '<div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0"><a class="td-dl-name" href="' + esc(href) + '" title="' + esc(i.name) + '">' + esc(i.name) + '</a>' + sz + '</div>') +
+        '<a class="td-dl-one" href="' + esc(href) + '" download aria-label="单独下载 ' + esc(i.name) + '">下载</a></div>';
+    }).join('') + '</div>';
+    filesEl.innerHTML = '<div class="td-dl-card">' + headHtml + rowsHtml + '</div>';
+    const allCb = filesEl.querySelector('[data-td-all]');
+    if (allCb) allCb.addEventListener('change', () => {
+      if (allCb.checked) _allKeys.forEach(k => sel.add(k)); else sel.clear();
+      draw();
+    });
+    filesEl.querySelectorAll('[data-td-f]').forEach(cb => cb.addEventListener('change', () => {
+      if (cb.checked) sel.add(cb.dataset.tdF); else sel.delete(cb.dataset.tdF);
+      draw();
+    }));
+    const zipBtn = filesEl.querySelector('[data-td-zip]');
+    if (zipBtn) zipBtn.addEventListener('click', () => {
+      const picked = list.filter(i => sel.has(i.key)).map(i => i.key);
+      if (!picked.length) return;
+      const qs = picked.map(k => 'f=' + encodeURIComponent(k)).join('&');
+      location.href = '/api/oa-suite/' + encodeURIComponent(tid) + '/zip?' + qs;
+    });
+  };
+  draw();
+}
+window.addEventListener('message', (ev) => {
+  if (ev.origin !== location.origin) return;
+  const d = ev.data || {};
+  if (d.type === 'oasuite-files' && d.tid) {
+    renderOaSuiteTopFiles(d.tid, d.items || [], d.status || 'done');
+  }
+});
 
 function taskDuration(active) {
   const n = Number(active);
@@ -4419,7 +4497,7 @@ boot();
 })();
 </script>
 <link rel="stylesheet" href="/static/portal-rail.css?v=13">
-<link rel="stylesheet" href="/static/portal-polish.css?v=9">
+<link rel="stylesheet" href="/static/portal-polish.css?v=10">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <script id="task-report-js">

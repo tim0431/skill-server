@@ -215,7 +215,14 @@ html body :is(.chip,.badge,.mode-badge,.template-pill){line-height:1.2;vertical-
 .oa-task-files:has(.td-dl-card) > .section-k,
 .oa-task-side:has(.td-dl-card) > .k,
 .td-files-sec:has(.td-dl-card) > h3,
-body.task-embed-detail .td-files-sec > h3{display:none!important}
-body.task-embed-detail #oa-task-view .td-files-sec{justify-content:center}
-body.task-embed-detail #oa-task-view .td-files-sec > #oa-fb{margin-top:0!important;padding-top:0!important}
+body.task-embed-detail:not(.oasuite-embed-detail) .td-files-sec > h3{display:none!important}
+body.task-embed-detail:not(.oasuite-embed-detail) #oa-task-view .td-files-sec{justify-content:center}
+body.task-embed-detail:not(.oasuite-embed-detail) #oa-task-view .td-files-sec > #oa-fb{margin-top:0!important;padding-top:0!important}
+body.oasuite-embed-detail #oa-task-files{display:flex!important}
 #oa-task-files .td-dl-card{margin-top:0;border:0;border-radius:0;background:transparent;padding:0;box-shadow:none}
+/* 聊天追问主按钮统一为克制深墨主按钮（与全站安静灰白风格协调，不突兀标蓝） */
+#oa-task-view.oa-chat-mode #oa-task-resume:not(:disabled){
+  height:34px;padding:0 16px;border-radius:8px;font-size:13px;font-weight:500;border:0;box-shadow:none;
+  background:var(--pt-ink,#18243a);color:var(--pt-panel,#fff);transition:opacity .15s;
+}
+#oa-task-view.oa-chat-mode #oa-task-resume:not(:disabled):hover{opacity:.88}
