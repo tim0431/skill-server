@@ -135,7 +135,7 @@ def _read_json(p):
         return None
 
 
-def view(row, cfg, product_files):
+def view(row, cfg, product_files, tail_fn=None):
     wd = Path(cfg['work_root']) / row['id']
     params = json.loads(row['params'] or '{}')
     parsed = _read_json(wd / 'out' / 'suite-parse.json') or {}
@@ -152,8 +152,28 @@ def view(row, cfg, product_files):
                 res = json.loads(c['result'] or '{}')
             except ValueError:
                 res = {}
+            c_files = product_files(res.get('files') or [], 'skill', sid)
+            r_html = ''
+            if c['status'] in ('done', 'paused'):
+                hp = Path(cfg['work_root']) / cid / 'out' / 'result.html'
+                try:
+                    if hp.is_file() and not hp.is_symlink():
+                        raw_h = hp.read_text(encoding='utf-8', errors='replace')
+                        if len(raw_h) <= 300_000:
+                            raw_h = raw_h.replace('<h1>技能运行结果</h1>', '')
+                            inject = '<style>body{background:#fff!important;max-width:none!important;margin:0!important;padding:4px 0!important;font-size:14px!important;line-height:1.7!important}.content{border:0!important;padding:4px 0!important;margin:0 0 12px!important;background:#fff!important}.table-wrap{margin:12px 0!important}</style>'
+                            r_html = raw_h.replace('</style>', '</style>' + inject, 1) if '</style>' in raw_h else inject + raw_h
+                except OSError:
+                    r_html = ''
+            log_tail = ''
+            if tail_fn and c['status'] in ('running', 'queued', 'failed', 'paused', 'blocked'):
+                try:
+                    tlines = tail_fn(cid, 16)
+                    log_tail = '\n'.join(tlines) if isinstance(tlines, list) else str(tlines or '')
+                except Exception:
+                    log_tail = ''
             item.update(status=c['status'], error=c['error'] or '', started=c['started'], finished=c['finished'],
-                        cost=c['cost'], files=product_files(res.get('files') or [], 'skill', sid),
+                        cost=c['cost'], files=c_files, result_html=r_html, log_tail=log_tail,
                         question=((res.get('pending') or {}).get('question') or '') if c['status'] == 'paused' else '')
         children.append(item)
     return {'parsed': parsed, 'confirmed': confirmed, 'children': children,

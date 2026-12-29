@@ -21,7 +21,32 @@ input[type=text],select{width:100%;height:44px;background:#fcfdff;border:1px sol
 .optional{font-size:11px;color:#7b8ba3;margin-left:5px}</style>
 <style id="oa-suite">
 html.embed .rail,html.embed header{display:none!important}html.embed main{margin-left:0;padding:16px}html.embed .hero{display:none}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}.bridge-box{padding:16px 20px;border:1px solid #d7e2ff;border-radius:12px;background:#f7f9ff;margin-bottom:20px}.bridge-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bridge-row input{width:240px;font-size:15px;letter-spacing:1px}.bridge-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#5a6b85}.bridge-dot{width:8px;height:8px;border-radius:50%;background:#c5ccd8}.bridge-dot.on{background:#16a34a}.bridge-divider{display:flex;align-items:center;gap:12px;color:#8a96a8;font-size:12px;margin:20px 0 16px}.bridge-divider::before,.bridge-divider::after{content:"";flex:1;height:1px;background:#e6ebf2}.info-bar{padding:10px 14px;border-radius:8px;background:#f0f5ff;border:1px solid #d5e2ff;color:#274472;font-size:12px;line-height:1.6;margin-bottom:12px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px 20px}.bridge-box{padding:16px 20px;border:1px solid #d7e2ff;border-radius:12px;background:#f7f9ff;margin-bottom:20px}.bridge-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.bridge-row input{width:240px;font-size:15px;letter-spacing:1px}.bridge-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#5a6b85}.bridge-dot{width:8px;height:8px;border-radius:50%;background:#c5ccd8}.bridge-dot.on{background:#16a34a}.bridge-divider{display:flex;align-items:center;gap:12px;color:#8a96a8;font-size:12px;margin:20px 0 16px}.bridge-divider::before,.bridge-divider::after{content:"";flex:1;height:1px;background:#e6ebf2}.info-bar{padding:10px 14px;border-radius:8px;background:#f0f5ff;border:1px solid #d5e2ff;color:#274472;font-size:12px;line-height:1.6;margin-bottom:12px}
+.suite-tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0 20px;padding-bottom:12px;border-bottom:1px solid #e6ebf2}
+.suite-tab{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid #dfe5ef;border-radius:10px;background:#fff;color:#4f5f78;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s}
+.suite-tab:hover{border-color:#b8c7ea;color:#223454}
+.suite-tab.on{background:#eef3ff;border-color:#6d8cf8;color:#2444a8;font-weight:600}
+.step-stack{display:flex;flex-direction:column;gap:20px}
+.step-card{border:1px solid #e2e8f2;border-radius:14px;background:#fff;overflow:hidden}
+.step-card-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 20px;background:#f8faff;border-bottom:1px solid #e9eef6}
+.step-card-title{font-size:15px;font-weight:600;color:#1f2d45;display:inline-flex;align-items:center;gap:8px}
+.step-badge{font-size:12px;padding:2px 8px;border-radius:999px;background:#eef2f7;color:#516178;font-weight:500}
+.step-badge.done{background:#e7f8ee;color:#167942}
+.step-badge.running,.step-badge.queued{background:#ebf2ff;color:#2555c7}
+.step-badge.paused{background:#fff6e5;color:#a46200}
+.step-badge.failed,.step-badge.blocked{background:#ffecec;color:#b42318}
+.step-files{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid #f0f3f8;background:#fcfdff}
+.dl-pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid #d7e0ed;border-radius:8px;background:#fff;color:#27406b;font-size:12px;font-weight:500;text-decoration:none}
+.dl-pill:hover{border-color:#6d8cf8;background:#f4f7ff}
+.dl-pill.primary{background:#2f63f5;border-color:#2f63f5;color:#fff}
+.dl-pill.primary:hover{background:#2352d8}
+.step-body{padding:16px 20px}
+.step-frame{width:100%;border:0;display:block;background:#fff;min-height:80px}
+.live-log{margin:0;padding:12px 14px;border-radius:10px;background:#f4f6fa;border:1px solid #e3e8f0;color:#3d4e66;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+.inline-reply{margin-top:12px;padding:12px 14px;border-radius:10px;background:#fff9ec;border:1px solid #f2d594}
+.inline-reply textarea{width:100%;min-height:68px;margin-top:8px;padding:8px 10px;border:1px solid #dfd3b5;border-radius:8px;font:13px/1.5 system-ui;box-sizing:border-box}
+.step-actions-bar{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:20px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
 .drop{position:relative;display:flex;align-items:center;justify-content:center;min-height:64px;padding:12px 14px;border:1.5px dashed #cfd8ea;border-radius:10px;background:#fcfdff;color:#7d8ba1;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s}.field .drop{display:flex}.cited [data-del]{white-space:nowrap}.drop:hover,.drop.over{border-color:#8b9cf4;background:#f4f6ff}.drop b{color:var(--primary);font-weight:600}.drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.drop-file{display:none;align-items:center;gap:8px;max-width:100%;color:var(--ink);font-size:13px}.drop-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drop.has{border-style:solid;border-color:#c9d3f7;background:#f7f9ff}.drop.has .drop-text{display:none}.drop.has .drop-file{display:flex}.drop-clear{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:#e8ecf6;color:#5b6884;font-size:14px;line-height:22px;cursor:pointer}.drop-clear:hover{background:#dfe4f2}
 textarea{width:100%;min-height:120px;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font:13px/1.6 inherit;background:#fcfdff;resize:vertical}
 .field label{display:block;font-size:13px;margin-bottom:6px;color:#2a3650}.required{font-size:11px;color:#c0504d;margin-left:5px}
@@ -127,8 +152,9 @@ function uiText(value){
       <div class="msg" id="confirm-error" role="alert" hidden></div>
     </form>
     <section class="step-section" id="progress" hidden>
-      <div class="cards" id="cards"></div>
-      <div class="action-row" style="margin-top:16px"><a class="submit" id="zip-btn" href="#" style="padding:10px 17px;border-radius:9px;background:var(--primary);color:#fff;font-size:13px">打包下载交付件</a></div>
+      <div class="suite-tabs" id="suite-tabs" role="tablist"></div>
+      <div class="step-stack" id="cards"></div>
+      <div class="step-actions-bar"><a class="submit" id="zip-btn" href="#" style="text-decoration:none;display:none">打包下载全部交付件</a></div>
     </section>
   </div>
 </main>
@@ -229,16 +255,86 @@ $('confirm-form').addEventListener('submit',async e=>{
     await api('/api/oa-suite/'+TID+'/confirm',{fields,steps,opinion:opinion||undefined,opinion_text:$('opinion-text').value});$('confirm-form').hidden=true;poll();}
   catch(x){err.textContent=x.message;err.hidden=false;$('confirm-btn').disabled=false;}
 });
-function fileLink(cid,f){return '<li><a href="/api/tasks/'+encodeURIComponent(cid)+'/file/'+encodeURIComponent(f.name)+'">'+esc(f.name)+'</a></li>';}
+let ACTIVE_TAB='all';
+let LAST_SIG='';
+function filePill(cid,f){
+  const nm=String(f.name||'');
+  const isPrimary=/\.(docx|xlsx|pptx)$/i.test(nm)||/一覧\.md$/i.test(nm);
+  return '<a class="dl-pill'+(isPrimary?' primary':'')+'" href="/api/tasks/'+encodeURIComponent(cid)+'/file/'+encodeURIComponent(nm)+'">↓ '+esc(nm)+'</a>';
+}
+function fitFrame(fr){
+  try{
+    const doc=fr.contentDocument;
+    if(!doc||!doc.body)return;
+    const h=Math.max(doc.documentElement.scrollHeight||0,doc.body.scrollHeight||0,60);
+    fr.style.height=(h+16)+'px';
+  }catch(_){}
+}
+function fmtCost(c){
+  const n=Number(c);
+  return isFinite(n)&&n>0?'¥'+n.toFixed(2):'';
+}
 function renderCards(s){
-  const ch=s.children||[];$('progress').hidden=!ch.length;
-  $('cards').innerHTML=ch.map(c=>'<div class="card"><h4><span class="dot '+esc(c.status)+'"></span>'+esc(c.step)+' '+esc(c.label)+'<span class="grow"></span><span class="hint">'+esc(STATUS[c.status]||c.status)+'</span></h4>'+
-    (c.id?'<a href="/?task='+encodeURIComponent(c.id)+'" target="_top" style="font-size:12px">打开子任务</a>':'')+
-    (c.question?'<div class="q">需要处理：'+esc(c.question)+'</div>':'')+(c.error?'<div class="err">'+esc(c.error)+'</div>':'')+
-    ((c.files||[]).length?'<ul>'+c.files.map(f=>fileLink(c.id,f)).join('')+'</ul>':'')+'</div>').join('');
+  const ch=s.children||[];
+  $('progress').hidden=!ch.length;
   const anyFiles=ch.some(c=>(c.files||[]).length);
-  $('zip-btn').style.display=anyFiles?'':'none';$('zip-btn').href='/api/oa-suite/'+TID+'/zip';
-  return ch.length&&ch.every(c=>['done','failed','canceled','blocked'].includes(c.status));
+  $('zip-btn').style.display=anyFiles?'':'none';
+  $('zip-btn').href='/api/oa-suite/'+TID+'/zip';
+  const fin=ch.length&&ch.every(c=>['done','failed','canceled','blocked'].includes(c.status));
+  const sig=ACTIVE_TAB+'|'+ch.map(c=>c.step+':'+c.status+':'+(c.result_html||'').length+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'')).join(',');
+  if(sig===LAST_SIG)return fin;
+  LAST_SIG=sig;
+  const tabs=[{id:'all',label:'全部总览',dot:''}].concat(ch.map(c=>({id:c.step,label:c.step+' '+c.label,dot:c.status})));
+  $('suite-tabs').innerHTML=tabs.map(t=>'<button type="button" role="tab" class="suite-tab'+(ACTIVE_TAB===t.id?' on':'')+'" data-tab="'+esc(t.id)+'">'+(t.dot?'<span class="dot '+esc(t.dot)+'"></span>':'')+esc(t.label)+'</button>').join('');
+  $('suite-tabs').querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{ACTIVE_TAB=btn.dataset.tab;LAST_SIG='';renderCards(s);}));
+  const visible=ACTIVE_TAB==='all'?ch:ch.filter(c=>c.step===ACTIVE_TAB);
+  $('cards').innerHTML=visible.map(c=>{
+    const stText=STATUS[c.status]||c.status;
+    const costStr=fmtCost(c.cost);
+    const files=c.files||[];
+    let body='';
+    if(c.error)body+='<div class="err" style="margin-bottom:10px">'+esc(c.error)+'</div>';
+    if(c.status==='paused'&&c.question){
+      body+='<div class="inline-reply"><div><strong>需要确认：</strong>'+esc(c.question)+'</div>'+
+        '<textarea data-reply-for="'+esc(c.id)+'" placeholder="在这里直接输入回复…"></textarea>'+
+        '<div style="margin-top:8px"><button type="button" class="submit" style="padding:7px 14px;font-size:12px" data-send-reply="'+esc(c.id)+'">提交并继续</button></div></div>';
+    }
+    if(c.result_html){
+      body+='<iframe class="step-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" data-step-frame="'+esc(c.step)+'"></iframe>';
+    }else if(['running','queued'].includes(c.status)){
+      body+=c.log_tail?'<pre class="live-log">'+esc(c.log_tail)+'</pre>':'<div class="hint">正在处理中，结果完成后将直接显示在这里…</div>';
+    }else if(c.log_tail&&['failed','blocked'].includes(c.status)){
+      body+='<pre class="live-log">'+esc(c.log_tail)+'</pre>';
+    }else if(!files.length&&!c.error){
+      body+='<div class="hint">暂无正文内容。</div>';
+    }
+    return '<section class="step-card" id="step-'+esc(c.step)+'">'+
+      '<div class="step-card-head"><div class="step-card-title"><span class="dot '+esc(c.status)+'"></span>'+esc(c.step)+' '+esc(c.label)+'</div>'+
+      '<span class="step-badge '+esc(c.status)+'">'+esc(stText)+'</span>'+
+      '<span class="grow"></span>'+
+      (costStr?'<span class="hint">'+esc(costStr)+'</span>':'')+
+      '</div>'+
+      (files.length?'<div class="step-files">'+files.map(f=>filePill(c.id,f)).join('')+'</div>':'')+
+      (body?'<div class="step-body">'+body+'</div>':'')+
+      '</section>';
+  }).join('');
+  visible.forEach(c=>{
+    if(!c.result_html)return;
+    const fr=$('cards').querySelector('iframe[data-step-frame="'+c.step+'"]');
+    if(!fr)return;
+    fr.addEventListener('load',()=>{fitFrame(fr);setTimeout(()=>fitFrame(fr),150);});
+    fr.srcdoc=c.result_html;
+  });
+  $('cards').querySelectorAll('[data-send-reply]').forEach(btn=>btn.addEventListener('click',async()=>{
+    const cid=btn.dataset.sendReply;
+    const ta=$('cards').querySelector('textarea[data-reply-for="'+cid+'"]');
+    const text=(ta&&ta.value||'').trim();
+    if(!text){alert('请输入回复内容');return;}
+    btn.disabled=true;
+    try{await api('/api/tasks/'+encodeURIComponent(cid)+'/resume',{answer:text});LAST_SIG='';poll();}
+    catch(x){alert(x.message);btn.disabled=false;}
+  }));
+  return fin;
 }
 async function poll(){
   clearTimeout(TIMER);let again=true;

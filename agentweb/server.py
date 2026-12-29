@@ -1669,7 +1669,7 @@ class Handler(BaseHTTPRequestHandler):
         out["files"] = _product_files(res.get("files") or [], r["kind"], _params.get("skill_id") or "")
         if r["kind"] == "oasuite":
             import oasuite
-            out["suite"] = oasuite.view(r, CFG, _product_files)
+            out["suite"] = oasuite.view(r, CFG, _product_files, tail_fn=self._tail)
         if _params.get("suite_parent"):
             out["suite_parent"] = _params["suite_parent"]
             out["suite_step"] = _params.get("suite_step") or ""
