@@ -271,7 +271,7 @@ def main():
         for _it in _rv:
             _d = _it.get("discovered_by")
             _d = [_d] if isinstance(_d, str) else (_d or [])
-            if _d and all(str(x).startswith("P") for x in _d):
+            if _d and all(str(x).startswith("P") or str(x).upper() == "DET" for x in _d):
                 platform_only += 1
     except Exception:
         pass
@@ -332,7 +332,11 @@ def main():
                         for r in _csv.DictReader(fh):
                             ct = str(r.get("check_type") or "").strip()
                             loc = str(r.get("location") or "").strip()
-                            if ct == "table_gap" or (sc_det, loc, ct) in recs:
+                            sev_det = str(r.get("severity") or "B").strip().upper()
+                            if (ct == "table_gap"
+                                    or (ct in ("fullwidth_alnum", "jp_math_symbol", "jp_char_residual",
+                                               "jp_kana_residual", "pair_symbol", "dup_punct") and sev_det != "C")
+                                    or (sc_det, loc, ct) in recs):
                                 continue
                             undisposed_det.append({
                                 "scope": sc_det, "location": loc, "check_type": ct,

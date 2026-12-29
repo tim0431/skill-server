@@ -26,6 +26,7 @@ detect_jp_chars.py — 日文汉字残留确定性检测 (v3.2.17)
 import textnorm
 import argparse
 import csv
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -89,12 +90,22 @@ def context_of(text: str, idx: int, radius: int = 12) -> str:
     return text[start:end].replace("\n", " ")
 
 
+# 显式日文注释（如「（日文：バンバン位相検出回路）」）跳过，避免误报译者正常注音/原词说明
+_JP_GLOSS_RE = re.compile(r"[（(]\s*(?:日文|日语|原文)\s*[:：][^）)]{0,80}[）)]")
+# 正文日文平假名残留（不含间隔号「・」U+30FB、长音符「ー」U+30FC 与括号内片假名注音）
+_HIRA_RE = re.compile(r"[\u3041-\u3096]+")
+
+
 def scan(units: dict, scope: str) -> list:
     rows = []
     for no in sorted(units):
         body = units[no]
+        ignored = [(m.start(), m.end()) for m in _JP_GLOSS_RE.finditer(body)]
+        def _skip(pos: int) -> bool:
+            return any(a <= pos < b for a, b in ignored)
+
         for idx, ch in enumerate(body):
-            if ch in JP2CN:
+            if ch in JP2CN and not _skip(idx):
                 zh = JP2CN[ch]
                 if zh is None:
                     detail = f"日文汉字残留: 「{ch}」为日文独有字（无对应中文），建议删改"
@@ -109,6 +120,19 @@ def scan(units: dict, scope: str) -> list:
                     "src_snippet": "",
                     "trans_snippet": context_of(body, idx),
                 })
+
+        hira_hits = [m for m in _HIRA_RE.finditer(body) if not _skip(m.start())]
+        if hira_hits:
+            uniq = list(dict.fromkeys(m.group(0) for m in hira_hits))
+            rows.append({
+                "check_type": "jp_kana_residual",
+                "scope": scope,
+                "location": no,
+                "severity": "B",
+                "detail": f"日文平假名残留: 「{'」「'.join(uniq[:5])}」（中文译文中不应残留日文假名）",
+                "src_snippet": "",
+                "trans_snippet": context_of(body, hira_hits[0].start()),
+            })
     return rows
 
 
@@ -166,7 +190,7 @@ def main():
     print(f"  detect_jp_chars 完成（scope={args.scope}）")
     print(f"{'='*60}")
     print(f"  译文单元数: {len(units)}")
-    by_char = Counter(r["detail"].split('「')[1][0] for r in rows)
+    by_char = Counter(r["detail"].split('「')[1].split('」')[0] for r in rows if '「' in r.get("detail", ""))
     for ch, n in by_char.items():
         print(f"  ⚠️  「{ch}」: {n} 处")
     if not rows:

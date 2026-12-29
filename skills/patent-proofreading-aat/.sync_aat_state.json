@@ -1,6 +1,6 @@
 {
-  "updated_at": "2026-12-29T03:22:48+00:00",
-  "shared_count": 101,
+  "updated_at": "2026-12-29T05:31:18+00:00",
+  "shared_count": 102,
   "files": {
     "assets/report_template.html": "3742f8f9529cfe8c063978cdee653dbebb5c00741e7dd4c32368ed37f172d840",
     "golden/cases/g1/expected.json": "8d30115a770370c98b87f6f8f3a6b50afe381252efad3bc4adb51880fe5ad9a2",
@@ -23,7 +23,7 @@
     "references/priority-rules.md": "7936ec27c5b938908b38d6cbead3a31d918a60657d28276cefcee2d8dfea5dc2",
     "references/reading-methods.md": "30f68c52d21ce512efbf1d49cc90874a26db6f31e8da8687d46383520d5f5845",
     "references/sampling-audit.md": "69b6db5e8eb54cc8c101768fabbbc22cc7a96b593584cfbc7b77b2ec6f7f6b2e",
-    "references/scripts/INDEX.md": "3763e78fe736f4c6fa6c18d626274a87fc6928090fd9d7cc32df175d8f8404fe",
+    "references/scripts/INDEX.md": "f6cadb404735e04af9946987bbc3a9bb057ecd82fd823257073c15be935b9bce",
     "references/sentence-semantic-agent.md": "65411305c05d7c509a71a89f19fff034c34d175bc6615c2485865588df3aba7f",
     "references/source-guard.md": "a874f04fa826b45d3a7d02a3ac40dc2f6df60695285065bdbb2d1ab230bc0937",
     "references/split-validation.md": "fed6f6855e64286e4a3ac8f750a525490f8f7d653e33d012d081637c63302c8f",
@@ -36,7 +36,8 @@
     "scripts/align_paragraphs.py": "3bad5123951235c9deec860ca8fac8a4f0b90f164cc51fe9ec67ff7eb1a9ade6",
     "scripts/align_sentences.py": "9a6d177d8fcbd5413dde86c1639a9f19d24f925b6072a396db3f1fbcfd11fc47",
     "scripts/align_terminology.py": "3d4cf2e5ac17cc1d6765b1a660e14145a3ec8e1f63dcf39d191f4040a90a9bad",
-    "scripts/apply_scorer_v2.py": "cad3469d3a8d91101e9053ff02adad7b6a616db7e86cf08053e7662b1e1b1742",
+    "scripts/apply_hard_rules.py": "9d91fd9921abdbc7eef0a0cebd57dfe6407f6ea97ff73f09db512a8ed1c6d8c4",
+    "scripts/apply_scorer_v2.py": "a2281cc7ce639b883f980de4cffe71ef4a69003d7d1c6e081c289aa95ab6700c",
     "scripts/apply_single_source_review.py": "80327ae0344a0de17ab448d4bb496fad7021069837fad272b01b3bc2a59b86d7",
     "scripts/audit_rejections.py": "64c6a26595d4ad86ebb64a70178903e49190a916c588133241e50d8c13544587",
     "scripts/build_review_data.py": "062b9281fff7c8f6060f6cfdcec6f1d939d645113be040befeb3a251e1b3d555",
@@ -49,10 +50,10 @@
     "scripts/check_terms.py": "5e3ee6228db24b4e5450348ebb3d3b06d8c09e743e6b0b2dd19c7dc8260bcc21",
     "scripts/claim_mark.py": "76f2415b322ce2157d217178b572338558e5d59849506959f3850f515358e31f",
     "scripts/count_term_occurrence.py": "442a8c5ce46c0625cf7f4908e1040f39cb4f551ac9591433ae1e8a4afbe93c11",
-    "scripts/detect_jp_chars.py": "f55266b7d89b2eee7eecf04472c748c0d1d574f5d8df7d9def2e1da1468720bf",
+    "scripts/detect_jp_chars.py": "bcaf3ee7f09d6d8e53858ffb143f842e06f860eef222c74a2a779d33e14de422",
     "scripts/detect_parallel_variants.py": "34a749d577819ab4577786bfdbfa3f3f8a87ca56e13aac334e64f0ea4ac6854b",
     "scripts/detect_structure_risks.py": "5e9110199ada144e90bc756a8d7ae3ad53301fda5885ff785a9e00026e4a939e",
-    "scripts/deterministic_checks.py": "e5ef20dfad405372d01ede9237b2587c647c698093cf5f6ae88cb907f81b7533",
+    "scripts/deterministic_checks.py": "ac8d3d545ec71b090ab39c6ba65b7265ee0b7867ef95a3ac9b55691083b1e2bb",
     "scripts/diagnose.py": "232979cc9c6656386abf504a30b61b15f1836ea792feb0c079d9074be8f66f57",
     "scripts/docx_to_text_subsup.py": "a0f4088e26cd86a929906fca6719a1892e6f82cd23ba420e2027a0c43142bf40",
     "scripts/emit_issues.py": "421916a57280d69e63ae9b58ae97bd69bcdf84bfa22c2fb361ece86c0c286260",
@@ -76,7 +77,7 @@
     "scripts/pattern_rules.py": "fb063e6119c72cb60e83ceb888edfcfa525529fcb892aabb62e7f2dca60440eb",
     "scripts/pre_scan.py": "67fb12bc5acc0ef515508a9db6cd996e98e92820862c9afc1e383dae0e894e75",
     "scripts/probe_align.py": "cc95983dda0b7cc6afe2439bbc3776fd2ad0c2f55a2073ddb64f569b497a9111",
-    "scripts/rank_issues.py": "d00d2289a49ec50ecdcc6214a110da196caf46abf83b2e94fc86af79f5e9ec65",
+    "scripts/rank_issues.py": "74a54f94e3d9ae78a48bbe7cdf86b68915190f34f06d917206f54b2ccb127e9b",
     "scripts/realign_spec_numbering.py": "f485d85cc77727b94ee0a9526154a2b714491c9f2f1398b5458ccd75e000890f",
     "scripts/regress_align.py": "1e961b07fb37b99b1dae5828ff1f0d4266d1370d4806cf1482afcef74a43b414",
     "scripts/risk_segment_selector.py": "8cb11d8a1719757ebc103f66e8710d1e4c24f5b6bdf25d2c731968ba86377925",
@@ -88,7 +89,7 @@
     "scripts/score_candidates.py": "b6913d4ef5c1aacdf4f85dc56a867d6c21d0ae255e665690f3dc892b5bb82ca0",
     "scripts/score_collocations.py": "cc242cf42ab80986dc04b4b576aa612e0e0c3b4f231b20ef428f7cc49be81fd3",
     "scripts/scorer_v2_model.json": "1dc98a0c355a7d0f4b48addd9e8eec9b85f1379209d8029eba5a18d371d400e3",
-    "scripts/selftest_pipeline.py": "ecc436349fd0ea747f446c7b3766319a78674bd908bbbdf2bf8f9e91115e62b7",
+    "scripts/selftest_pipeline.py": "2388d5218596baecda08de9f1b5619aaee7c5e1f3ac16327f796b219094ffb97",
     "scripts/slim_terminology.py": "1ffe27cf5ac5529748aa50be10bf90818598fa6c55d9767beb04750bed8f5175",
     "scripts/source_guard.py": "c367e41e8050effe83bf38a1a9df22847bad55886d3a93505925c1e76b5fe4d8",
     "scripts/split_pair_batches.py": "7e657b233e78d324ad0e473671a256deb33145ce886694efde28be39c6dbc0f6",
@@ -100,7 +101,7 @@
     "scripts/test_template_render.py": "5b435418c99799b219645276c19cec048a3e6a0222d2effe16dd3a9c3dccd86e",
     "scripts/textnorm.py": "fa0fbab21569b6d4b8db1f6837b7a009ad4dc6e4a53b1024d8956c7de3df2e2e",
     "scripts/update_terminology.py": "f1686aa50980ad8d3b3e1978736755545d9f1e91a2be17daa82d9af9a900ded0",
-    "scripts/verify_coverage.py": "383394b78559388d455be5c34623bf2c1fa00d4f7489b68750ce403915ed014d",
+    "scripts/verify_coverage.py": "1ee16419aed4e81074a7d19853bae52eb4e2621dda1e46ac1b5376f5eabcdbfe",
     "scripts/verify_src_text.py": "598025fccd98542517f579f9d6836fd4694dd9f2740dc779381f5c21b8ff7734",
     "scripts/verify_src_text_oa.py": "6d916b3db5fa36f80d12fe624a5cdb0a5a9b7d1797340f52284c6e40d52c6350"
   },
@@ -110,7 +111,7 @@
       "aat": "4397e71f8e9e17ea2b940448ae3a885e76bdea65d8cd94fc40c044394d390e78"
     },
     "scripts/finalize_report.py": {
-      "main": "97400a68784879d83fb20a2c5e7dd716dd5b0d88a9d13d64eac26143a2c38334",
+      "main": "65f3dbdb5d4f3d9604367ef1b857dd6ef46df814dfad4f6aaad40c7ba81016a0",
       "aat": "b6a0f5b3c5c5aa2dcd8e8b412fd3737665f0d9d2a2852945ca94a94abc77d7d4"
     },
     "scripts/merge_issues.py": {

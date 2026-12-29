@@ -302,6 +302,7 @@ def apply_to_issues(
         if isinstance(x, dict)
         and str(x.get("source") or "translation") != "original"
         and not x.get("dup_of")
+        and not x.get("hard_rule_direct")
         and "重复" not in str(x.get("tier") or "")
     ]
     n_pool = len(eligible)
@@ -467,7 +468,7 @@ def resolve_contradictions(issues: list[dict], full_zh: str = '') -> dict:
     def _eligible_active(x: dict) -> bool:
         if not isinstance(x, dict):
             return False
-        if str(x.get('source') or 'translation') == 'original' or x.get('dup_of'):
+        if str(x.get('source') or 'translation') == 'original' or x.get('dup_of') or x.get('hard_rule_direct'):
             return False
         if '重复' in str(x.get('tier') or ''):
             return False
@@ -577,6 +578,13 @@ def apply_to_file(
     full_zh = _load_full_trans(p.parent, trans_paths)
     c_stats = resolve_contradictions(issues, full_zh=full_zh)
     stats.update(c_stats)
+    try:
+        if str(HERE) not in sys.path:
+            sys.path.insert(0, str(HERE))
+        import apply_hard_rules as _ahr
+        stats.update(_ahr.apply_to_issues(p.parent, issues))
+    except Exception as _ahre:
+        stats["hard_rule_error"] = f"{type(_ahre).__name__}: {_ahre}"
     p.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
     if not contradictions_only:
         (p.parent / "_scorer_v2_stats.json").write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")

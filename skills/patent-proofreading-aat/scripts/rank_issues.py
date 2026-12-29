@@ -216,6 +216,9 @@ def score_issue(issue, src_norm, b2) -> dict:
         if flags[k]:
             proc.append(k)
             total += w
+    if issue.get("hard_rule_direct") or any(str(r).upper() == "DET" for r in routes):
+        proc.append("硬规则直通")
+        total += STRONG
     verbatim = bool(norm(issue.get("src_text"))) and norm(issue.get("src_text")) in src_norm
     if verbatim:
         proc.append("逐字原文")
@@ -272,6 +275,8 @@ def bucket_of(rec) -> str:
         return "已被否定（B 判译文无误）"
     if rec.get("original"):
         return "原文待确认"
+    if (rec.get("issue") or {}).get("hard_rule_direct"):
+        return "高影响·强"
     if rec["impact"] == "低":
         return "低影响"
     # B 两票不一（首轮驳回、复核成立或降级）：不进高、中确信栏

@@ -1253,6 +1253,130 @@ def _():
         assert st['undisposed'] == 0 and not viols, (st, viols)
 
 
+
+@case('hard-rules-1：全角字母数字与双横线不等号检测（跳过段号标记与全角＋－＝）')
+def _():
+    import deterministic_checks as dc
+    rows = []
+    trans = {
+        1: '【０００１】多项式A（ｃ，Ｌ）（x）满足h≧1且n≦2，系数为a＋b＝c。',
+        2: '【０００２】纯半角正文A(c, L)满足h≥1且a＋b＝c。',
+    }
+    dc.check_fullwidth_alnum('spec', trans, rows)
+    dc.check_jp_math_symbols('spec', trans, rows)
+    fw = [r for r in rows if r['check_type'] == 'fullwidth_alnum']
+    jm = [r for r in rows if r['check_type'] == 'jp_math_symbol']
+    assert len(fw) == 1 and fw[0]['location'] == '1', fw
+    assert len(jm) == 1 and jm[0]['location'] == '1', jm
+
+
+@case('hard-rules-2：日文平假名残留检测与（日文：...）显式注释豁免')
+def _():
+    import detect_jp_chars as djp
+    units = {
+        1: '向量B0およびB1（チェンサーチ）的基。',
+        2: '电路（日文：バンバン位相検出回路）用于检测。',
+        3: '1・・・罩部件；2・・・基座部件。',
+    }
+    rows = djp.scan(units, 'spec')
+    assert len(rows) == 1 and rows[0]['check_type'] == 'jp_kana_residual' and rows[0]['location'] == 1, rows
+
+
+@case('hard-rules-3：括号未闭合原文同段公式残缺降为C，译文独有错误保持B')
+def _():
+    import deterministic_checks as dc
+    src = {
+        1: '式（ａ＋（ｂ）は成立する。',
+        2: 'RAM（Random Access Memory）24とROM26。',
+        3: 'スイッチ（構成）を示す。',
+    }
+    trans = {
+        1: '式（a+（b）成立。',
+        2: 'RAM（Random Access Memory（24）和ROM26。',
+        3: '示出开关(结构）。',
+    }
+    rows = []
+    dc.check_pair_symbols('spec', trans, rows, src_paras=src)
+    by_loc = {r['location']: r for r in rows}
+    assert by_loc['1']['severity'] == 'C', by_loc
+    assert by_loc['2']['severity'] == 'B', by_loc
+    assert by_loc['3']['severity'] == 'B', by_loc
+
+
+@case('hard-rules-4：客观硬错直通主表（注入/救回误拒/锁定去重/幂等）与排序直达高影响强')
+def _():
+    import apply_hard_rules as ahr
+    import rank_issues as rk
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / '译文_spec.txt').write_text(
+            '【0001】多项式A（ｃ，Ｌ）满足h≧1。\n'
+            '【0002】RAM（Random Access Memory（24）和ROM。\n'
+            '【0003】向量B0およびB1。\n'
+            '【0004】式（a+（b）成立。\n',
+            encoding='utf-8',
+        )
+        (td / '_deterministic_checks_spec.csv').write_text(
+            'check_type,scope,location,severity,detail,src_snippet,trans_snippet\n'
+            'fullwidth_alnum,spec,1,B,译文残留全角字母 2 处（ｃ、Ｌ）,,A（ｃ，Ｌ）\n'
+            'jp_math_symbol,spec,1,B,日文双横线不等号残留 1 处（≧→≥）,,h≧1\n'
+            'pair_symbol,spec,2,B,未闭合的左括号「（」（位置 24）,,RAM（Random Access Memory（24）\n'
+            'pair_symbol,spec,4,C,未闭合的左括号「（」（原文同段亦不闭合）,,式（a+（b）\n',
+            encoding='utf-8',
+        )
+        (td / '_jp_chars_spec.csv').write_text(
+            'check_type,scope,location,severity,detail,src_snippet,trans_snippet\n'
+            'jp_kana_residual,spec,3,B,日文平假名残留: 「および」,,B0およびB1\n',
+            encoding='utf-8',
+        )
+        issues = [
+            {
+                'id': 'SP02', 'scope': 'spec', 'paragraph': 2, 'type': '括号未闭合',
+                'description': 'RAM（Random Access Memory（24）缺右括号',
+                'display': 'archive', 'verdict': '驳回', 'b_verdict': '驳回',
+                'review_verdict': '撤销', 'discovered_by': ['A1'],
+            }
+        ]
+        st1 = ahr.apply_to_issues(td, issues)
+        assert st1['hard_rule_injected'] == 3 and st1['hard_rule_promoted'] == 1, st1
+        assert len(issues) == 4, issues
+        # 2号误拒条目被救回主表，4号 severity=C 未注入
+        sp2 = next(x for x in issues if x['id'] == 'SP02')
+        assert sp2['display'] == 'main' and sp2['hard_rule_direct'] is True, sp2
+        assert not any(x.get('paragraph') == 4 for x in issues), issues
+        # 1号全角字母自动生成了有效 after_text
+        fw = next(x for x in issues if x.get('check_type') == 'fullwidth_alnum')
+        assert 'A（c，L）' in fw.get('after_text', ''), fw
+        # 幂等性：再跑一次不新增条目
+        st2 = ahr.apply_to_issues(td, issues)
+        assert st2['hard_rule_injected'] == 0 and len(issues) == 4, (st2, len(issues))
+        # 排序直接落入高影响·强
+        rec = rk.score_issue(fw, '', {})
+        rec['issue'] = fw
+        assert rk.bucket_of(rec) == '高影响·强', rec
+
+
+@case('hard-rules-5：覆盖核销严按同类型匹配（num_parity不代销subsup_parity）且自动闭环硬错不卡死')
+def _():
+    import verify_coverage as vc
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / '_deterministic_checks_spec.csv').write_text(
+            'check_type,scope,location,severity,detail\n'
+            'fullwidth_alnum,spec,10,B,全角字母\n'
+            'subsup_parity,spec,20,B,上下标不一致\n',
+            encoding='utf-8',
+        )
+        (td / '_det_dispositions.json').write_text(
+            json.dumps([{'scope': 'spec', 'location': '15-25', 'check_type': 'num_parity', 'reason': '数字已核'}], ensure_ascii=False),
+            encoding='utf-8',
+        )
+        viols = []
+        st = vc.check_deterministic_disposition(td, [], viols)
+        assert st['by_auto_close'] == 1 and st['undisposed'] == 1, (st, viols)
+        assert viols and 'spec:20:subsup_parity' in viols[0]['detail'], viols
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

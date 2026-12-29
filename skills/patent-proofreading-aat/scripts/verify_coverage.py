@@ -292,7 +292,11 @@ def check_deterministic_disposition(ws, agents, violations):
     """
     import csv as _csv
     import glob as _glob
-    stats = {"total": 0, "by_issue": 0, "by_record": 0, "undisposed": 0, "files": []}
+    AUTO_CLOSE_TYPES = {
+        "fullwidth_alnum", "jp_math_symbol", "jp_char_residual",
+        "jp_kana_residual", "pair_symbol", "dup_punct",
+    }
+    stats = {"total": 0, "by_issue": 0, "by_record": 0, "by_auto_close": 0, "undisposed": 0, "files": []}
     # 位置索引：每个 scope 已被 agent 报过的段号
     covered = {}
     for a in agents:
@@ -345,12 +349,15 @@ def check_deterministic_disposition(ws, agents, violations):
                 rec_types_by_scope.setdefault(sc_r, []).append((ct_r, loc_r, rsn_r))
                 exp_r = _expand_loc_set(loc_r)
                 if exp_r:
-                    rec_locs_any.setdefault(sc_r, set()).update(exp_r)
+                    # 有明确 check_type 的驳回记录只核销同类型，避免 num_parity 区间驳回顺手销掉 pair_symbol 等其他硬错
                     if ct_r:
                         rec_locs_typed.setdefault((sc_r, ct_r), set()).update(exp_r)
+                    else:
+                        rec_locs_any.setdefault(sc_r, set()).update(exp_r)
         except Exception:
             recs = {}
-    for path in sorted(_glob.glob(str(ws / "_deterministic_checks*.csv"))):
+    det_csvs = sorted(_glob.glob(str(ws / "_deterministic_checks*.csv"))) + sorted(_glob.glob(str(ws / "_jp_chars*.csv")))
+    for path in det_csvs:
         f = Path(path)
         # run_prescan 对 claims 同时留 _claim.* 与 _claims.* 两份同内容产物：只认复数那份
         if "_claim." in f.name and f.with_name(f.name.replace("_claim.", "_claims.")).exists():
@@ -368,7 +375,12 @@ def check_deterministic_disposition(ws, agents, violations):
                 continue  # 提示类，不要求处置
             loc = str(r.get("location") or "").strip()
             ctype = str(r.get("check_type") or "").strip()
+            sev = str(r.get("severity") or "B").strip().upper()
             stats["total"] += 1
+            if ctype in AUTO_CLOSE_TYPES and sev != "C":
+                # 100% 客观硬错由 apply_hard_rules 确定性直通主表闭环，不依赖 AI 手动转录驳回
+                stats["by_auto_close"] += 1
+                continue
             loc_set = _expand_loc_set(loc)
             _is_whole_doc = (not loc_set) and (loc in ("", "-", "—", "–", "all", "全文", "全篇"))
             _whole_doc_ok = False
@@ -382,7 +394,7 @@ def check_deterministic_disposition(ws, agents, violations):
                         _whole_doc_ok = True; break
             if (_whole_doc_ok
                     or (scope, loc, ctype) in recs
-                    or (scope, loc) in {(s_, l_) for s_, l_, _ in recs}
+                    or (scope, loc, "") in recs
                     or (loc_set and (loc_set & rec_locs_typed.get((scope, ctype), set())
                                      or loc_set & rec_locs_any.get(scope, set())))):
                 stats["by_record"] += 1

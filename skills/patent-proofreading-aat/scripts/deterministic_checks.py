@@ -92,13 +92,21 @@ def strip_markers(text: str) -> str:
 
     v4.5.1：原来只认全角【00XX】。实测 233078 译文用半角 `[0011]`、权项起头用 `[-0000]`，
     两种都被当成正文数字，num_parity 因此报「译文多出 0011 / 0000」——纯标记噪声。
-    现覆盖：【0011】/ [0011] / [-0000] / ［0011］/ （0011） 五种写法。
+    现覆盖：【0011】/ [0011] / [-0000] / ［0011］/ （0011） 五种写法（含全角数字）。
     """
-    text = re.sub(r"【\s*\d{1,4}\s*】", "", text)
+    text = re.sub(r"【\s*[0-9０-９]{1,4}\s*】", "", text)
     # 四位数标记（0011 / 0073）与权项起头 [-0000]：只删这两种，避免误删正文里的 [1]/[2] 列表项
-    text = re.sub(r"[\[［]\s*4?-?\s*\d{4}\s*[\]］]", "", text)
-    text = re.sub(r"\[-\s*\d{1,4}\s*\]", "", text)
+    text = re.sub(r"[\[［]\s*4?-?\s*[0-9０-９]{4}\s*[\]］]", "", text)
+    text = re.sub(r"\[-\s*[0-9０-９]{1,4}\s*\]", "", text)
     return text
+
+
+def _strip_body_markers(text: str, scope: str) -> str:
+    """剥离段落标记与权利要求行首编号，供纯正文字符级硬规则使用。"""
+    s = strip_markers(text)
+    if scope in ("claim", "claims"):
+        s = re.sub(r"^\s*(?:【(?:請求項|权利要求|请求项)\s*[0-9０-９]+】|[0-9０-９]+\s*[、．.）)])\s*", "", s)
+    return s
 
 
 def extract_numbers(text: str) -> Counter:
@@ -357,32 +365,48 @@ def check_subsup_parity(scope, src_paras, trans_paras, rows):
         })
 
 
-def check_pair_symbols(scope, trans_paras, rows):
-    """译文侧成对符号检查：**栈式扫描**（v4.5.6 起，取代计数比较）。
+_LIST_CLOSE_RE = re.compile(r"(?:^|[\n；。：:\s])(?:[0-9]{1,2}|[a-zA-Z]|[一二三四五六七八九十])$")
 
-    旧实现只比「开 N 个 / 闭 M 个」，同一段内一处多见 + 一处少见会互相抵消——
-    实测 233078 段49 半角括号 ( 9 个 / ) 10 个本应报出，却因另一处少一个左括号而合计平衡，
-    整段静默通过（M 路单语通读才抓到「(L-L₀)/L₀×100)」这个残句）。
-    现改为从左到右扫描：深度转负即报「多余右括号」，扫描结束仍有栈即报「未闭合」，
-    并给出具体片段，便于直接定位。
-    """
+
+def _scan_paren_problems(text: str) -> list:
     OPEN = {'（': '）', '(': ')'}
     CLOSE = {'）': '（', ')': '('}
+    stack, probs = [], []
+    for i, ch in enumerate(text or ""):
+        if ch in OPEN:
+            stack.append((ch, i))
+        elif ch in CLOSE:
+            if not stack:
+                # 排除句首/分号后的列表项编号（如 1) / a)），不排除正文残缺右括号
+                if _LIST_CLOSE_RE.search(text[:i]):
+                    continue
+                probs.append(('多余的右括号', ch, i))
+            elif stack[-1][0] == CLOSE[ch]:
+                stack.pop()
+            else:
+                probs.append(('括号类型不匹配', ch, i))
+                stack.pop()
+    for ch, i in stack:
+        probs.append(('未闭合的左括号', ch, i))
+    return probs
+
+
+def check_pair_symbols(scope, trans_paras, rows, src_paras=None):
+    """译文侧成对符号检查：**栈式扫描**（v4.5.6 起，取代计数比较；v4.8.4 增加原文同段公式残缺降级）。
+
+    若原文同段亦存在未闭合/多余括号（常见于 Word 公式对象抽取残缺，如 235482 的 5 处），
+    对未闭合/多余类降为 severity=C（不直通主表）；「括号类型不匹配」（如 (xxx）混用）仍为 B。
+    """
     for no, text in trans_paras.items():
-        stack, probs = [], []
-        for i, ch in enumerate(text):
-            if ch in OPEN:
-                stack.append((ch, i))
-            elif ch in CLOSE:
-                if not stack:
-                    probs.append(('多余的右括号', ch, i))
-                elif stack[-1][0] == CLOSE[ch]:
-                    stack.pop()
-                else:
-                    probs.append(('括号类型不匹配', ch, i))
-                    stack.pop()
-        for ch, i in stack:
-            probs.append(('未闭合的左括号', ch, i))
+        probs = _scan_paren_problems(text)
+        src_unbal = False
+        if src_paras is not None and probs:
+            src_t = src_paras.get(no) or ""
+            if src_t:
+                src_unbal = any(
+                    k in ('未闭合的左括号', '多余的右括号')
+                    for k, _, _ in _scan_paren_problems(src_t)
+                )
         seen = set()
         for kind, ch, i in probs[:4]:
             snip = text[max(0, i - 25):i + 8].replace('\n', ' ')
@@ -390,10 +414,14 @@ def check_pair_symbols(scope, trans_paras, rows):
             if key in seen:
                 continue
             seen.add(key)
+            is_src_inherited = src_unbal and kind in ('未闭合的左括号', '多余的右括号')
+            detail = f"{kind}「{ch}」（位置 {i}）：…{snip}…"
+            if is_src_inherited:
+                detail += "（原文同段亦存在括号不闭合，疑为公式提取残缺）"
             rows.append({
                 "check_type": "pair_symbol", "scope": scope, "location": str(no),
-                "severity": "B",
-                "detail": f"{kind}「{ch}」（位置 {i}）：…{snip}…",
+                "severity": "C" if is_src_inherited else "B",
+                "detail": detail,
                 "src_snippet": "",
                 "trans_snippet": snip,
             })
@@ -514,6 +542,51 @@ def check_fullwidth_halfwidth(scope, trans_paras, rows):
                 "src_snippet": "",
                 "trans_snippet": text[:60].replace("\n", " "),
             })
+
+
+_FW_ALNUM_RUN = re.compile(r"[Ａ-Ｚａ-ｚ０-９]+")
+_JP_MATH_INEQ_RE = re.compile(r"[≧≦]")
+_JP_MATH_INEQ_MAP = {"≧": "≥", "≦": "≤"}
+
+
+def check_fullwidth_alnum(scope, trans_paras, rows):
+    """译文正文残留全角英文字母/数字（Ａ-Ｚａ-ｚ０-９）检测（16 案实测 359/359 改完、0 误报）。"""
+    for no, text in trans_paras.items():
+        body = _strip_body_markers(text, scope)
+        matches = list(_FW_ALNUM_RUN.finditer(body))
+        if not matches:
+            continue
+        total_chars = sum(len(m.group(0)) for m in matches)
+        uniq = list(dict.fromkeys(m.group(0) for m in matches))
+        m0 = matches[0]
+        snip = body[max(0, m0.start() - 18):m0.end() + 18].replace("\n", " ")
+        rows.append({
+            "check_type": "fullwidth_alnum", "scope": scope, "location": str(no),
+            "severity": "B",
+            "detail": f"译文残留全角字母/数字 {total_chars} 处（{'、'.join(uniq[:6])}），应统一改为半角",
+            "src_snippet": "",
+            "trans_snippet": snip,
+        })
+
+
+def check_jp_math_symbols(scope, trans_paras, rows):
+    """日文双横线不等号（≧/≦）残留检测（中文专利规范要求单横线 ≥/≤；不含全角 ＋－＝％＜＞）。"""
+    for no, text in trans_paras.items():
+        body = _strip_body_markers(text, scope)
+        matches = list(_JP_MATH_INEQ_RE.finditer(body))
+        if not matches:
+            continue
+        uniq = list(dict.fromkeys(m.group(0) for m in matches))
+        mapped = [f"{ch}→{_JP_MATH_INEQ_MAP[ch]}" for ch in uniq]
+        m0 = matches[0]
+        snip = body[max(0, m0.start() - 18):m0.end() + 18].replace("\n", " ")
+        rows.append({
+            "check_type": "jp_math_symbol", "scope": scope, "location": str(no),
+            "severity": "B",
+            "detail": f"日文双横线不等号残留 {len(matches)} 处（{'、'.join(mapped)}），中文专利规范应使用单横线",
+            "src_snippet": "",
+            "trans_snippet": snip,
+        })
 
 
 def check_dup_punct(scope, trans_paras, rows):
@@ -745,9 +818,11 @@ def main():
         check_claim_ref(args.scope, src_paras, trans_paras, rows)
     check_para_ref(args.scope, src_paras, trans_paras, rows)
     check_subsup_parity(args.scope, src_paras, trans_paras, rows)
-    check_pair_symbols(args.scope, trans_paras, rows)
+    check_pair_symbols(args.scope, trans_paras, rows, src_paras=src_paras)
     check_target_equals_source(args.scope, src_paras, trans_paras, rows)
     check_fullwidth_halfwidth(args.scope, trans_paras, rows)
+    check_fullwidth_alnum(args.scope, trans_paras, rows)
+    check_jp_math_symbols(args.scope, trans_paras, rows)
     check_dup_punct(args.scope, trans_paras, rows)
     check_multiplicative_frame(args.scope, src_paras, trans_paras, rows)
     check_format_marks(args.scope, src_paras, trans_paras, src_text, trans_text, rows)
