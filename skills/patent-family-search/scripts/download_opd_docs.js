@@ -601,7 +601,7 @@ async function waitForResultReady(resultPage, timeout) {
 
 
 async function run(options) {
-  const { outputDir, families: familiesRaw, maxDocs, headless, timeout, maxRetries, dryRun, includeFinal, excludeApps: excludeAppsRaw } = options;
+  const { outputDir, families: familiesRaw, maxDocs, headless, timeout, maxRetries, dryRun, includeFinal, excludeApps: excludeAppsRaw, onlyOffice } = options;
   const _q = normalizeQuery(options.country, options.number);
   const country = _q.country;
   const number = _q.number;
@@ -918,9 +918,10 @@ async function run(options) {
         // wanted 与「本次是否选中该国」解耦：先照会后下载的两步流程里，
         // 第一步需要知道每个国家「如果下载能拿到几件」。
         const appExcluded = !!doc.appNo && excludeApps.has(doc.appNo);
-        const wanted = !finalDisp && !appExcluded &&
+        const wanted = !finalDisp && !appExcluded && officeOk &&
                        (isWantedDocument(doc.name, family.family) || usPairedClaims || matchesInclude(doc.name));
         const category = usPairedClaims ? 'amendment' : docCategory(doc.name, family.family);
+        const officeOk = !onlyOffice || category === 'office';
         const rec = {
           family: family.family,
           name: doc.name,
@@ -1110,6 +1111,7 @@ async function main() {
     dryRun: false,
     headless: true,
     includeFinal: false,
+    onlyOffice: false,
     excludeApps: '',
     profileDir: '',
     include: ''
@@ -1128,6 +1130,7 @@ async function main() {
       case '--max-retries': options.maxRetries = parseInt(args[++i], 10); break;
       case '--dry-run': options.dryRun = true; break;
       case '--include-final': options.includeFinal = true; break;
+      case '--only-office': options.onlyOffice = true; break;
       case '--exclude-apps': options.excludeApps = args[++i] || ''; break;
       case '--mode': options.mode = args[++i]; break;
       case '--headless': options.headless = args[++i] !== 'false'; break;

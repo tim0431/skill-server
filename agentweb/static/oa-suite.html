@@ -82,6 +82,18 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .chat-send{padding:10px 18px;border:0;border-radius:10px;background:#2f63f5;color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
 .chat-send:hover{background:#2352d8}
 .chat-send:disabled{opacity:.55;cursor:not-allowed}
+.cite-cmp-box{margin-top:20px;padding-top:16px;border-top:1px solid #e7edf6}
+.cite-cmp-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.cite-cmp-title{font-size:14px;font-weight:600;color:#1f2d45}
+.cite-cmp-running{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;background:#f4f7ff;border:1px solid #dce6ff;color:#2c52b5;font-size:13px}
+.cite-cmp-sum{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:10px;background:#f8faff;border:1px solid #e1e8f7;margin-bottom:12px;font-size:13.5px;line-height:1.65;color:#1f2d45}
+.cmp-table{width:100%;border-collapse:collapse;font-size:13px}
+.cmp-table th,.cmp-table td{border-bottom:1px solid #e7edf4;padding:10px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.cmp-table th{background:#f0f4ff;color:#344b75;font-weight:600;white-space:nowrap}
+.cmp-table tr:last-child td{border-bottom:0}
+.cmp-muted{color:#8b97aa}
+.cmp-hit{color:#1565c0;font-weight:500}
+
 
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
 .drop{position:relative;display:flex;align-items:center;justify-content:center;min-height:64px;padding:12px 14px;border:1.5px dashed #cfd8ea;border-radius:10px;background:#fcfdff;color:#7d8ba1;font-size:12px;cursor:pointer;transition:border-color .15s,background .15s}.field .drop{display:flex}.cited [data-del]{white-space:nowrap}.drop:hover,.drop.over{border-color:#8b9cf4;background:#f4f6ff}.drop b{color:var(--primary);font-weight:600}.drop input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}.drop-file{display:none;align-items:center;gap:8px;max-width:100%;color:var(--ink);font-size:13px}.drop-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drop.has{border-style:solid;border-color:#c9d3f7;background:#f7f9ff}.drop.has .drop-text{display:none}.drop.has .drop-file{display:flex}.drop-clear{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:#e8ecf6;color:#5b6884;font-size:14px;line-height:22px;cursor:pointer}.drop-clear:hover{background:#dfe4f2}
@@ -311,18 +323,50 @@ function fallbackCopy(txt,done){
   const ta=document.createElement('textarea');ta.value=txt;ta.style.position='fixed';ta.style.opacity='0';
   document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done();}finally{ta.remove();}
 }
-function renderS4(d){
-  if(!d)return '';
+let CMP_SUMMARY_CACHE='';
+function cmpCell(val){
+  const v=String(val||'');
+  if(!v||v==='—'||v==='未引'||v==='无同族'||v==='暂无 OA'||v==='未取到审查文件')return '<span class="cmp-muted">'+esc(v||'—')+'</span>';
+  if(v.startsWith('同一文献')||v.startsWith('同族 '))return '<span class="cmp-hit">'+esc(v)+'</span>';
+  return esc(v);
+}
+function renderCiteCompare(cc){
+  if(!cc)return '';
+  let body='';
+  if(cc.status==='running'){
+    body='<div class="cite-cmp-running"><span class="dot running"></span><span>'+esc(cc.message||'正在获取 JP / US / EP 审查意见并比对对比文件…')+'</span></div>';
+  }else if(cc.status==='failed'){
+    body='<div class="err" style="margin-bottom:8px">对比文件比较失败：'+esc(cc.error||'未知错误')+'</div>'+
+      '<button type="button" class="copy-btn" data-retry-cmp="1">重试比较</button>';
+  }else if(cc.status==='done'){
+    CMP_SUMMARY_CACHE=cc.summary||'';
+    if(cc.summary){
+      body+='<div class="cite-cmp-sum"><span>'+esc(cc.summary)+'</span><button type="button" class="copy-btn" data-copy-cmp="1">复制结论</button></div>';
+    }
+    const rows=cc.rows||[];
+    if(rows.length){
+      const tb=rows.map(r=>'<tr><td>'+cmpCell(r.cn)+'</td><td>'+cmpCell(r.jp)+'</td><td>'+cmpCell(r.us)+'</td><td>'+cmpCell(r.ep)+'</td><td>'+esc(r.note||'')+'</td></tr>').join('');
+      body+='<div class="fam-wrap"><table class="cmp-table"><thead><tr><th>CN</th><th>JP</th><th>US</th><th>EP</th><th>说明</th></tr></thead><tbody>'+tb+'</tbody></table></div>';
+    }else{
+      body+='<div class="hint">暂无可对比的对比文件记录。</div>';
+    }
+  }
+  return '<div class="cite-cmp-box"><div class="cite-cmp-head"><span class="cite-cmp-title">对比文件比较（CN / JP / US / EP）</span></div>'+body+'</div>';
+}
+function renderS4(d,cc){
   let out='';
-  if(d.summary){
-    SUMMARY_TEXT_CACHE=d.summary;
-    out+='<div class="summary-box"><div class="summary-head"><span class="summary-title">同族状态小结</span><button type="button" class="copy-btn" data-copy-summary="1">复制小结</button></div><div class="summary-text">'+esc(d.summary)+'</div></div>';
+  if(d){
+    if(d.summary){
+      SUMMARY_TEXT_CACHE=d.summary;
+      out+='<div class="summary-box"><div class="summary-head"><span class="summary-title">同族状态小结</span><button type="button" class="copy-btn" data-copy-summary="1">复制小结</button></div><div class="summary-text">'+esc(d.summary)+'</div></div>';
+    }
+    if((d.rows||[]).length){
+      const th=(d.headers||[]).map(h=>'<th>'+esc(h)+'</th>').join('');
+      const tb=d.rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
+      out+='<div class="fam-wrap"><table class="fam-table"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table></div>';
+    }
   }
-  if((d.rows||[]).length){
-    const th=(d.headers||[]).map(h=>'<th>'+esc(h)+'</th>').join('');
-    const tb=d.rows.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('');
-    out+='<div class="fam-wrap"><table class="fam-table"><thead><tr>'+th+'</tr></thead><tbody>'+tb+'</tbody></table></div>';
-  }
+  if(cc)out+=renderCiteCompare(cc);
   return out;
 }
 function renderS5Chat(c){
@@ -366,12 +410,12 @@ function renderCards(s){
   const anyFiles=ch.some(c=>(c.files||[]).length);
   $('zip-btn').style.display=anyFiles?'':'none';
   $('zip-btn').href='/api/oa-suite/'+TID+'/zip';
-  const activeAny=ch.some(c=>['queued','running'].includes(c.status));
+  const activeAny=ch.some(c=>['queued','running'].includes(c.status)||(c.cite_compare&&c.cite_compare.status==='running'));
   const fin=!activeAny;
   const sig=ACTIVE_TAB+'|'+ch.map(c=>{
     const ml=((c.conversation&&c.conversation.messages)||[]).length;
     const s4l=c.s4_data?((c.s4_data.summary||'').length+':'+(c.s4_data.rows||[]).length):'';
-    return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
+    const ccs=c.cite_compare?(c.cite_compare.status+':'+(c.cite_compare.rows||[]).length+':'+(c.cite_compare.message||'')):'';return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+ccs+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
   }).join(',');
   if(sig===LAST_SIG)return fin;
   // Don't blow away active composer focus while polling
@@ -392,7 +436,7 @@ function renderCards(s){
     if(c.status==='idle'){
       body+='<div class="idle-hint">尚未开始，点击右上角「开始」启动。</div>';
     }else if(c.step==='S4'){
-      if(c.s4_data)body+=renderS4(c.s4_data);
+      if(c.s4_data||c.cite_compare)body+=renderS4(c.s4_data,c.cite_compare);
       else if(['running','queued'].includes(c.status))body+=c.log_tail?'<pre class="live-log">'+esc(c.log_tail)+'</pre>':'<div class="hint">正在查询同族信息…</div>';
       else if(c.log_tail&&['failed','blocked'].includes(c.status))body+='<pre class="live-log">'+esc(c.log_tail)+'</pre>';
     }else if(c.step==='S5'){
@@ -414,6 +458,10 @@ function renderCards(s){
   // Copy summary button
   const cbtn=$('cards').querySelector('[data-copy-summary]');
   if(cbtn)cbtn.addEventListener('click',()=>copyText(SUMMARY_TEXT_CACHE,cbtn));
+  const cmpBtn=$('cards').querySelector('[data-copy-cmp]');
+  if(cmpBtn)cmpBtn.addEventListener('click',()=>copyText(CMP_SUMMARY_CACHE,cmpBtn));
+  const rBtn=$('cards').querySelector('[data-retry-cmp]');
+  if(rBtn)rBtn.addEventListener('click',async()=>{rBtn.disabled=true;rBtn.textContent='重试中…';try{await api('/api/oa-suite/'+TID+'/retry-compare',{});LAST_SIG='';poll();}catch(x){alert(x.message);rBtn.disabled=false;rBtn.textContent='重试比较';}});
   // Start buttons for S5 / S6 (or retry)
   $('cards').querySelectorAll('[data-start-step]').forEach(btn=>btn.addEventListener('click',async()=>{
     const step=btn.dataset.startStep;

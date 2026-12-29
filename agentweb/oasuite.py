@@ -255,6 +255,10 @@ def view(row, cfg, product_files, tail_fn=None):
                 raw_h = ''
             if raw_h or (out_dir / '同族一覧.md').is_file():
                 s4_data = _extract_s4_data(raw_h, out_dir)
+        cite_compare = None
+        if step == 'S4' and c['status'] == 'done':
+            import oasuite_compare
+            cite_compare = oasuite_compare.ensure_started(row, cid, cfg)
         conv = None
         can_message = False
         if step == 'S5':
@@ -276,7 +280,7 @@ def view(row, cfg, product_files, tail_fn=None):
         item.update(
             status=c['status'], error=c['error'] or '',
             started=c['started'], finished=c['finished'],
-            files=c_files, s4_data=s4_data, conversation=conv,
+            files=c_files, s4_data=s4_data, cite_compare=cite_compare, conversation=conv,
             can_message=can_message, log_tail=log_tail,
             pending_kind=((res.get('pending') or {}).get('kind') or '') if c['status'] == 'paused' else '',
             question=((res.get('pending') or {}).get('question') or '') if c['status'] == 'paused' else '',
