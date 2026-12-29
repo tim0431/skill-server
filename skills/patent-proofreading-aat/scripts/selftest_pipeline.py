@@ -1114,7 +1114,7 @@ def _():
             json.dumps([{'scope': 'spec', 'location': '20-30', 'check_type': 'num_parity', 'reason': '已核'}], ensure_ascii=False),
             encoding='utf-8',
         )
-        agents = [{'file': 'agentA1_spec_issues.json', 'issues': [{'paragraph': 2}, {'paragraph': 11}]}]
+        agents = [{'file': 'agentA1_spec_issues.json', 'issues': [{'paragraph': 2, 'type': '数字/编号'}, {'paragraph': 11, 'type': '数字/编号'}]}]
         viols = []
         st = vc.check_deterministic_disposition(td, agents, viols)
         assert st['undisposed'] == 0 and not viols, (st, viols)
@@ -1474,6 +1474,32 @@ def _():
     its = sec['claims'][0]['issues']
     by_t = {x['type']: x for x in its}
     assert by_t['病句']['src_verified'] is True and by_t['语体']['src_verified'] is False, by_t
+
+
+
+@case('det-by-issue-typed：同段无关术语条目不再代销上下标/数字候选，同类型条目才放行')
+def _():
+    import verify_coverage as vc
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / '_deterministic_checks_spec.csv').write_text(
+            'check_type,scope,location,severity,detail\n'
+            'subsup_parity,spec,30,B,上下标数量不一致\n'
+            'num_parity,spec,30,B,译文缺少: [50]\n'
+            'subsup_parity,spec,31,B,上下标数量不一致\n',
+            encoding='utf-8',
+        )
+        agents = [{
+            '_file': 'agentA1_spec_issues.json',
+            'issues': [
+                {'paragraph': 30, 'type': '术语不一致', 'description': '将「装置10」改为「设备10」'},
+                {'paragraph': 31, 'type': '格式/上下标', 'description': '角标 m² 漏了上标 2'},
+            ],
+        }]
+        viols = []
+        st_r = vc.check_deterministic_disposition(td, agents, viols)
+        assert st_r['by_issue'] == 1 and st_r['undisposed'] == 2, (st_r, viols)
+        assert viols and 'spec:30:subsup_parity' in viols[0]['detail'] and 'spec:30:num_parity' in viols[0]['detail'], viols
 
 
 def main():

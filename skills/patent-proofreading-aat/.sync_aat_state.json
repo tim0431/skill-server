@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T11:10:14+00:00",
+  "updated_at": "2026-12-29T12:13:47+00:00",
   "shared_count": 102,
   "files": {
     "assets/report_template.html": "0707278de0c5b8b58bbc1ca9f1a5efa5c0375ef7a266d883eefb9b2d68c36c54",
@@ -89,7 +89,7 @@
     "scripts/score_candidates.py": "b6913d4ef5c1aacdf4f85dc56a867d6c21d0ae255e665690f3dc892b5bb82ca0",
     "scripts/score_collocations.py": "cc242cf42ab80986dc04b4b576aa612e0e0c3b4f231b20ef428f7cc49be81fd3",
     "scripts/scorer_v2_model.json": "1dc98a0c355a7d0f4b48addd9e8eec9b85f1379209d8029eba5a18d371d400e3",
-    "scripts/selftest_pipeline.py": "1766502367b2fab73206180d9a00c3807796b943627b23dc5c60b6b6652b4789",
+    "scripts/selftest_pipeline.py": "8f259b2ee6d5efb843c8eb0aa46bdf19e5ac593e2abcc390bc4f5871f21aa5a3",
     "scripts/slim_terminology.py": "1ffe27cf5ac5529748aa50be10bf90818598fa6c55d9767beb04750bed8f5175",
     "scripts/source_guard.py": "c367e41e8050effe83bf38a1a9df22847bad55886d3a93505925c1e76b5fe4d8",
     "scripts/split_pair_batches.py": "42db3ab39ae740ee53755cf6920c440f4b3170da4ecc422fb22cd2d1c107c644",
@@ -101,7 +101,7 @@
     "scripts/test_template_render.py": "5b435418c99799b219645276c19cec048a3e6a0222d2effe16dd3a9c3dccd86e",
     "scripts/textnorm.py": "fa0fbab21569b6d4b8db1f6837b7a009ad4dc6e4a53b1024d8956c7de3df2e2e",
     "scripts/update_terminology.py": "f1686aa50980ad8d3b3e1978736755545d9f1e91a2be17daa82d9af9a900ded0",
-    "scripts/verify_coverage.py": "1ee16419aed4e81074a7d19853bae52eb4e2621dda1e46ac1b5376f5eabcdbfe",
+    "scripts/verify_coverage.py": "e9ce315c6565b90cc74bcdefbfac1efd81fd70cef05ddb4ffc7204baa4127b55",
     "scripts/verify_src_text.py": "598025fccd98542517f579f9d6836fd4694dd9f2740dc779381f5c21b8ff7734",
     "scripts/verify_src_text_oa.py": "6d916b3db5fa36f80d12fe624a5cdb0a5a9b7d1797340f52284c6e40d52c6350"
   },

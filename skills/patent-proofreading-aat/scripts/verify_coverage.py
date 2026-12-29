@@ -297,19 +297,42 @@ def check_deterministic_disposition(ws, agents, violations):
         "jp_kana_residual", "pair_symbol", "dup_punct",
     }
     stats = {"total": 0, "by_issue": 0, "by_record": 0, "by_auto_close": 0, "undisposed": 0, "files": []}
-    # 位置索引：每个 scope 已被 agent 报过的段号
-    covered = {}
+    # 位置+语义索引：按 check_type 核验同段是否确有对应类型的问题，防止无关术语/语体条目盖掉上下标/数字/引用号候选
+    _DET_ISSUE_MATCH = {
+        "subsup_parity": re.compile(r"上标|下标|上下标|角标|次方|幂|[²³¹⁰-⁹₀-₉]|[_^]\{|化学式|分子式"),
+        "num_parity": re.compile(r"数字|数值|编号|附图|标记|单位|范围|数量|漏译|多译|段号|表格|错标|漏标|串号|百分比"),
+        "family_seq": re.compile(r"编号|跳号|缺号|图号|式号|步骤|序列|家族"),
+        "claim_ref": re.compile(r"引用|权项|权利要求|编号|自引用|后向引用"),
+        "para_ref": re.compile(r"段落|段号|引用|不存在"),
+        "multiplicative_frame": re.compile(r"倍|百分比|%|量化|基准|高.*倍|多.*倍|增"),
+        "target_eq_source": re.compile(r"未译|未翻译|日文|残留|漏译|原文相同"),
+        "func_word": re.compile(r"漏译|保护范围|进一步|至少|仅|优选|主要|实质|虚词|限定"),
+        "step_count": re.compile(r"工序|步骤|漏译|并入|分号|方法"),
+        "qualifier_drop": re.compile(r"限定|所述|省|漏|部件"),
+        "format_marks": re.compile(r"格式|标点|全角|半角|波浪|范围|摘要|标签|附图|标题|~|～"),
+        "fullwidth_halfwidth": re.compile(r"全角|半角|空格|标点|括号|格式"),
+        "abstract_said": re.compile(r"摘要|所述"),
+        "pair_symbol": re.compile(r"括号|未闭合|配对|括弧"),
+        "dup_punct": re.compile(r"标点|重复|叠用"),
+        "fullwidth_alnum": re.compile(r"全角|半角|字母|数字"),
+        "jp_math_symbol": re.compile(r"≧|≦|不等号|双横线|符号"),
+        "jp_char_residual": re.compile(r"日文|汉字|字形|残留"),
+        "jp_kana_residual": re.compile(r"日文|假名|残留|未译"),
+    }
+    covered = {}        # scope -> set of ints (未知 check_type 兜底)
+    covered_blobs = {}  # (scope, loc_int) -> list of issue text blobs
     for a in agents:
         fname = a.get("_file") or ""
         scope = "claims" if re.search(r"_claims?(?:[._~]|$)", fname) else "spec"
-        locs = set()
         for it in (a.get("issues") or []):
             loc = it.get("paragraph") or it.get("para_no") or it.get("claim_no")
             try:
-                locs.add(int(loc))
+                loc_i = int(loc)
             except (TypeError, ValueError):
                 continue
-        covered.setdefault(scope, set()).update(locs)
+            covered.setdefault(scope, set()).add(loc_i)
+            blob = " ".join(str(it.get(k) or "") for k in ("type", "type_agent", "description", "suggestion"))
+            covered_blobs.setdefault((scope, loc_i), []).append(blob)
     def _expand_loc_set(loc_s: str) -> set:
         """展开单段号、逗号合并串及区间写法（支持 1-5 / 1~5 / 1～5 / 【0001】-【0005】/ 权1-3）。"""
         s_clean = str(loc_s or "").translate(str.maketrans("０１２３４５６７８９", "0123456789"))
@@ -399,7 +422,16 @@ def check_deterministic_disposition(ws, agents, violations):
                                      or loc_set & rec_locs_any.get(scope, set())))):
                 stats["by_record"] += 1
                 continue
-            if loc_set & covered.get(scope, set()):
+            _pat = _DET_ISSUE_MATCH.get(ctype)
+            if _pat is not None:
+                _matched_issue = any(
+                    _pat.search(b)
+                    for l_i in loc_set
+                    for b in covered_blobs.get((scope, l_i), ())
+                )
+            else:
+                _matched_issue = bool(loc_set & covered.get(scope, set()))
+            if _matched_issue:
                 stats["by_issue"] += 1
                 continue
             stats["undisposed"] += 1
