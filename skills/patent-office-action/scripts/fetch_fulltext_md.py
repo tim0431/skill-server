@@ -80,27 +80,59 @@ def main(argv=None):
         print(f"错误：{exc}", file=sys.stderr)
         return EXIT_FAIL
 
-    # 2. 解析目标（公开号必须解析出 patent_id）
-    try:
-        if args.apn:
+    # 2. 解析目标并取全文（外局特殊后缀如 EP...C0 查不到或无全文时，自动换 B1/B2/A1 兜底）
+    def _fallback_pns(raw_pn: str) -> list[str]:
+        import re as _re
+        u = raw_pn.strip().upper()
+        m = _re.fullmatch(r"([A-Z]{2})(\d+)([A-Z]\d?)", u)
+        if not m:
+            return [u]
+        cc, num, kind = m.groups()
+        cands = [u]
+        if cc == "EP" and kind in ("C0", "C1", "B9", "A4", "A8", "A9"):
+            cands += [f"{cc}{num}B1", f"{cc}{num}A1"]
+        elif cc == "EP" and kind == "B1":
+            cands += [f"{cc}{num}A1"]
+        elif cc == "JP" and kind in ("B1", "B2", "B"):
+            cands += [f"{cc}{num}A"]
+        elif cc == "US" and kind in ("B1", "B2"):
+            cands += [f"{cc}{num}A1"]
+        return list(dict.fromkeys(cands))
+
+    pn = pid = ""
+    desc = claims = ""
+    last_err = None
+    if args.apn:
+        try:
             info = resolve_apn(args.apn)
-        else:
-            info = resolve_pn(args.pn)
-    except PatentApiError as exc:
-        print(f"错误：{exc}", file=sys.stderr)
-        return EXIT_FAIL
-
-    pn = info["pn"]
-    pid = info["patent_id"]
-    print(f"检索命中：公开号 {pn} | patent_id {pid}")
-
-    # 3. 取全文
-    try:
-        desc, _lang_desc = fetch_description(pid)
-        claims, _lang_claims = fetch_claims(pid)
-    except PatentApiError as exc:
-        print(f"错误：{exc}", file=sys.stderr)
-        return EXIT_FAIL
+            pn, pid = info["pn"], info["patent_id"]
+            print(f"检索命中：公开号 {pn} | patent_id {pid}")
+            desc, _lang_desc = fetch_description(pid)
+            claims, _lang_claims = fetch_claims(pid)
+        except PatentApiError as exc:
+            print(f"错误：{exc}", file=sys.stderr)
+            return EXIT_FAIL
+    else:
+        cands = _fallback_pns(args.pn)
+        for idx, cand in enumerate(cands):
+            try:
+                info = resolve_pn(cand)
+                c_pn, c_pid = info["pn"], info["patent_id"]
+                c_desc, _ = fetch_description(c_pid)
+                c_claims, _ = fetch_claims(c_pid)
+                if c_desc or c_claims:
+                    pn, pid, desc, claims = c_pn, c_pid, c_desc, c_claims
+                    if idx > 0:
+                        print(f"原号 {args.pn} 无全文，自动改查同件 {pn} 命中 | patent_id {pid}")
+                    else:
+                        print(f"检索命中：公开号 {pn} | patent_id {pid}")
+                    break
+                last_err = f"{c_pn} 说明书与权利要求均为空"
+            except PatentApiError as exc:
+                last_err = str(exc)
+        if not pn:
+            print(f"错误：{last_err or (args.pn + ' 查无数据')}", file=sys.stderr)
+            return EXIT_FAIL
 
     if not desc and not claims:
         print(f"错误：{pn} 说明书与权利要求均为空，可能号码有误或该专利无数据",
