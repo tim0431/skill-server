@@ -3074,7 +3074,7 @@ function renderDetail(t) {
       const headHtml = '<div class="td-dl-head"><div class="td-dl-head-l"><span class="td-dl-title">交付件下载</span>' +
         (multi ? '<label class="td-dl-all"><input type="checkbox" data-td-all' + (allOn ? ' checked' : '') + '> 全选（' + cnt + '/' + dlFiles.length + '）</label>' : '') +
         '</div>' +
-        (multi ? '<button type="button" class="td-dl-zip" data-td-zip' + (cnt ? '' : ' disabled') + '>打包下载</button>' : '') +
+        (multi ? '<button type="button" class="ghost mini td-head-btn td-dl-zip" data-td-zip' + (cnt ? '' : ' disabled') + '>打包下载</button>' : '') +
         '</div>' + statusSub;
       const rowsHtml = '<div class="td-dl-list">' + dlFiles.map(f => {
         const href = '/api/tasks/' + encodeURIComponent(t.id) + '/file/' + encodeURIComponent(f.name);
