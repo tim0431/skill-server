@@ -1152,6 +1152,59 @@ def _():
         assert r2.returncode == 0 and (td / 'sr.csv').is_file(), (r2.returncode, r2.stderr)
 
 
+
+@case('efbd：无段号译文逐行重挂严格保持原文行序单调递增（附图说明不乱序）')
+def _():
+    import para_mark
+    import realign_spec_numbering as rsn
+    src = (
+        '【0001】本発明は継電器装置に関する。\n'
+        '【0002】図１は立体図、図２は分解図、図３は第１致動器、図４は支持部、'
+        '図５は断面図、図６は第２致動器、図７は可動接点、図８は主視図、'
+        '図９は図１の断面図、図１０は図１の断面図、図１１は図１の断面図、'
+        '図１２は別形態の立体図、図１３は図１２の断面図、図１４は内側滑動部の立体図、'
+        '図１５はさらに別形態の分解図、図１６は図１５の運動を示す図である。\n'
+        '【0003】以下、図面を参照して本開示の継電器装置１００を説明する。図１は立体図である。\n'
+    )
+    trans = (
+        '本发明涉及继电器装置。\n'
+        '图1是立体图。\n图2是分解图。\n图3是第一致动器。\n图4是支承部。\n'
+        '图5是剖面图。\n图6是第二致动器。\n图7是可动触点。\n图8是主视图。\n'
+        '图9是图1的剖面图。\n图10是图1的剖面图。\n图11是图1的剖面图。\n'
+        '图12是另一形态的立体图。\n图13是图12的剖面图。\n图14是内侧滑动部的立体图。\n'
+        '图15是又一形态的分解图。\n图16是图15的运动图。\n'
+        '以下，参照附图对本公开的继电器装置100进行说明。图1是立体图。\n'
+    )
+    r = para_mark.realign_numbered(src, trans)
+    assert r['adopted'], r
+    assert rsn._ordered_chars(r['trans_text']) == rsn._ordered_chars(trans), '行序被打乱'
+    P = para_mark.parse(r['trans_text'])
+    p2 = dict(P.bodies).get(2, '')
+    pos = [p2.find(f'图{k}是') for k in range(1, 17)]
+    assert all(x >= 0 for x in pos) and pos == sorted(pos), (pos, p2)
+
+
+@case('ee6d：跨段/平行句条目引文不在组首段时自动归位到实际所在段')
+def _():
+    import build_review_data as brd
+    src_map = {10: '【0010】原文甲', 20: '【0020】原文乙', 30: '【0030】原文丙'}
+    trans_map = {
+        10: '【0010】本发明采用标准写法A。',
+        20: '【0020】本段采用不同写法B需要统一。',
+        30: '【0030】本段同样采用标准写法A。',
+    }
+    issues = [{
+        'id': 'P001', 'scope': 'spec', 'paragraph': 10, 'location': 10,
+        'type': '平行句不一致', 'discovered_by': ['P'], 'source': 'translation',
+        'trans_text': '不同写法B需要统一',
+        'description': '平行句（【0010】、【0020】、【0030】）：同源原文在译文中有多种写法',
+        'display': 'main', 'review_verdict': '维持', 'tier': '单源·复核维持',
+    }]
+    sec = brd.build_section('spec', '说明书', issues, src_map, trans_map, is_claim=False)
+    by_p = {u['para_no']: u['issues'] for u in sec['paragraphs']}
+    assert len(by_p.get(10, [])) == 0 and len(by_p.get(20, [])) == 1, by_p
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

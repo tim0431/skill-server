@@ -650,30 +650,61 @@ def align_groups(A, B):
         if j is not None:
             row[1].insert(0, j) if front else row[1].append(j)
 
+    # efbd：严格保持原行序单调递增——前导段只允许把「连续后缀」并入 rows[0]，
+    # 区间段只允许把「连续前缀」并入 rows[k]、「连续后缀」并入 nxt，绝不跨行跳序（防图14跑到图16后面）。
     out = []
-    for i, j in lead:                  # 前导落单段：只够得着第一行
-        if _absorb_ok(rows[0], i, j, A, B):
-            push(rows[0], i, j, front=True)
-        else:
+    if lead:
+        m0 = len(lead)
+        sn0 = [_absorb_score(rows[0], i, j, A, B) for i, j in lead]
+        best_q0, best_val0 = m0, 0.0
+        cur_val = 0.0
+        for q0 in range(m0 - 1, -1, -1):
+            cur_val += sn0[q0] - SIM_ABSORB
+            if cur_val > best_val0:
+                best_val0, best_q0 = cur_val, q0
+        for i, j in lead[:best_q0]:
             out.append(as_row(i, j))
+        for i, j in reversed(lead[best_q0:]):
+            push(rows[0], i, j, front=True)
     out.append(rows[0])
 
     for k, units in enumerate(gaps):
         nxt = rows[k + 1] if k + 1 < len(rows) else None
-        hold_next = []
-        for i, j in units:
-            # 同一段落只并进一侧：比较「上一行」与「下一行」谁的对侧文本更像它
-            sp = _absorb_score(rows[k], i, j, A, B)
-            sn = _absorb_score(nxt, i, j, A, B) if nxt is not None else -1.0
-            best = max(sp, sn)
-            if best < SIM_ABSORB:
-                out.append(as_row(i, j))          # 够不着，如实留空
-            elif sn >= sp:
-                hold_next.append((i, j))          # 并进下一行（待会儿挂到它前面）
-            else:
-                push(rows[k], i, j)               # 并进上一行
-        for i, j in reversed(hold_next):
-            push(nxt, i, j, front=True)
+        m = len(units)
+        if m:
+            sp = [_absorb_score(rows[k], i, j, A, B) for i, j in units]
+            sn = [_absorb_score(nxt, i, j, A, B) if nxt is not None else -1.0 for i, j in units]
+            # 枚举 0 <= p <= q <= m：units[:p] 并入上一行，units[p:q] 保持独立，units[q:] 并入下一行
+            pref = [0.0] * (m + 1)
+            for t in range(m):
+                pref[t + 1] = pref[t] + (sp[t] - SIM_ABSORB)
+            suff = [0.0] * (m + 1)
+            for t in range(m - 1, -1, -1):
+                suff[t] = suff[t + 1] + (sn[t] - SIM_ABSORB)
+            # 仅当 nxt 存在时允许 q < m
+            best_score = -1e18
+            best_pq = (0, m)
+            for p_idx in range(m + 1):
+                q_lo = p_idx if nxt is not None else m
+                for q_idx in range(q_lo, m + 1):
+                    # 防止单侧全是负增益时硬吞：仅取正收益（但允许中间偶发低分项被两侧高分夹住一起归位，如图14夹在图12-16之间）
+                    if p_idx > 0 and pref[p_idx] < 0.0:
+                        continue
+                    if q_idx < m and suff[q_idx] < 0.0:
+                        continue
+                    sc_val = pref[p_idx] + suff[q_idx]
+                    # 同分偏好更多有效吸收，其次归上一行
+                    key_cmp = (round(sc_val, 6), p_idx + (m - q_idx), p_idx)
+                    if best_score == -1e18 or key_cmp > best_score:
+                        best_score = key_cmp
+                        best_pq = (p_idx, q_idx)
+            p_cut, q_cut = best_pq
+            for i, j in units[:p_cut]:
+                push(rows[k], i, j)
+            for i, j in units[p_cut:q_cut]:
+                out.append(as_row(i, j))
+            for i, j in reversed(units[q_cut:]):
+                push(nxt, i, j, front=True)
         if nxt is not None:
             out.append(nxt)
     return out

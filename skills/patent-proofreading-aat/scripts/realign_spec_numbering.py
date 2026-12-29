@@ -58,9 +58,13 @@ def _run(base: Path) -> dict:
     return _apply(src, trans, rep, base)
 
 
+def _ordered_chars(x: str) -> str:
+    return re.sub(r'【[0-9０-９]{1,5}】|\[[0-9]{4}\]|\s', '', x or '')
+
+
 def _chars(x: str):
     import collections
-    return collections.Counter(re.sub(r'【[0-9０-９]{1,5}】|\[[0-9]{4}\]|\s', '', x or ''))
+    return collections.Counter(_ordered_chars(x))
 
 
 def _apply(src: Path, trans: Path, rep: Path, base: Path, reapply: bool = False) -> dict:
@@ -72,9 +76,13 @@ def _apply(src: Path, trans: Path, rep: Path, base: Path, reapply: bool = False)
     out = {'adopted': r['adopted'], 'notes': r['notes'], 'stats': r['stats'], 'rows': r['rows']}
     if reapply:
         out['reapplied'] = True
-    if r['adopted'] and (_chars(r['src_text']) != _chars(s) or _chars(r['trans_text']) != _chars(t)):
-        # 重挂只能挪段号、挪段界，不能增删文字（80cb：逐行重挂丢了行首「[1]」）
-        r = {'adopted': False, 'notes': ['重挂结果与原文本的文字不一致（多字或少字），不采用，维持原样'] + list(r.get('notes') or []),
+    _displaced = bool((r.get('stats') or {}).get('pins_displaced'))
+    _bad_bag = r['adopted'] and (_chars(r['src_text']) != _chars(s) or _chars(r['trans_text']) != _chars(t))
+    _bad_order = r['adopted'] and (not _displaced) and (_ordered_chars(r['trans_text']) != _ordered_chars(t))
+    if _bad_bag or _bad_order:
+        # 重挂只能挪段号、挪段界，不能增删文字（80cb）且无异位锚时严禁打乱正文顺序（efbd）
+        _msg = '重挂结果打乱了译文正文顺序，不采用，维持原样' if (_bad_order and not _bad_bag) else '重挂结果与原文本的文字不一致（多字或少字），不采用，维持原样'
+        r = {'adopted': False, 'notes': [_msg] + list(r.get('notes') or []),
              'stats': r.get('stats') or {}, 'rows': r.get('rows') or []}
         out = {'adopted': False, 'notes': r['notes'], 'stats': r['stats'], 'rows': r['rows']}
         if reapply:

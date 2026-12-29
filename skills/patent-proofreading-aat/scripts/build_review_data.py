@@ -663,12 +663,45 @@ def build_section(section_id: str, title: str, issues: list[dict],
         trans_map = {}
     if term_pairs is None:
         term_pairs = []
+    # ee6d：跨段/平行句条目若挂在组首段但引文不在该段，按引文实际所在段回填正确归属段（AAT 与主技能共用）
+    def _reanchor_cross_key(issue, cur_key):
+        _tp = str(issue.get('type') or '')
+        _by = issue.get('discovered_by') or []
+        if isinstance(_by, str):
+            _by = [_by]
+        _is_cross = ('平行句' in _tp or 'parallel_gid' in issue
+                     or any(str(b) in ('P', 'A1-cross', 'cross') for b in _by))
+        if not _is_cross or not trans_map:
+            return cur_key
+        _tq = re.sub(r'[\s\u3000，,。、；;：:「」『』“”"\x27（）()\[\]【】]+', '', str(issue.get('trans_text') or ''))
+        if len(_tq) < 4:
+            return cur_key
+        def _norm_m(s):
+            return re.sub(r'[\s\u3000，,。、；;：:「」『』“”"\x27（）()\[\]【】]+', '', str(s or ''))
+        cur_int = int(cur_key) if str(cur_key).strip().isdigit() else cur_key
+        if cur_int in trans_map and _tq in _norm_m(trans_map[cur_int]):
+            return cur_key
+        # 先在说明中列出的候选段号/权项号里找
+        _desc = str(issue.get('description') or '')
+        _pat = r'(?:权|請求項|权利要求|claim)\s*(\d+)' if is_claim else r'【\s*0*(\d+)\s*】'
+        for _m in re.finditer(_pat, _desc, re.I):
+            _cand = int(_m.group(1))
+            if _cand in trans_map and _tq in _norm_m(trans_map[_cand]):
+                return _cand
+        # 退回全文唯一命中（或多命中取最近段）
+        _hits = [k for k, v in trans_map.items() if _tq in _norm_m(v)]
+        if len(_hits) == 1:
+            return _hits[0]
+        if _hits and isinstance(cur_int, int):
+            return min(_hits, key=lambda k: abs(int(k) - cur_int) if str(k).isdigit() else 99999)
+        return cur_key
+
     # 按段落/权项分组
     grouped = defaultdict(list)
     for issue in issues:
         # v3.4.6：兼容 `para_no`（agent 实测字段名）——此前只读 `paragraph`，
         # 缺失时全部落进 key=0，整份报告的分段会塌成一组（静默降级，极难察觉）。
-        key = _loc_key(issue, default='未定位')
+        key = _reanchor_cross_key(issue, _loc_key(issue, default='未定位'))
         grouped[key].append(issue)
 
     items = []

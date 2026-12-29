@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-28T15:06:49+00:00",
+  "updated_at": "2026-12-29T01:57:58+00:00",
   "shared_count": 101,
   "files": {
     "assets/report_template.html": "3742f8f9529cfe8c063978cdee653dbebb5c00741e7dd4c32368ed37f172d840",
@@ -39,7 +39,7 @@
     "scripts/apply_scorer_v2.py": "cad3469d3a8d91101e9053ff02adad7b6a616db7e86cf08053e7662b1e1b1742",
     "scripts/apply_single_source_review.py": "80327ae0344a0de17ab448d4bb496fad7021069837fad272b01b3bc2a59b86d7",
     "scripts/audit_rejections.py": "64c6a26595d4ad86ebb64a70178903e49190a916c588133241e50d8c13544587",
-    "scripts/build_review_data.py": "a72661f130b529db594cae28200fd70799461a06b5137752fd1f90e862a57878",
+    "scripts/build_review_data.py": "062b9281fff7c8f6060f6cfdcec6f1d939d645113be040befeb3a251e1b3d555",
     "scripts/check_antecedent.py": "664ae9a54bd00b4ae703e1bb7497432674171304025475464d4cf3d880917206",
     "scripts/check_cross_consistency.py": "65318ce057ac288513d1df805c411266c063247a489427433596c7d0b305efbc",
     "scripts/check_holders.py": "a4141bf3cf06d1bb056bbcb2bc00496e46a46d0dcb2ed7b665f49b59fec5cfc5",
@@ -71,13 +71,13 @@
     "scripts/langpairs.py": "da09985b6a2e0604dd26a8061a3e5a80b8907f9354fe729f9ffa8b83c4f19df0",
     "scripts/merge_pair_verdicts.py": "6302c0057c3b1fa2f5da930306c57f9fd58e7ab2ca9f4e651fee611aa1d2c25b",
     "scripts/oa_numbering.py": "07a20c69a477bb2705a2d66da8b27d7ba09e9941974d67eb9cfcb6ead89125ff",
-    "scripts/para_mark.py": "16d360330612ef9a5ff83c5460d793d766a69d20ce779b75403bcd6dd0d0607f",
+    "scripts/para_mark.py": "65a1928fffd7a45f215850f23d1e535f6837ca0766c548dbb9a67105b9125ad6",
     "scripts/pattern_merge.py": "994c7e6fbe3f4b3c096ffa66c8b4654ed23b5ab8717449896a2b4339d8318ded",
     "scripts/pattern_rules.py": "fb063e6119c72cb60e83ceb888edfcfa525529fcb892aabb62e7f2dca60440eb",
     "scripts/pre_scan.py": "67fb12bc5acc0ef515508a9db6cd996e98e92820862c9afc1e383dae0e894e75",
     "scripts/probe_align.py": "cc95983dda0b7cc6afe2439bbc3776fd2ad0c2f55a2073ddb64f569b497a9111",
     "scripts/rank_issues.py": "d00d2289a49ec50ecdcc6214a110da196caf46abf83b2e94fc86af79f5e9ec65",
-    "scripts/realign_spec_numbering.py": "7de08eff56a4f74e90e784f15e3bfcea759d54259d5558cb721e35f1925f1e4d",
+    "scripts/realign_spec_numbering.py": "f485d85cc77727b94ee0a9526154a2b714491c9f2f1398b5458ccd75e000890f",
     "scripts/regress_align.py": "1e961b07fb37b99b1dae5828ff1f0d4266d1370d4806cf1482afcef74a43b414",
     "scripts/risk_segment_selector.py": "8cb11d8a1719757ebc103f66e8710d1e4c24f5b6bdf25d2c731968ba86377925",
     "scripts/route_weight.py": "f29c4a6ee8eb34e662ef94e495ecba2481602d45170430762d07198f8933729f",
@@ -88,7 +88,7 @@
     "scripts/score_candidates.py": "b6913d4ef5c1aacdf4f85dc56a867d6c21d0ae255e665690f3dc892b5bb82ca0",
     "scripts/score_collocations.py": "cc242cf42ab80986dc04b4b576aa612e0e0c3b4f231b20ef428f7cc49be81fd3",
     "scripts/scorer_v2_model.json": "1dc98a0c355a7d0f4b48addd9e8eec9b85f1379209d8029eba5a18d371d400e3",
-    "scripts/selftest_pipeline.py": "c97497404203c78fc0529a54c013e7e80ac16f63803bcd5567d698db4ccca101",
+    "scripts/selftest_pipeline.py": "148196b57fc96b6b8c2c2c5d8d727438678841125abd85b13ecccace0ea8688c",
     "scripts/slim_terminology.py": "1ffe27cf5ac5529748aa50be10bf90818598fa6c55d9767beb04750bed8f5175",
     "scripts/source_guard.py": "c367e41e8050effe83bf38a1a9df22847bad55886d3a93505925c1e76b5fe4d8",
     "scripts/split_pair_batches.py": "7e657b233e78d324ad0e473671a256deb33145ce886694efde28be39c6dbc0f6",
@@ -111,7 +111,7 @@
     },
     "scripts/finalize_report.py": {
       "main": "97400a68784879d83fb20a2c5e7dd716dd5b0d88a9d13d64eac26143a2c38334",
-      "aat": "c4687a665504418619f259e6619eab782b477e8c846307dcd74c176d83db9668"
+      "aat": "b6a0f5b3c5c5aa2dcd8e8b412fd3737665f0d9d2a2852945ca94a94abc77d7d4"
     },
     "scripts/merge_issues.py": {
       "main": "6840d64124930ce5f4fd25ceffbc32bc28b41edf83d9f85fd152b999a86b7564",
