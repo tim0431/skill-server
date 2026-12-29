@@ -349,7 +349,7 @@ function buildCiteAdvice(s4,cc,s5){
     if(!grantMap[cty]||(isG&&!grantMap[cty].granted))grantMap[cty]={granted:isG,num};
   });
   const cands=[];
-  ['EP','JP','US'].forEach(cty=>{
+  ['JP','EP','US'].forEach(cty=>{
     const k=cty.toLowerCase();
     const hits=[],misses=[];
     rows.forEach(r=>{
