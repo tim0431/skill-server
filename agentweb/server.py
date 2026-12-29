@@ -499,7 +499,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(404, "任务不存在")
                 import oasuite
                 try:
-                    sel_f = [x for x in (qs.get('f') or []) if x]
+                    _zqs = parse_qs(urlsplit(self.path).query)
+                    sel_f = [x for x in (_zqs.get('f') or []) if x]
                     data = oasuite.bundle(row, CFG, _product_files, selected=sel_f or None)
                 except ValueError as e:
                     return self._err(409, str(e))
