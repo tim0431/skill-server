@@ -152,41 +152,217 @@ def _read_json(p):
 
 
 
+def _strip_md(text):
+    if not text:
+        return ""
+    out_lines = []
+    for ln in text.replace("\r\n", "\n").split("\n"):
+        s = ln.strip()
+        if re.fullmatch(r"[-*_]{3,}", s):
+            continue
+        ln = re.sub(r"^\s{0,3}#{1,6}\s+", "", ln)
+        ln = re.sub(r"\*\*(.+?)\*\*", r"\1", ln)
+        ln = re.sub(r"__(.+?)__", r"\1", ln)
+        ln = re.sub(r"`([^`]+)`", r"\1", ln)
+        out_lines.append(ln)
+    res = "\n".join(out_lines)
+    res = re.sub(r"\n{3,}", "\n\n", res).strip()
+    return res
+
+
+def _normalize_claims_for_diff(text):
+    t = _strip_md(text)
+    t = re.sub(r"^\s*权\s*利\s*要\s*求\s*书\s*\n+", "", t)
+    t = re.sub(r"(?m)^(\s*\d+)[、．]\s*", r"\1.", t)
+    lines = [ln.strip() for ln in t.split("\n")]
+    merged = []
+    for ln in lines:
+        if not ln:
+            if merged and merged[-1] != "":
+                merged.append("")
+            continue
+        if merged and merged[-1] != "" and not re.match(r"^\d+\.", ln) and not re.search(r"[。；：:]$", merged[-1]):
+            merged[-1] = merged[-1] + ln
+        else:
+            merged.append(ln)
+    return "\n".join(merged).strip()
+
+
+def _compute_diff_ops(orig_text, new_text):
+    import difflib
+    a = _normalize_claims_for_diff(orig_text)
+    b = _normalize_claims_for_diff(new_text)
+    if not a or not b:
+        return [["eq", b or a]]
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    ops = []
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            ops.append(["eq", b[j1:j2]])
+        elif tag == "delete":
+            ops.append(["del", a[i1:i2]])
+        elif tag == "insert":
+            ops.append(["ins", b[j1:j2]])
+        elif tag == "replace":
+            ops.append(["del", a[i1:i2]])
+            ops.append(["ins", b[j1:j2]])
+    return ops
+
+
+def _ops_to_tagged(ops):
+    parts = []
+    for op, txt in ops:
+        if op == "del":
+            parts.append(f"<del>{txt}</del>")
+        elif op == "ins":
+            parts.append(f"<ins>{txt}</ins>")
+        else:
+            parts.append(txt)
+    return "".join(parts)
+
+
+def _tagged_to_ops(tagged):
+    ops = []
+    pos = 0
+    for m in re.finditer(r"<(del|ins)>(.*?)</\1>", tagged, flags=re.S):
+        if m.start() > pos:
+            ops.append(["eq", tagged[pos:m.start()]])
+        ops.append([m.group(1), m.group(2)])
+        pos = m.end()
+    if pos < len(tagged):
+        ops.append(["eq", tagged[pos:]])
+    return ops or [["eq", tagged]]
+
+
 def _extract_s5_docs(out_dir):
     if not out_dir or not out_dir.is_dir():
         return []
-    priority = [
-        ("意见陈述", "意见陈述书"),
-        ("修改对照", "权利要求修改对照表"),
-        ("修改后的权利要求", "修改后的权利要求书"),
-        ("权利要求书", "权利要求书"),
-        ("答复", "答复意见"),
-        ("特征对比", "特征对比与论证"),
-    ]
     exclude = {"oa-text.md", "claims-text.md", "result.md"}
-    found = []
+    orig_claims = ""
+    ocp = out_dir / "claims-text.md"
+    if ocp.is_file():
+        try:
+            orig_claims = ocp.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
+    best = {}
     for p in sorted(out_dir.glob("*.md"), key=lambda x: x.stat().st_mtime, reverse=True):
         nm = p.name
-        if nm in exclude or nm.startswith(".") or "核对记录" in nm or "ledger" in nm.lower():
+        if nm in exclude or nm.startswith(".") or "核对记录" in nm or "ledger" in nm.lower() or "修改对照" in nm:
             continue
-        rank = None
-        label = p.stem
-        for i, (kw, lbl) in enumerate(priority):
-            if kw in nm:
-                rank = i
-                label = lbl
-                break
-        if rank is None:
+        kind = label = None
+        if "意见陈述" in nm or ("答复" in nm and "修改" not in nm):
+            kind, label = "statement", "意见陈述书"
+        elif "修改后的权利要求" in nm or "修改后权利要求" in nm:
+            kind, label = "claims", "修改后的权利要求书"
+        if not kind or kind in best:
             continue
         try:
-            txt = p.read_text(encoding="utf-8", errors="replace").strip()
+            raw = p.read_text(encoding="utf-8", errors="replace").strip()
         except OSError:
             continue
-        if not txt:
+        if not raw:
             continue
-        found.append((rank, nm, label, txt[:80000]))
-    found.sort(key=lambda x: (x[0], x[1]))
-    return [{"name": nm, "label": lbl, "text": txt} for _, nm, lbl, txt in found]
+        clean = _strip_md(raw)[:80000]
+        ja_file = out_dir / f"_ja_{p.stem}.txt"
+        ja_text = ""
+        if ja_file.is_file():
+            try:
+                ja_text = _strip_md(ja_file.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                pass
+        item = {"name": nm, "kind": kind, "label": label, "text": clean, "ja_text": ja_text}
+        if kind == "claims":
+            item["diff_ops"] = _compute_diff_ops(orig_claims, clean) if orig_claims else None
+            jdf = out_dir / f"_ja_diff_{p.stem}.json"
+            if jdf.is_file():
+                item["ja_diff_ops"] = _read_json(jdf)
+            else:
+                item["ja_diff_ops"] = None
+        best[kind] = item
+    return [best[k] for k in ("statement", "claims") if k in best]
+
+
+def translate_s5_doc(row, name, with_diff, cfg, username=""):
+    import sys, urllib.request
+    params = json.loads(row["params"] or "{}")
+    s5_cid = (params.get("children") or {}).get("S5")
+    if not s5_cid or not DOC_ID(s5_cid):
+        raise SuiteError("尚未生成 OA 辅助文档")
+    out_dir = Path(cfg["work_root"]) / s5_cid / "out"
+    docs = _extract_s5_docs(out_dir)
+    doc = next((d for d in docs if d["name"] == name), None)
+    if not doc:
+        raise SuiteError("未找到指定文档")
+    stem = Path(name).stem
+    if with_diff and doc["kind"] == "claims" and doc.get("diff_ops"):
+        cache_f = out_dir / f"_ja_diff_{stem}.json"
+        if cache_f.is_file():
+            cached = _read_json(cache_f)
+            if cached:
+                return {"ja_diff_ops": cached}
+        src_text = _ops_to_tagged(doc["diff_ops"])
+        sys_prompt = (
+            "你是资深中日专利代理师。请将以下带有修订标记的中文专利权利要求书忠实准确地翻译为规范的日本专利实务日语（特許請求の範囲）。\n"
+            "严格要求：\n"
+            "1. 保留原有的 <del>...</del>（删除部分）和 <ins>...</ins>（新增部分）标签，将标签内文字准确译为对应日文，不要丢弃或破坏标签配对。\n"
+            "2. 保留权利要求编号与段落结构。\n"
+            "3. 绝对不要输出 #、##、*、**、` 等任何 Markdown 符号，不要添加任何解释性前后缀。"
+        )
+    else:
+        cache_f = out_dir / f"_ja_{stem}.txt"
+        if cache_f.is_file():
+            cached = _strip_md(cache_f.read_text(encoding="utf-8", errors="replace"))
+            if cached:
+                return {"ja_text": cached}
+        src_text = doc["text"]
+        kind_desc = "专利意见陈述书（意見書）" if doc["kind"] == "statement" else "专利权利要求书（特許請求の範囲）"
+        sys_prompt = (
+            f"你是资深中日专利代理师。请将以下中文{kind_desc}忠实准确地翻译为地道规范的日本专利实务日语。\n"
+            "严格要求：\n"
+            "1. 保持原有条款、段落结构、编号与专有名词前后一致。\n"
+            "2. 绝对不要输出 #、##、*、**、` 等任何 Markdown 符号，不要添加任何解释性前后缀。"
+        )
+
+    if "/opt/skill-server" not in sys.path:
+        sys.path.insert(0, "/opt/skill-server")
+    import llm
+    c = llm.config()
+    uk = db.get_user_model_key(username) if username and hasattr(db, "get_user_model_key") else None
+    api_key = (uk.get("api_key") if isinstance(uk, dict) else "") or c.get("key") or ""
+    base_url = ((uk.get("base_url") if isinstance(uk, dict) else "") or c.get("base") or "https://api.deepseek.com").rstrip("/")
+    model = "deepseek-chat"
+    if not api_key:
+        raise SuiteError("未配置翻译模型密钥")
+
+    url = base_url if base_url.endswith("/chat/completions") else (base_url + "/chat/completions" if base_url.endswith("/v1") else base_url + "/v1/chat/completions")
+    payload = json.dumps({
+        "model": model,
+        "temperature": 0.1,
+        "messages": [
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": src_text[:30000]},
+        ],
+    }, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, method="POST", headers={
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        out = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+    except Exception as exc:
+        raise SuiteError(f"日文翻译调用失败：{exc}")
+    out = _strip_md(out)
+    if not out:
+        raise SuiteError("日文翻译返回为空")
+    if with_diff and doc["kind"] == "claims" and doc.get("diff_ops"):
+        ops = _tagged_to_ops(out)
+        cache_f.write_text(json.dumps(ops, ensure_ascii=False), encoding="utf-8")
+        return {"ja_diff_ops": ops}
+    cache_f.write_text(out, encoding="utf-8")
+    return {"ja_text": out}
 
 
 def _clean_cell_text(s):

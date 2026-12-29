@@ -105,6 +105,13 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .s5-doc-tab.on{background:#eef3ff;border-color:#93b4fb;color:#1d4ed8;font-weight:600}
 .s5-doc-actions{display:flex;gap:8px;align-items:center}
 .s5-doc-body{max-height:520px;overflow:auto;padding:16px 20px;border-radius:10px;border:1px solid #e1e8f7;background:#fbfcff;font-size:13.5px;line-height:1.8;color:#1e293b;white-space:pre-wrap;overflow-wrap:anywhere}
+.s5-doc-body del{color:#c62828;text-decoration:line-through;background:#fdecea;padding:0 2px;border-radius:3px}
+.s5-doc-body ins{color:#1565c0;text-decoration:underline;background:#e8f1ff;padding:0 2px;border-radius:3px}
+.s5-seg{display:inline-flex;border:1px solid #d5dff2;border-radius:8px;overflow:hidden;background:#fff}
+.s5-seg button{border:0;background:transparent;padding:5px 10px;font-size:12px;color:#475569;cursor:pointer;font-weight:500}
+.s5-seg button.on{background:#2f63f5;color:#fff}
+.s5-tog{padding:5px 11px;border-radius:8px;border:1px solid #d5dff2;background:#fff;color:#475569;font-size:12px;font-weight:500;cursor:pointer}
+.s5-tog.on{background:#fff4e5;border-color:#f59e0b;color:#b45309;font-weight:600}
 .s6-op-box{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .s6-op-box label{font-size:12.5px;font-weight:600;color:#334155}
 .s6-op-box textarea{width:100%;min-height:110px;border:1px solid #d5dff2;border-radius:10px;padding:10px 12px;font:13px/1.65 inherit;background:#fcfdff;resize:vertical}
@@ -480,16 +487,60 @@ function renderS5Chat(c){
   if(docs.length){
     if(!docs.some(d=>d.name===S5_DOC_TAB))S5_DOC_TAB=docs[0].name;
     const cur=docs.find(d=>d.name===S5_DOC_TAB)||docs[0];
-    S5_DOC_TEXT_CACHE=cur.text||'';
+    const isClaims=cur.kind==='claims';
+    const useDiff=isClaims&&S5_DOC_DIFF&&Array.isArray(cur.diff_ops)&&cur.diff_ops.length>0;
+    const lang=S5_DOC_LANG;
+    const renderOps=ops=>ops.map(([op,t])=>op==='del'?'<del>'+esc(t)+'</del>':(op==='ins'?'<ins>'+esc(t)+'</ins>':esc(t))).join('');
+    const opsToPlain=ops=>ops.filter(([op])=>op!=='del').map(([,t])=>t).join('');
+    let bodyHtml='',copyVal='';
+    if(lang==='ja'){
+      const key=cur.name+(useDiff?':diff':':clean');
+      const jaOps=useDiff?(S5_JA_DIFF_CACHE[cur.name]||cur.ja_diff_ops):null;
+      const jaTxt=!useDiff?(S5_JA_CACHE[cur.name]||cur.ja_text):'';
+      if(S5_TRANSLATING===key){
+        bodyHtml='<div class="cite-cmp-running"><span class="dot running"></span><span>正在翻译为日文专利规范表述…</span></div>';
+      }else if(useDiff&&jaOps){
+        bodyHtml=renderOps(jaOps);copyVal=opsToPlain(jaOps);
+      }else if(!useDiff&&jaTxt){
+        bodyHtml=esc(jaTxt);copyVal=jaTxt;
+      }else{
+        bodyHtml='<div class="hint">点击「日文」自动翻译。</div>';
+      }
+    }else{
+      if(useDiff){bodyHtml=renderOps(cur.diff_ops);copyVal=cur.text||'';}
+      else{bodyHtml=esc(cur.text||'');copyVal=cur.text||'';}
+    }
+    S5_DOC_TEXT_CACHE=copyVal;
+    S5_DOC_CUR_META={name:cur.name,label:cur.label,kind:cur.kind,useDiff,lang,hasDiff:isClaims&&Array.isArray(cur.diff_ops)&&cur.diff_ops.length>0};
     html+='<div class="s5-doc-box"><div class="s5-doc-head"><div class="s5-doc-tabs">'+
       docs.map(d=>'<button type="button" class="s5-doc-tab'+(d.name===cur.name?' on':'')+'" data-s5-doc="'+esc(d.name)+'">'+esc(d.label)+'</button>').join('')+
-      '</div><div class="s5-doc-actions"><button type="button" class="copy-btn" data-copy-s5doc="1">复制全文</button>'+
-      '<a class="copy-btn" style="text-decoration:none" href="/api/tasks/'+encodeURIComponent(c.id)+'/file/'+encodeURIComponent(cur.name)+'" download>下载</a></div></div>'+
-      '<div class="s5-doc-body">'+esc(cur.text||'')+'</div></div>';
+      '</div><div class="s5-doc-actions">'+
+      (isClaims&&cur.diff_ops?'<button type="button" class="s5-tog'+(S5_DOC_DIFF?' on':'')+'" data-s5-diff="1">'+(S5_DOC_DIFF?'✓ 显示修订标记':'显示修订标记')+'</button>':'')+
+      '<div class="s5-seg"><button type="button" class="'+(lang==='zh'?'on':'')+'" data-s5-lang="zh">中文</button><button type="button" class="'+(lang==='ja'?'on':'')+'" data-s5-lang="ja">日文</button></div>'+
+      '<button type="button" class="copy-btn" data-copy-s5doc="1">复制全文</button>'+
+      '<button type="button" class="copy-btn" data-dl-s5doc="1">下载</button></div></div>'+
+      '<div class="s5-doc-body">'+bodyHtml+'</div></div>';
   }
   return html;
 }
-let S5_DOC_TAB='',S5_DOC_TEXT_CACHE='',S6_OPINION_DRAFT=null;
+let S5_DOC_TAB='',S5_DOC_LANG='zh',S5_DOC_DIFF=false,S5_TRANSLATING='',S5_DOC_TEXT_CACHE='',S5_DOC_CUR_META=null,S6_OPINION_DRAFT=null;
+const S5_JA_CACHE={},S5_JA_DIFF_CACHE={};
+async function ensureS5Ja(s){
+  const m=S5_DOC_CUR_META;if(!m)return;
+  const needDiff=m.kind==='claims'&&S5_DOC_DIFF&&m.hasDiff;
+  const s5=(s.children||[]).find(x=>x.step==='S5');
+  const doc=s5&&(s5.s5_docs||[]).find(d=>d.name===m.name);
+  if(needDiff&&(S5_JA_DIFF_CACHE[m.name]||(doc&&doc.ja_diff_ops)))return;
+  if(!needDiff&&(S5_JA_CACHE[m.name]||(doc&&doc.ja_text)))return;
+  const key=m.name+(needDiff?':diff':':clean');
+  S5_TRANSLATING=key;LAST_SIG='';renderCards(s);
+  try{
+    const r=await api('/api/oa-suite/'+TID+'/translate-s5-doc',{name:m.name,with_diff:needDiff});
+    if(r.ja_text)S5_JA_CACHE[m.name]=r.ja_text;
+    if(r.ja_diff_ops)S5_JA_DIFF_CACHE[m.name]=r.ja_diff_ops;
+  }catch(x){alert('日文翻译失败：'+x.message);S5_DOC_LANG='zh';}
+  finally{S5_TRANSLATING='';LAST_SIG='';renderCards(s);}
+}
 function renderCards(s){
   const ch=s.children||[];
   $('progress').hidden=!ch.length;
@@ -498,7 +549,7 @@ function renderCards(s){
   $('zip-btn').href='/api/oa-suite/'+TID+'/zip';
   const activeAny=ch.some(c=>['queued','running'].includes(c.status)||(c.cite_compare&&c.cite_compare.status==='running'));
   const fin=!activeAny;
-  const sig=ACTIVE_TAB+'|'+S5_DOC_TAB+'|'+ch.map(c=>{
+  const sig=ACTIVE_TAB+'|'+S5_DOC_TAB+'|'+S5_DOC_LANG+'|'+S5_DOC_DIFF+'|'+S5_TRANSLATING+'|'+ch.map(c=>{
     const ml=((c.conversation&&c.conversation.messages)||[]).length;
     const s4l=c.s4_data?((c.s4_data.summary||'').length+':'+(c.s4_data.rows||[]).length):'';
     const ccs=c.cite_compare?(c.cite_compare.status+':'+(c.cite_compare.rows||[]).length+':'+(c.cite_compare.message||'')):'';const dsig=(c.s5_docs||[]).map(d=>d.name+':'+(d.text||'').length).join(';');return c.step+':'+c.status+':'+c.id+':'+ml+':'+s4l+':'+ccs+':'+dsig+':'+(c.pending_digest||'')+':'+(c.log_tail||'').length+':'+(c.files||[]).length+':'+(c.error||'');
@@ -557,9 +608,19 @@ function renderCards(s){
       '</section>';
   }).join('');
   // Copy summary button
-  $('cards').querySelectorAll('[data-s5-doc]').forEach(b=>b.addEventListener('click',()=>{S5_DOC_TAB=b.dataset.s5Doc;LAST_SIG='';renderCards(s);}));
+  $('cards').querySelectorAll('[data-s5-doc]').forEach(b=>b.addEventListener('click',async()=>{S5_DOC_TAB=b.dataset.s5Doc;LAST_SIG='';renderCards(s);if(S5_DOC_LANG==='ja')await ensureS5Ja(s);}));
+  const ddiff=$('cards').querySelector('[data-s5-diff]');
+  if(ddiff)ddiff.addEventListener('click',async()=>{S5_DOC_DIFF=!S5_DOC_DIFF;LAST_SIG='';renderCards(s);if(S5_DOC_LANG==='ja')await ensureS5Ja(s);});
+  $('cards').querySelectorAll('[data-s5-lang]').forEach(b=>b.addEventListener('click',async()=>{S5_DOC_LANG=b.dataset.s5Lang;LAST_SIG='';renderCards(s);if(S5_DOC_LANG==='ja')await ensureS5Ja(s);}));
   const dcopy=$('cards').querySelector('[data-copy-s5doc]');
   if(dcopy)dcopy.addEventListener('click',()=>copyText(S5_DOC_TEXT_CACHE,dcopy));
+  const ddl=$('cards').querySelector('[data-dl-s5doc]');
+  if(ddl&&S5_DOC_CUR_META)ddl.addEventListener('click',()=>{
+    const blob=new Blob([S5_DOC_TEXT_CACHE||''],{type:'text/plain;charset=utf-8'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=S5_DOC_CUR_META.label+(S5_DOC_LANG==='ja'?'_日文':'')+'.txt';
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+  });
   const cbtn=$('cards').querySelector('[data-copy-summary]');
   if(cbtn)cbtn.addEventListener('click',()=>copyText(SUMMARY_TEXT_CACHE,cbtn));
   const advBtn=$('cards').querySelector('[data-adv-oa]');

@@ -820,6 +820,21 @@ class Handler(BaseHTTPRequestHandler):
                 log_line('OASUITE-STEP user=%s id=%s step=%s child=%s' % (u['username'], row['id'], step, cid))
                 return self._json({'ok': True, 'step': step, 'id': cid})
 
+            m = re.match(r"^/api/oa-suite/([0-9a-f]{16})/translate-s5-doc$", p)
+            if m:
+                row = db.task_get(m.group(1))
+                if not row or row['kind'] != 'oasuite' or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                body = self._read_json(64 * 1024) or {}
+                name = str(body.get("name") or "").strip()
+                with_diff = bool(body.get("with_diff"))
+                import oasuite
+                try:
+                    res = oasuite.translate_s5_doc(row, name, with_diff, CFG, username=u["username"])
+                except ValueError as e:
+                    return self._err(400, str(e))
+                return self._json({"ok": True, **res})
+
             m = re.match(r"^/api/oa-suite/([0-9a-f]{16})/retry-compare$", p)
             if m:
                 row = db.task_get(m.group(1))
