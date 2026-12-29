@@ -597,11 +597,14 @@ _TASK_ORDER = (" ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'queued' THEN 1
                "WHEN 'paused' THEN 2 ELSE 3 END, created DESC ")
 
 
+_HIDE_SUITE_CHILD = ' (params IS NULL OR params NOT LIKE "%\"suite_parent\"%") '
+
+
 def task_list(username=None, limit=100):
     if username:
-        return q("SELECT * FROM tasks WHERE username=?" + _TASK_ORDER + "LIMIT ?",
+        return q("SELECT * FROM tasks WHERE username=? AND" + _HIDE_SUITE_CHILD + _TASK_ORDER + "LIMIT ?",
                  (username, limit))
-    return q("SELECT * FROM tasks" + _TASK_ORDER + "LIMIT ?", (limit,))
+    return q("SELECT * FROM tasks WHERE" + _HIDE_SUITE_CHILD + _TASK_ORDER + "LIMIT ?", (limit,))
 
 
 TASK_STATUSES = frozenset(("queued", "running", "paused", "done", "failed", "canceled", "blocked"))
