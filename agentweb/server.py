@@ -499,7 +499,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(404, "任务不存在")
                 import oasuite
                 try:
-                    data = oasuite.bundle(row, CFG, _product_files)
+                    sel_f = [x for x in (qs.get('f') or []) if x]
+                    data = oasuite.bundle(row, CFG, _product_files, selected=sel_f or None)
                 except ValueError as e:
                     return self._err(409, str(e))
                 case = re.sub(r'[^0-9A-Za-z_-]', '', json.loads(row['params'] or '{}').get('case_no') or '') or row['id']

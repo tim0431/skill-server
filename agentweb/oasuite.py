@@ -776,8 +776,9 @@ def start_step(row, step, cfg, apply_chat, jobs_submit, log_line, hint='', opini
 
 
 # ----------------------------------------------------------------- 打包
-def bundle(row, cfg, product_files):
+def bundle(row, cfg, product_files, selected=None):
     params = json.loads(row['params'] or '{}')
+    sel = set(selected) if selected else None
     buf = io.BytesIO()
     count = 0
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
@@ -794,6 +795,8 @@ def bundle(row, cfg, product_files):
             for f in product_files(res.get('files') or [], 'skill', sid):
                 name = str(f.get('name') or '')
                 if not SAFE_NAME.fullmatch(name) or name.startswith('.'):
+                    continue
+                if sel is not None and f"{step}/{name}" not in sel:
                     continue
                 p = (base / name).resolve()
                 try:

@@ -115,6 +115,19 @@ html.embed .rail,html.embed header{display:none!important}html.embed main{margin
 .s6-op-box{display:flex;flex-direction:column;gap:6px;margin-top:4px}
 .s6-op-box label{font-size:12.5px;font-weight:600;color:#334155}
 .s6-op-box textarea{width:100%;min-height:110px;border:1px solid #d5dff2;border-radius:10px;padding:10px 12px;font:13px/1.65 inherit;background:#fcfdff;resize:vertical}
+.dl-card{margin-top:18px;border:1px solid #e2e8f4;border-radius:14px;background:#fff;padding:16px 20px}
+.dl-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid #edf2fa}
+.dl-head-left{display:flex;align-items:center;gap:14px}
+.dl-title{font-size:14.5px;font-weight:600;color:#1f2d45}
+.dl-all{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#475569;cursor:pointer;user-select:none}
+.dl-list{display:flex;flex-direction:column;divide-y:1px solid #edf2fa}
+.dl-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid #f1f5fb;font-size:13px;color:#1e293b}
+.dl-row:last-child{border-bottom:0}
+.dl-row label{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
+.dl-tag{flex:none;padding:2px 8px;border-radius:6px;background:#eef3ff;color:#2c52b5;font-size:11.5px;font-weight:500}
+.dl-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dl-one{flex:none;font-size:12px;color:#2f63f5;text-decoration:none}
+.dl-one:hover{text-decoration:underline}
 
 
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
@@ -226,7 +239,7 @@ function uiText(value){
     <section class="step-section" id="progress" hidden>
       <div class="suite-tabs" id="suite-tabs" role="tablist"></div>
       <div class="step-stack" id="cards"></div>
-      <div class="step-actions-bar"><a class="submit" id="zip-btn" href="#" style="text-decoration:none;display:none">打包下载全部交付件</a></div>
+      <section class="dl-card" id="dl-card" hidden></section>
     </section>
   </div>
 </main>
@@ -541,12 +554,48 @@ async function ensureS5Ja(s){
   }catch(x){alert('日文翻译失败：'+x.message);S5_DOC_LANG='zh';}
   finally{S5_TRANSLATING='';LAST_SIG='';renderCards(s);}
 }
+const DL_SEL=new Set();let DL_KNOWN=new Set();
+function renderDlList(ch){
+  const box=$('dl-card');if(!box)return;
+  const items=[];
+  ch.forEach(c=>{(c.files||[]).forEach(f=>{
+    const key=c.step+'/'+f.name;
+    items.push({key,step:c.step,label:c.label,cid:c.id,name:f.name});
+    if(!DL_KNOWN.has(key)){DL_KNOWN.add(key);DL_SEL.add(key);}
+  });});
+  if(!items.length){box.hidden=true;return;}
+  box.hidden=false;
+  const curKeys=new Set(items.map(i=>i.key));
+  for(const k of Array.from(DL_SEL)){if(!curKeys.has(k))DL_SEL.delete(k);}
+  const allOn=items.length>0&&items.every(i=>DL_SEL.has(i.key));
+  const cnt=items.filter(i=>DL_SEL.has(i.key)).length;
+  box.innerHTML='<div class="dl-head"><div class="dl-head-left"><span class="dl-title">交付件下载</span>'+
+    '<label class="dl-all"><input type="checkbox" id="dl-all-cb"'+(allOn?' checked':'')+'> 全选（'+cnt+'/'+items.length+'）</label></div>'+
+    '<button type="button" class="start-btn" id="dl-zip-go"'+(cnt?'':' disabled')+'>打包下载所选（'+cnt+' 项）</button></div>'+
+    '<div class="dl-list">'+items.map(i=>'<div class="dl-row"><label><input type="checkbox" data-dl-key="'+esc(i.key)+'"'+(DL_SEL.has(i.key)?' checked':'')+'>'+
+      '<span class="dl-tag">'+esc(i.label)+'</span><span class="dl-name">'+esc(i.name)+'</span></label>'+
+      '<a class="dl-one" href="/api/tasks/'+encodeURIComponent(i.cid)+'/file/'+encodeURIComponent(i.name)+'" download>单独下载</a></div>').join('')+
+    '</div>';
+  const allCb=$('dl-all-cb');
+  if(allCb)allCb.addEventListener('change',()=>{
+    if(allCb.checked)items.forEach(i=>DL_SEL.add(i.key));else DL_SEL.clear();
+    renderDlList(ch);
+  });
+  box.querySelectorAll('[data-dl-key]').forEach(cb=>cb.addEventListener('change',()=>{
+    if(cb.checked)DL_SEL.add(cb.dataset.dlKey);else DL_SEL.delete(cb.dataset.dlKey);
+    renderDlList(ch);
+  }));
+  const go=$('dl-zip-go');
+  if(go)go.addEventListener('click',()=>{
+    const sel=items.filter(i=>DL_SEL.has(i.key));if(!sel.length)return;
+    const qs=sel.map(i=>'f='+encodeURIComponent(i.key)).join('&');
+    location.href='/api/oa-suite/'+TID+'/zip?'+qs;
+  });
+}
 function renderCards(s){
   const ch=s.children||[];
   $('progress').hidden=!ch.length;
-  const anyFiles=ch.some(c=>(c.files||[]).length);
-  $('zip-btn').style.display=anyFiles?'':'none';
-  $('zip-btn').href='/api/oa-suite/'+TID+'/zip';
+  renderDlList(ch);
   const activeAny=ch.some(c=>['queued','running'].includes(c.status)||(c.cite_compare&&c.cite_compare.status==='running'));
   const fin=!activeAny;
   const sig=ACTIVE_TAB+'|'+S5_DOC_TAB+'|'+S5_DOC_LANG+'|'+S5_DOC_DIFF+'|'+S5_TRANSLATING+'|'+ch.map(c=>{
