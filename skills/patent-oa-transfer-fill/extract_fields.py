@@ -246,7 +246,20 @@ def extract_oa(oa_path):
         k = (it['法条'], it['理由'], _claim_set(it['权利要求']))
         if k not in _seen:
             _seen.add(k); _uniq.append(it)
-    oa['结论性意见'] = _uniq
+    # 950c：同一法条+同一理由下，正文分项小标题（如权1、权2-3）若为总述（如权1-3）的真子集，去掉重复子集行
+    _by_lr = {}
+    for it in _uniq:
+        cs = _claim_set(it['权利要求'])
+        if cs:
+            _by_lr.setdefault((it['法条'], it['理由']), []).append(cs)
+    _filtered = []
+    for it in _uniq:
+        cs = _claim_set(it['权利要求'])
+        others = _by_lr.get((it['法条'], it['理由']), [])
+        if cs and any(cs < o for o in others):
+            continue
+        _filtered.append(it)
+    oa['结论性意见'] = _filtered
 
     # 审查员（中文姓名 2-3 字）
     m = re.search(r'审查员[：:]([\u4e00-\u9fa5]{2,4}?)(?=联系电话|电话|审查部门|[^\u4e00-\u9fa5]|$)', joined)

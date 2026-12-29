@@ -28,9 +28,18 @@ from collections import defaultdict
 from pathlib import Path
 
 
+_REF_NUM_RE = re.compile(r'[（(]\s*[0-9A-Za-z]+(?:\s*[、,，\-～~]\s*[0-9A-Za-z]+)*\s*[）)]')
+
+
+def _strip_ref_nums(s):
+    """6a7d：剥掉括号附图标记，如 (110)、（100a）、(10、20)，避免干扰母案比对。"""
+    return _REF_NUM_RE.sub('', s)
+
+
 def norm(s):
-    """措辞归一：全半角、空白、「所述/该/上述/前述」、常见量词与连接词、标点、波浪号写法。"""
+    """措辞归一：全半角、附图标记、空白、「所述/该/上述/前述」、常见量词与连接词、标点、波浪号写法。"""
     s = unicodedata.normalize('NFKC', str(s or ''))
+    s = _strip_ref_nums(s)
     s = re.sub(r'\s+', '', s)
     s = re.sub(r'[〜~∼]', '～', s)
     s = re.sub(r'(所述|上述|前述|该|其中|并且|而且|以及|其还具备|还具备|其具备|具备|包括|包含|一个以上的|1个以上的|各自的|各自|多个|各个|各|一种)(?!此)', '', s)
@@ -74,6 +83,7 @@ def num_tokens(s):
     s = re.sub(r'[〜~∼]', '～', s)
     s = re.sub(r'权利要求\s*\d+(?:\s*[至或和、~～-]\s*\d+)*', '', s)
     s = re.sub(r'第\s*\d+', '', s)
+    s = _strip_ref_nums(s)
     s = re.sub(r'[A-Za-z]+\(\d+\)', '', s)
     out = []
     for m in _NUMTOK.finditer(s):
@@ -219,7 +229,8 @@ def extract_features(claim_text):
             out[-1] = out[-1] + '，' + p
         else:
             out.append(p)
-    return [f for f in out if len(norm(f)) >= 5 and not re.match(r'^(根据|如|按照)?权利要求\s*\d+', f)]
+    _FUNC_FRAG = re.compile(r'^(?:也|还|均|都|已|被|可|可以|能够)?(?:得到|被)?(?:满足|成立|实现|完成|限定|设置|配置|如上所述|如下所示|由此|从而|进而|因此|并且|而且)+$')
+    return [f for f in out if len(norm(f)) >= 5 and not _FUNC_FRAG.match(norm(f)) and not re.match(r'^(根据|如|按照)?权利要求\s*\d+', f)]
 
 
 def bigrams(s):

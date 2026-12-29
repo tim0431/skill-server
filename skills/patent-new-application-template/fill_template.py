@@ -608,9 +608,14 @@ def parse_source(src):
                 _fb_claim_el = _c
         if _fb_claim_el is None:
             # 1ca9：「1.火力发电系统」不以「一种」开头：取第一条「N.根据/如权利要求1…」之前最后一个「1.」段
+            # c2ab：也兼容从属权项引用句在末尾/段中（如「根据权利要求1所述的…，其中，」）及「1、」独占一段
             _dep = next((_i for _i, _c in enumerate(_ps) if re.match(
                 r'^[0-9０-９]+\s*[、.．]\s*(?:根据|如|按照|依据)?\s*权利要求\s*[1１](?![0-9０-９])',
                 get_text(_c).strip())), None)
+            if _dep is None:
+                _dep = next((_i for _i, _c in enumerate(_ps) if re.search(
+                    r'(?:根据|如|按照|依据)\s*权利要求\s*[1１](?![0-9０-９])',
+                    get_text(_c).strip())), None)
             if _dep is not None:
                 _one = [_i for _i in range(_dep)
                         if re.match(r'^[1１]\s*[、.．](?![0-9０-９])', get_text(_ps[_i]).strip())]
