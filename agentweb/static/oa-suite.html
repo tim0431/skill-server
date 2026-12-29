@@ -615,10 +615,10 @@ function renderDlList(ch){
   const cnt=items.filter(i=>DL_SEL.has(i.key)).length;
   box.innerHTML='<div class="dl-head"><div class="dl-head-left"><span class="dl-title">交付件下载</span>'+
     '<label class="dl-all"><input type="checkbox" id="dl-all-cb"'+(allOn?' checked':'')+'> 全选（'+cnt+'/'+items.length+'）</label></div>'+
-    '<button type="button" class="start-btn" id="dl-zip-go"'+(cnt?'':' disabled')+'>打包下载所选（'+cnt+' 项）</button></div>'+
+    '<button type="button" class="start-btn" id="dl-zip-go"'+(cnt?'':' disabled')+'>打包下载</button></div>'+
     '<div class="dl-list">'+items.map(i=>'<div class="dl-row"><label><input type="checkbox" data-dl-key="'+esc(i.key)+'"'+(DL_SEL.has(i.key)?' checked':'')+'>'+
       '<span class="dl-tag">'+esc(i.label)+'</span><span class="dl-name">'+esc(i.name)+'</span></label>'+
-      '<a class="dl-one" href="/api/tasks/'+encodeURIComponent(i.cid)+'/file/'+encodeURIComponent(i.name)+'" download>单独下载</a></div>').join('')+
+      '<a class="dl-one" href="/api/tasks/'+encodeURIComponent(i.cid)+'/file/'+encodeURIComponent(i.name)+'" download>下载</a></div>').join('')+
     '</div>';
   const allCb=$('dl-all-cb');
   if(allCb)allCb.addEventListener('change',()=>{
