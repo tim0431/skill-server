@@ -34,6 +34,9 @@ RE_MIX_KATAKANA_KANJI = re.compile(r'[ァ-ヶー]{2,}[\u4e00-\u9fff]{1,8}')
 # 混合词：汉字 + 片假名（如 操作パネル、前面パネル、開閉部）
 RE_MIX_KANJI_KATAKANA = re.compile(r'[\u4e00-\u9fff]{1,8}[ァ-ヶー]{2,}')
 
+# 字母前缀复合词（如 X線診断装置、X線管、LED素子、CT画像）
+RE_ALPHA_CJK = re.compile(r'(?<![A-Za-z0-9Ａ-Ｚａ-ｚ０-９])[A-Za-zＡ-Ｚａ-ｚ]{1,6}[\u4e00-\u9fffァ-ヶー]{1,8}')
+
 # 英文/数字标记：连续大写英文（2+）、或 "図/式/数" + 数字、或数字+字母附图标记
 # 注意：纯数字（如 15、523）不应作为独立术语
 RE_ALPHANUM = re.compile(
@@ -248,7 +251,7 @@ def extract_symbol_definitions(text: str) -> list[dict]:
     # 模式：术语后紧跟全角/半角数字，如 ボタンホルダ５７、フレーム５１、貫通孔５２－３
     # 注意：数字后可能有 "－数字" 如 ５２－３，需要把主数字和子数字一起捕获
     pattern_joint = re.compile(
-        r'([\u4e00-\u9fffァ-ヶー]{2,})'  # 术语（汉字/片假名）
+        r'((?:[A-Za-zＡ-Ｚａ-ｚ]{1,6})?[\u4e00-\u9fffァ-ヶー]{2,}|[A-Za-zＡ-Ｚａ-ｚ]{1,4}[\u4e00-\u9fffァ-ヶー]{1,})'  # 术语（含 X線管 等字母前缀复合词）
         r'([0-9０-９]{1,3})'               # 主数字
         r'(?:[-－]\s*[0-9０-９]{1,3})?'   # 可选的子数字（如 52-3）
     )
@@ -360,8 +363,17 @@ def extract_from_japanese(text: str, translation_text: str = '') -> list[dict]:
             add_candidate(candidates, seen, term, '', '部件结构/技术主体',
                           score_katakana(term), 'rule:katakana')
 
+    # 5.5 字母前缀复合技术词（如 X線診断装置、X線管、LED素子）
+    for m in RE_ALPHA_CJK.finditer(text):
+        term = m.group()
+        if term not in seen and len(term) >= 2:
+            add_candidate(candidates, seen, term, '', '部件结构/技术主体', 'HIGH', 'rule:alpha_cjk')
+
     # 6. 汉字技术词（2-10字）
     for m in RE_KANJI_TECH.finditer(text):
+        # 紧接在字母前缀后的残片（如 X線診断装置 中的 線診断装置）不单独收录
+        if m.start() > 0 and re.match(r'[A-Za-zＡ-Ｚａ-ｚ]', text[m.start() - 1]):
+            continue
         term = m.group()
         if term in seen:
             continue

@@ -331,6 +331,7 @@ def check_deterministic_disposition(ws, agents, violations):
     recs = {}
     rec_locs_typed = {}   # (scope, ctype) -> set of ints
     rec_locs_any = {}     # scope -> set of ints
+    rec_types_by_scope = {}  # scope -> list of (check_type, loc, reason)
     rp = ws / "_det_dispositions.json"
     if rp.exists():
         try:
@@ -339,7 +340,9 @@ def check_deterministic_disposition(ws, agents, violations):
                 sc_r = str(r.get("scope") or "spec")
                 loc_r = str(r.get("location") or "").strip()
                 ct_r = str(r.get("check_type") or "").strip()
-                recs[(sc_r, loc_r, ct_r)] = r.get("reason") or ""
+                rsn_r = str(r.get("reason") or "")
+                recs[(sc_r, loc_r, ct_r)] = rsn_r
+                rec_types_by_scope.setdefault(sc_r, []).append((ct_r, loc_r, rsn_r))
                 exp_r = _expand_loc_set(loc_r)
                 if exp_r:
                     rec_locs_any.setdefault(sc_r, set()).update(exp_r)
@@ -367,7 +370,18 @@ def check_deterministic_disposition(ws, agents, violations):
             ctype = str(r.get("check_type") or "").strip()
             stats["total"] += 1
             loc_set = _expand_loc_set(loc)
-            if ((scope, loc, ctype) in recs
+            _is_whole_doc = (not loc_set) and (loc in ("", "-", "—", "–", "all", "全文", "全篇"))
+            _whole_doc_ok = False
+            if _is_whole_doc:
+                for _ct_r, _loc_r, _rsn_r in rec_types_by_scope.get(scope, []):
+                    if _loc_r in ("-", "—", "–", "all", "全文", "全篇"):
+                        _whole_doc_ok = True; break
+                    if ctype and (_ct_r == ctype or ctype in _ct_r or _ct_r in ctype):
+                        _whole_doc_ok = True; break
+                    if ctype == "family_seq" and any(k in (_ct_r + " " + _rsn_r) for k in ("family", "家族", "序列", "连贯", "编号")):
+                        _whole_doc_ok = True; break
+            if (_whole_doc_ok
+                    or (scope, loc, ctype) in recs
                     or (scope, loc) in {(s_, l_) for s_, l_, _ in recs}
                     or (loc_set and (loc_set & rec_locs_typed.get((scope, ctype), set())
                                      or loc_set & rec_locs_any.get(scope, set())))):

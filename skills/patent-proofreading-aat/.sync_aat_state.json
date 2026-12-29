@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-29T01:57:58+00:00",
+  "updated_at": "2026-12-29T03:22:48+00:00",
   "shared_count": 101,
   "files": {
     "assets/report_template.html": "3742f8f9529cfe8c063978cdee653dbebb5c00741e7dd4c32368ed37f172d840",
@@ -57,7 +57,7 @@
     "scripts/docx_to_text_subsup.py": "a0f4088e26cd86a929906fca6719a1892e6f82cd23ba420e2027a0c43142bf40",
     "scripts/emit_issues.py": "421916a57280d69e63ae9b58ae97bd69bcdf84bfa22c2fb361ece86c0c286260",
     "scripts/extract_candidates_en.py": "9d905e2c9f247d7eae18162886a95db7084f95cd5452f84c1e8004a653f3ffae",
-    "scripts/extract_candidates_ja.py": "c92e30066b3764b80236d0757c8b5a0c2cc0545b6b87e5ee6e6cb51069a64f00",
+    "scripts/extract_candidates_ja.py": "806e14bcd226a04843284afc514ddea217b3ebb591540db1bb1d1bf9b7ef3130",
     "scripts/extract_candidates_llm.py": "1dda612325077c4497a8f7ec22da76176c3f9c6adaca7b82b51ce98344660965",
     "scripts/extract_candidates_zh.py": "545c66fc5aacbecf959ff6acdca4456b9b20c28457d24a30bc4c87841664d3a8",
     "scripts/fill_revisions.py": "d2190c0f7004905b91a2ca1a7abe9246faf8b2c4aae06a220e21d293a90872dd",
@@ -71,7 +71,7 @@
     "scripts/langpairs.py": "da09985b6a2e0604dd26a8061a3e5a80b8907f9354fe729f9ffa8b83c4f19df0",
     "scripts/merge_pair_verdicts.py": "6302c0057c3b1fa2f5da930306c57f9fd58e7ab2ca9f4e651fee611aa1d2c25b",
     "scripts/oa_numbering.py": "07a20c69a477bb2705a2d66da8b27d7ba09e9941974d67eb9cfcb6ead89125ff",
-    "scripts/para_mark.py": "65a1928fffd7a45f215850f23d1e535f6837ca0766c548dbb9a67105b9125ad6",
+    "scripts/para_mark.py": "5ddd7f85a4abfcfc7b5ba8470d69b220c233afcfcaa88e5c4d71fa0aaf9a1b81",
     "scripts/pattern_merge.py": "994c7e6fbe3f4b3c096ffa66c8b4654ed23b5ab8717449896a2b4339d8318ded",
     "scripts/pattern_rules.py": "fb063e6119c72cb60e83ceb888edfcfa525529fcb892aabb62e7f2dca60440eb",
     "scripts/pre_scan.py": "67fb12bc5acc0ef515508a9db6cd996e98e92820862c9afc1e383dae0e894e75",
@@ -88,7 +88,7 @@
     "scripts/score_candidates.py": "b6913d4ef5c1aacdf4f85dc56a867d6c21d0ae255e665690f3dc892b5bb82ca0",
     "scripts/score_collocations.py": "cc242cf42ab80986dc04b4b576aa612e0e0c3b4f231b20ef428f7cc49be81fd3",
     "scripts/scorer_v2_model.json": "1dc98a0c355a7d0f4b48addd9e8eec9b85f1379209d8029eba5a18d371d400e3",
-    "scripts/selftest_pipeline.py": "148196b57fc96b6b8c2c2c5d8d727438678841125abd85b13ecccace0ea8688c",
+    "scripts/selftest_pipeline.py": "ecc436349fd0ea747f446c7b3766319a78674bd908bbbdf2bf8f9e91115e62b7",
     "scripts/slim_terminology.py": "1ffe27cf5ac5529748aa50be10bf90818598fa6c55d9767beb04750bed8f5175",
     "scripts/source_guard.py": "c367e41e8050effe83bf38a1a9df22847bad55886d3a93505925c1e76b5fe4d8",
     "scripts/split_pair_batches.py": "7e657b233e78d324ad0e473671a256deb33145ce886694efde28be39c6dbc0f6",
@@ -100,7 +100,7 @@
     "scripts/test_template_render.py": "5b435418c99799b219645276c19cec048a3e6a0222d2effe16dd3a9c3dccd86e",
     "scripts/textnorm.py": "fa0fbab21569b6d4b8db1f6837b7a009ad4dc6e4a53b1024d8956c7de3df2e2e",
     "scripts/update_terminology.py": "f1686aa50980ad8d3b3e1978736755545d9f1e91a2be17daa82d9af9a900ded0",
-    "scripts/verify_coverage.py": "fbdba32d29c198eb21ab894bb25a603e5ac90e600d6f37c0949b196b2b5c5468",
+    "scripts/verify_coverage.py": "383394b78559388d455be5c34623bf2c1fa00d4f7489b68750ce403915ed014d",
     "scripts/verify_src_text.py": "598025fccd98542517f579f9d6836fd4694dd9f2740dc779381f5c21b8ff7734",
     "scripts/verify_src_text_oa.py": "6d916b3db5fa36f80d12fe624a5cdb0a5a9b7d1797340f52284c6e40d52c6350"
   },

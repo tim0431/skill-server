@@ -1205,6 +1205,54 @@ def _():
     assert len(by_p.get(10, [])) == 0 and len(by_p.get(20, [])) == 1, by_p
 
 
+
+@case('batch3-1：无段号稿「图1是表示…的图。」完整句正常分段，不吞成巨段')
+def _():
+    import para_mark
+    txt = (
+        '附图说明\n'
+        '图1是表示本发明第一实施方式的立体图。\n'
+        '图2是表示本发明第二实施方式的剖面图。\n'
+        '图3\n'
+        '图3表示另一示例的平面图。\n'
+    )
+    u = para_mark.autonumber_units(txt)
+    # 完整句 图1/图2 各成一段；无句末标点的短标题行「图3」与下一行合并
+    assert len(u) == 3, u
+    assert '图1是' in u[0] and '图2是' not in u[0], u
+    assert '图2是' in u[1] and '图3' not in u[1], u
+    assert '图3' in u[2] and '另一示例' in u[2], u
+
+
+@case('batch3-2：日文术语提取保留字母前缀（X線診断装置/X線管不截成残片）')
+def _():
+    import extract_candidates_ja as ecj
+    txt = '【0001】本実施形態のX線診断装置10は、X線管11とLED素子20とを備える。'
+    cands = ecj.extract_from_japanese(txt)
+    terms = {c['original'] for c in cands}
+    assert 'X線診断装置' in terms and 'X線管' in terms and 'LED素子' in terms, terms
+    assert '線診断装置' not in terms, terms
+
+
+@case('batch3-3：覆盖核销支持整篇级位置「-」（family_seq）按范围与类型匹配')
+def _():
+    import verify_coverage as vc
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        (td / '_deterministic_checks_spec.csv').write_text(
+            'check_type,scope,location,severity,detail\n'
+            'family_seq,spec,-,B,图号序列跳号\n',
+            encoding='utf-8',
+        )
+        (td / '_det_dispositions.json').write_text(
+            json.dumps([{'scope': 'spec', 'location': '63-84', 'check_type': 'family_seq', 'reason': '原文即如此'}], ensure_ascii=False),
+            encoding='utf-8',
+        )
+        viols = []
+        st = vc.check_deterministic_disposition(td, [], viols)
+        assert st['undisposed'] == 0 and not viols, (st, viols)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

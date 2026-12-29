@@ -226,7 +226,9 @@ def autonumber_units(text):
                 buf = []
             continue
         buf.append(s)
-        if _STRUCT_HEAD.match(s) or _BARE_WRAP.match(s):
+        # 仅无句末标点的短标题式结构行（如单独一行「图1」「Fig. 1」「表1 组成」）不断段；
+        # 「图1是表示…的图。」这类以句末标点收尾的完整句必须正常断段，防 11 行附图说明并成巨段致对齐漂移
+        if (_STRUCT_HEAD.match(s) and not s.endswith(_END_PUNCT)) or _BARE_WRAP.match(s):
             continue
         if s.endswith(_END_PUNCT):
             units.append("\n".join(buf))
