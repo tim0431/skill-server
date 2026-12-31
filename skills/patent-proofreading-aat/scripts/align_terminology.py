@@ -291,7 +291,7 @@ def _is_head_of(t, t2):
     return not (re.fullmatch(r'[ァ-ヿ]', t[0]) and re.fullmatch(r'[ァ-ヿー]', prev))
 
 
-def review_flags(decided):
+def review_flags(decided, trans_lang='zh'):
     """不该直接标「确定」的条目 -> 原因。
     1e05：模型对齐只有 1 处、没有第二处印证，可能是误译本身（カタストロフィック→过氧化氢）。
     6d26：复合词译法不含上位词的译法（コア→铁芯 与 励磁コア→励磁芯），各路会按两条方向相反地改。"""
@@ -299,6 +299,9 @@ def review_flags(decided):
     for t, r in decided.items():
         if r.get('by') == '模型对齐' and r.get('n', 0) <= 1:
             flags[t] = ('仅1处', '只出现 1 次，表内译法就是本案译文的写法，没有第二处印证，不代表译法已确认，按原文核对')
+        elif trans_lang != 'zh' and r.get('by') == '模型对齐' and r.get('n', 0) <= 2:
+            # 5514：外译方向（如 zh>ja）无外部术语表印证时，仅 2 次模型对齐易把偶发误译（如「向专利局提交的→特許庁」）锁死为确定术语
+            flags[t] = ('待核', '外译方向仅模型对齐 %d 次且无术语表印证，可能含语境差异或偶发误译，按原文核对，不作锁定术语' % r.get('n', 0))
     for t2, r2 in decided.items():
         for t, r in decided.items():
             # 上位词限片假名词或 3 字以上（「可能」「方向」「以降」这类两字后缀在中文里常改写，不比）；
@@ -471,7 +474,7 @@ def build(d, candidates=None, out=None, chat=None, workers=40, log=print):
         decided[t] = {'zh': win, 'n': len(vs[win]), 'by': '用户术语表' if win in pref else '模型对齐',
                       'votes': {v: us for v, us in vs.items() if v != win}}
 
-    flags = review_flags(decided)
+    flags = review_flags(decided, trans_lang=trans_lang)
     rows = sorted(decided.items(), key=lambda x: (-x[1]['n'], x[0]))
     lines = ['| 原文 | 译文 | 状态 | 备注 |', '|------|------|------|------|']
     for t, r in rows:

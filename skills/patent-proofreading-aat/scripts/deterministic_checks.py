@@ -54,7 +54,7 @@ _SUBSUP_CHARS = (
 )
 _SUBSUP_RE = re.compile(f"[{_SUBSUP_CHARS}]")
 _SPACED_UNIT_SUP = re.compile(r"(?<![A-Za-zＡ-Ｚａ-ｚ])[cmkμµｃｍｋ]?[mｍ][ 　]([２３23])(?![0-9０-９．.,，])")
-_MARKER_RE = re.compile(r"[_^]\{[A-Za-z0-9Ａ-Ｚａ-ｚ０-９]+\}")
+_MARKER_RE = re.compile(r"[_^]\{[A-Za-z0-9Ａ-Ｚａ-ｚ０-９+\-=−()（）]+\}")
 
 # 编号家族：家族名 → (日文/原文模式, 中文译文模式)
 FAMILIES = [
@@ -131,7 +131,7 @@ _CN_UNIT = {"十": 10, "百": 100, "千": 1000}
 _CN_ORDINAL_RE = re.compile(r"第([零〇一二两三四五六七八九十百千]+)")
 # 消耗式匹配「数字+量词」，便于精确排除「一种」这一中文专利冠词式固定表达
 _CN_MEASURE_RE = re.compile(
-    r"([零〇一二两三四五六七八九十百千]+)(次(?!元)|[个回周种层圈条只张面点度位名台部件根段块枚])"  # 「三次元」是构词（三维），不是「三次」
+    r"([零〇一二两三四五六七八九十百千]+)(次(?!元)|[个回周种层圈条只张面点度位名台部件根段块枚相极轴端侧边路级通维元重向方者半组对步排行列孔槽口齿])"  # 6a6e：含三相/两相/两极/两端等专利常用数词
 )
 
 
@@ -327,16 +327,32 @@ def subsup_count(text: str) -> int:
     return len(_MARKER_RE.findall(text)) + len(_SUBSUP_RE.findall(text))
 
 
-def subsup_marks(text: str):
-    """上下标标记的多重集（v4.6.6 / P0-5）。
+_UNI_SUB_MAP = str.maketrans("₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ", "0123456789+-=()aehijklmnoprstuvx")
+_UNI_SUP_MAP = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ", "0123456789+-=()abcdefghijklmnoprstuvwxyz")
+_UNI_SUB_RUN_RE = re.compile(r"[₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ]+")
+_UNI_SUP_RUN_RE = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ᵃᵇᶜᵈᵉᶠᵍʰⁱʲᵏˡᵐⁿᵒᵖʳˢᵗᵘᵛʷˣʸᶻ]+")
 
-    旧实现只返回个数：`x²` 在 A 处写丢、B 处多写一个 `²`，数量相等即静默通过。
-    这里返回 Counter，既比数量也比内容。
-    """
-    c = Counter(unicodedata.normalize("NFKC", m) for m in _MARKER_RE.findall(text))
-    c.update(_SUBSUP_RE.findall(text))
+
+def _canon_marker(m: str) -> str:
+    s = unicodedata.normalize("NFKC", m).strip()
+    if s.startswith("_{") and s.endswith("}"):
+        return "_{" + s[2:-1].translate(_UNI_SUB_MAP).strip() + "}"
+    if s.startswith("^{") and s.endswith("}"):
+        return "^{" + s[2:-1].translate(_UNI_SUP_MAP).strip() + "}"
+    return s
+
+
+def subsup_marks(text: str):
+    """上下标标记的多重集（v4.6.6 / P0-5；5720：统一归一 _{2}↔₂、^{2}↔²，消除 DOCX 下标与 OCR Unicode 下标假阳性）。"""
+    c = Counter(_canon_marker(m) for m in _MARKER_RE.findall(text))
+    # 剔除已在 _{...}/^{...} 内部的字符，再把连续 Unicode 下标/上标串归一为 _{...}/^{...}
+    stripped = _MARKER_RE.sub(" ", text)
+    for m in _UNI_SUB_RUN_RE.findall(stripped):
+        c["_{" + m.translate(_UNI_SUB_MAP) + "}"] += 1
+    for m in _UNI_SUP_RUN_RE.findall(stripped):
+        c["^{" + m.translate(_UNI_SUP_MAP) + "}"] += 1
     # 6de9：原稿把 m² 打成「ｍ ２」（普通字符加空格、无上标格式），按上标计
-    c.update("²" if unicodedata.normalize("NFKC", d) == "2" else "³" for d in _SPACED_UNIT_SUP.findall(text))
+    c.update("^{2}" if unicodedata.normalize("NFKC", d) == "2" else "^{3}" for d in _SPACED_UNIT_SUP.findall(stripped))
     return c
 
 
@@ -501,7 +517,7 @@ def check_multiplicative_frame(scope, src_paras, trans_paras, rows):
             })
 
 
-def check_fullwidth_halfwidth(scope, trans_paras, rows):
+def check_fullwidth_halfwidth(scope, trans_paras, rows, src_paras=None):
     """译文侧全角/半角标点与空白混用检测。
 
     中文译文中半角标点紧邻汉字即视为混用；连续双空格、全角空格残留一并报告。
@@ -547,7 +563,8 @@ def check_fullwidth_halfwidth(scope, trans_paras, rows):
             })
         # 行首全角空格是缩进（段首，以及自动编号/重挂段号后每行的行首），合法排版；
         # 逐行去掉段号标记与行首空白后再查行内残留（235884：重挂段号后 45 条全是行首缩进）
-        if any('\u3000' in re.sub(r'^[ \t\u3000]*[【\[［]\s*\d{1,4}\s*[】\]］]', '', ln).lstrip('\u3000 \t')
+        _src_same_u3000 = bool(src_paras and '\u3000' in (src_paras.get(no) or ''))
+        if (not _src_same_u3000) and any('\u3000' in re.sub(r'^[ \t\u3000]*[【\[［]\s*\d{1,4}\s*[】\]］]', '', ln).lstrip('\u3000 \t')
                for ln in text.splitlines()):
             rows.append({
                 "check_type": "fullwidth_halfwidth", "scope": scope, "location": str(no),
@@ -841,7 +858,7 @@ def main():
     check_pair_symbols(args.scope, trans_paras, rows, src_paras=src_paras)
     check_target_equals_source(args.scope, src_paras, trans_paras, rows)
     if is_zh_target(trans_text):
-        check_fullwidth_halfwidth(args.scope, trans_paras, rows)
+        check_fullwidth_halfwidth(args.scope, trans_paras, rows, src_paras=src_paras)
         check_fullwidth_alnum(args.scope, trans_paras, rows)
         check_jp_math_symbols(args.scope, trans_paras, rows)
     check_dup_punct(args.scope, trans_paras, rows)

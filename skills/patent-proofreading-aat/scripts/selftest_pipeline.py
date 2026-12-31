@@ -1725,6 +1725,97 @@ def _():
     assert issues[0]["display"] == "archive" and issues[1]["display"] == "archive" and issues[2]["display"] == "main"
 
 
+
+@case('defects-batch-v486：34ca/25c2正文引用段号不炸切段、70c2首句不漏前言、5720上下标归一、6a6e三相两极与U+3000、f20c段号归位、5514外译2次待核')
+def _():
+    import importlib.util as _ilu
+
+    def _load(name):
+        sp = _ilu.spec_from_file_location(name, str(HERE / f"{name}.py"))
+        m = _ilu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        return m
+
+    oa_mod = _load("oa_numbering")
+    pm_mod = _load("para_mark")
+    dc_mod = _load("deterministic_checks")
+    brd_mod = _load("build_review_data")
+    at_mod = _load("align_terminology")
+
+    d = TMP / "defects_v486"
+    d.mkdir(parents=True, exist_ok=True)
+
+    # 1) 25c2 + 34ca: 无段号文稿含 12 处行中引用【００５９】/[0014] → oa_numbering 不拒跑 & para_mark 不当本文段号切崩
+    cite_doc = "\n\n".join(
+        [f"第{i}段正文说明，参照对比文件1的说明书[00{10+i}]）及明細書【００{50+i}】に記載的特征进行对比。" for i in range(1, 13)]
+    )
+    f_src = d / "cite_oa.txt"
+    f_src.write_text(cite_doc, encoding="utf-8")
+    out_p = oa_mod.process(f_src, d, "_numbered")
+    assert out_p.is_file() and "【0012】" in out_p.read_text(encoding="utf-8"), "25c2: oa_numbering 不应拒跑"
+    pr = pm_mod.parse(cite_doc, autonumber=True)
+    assert (not pr.numbered) and len(pr.bodies) == 12, f"34ca: 不应把正文引用段号切崩: numbered={pr.numbered} len={len(pr.bodies)}"
+
+    # 2) 70c2: 译文把【0001】拆成两段，第一句不得留在无段号前言里
+    src70 = (
+        "発明の名称:接合構造体\n技術分野\n"
+        "[0001]本開示は、接合構造体、及び接合構造体の製造方法に関する。本願は、2024年10月10日に、日本に出願された特願2024-177841号に基づき優先権を主張する。\n"
+        "背景技術\n"
+        "[0002]近年は、種々の機械構造部品へのアルミダイカスト（Al-Si合金）の適用が進められている。\n"
+        "[0003]例えば温度300℃で10分間加熱し、引張強度250MPa以上を達成する。\n"
+        "[0004]また図1に示す接合部10の厚さは2.5mm〜5.0mmの範囲とする。\n"
+    )
+    tr70 = (
+        "接合结构体\n技术领域\n"
+        "本公开涉及接合结构体及接合结构体的制造方法。\n"
+        "本申请基于2024年10月10日在日本提出申请的日本特愿2024-177841号主张优先权。\n"
+        "背景技术\n"
+        "近年来，铝压铸件（Al-Si合金）向各种机械结构部件的应用正在推进。\n"
+        "例如在温度300℃下加热10分钟，达成250MPa以上的拉伸强度。\n"
+        "另外，图1所示的接合部10的厚度设为2.5mm～5.0mm的范围。\n"
+    )
+    r70 = pm_mod.realign_numbered(src70, tr70)
+    assert r70["adopted"], r70
+    b70 = dict(pm_mod.parse(r70["trans_text"]).bodies)
+    assert "本公开涉及接合结构体" in b70.get(1, "") and "2024-177841" in b70.get(1, ""), f"70c2 首句漏留在前言: {b70}"
+
+    # 3) 5720: KH₂PO₄ vs KH_{2}PO_{4} 上下标互认零误报
+    assert dc_mod.subsup_marks("KH₂PO₄ 与 10⁻³ m²") == dc_mod.subsup_marks("KH_{2}PO_{4} 与 10^{-3} m^{2}"), (
+        dc_mod.subsup_marks("KH₂PO₄ 与 10⁻³ m²"), dc_mod.subsup_marks("KH_{2}PO_{4} 与 10^{-3} m^{2}")
+    )
+
+    # 4) 6a6e: 3相→三相、2相→两相、2極間→两极间 不报 num_parity；原文带 U+3000 时不报全角空格残留
+    rows6 = []
+    dc_mod.check_num_parity("spec", {8: "3相フルブリッジ回路5と少なくとも2相の2極間"}, {8: "三相全桥电路5和至少两相的两极间"}, rows6)
+    assert not rows6, f"6a6e 不应报三相/两相/两极漏数字: {rows6}"
+    rows_sp = []
+    dc_mod.check_fullwidth_halfwidth("spec", {95: "1\u3000断路器"}, rows_sp, src_paras={95: "1\u3000遮断器"})
+    assert not rows_sp, f"6a6e 原文自带 U+3000 不应误报: {rows_sp}"
+
+    # 5) f20c: 「译文第36段」及 M 路错挂的段号 48→54 自动归位
+    assert brd_mod._loc_key({"paragraph": "译文第36段"}) == 36
+    sec_res = brd_mod.build_section(
+        section_id="spec",
+        title="说明书",
+        issues=[
+            {"id": "SP79", "scope": "spec", "paragraph": 48, "type": "句子不成立", "discovered_by": ["M"],
+             "trans_text": "規定を満たす鋼板を全く得ることができなないことが分かります", "description": "笔误", "display": "main"},
+            {"id": "SP99", "scope": "spec", "paragraph": "译文第36段", "type": "术语", "discovered_by": ["A2"],
+             "trans_text": "对蚀刻区实施表面处理以降低粗糙度", "description": "术语", "display": "main"},
+        ],
+        src_map={25: "エッチング領域に表面処理を施す", 48: "引例1の目的", 54: "全く得ることができない"},
+        trans_map={25: "对蚀刻区实施表面处理以降低粗糙度。", 48: "引例１の目的です。", 54: "規定を満たす鋼板を全く得ることができなないことが分かります。"},
+    )
+    got_nos = {p["para_no"] for p in sec_res.get("paragraphs", []) if p.get("issues")}
+    assert got_nos == {25, 54}, f"f20c 应归位到 25 与 54: {got_nos}"
+
+    # 6) 5514: zh>ja 无术语表且仅 2 次模型对齐标待核（不锁死为确定）
+    fl_ja = at_mod.review_flags({"专利局": {"zh": "特許庁", "n": 2, "by": "模型对齐"}}, trans_lang="ja")
+    assert "专利局" in fl_ja and fl_ja["专利局"][0] == "待核", fl_ja
+    fl_zh = at_mod.review_flags({"特許庁": {"zh": "专利局", "n": 2, "by": "模型对齐"}}, trans_lang="zh")
+    assert "特許庁" not in fl_zh, fl_zh
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

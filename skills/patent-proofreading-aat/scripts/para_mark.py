@@ -332,16 +332,28 @@ def _units_by_any_marker(lines):
 _INLINE_MARK = re.compile(r"(?<=.)([【〔]|\[(?=\s*[0-9０-９]{4}\s*\]))\s*([0-9０-９]{1,4})\s*([】\]〕])")
 
 
+_CITE_PRE_RE = re.compile(
+    r"(?:说明书|明細書|段落|段|文献|引例|公报|公報|第|の|、|，|,|；|;|及|和|与|至|～|~|-|—|（|\()\s*$"
+)
+_CITE_POST_RE = re.compile(r"^\s*[）)】』」〕，,。\.;；：:段のにをはがでともへ]")
+
+
 def _split_inline_marks(line):
-    """把「【0001】A【0002】B」这类同行多段切成多行（只认 4 位补零标记，避免误切【1】引用）。"""
+    """把「【0001】A【0002】B」这类同行多段切成多行（34ca：严禁切开正文引用如「明細書【００５９】に」「说明书[0014]）」）。"""
     if len(_INLINE_MARK.findall(line)) < 1:
         return [line]
     parts = _INLINE_MARK.split(line)
     # split 带三个捕获组：[前段, 左括号, 数字, 右括号, 后续文本, 左括号, ...]
     out, buf = [], parts[0]
     for i in range(1, len(parts), 4):
-        out.append(buf)
-        buf = f"{parts[i]}{parts[i + 1]}{parts[i + 2]}" + (parts[i + 3] if i + 3 < len(parts) else "")
+        mark = f"{parts[i]}{parts[i + 1]}{parts[i + 2]}"
+        nxt = parts[i + 3] if i + 3 < len(parts) else ""
+        # 34ca：前文带引用引导词或后文紧接助词/闭括号（如「[0014]）」「【0059】に」）→ 正文引用，不切行
+        if _CITE_PRE_RE.search(buf) or _CITE_POST_RE.match(nxt):
+            buf = buf + mark + nxt
+        else:
+            out.append(buf)
+            buf = mark + nxt
     out.append(buf)
     return [x for x in out if x.strip()]
 
@@ -384,7 +396,25 @@ def parse(text, autonumber=True):
     # 按 4 位补零标记切成多行，否则两段被并成一段、段号只剩一个。
     lines = [seg for ln in lines for seg in _split_inline_marks(ln)]
     picked = pick_style(lines)
-    _scheme = bool(picked) and _scheme_numbers(lines, picked[1])
+    def _citation_only_marks(lns, rx_):
+        # 34ca：全文正文无段号，仅在引用段号处偶发折行到行首（如「[0014]）」「【0059】に記載」）
+        hits = [(idx, m) for idx, x in enumerate(lns) for m in (rx_.match(x),) if m]
+        if not hits:
+            return False
+        cite_sfx = sum(1 for idx, m in hits if _CITE_POST_RE.match(lns[idx][m.end():]))
+        if cite_sfx >= max(2, 0.5 * len(hits)):
+            return True
+        first_idx = hits[0][0]
+        prose_before = sum(
+            1 for x in lns[:first_idx]
+            if len(x.strip()) >= 15 and x.strip() not in HEADINGS and x.strip().endswith(_END_PUNCT)
+        )
+        prose_total = sum(1 for x in lns if len(x.strip()) >= 15 and x.strip() not in HEADINGS)
+        if prose_before >= 3 and prose_total >= 15 and len(hits) < 0.25 * prose_total:
+            return True
+        return False
+
+    _scheme = bool(picked) and (_scheme_numbers(lines, picked[1]) or _citation_only_marks(lines, picked[1]))
     if _scheme:
         picked = None
 
@@ -1162,6 +1192,31 @@ def _number_by_lines(S, trans_text, width, res):
                 n_ok += _pair_sim("\n".join(src_lines[i][1] for i in ga),
                                   "\n".join(t_lines[j] for j in gb)) >= SIM_EVIDENT
         (pre if cur is None else by_no.setdefault(cur, [])).extend(t_lines[j] for j in gb)
+    # 70c2 (6814b38d)：原文前言以标题/栏头收尾（如「技術分野」），但译文把【0001】拆成两段时，
+    # 第一句可能被吸收进无段号前言 pre、导致【0001】只剩第二句而报「首句漏译」。把 pre 末尾完整正文句收回【0001】段首。
+    _src_pre_lines = [ln.strip() for ln in S.preamble.splitlines() if ln.strip()]
+    _src_pre_ends_prose = bool(
+        _src_pre_lines
+        and len(_src_pre_lines[-1]) >= 15
+        and _src_pre_lines[-1].endswith(_END_PUNCT)
+        and not _headish(_src_pre_lines[-1])
+    )
+    if pre and (not _src_pre_ends_prose) and S.bodies:
+        _pulled = []
+        while pre:
+            _last = pre[-1].strip()
+            if (
+                len(_last) >= 12
+                and _last.endswith(_END_PUNCT)
+                and not _headish(_last)
+                and not re.match(r"^(?:发明名称|发明创造名称|实用新型名称|技術分野|技术领域|背景技术|背景技術)[:：]?", _last)
+            ):
+                _pulled.append(pre.pop())
+            else:
+                break
+        if _pulled:
+            _pulled.reverse()
+            by_no[0] = _pulled + by_no.get(0, [])
     rate = n_ok / max(n_pair, 1)
     nos = [no for no, _b in S.bodies]
     empty = [no for k, no in enumerate(nos) if not by_no.get(k)]

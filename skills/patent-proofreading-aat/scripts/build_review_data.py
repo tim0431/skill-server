@@ -611,6 +611,10 @@ def _loc_key(issue: dict, default=0):
         try:
             return int(v)
         except (TypeError, ValueError):
+            # f20c：兼容「译文第36段」「第36段」「【0036】」「P36」等字符串段号，提取整数防错成幽灵分组
+            _sm = re.search(r"(?:译文|原文)?第\s*0*(\d+)\s*[段项条]|[【\[]\s*0*(\d+)\s*[】\]]|^[Pp]\s*0*(\d+)$", str(v).strip())
+            if _sm:
+                return int(next(g for g in _sm.groups() if g is not None))
             return v
     return default
 
@@ -669,9 +673,19 @@ def build_section(section_id: str, title: str, issues: list[dict],
         _by = issue.get('discovered_by') or []
         if isinstance(_by, str):
             _by = [_by]
+        # f20c：不仅平行句/跨段路，任意 spec 条目若段号越界、原为「译文第N段」字符串、或 trans_text 不在声明段内而能唯一命中正确段时，均自动归位
+        if not trans_map:
+            return cur_key
         _is_cross = ('平行句' in _tp or 'parallel_gid' in issue
                      or any(str(b) in ('P', 'A1-cross', 'cross') for b in _by))
-        if not _is_cross or not trans_map:
+        _raw_p = str(issue.get('paragraph') or issue.get('para_no') or '')
+        _cur_int_pre = int(cur_key) if str(cur_key).strip().isdigit() else cur_key
+        _need_general = (not is_claim) and (
+            (_cur_int_pre not in trans_map)
+            or ('译文第' in _raw_p)
+            or (len(re.sub(r'[\s\u3000，,。、；;：:「」『』“”"\x27（）()\[\]【】]+', '', str(issue.get('trans_text') or ''))) >= 8)
+        )
+        if not (_is_cross or _need_general):
             return cur_key
         _tq = re.sub(r'[\s\u3000，,。、；;：:「」『』“”"\x27（）()\[\]【】]+', '', str(issue.get('trans_text') or ''))
         if len(_tq) < 4:
@@ -688,11 +702,11 @@ def build_section(section_id: str, title: str, issues: list[dict],
             _cand = int(_m.group(1))
             if _cand in trans_map and _tq in _norm_m(trans_map[_cand]):
                 return _cand
-        # 退回全文唯一命中（或多命中取最近段）
+        # 退回全文唯一命中（非跨段条目仅在唯一命中或原段号越界/「译文第N段」时才按最近段归位，防短语误跳）
         _hits = [k for k, v in trans_map.items() if _tq in _norm_m(v)]
         if len(_hits) == 1:
             return _hits[0]
-        if _hits and isinstance(cur_int, int):
+        if _hits and isinstance(cur_int, int) and (_is_cross or (cur_int not in trans_map) or ('译文第' in _raw_p)):
             return min(_hits, key=lambda k: abs(int(k) - cur_int) if str(k).isdigit() else 99999)
         return cur_key
 

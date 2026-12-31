@@ -58,7 +58,8 @@ def process(path: Path, outdir: Path, suffix: str) -> Path:
     # v4.2.0：本脚本只服务「无段号的 OA 通知书」。文件已带【0001】式段号时，
     # 按空行切块会把整篇切成几大块（实测 170 段的说明书被切成 5 段），
     # 后续段落号全错、下游按号取原文全部落空。故此处明确拒跑。
-    existing = len(re.findall(r"[【\[]\s*\d{1,4}\s*[】\]]", text))
+    # 25c2：只统计行首段号标记，正文句中引用（如「明細書【００５９】」「[0014]」）不算本文段号
+    existing = len(re.findall(r"(?m)^\s*[【\[]\s*[0-9０-９]{1,4}\s*[】\]]", text))
     if existing >= 10:
         print(f"[ERROR] {path.name} 已含 {existing} 个【段号】标记——"
               f"oa_numbering 只用于无段号的 OA 通知书；对已有段号的文件会切错段。"
