@@ -1023,9 +1023,9 @@ const SKILL_UI = {
 };
 const SKILL_MATERIALS = {
   'patent-drawing-translate': [
-    '① 附图 PDF（有文字层最快；图片型/文字转曲也能做，自动走本地 OCR，耗时明显更长）',
-    '② 说明书日文原文（docx）——建立术语基准、核对附图与正文是否一致',
-    '③ 说明书中文译文（docx）——译文用词的唯一准绳；缺失时只能降级硬译，不做差异核校'
+    '① 附图 PDF（支持日文/英文，也可直接上传含附图的专利全文；扫描/转曲自动走本地 OCR）',
+    '② 说明书外文原文（docx/pdf，选填）——日文或英文均可，用于建立术语基准与差异核校',
+    '③ 说明书中文译文（docx，选填）——提供时以译文用词为准；缺失时按专业术语直接翻译'
   ],
   'patent-proofreading': [
     '① 原文（docx/doc/pdf）', '② 译文（docx/doc/pdf）', '③ 术语表（可选）'
@@ -1058,7 +1058,7 @@ function syncSkillMaterials(id) {
 
 // 上传框内的简短材料说明（一行说清，不长篇）
 const MATERIAL_SHORT = {
-  'patent-drawing-translate': '附图 PDF或图片、说明书日文原文 docx、中文译文 docx · 最多 8 个',
+  'patent-drawing-translate': '附图 PDF或图片（日/英文均可）、说明书外文原文（选填）、中文译文（选填）· 最多 8 个',
   'patent-proofreading': '原文 docx/xml、译文 docx/xml、术语表（可选）· 最多 8 个',
   'aat-qa-denoise': 'AAT 导出 QA JSON（必需）'
 };
