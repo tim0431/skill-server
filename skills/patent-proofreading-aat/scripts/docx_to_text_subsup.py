@@ -317,6 +317,12 @@ def convert(docx_path: str, halfwidth: bool = False) -> str:
     ndefs = numbering_defs(docx_path)
     counter = {}
     lines = []
+    def _has_embedded_graphic(para_obj) -> bool:
+        for _tag in (qn('w:drawing'), qn('w:pict'), qn('w:object')):
+            for _ in para_obj._p.iter(_tag):
+                return True
+        return False
+
     for block in iter_block_items(doc):
         if isinstance(block, Paragraph):
             body = render_paragraph(block)
@@ -324,7 +330,11 @@ def convert(docx_path: str, halfwidth: bool = False) -> str:
             # 段落自己已写字面编号时不再补，否则会出现「2.2、根据权利要求1所述」
             if pref and re.match(r'^\s*[0-9]{1,3}\s*[、.．](?![0-9])', body):
                 pref = ''
-            lines.append(pref + body if pref else body)
+            if not body.strip() and not pref and _has_embedded_graphic(block):
+                # v4.8.5 (3f404e40)：纯图片/对象段落留显式占位，避免图片表格抽成空白导致段号顺延错挂及整表漏译误报
+                lines.append('[嵌入图片/对象（可能为表格或公式，未做文字识别）]')
+            else:
+                lines.append(pref + body if pref else body)
         elif isinstance(block, Table):
             lines.extend(_table_lines(block))
     text = '\n'.join(lines)

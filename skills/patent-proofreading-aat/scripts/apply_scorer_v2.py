@@ -718,6 +718,73 @@ def guard_oa_layout_and_boilerplate(issues: list[dict], is_oa: bool = False) -> 
         "oa_guard_boilerplate_demoted": boiler_demoted,
     }
 
+
+_IMG_TBL_OMIT_RE = re.compile(
+    r"(?:"
+    r"表\s*[0-9０-９一二三四五六七八九十]+(?:[-－—~～][0-9０-９]+)?(?:[^。]{0,16}(?:表注|表头|表格|未译|漏译|缺失|整表|补入|表内数据))"
+    r"|(?:六张|多张|全部|整张)?表格(?:及表内数据)?(?:整体)?(?:未译|漏译|缺失)"
+    r"|(?:表注|表头|表内数据)(?:[^。]{0,20}(?:未译|漏译|缺失))"
+    r"|\[表\s*[0-9０-９]+(?:[-－—][0-9０-９]+)?\]"
+    r"|印は.{0,16}(?:行っていない|存在しない|有さない|示す)"
+    r")"
+)
+
+
+def detect_embedded_image_trans(parent: Path) -> bool:
+    """检查译文 DOCX 是否含未做 OCR 的嵌入图片/对象（常见于图片形式贴入的表格/公式）。"""
+    parent = Path(parent)
+    for cand in (parent / "file2-parsed.json", parent.parent / "out" / "file2-parsed.json"):
+        if cand.is_file():
+            try:
+                doc = json.loads(cand.read_text(encoding="utf-8", errors="replace"))
+                warns = " ".join(str(w) for w in (doc.get("warnings") or []))
+                if "嵌入图片/对象" in warns and ("OCR 未实现" in warns or "未做图像文本提取" in warns):
+                    return True
+            except Exception:
+                pass
+    for fn in ("译文_spec.txt", "译文_full.txt"):
+        fp = parent / fn
+        if fp.is_file():
+            try:
+                if "[嵌入图片/对象" in fp.read_text(encoding="utf-8", errors="replace"):
+                    return True
+            except Exception:
+                pass
+    return False
+
+
+def guard_embedded_image_table_omission(issues: list[dict], has_images: bool = False) -> dict:
+    """v4.8.5 (3f404e40)：译文 Word 含未做 OCR 的嵌入图片/对象时，
+    拦截针对「整张表格 / 表头 / 表内数据 / 表注未译入」的漏译误报，不伤正文漏译。
+    """
+    if not has_images:
+        return {"img_table_guard_demoted": 0}
+    demoted = 0
+    for x in issues:
+        if x.get("dup_of") or x.get("hard_rule_direct"):
+            continue
+        if (x.get("source") or "translation") == "original":
+            continue
+        if not _is_active(x):
+            continue
+        tp = str(x.get("type") or "") + " " + str(x.get("type_agent") or "")
+        if not any(k in tp for k in ("漏译", "缺译", "遗漏")):
+            continue
+        blob = " ".join(str(x.get(k) or "") for k in ("src_text", "description", "suggestion"))
+        if _IMG_TBL_OMIT_RE.search(blob):
+            x["review_verdict"] = "撤销"
+            x["b_verdict"] = "驳回"
+            x["verdict"] = "驳回"
+            x["review_status"] = "建议不改"
+            x["tier"] = "单源·建议不改"
+            x["tier_tag"] = "[单源·复核撤销]"
+            x["tier_html"] = ""
+            x["display"] = "archive"
+            x["review_reason"] = "译文 Word 含未做图像文字识别的嵌入图片/对象（表格多以图片贴入），程序无法读取图内文字，不判为表格或表注漏译，请人工核对原件图片表。"
+            x["img_table_guard_filtered"] = True
+            demoted += 1
+    return {"img_table_guard_demoted": demoted}
+
 def dedup_same_revision(issues: list[dict]) -> dict:
     """同段/同权项内完全相同的改后结果去重合并（如 A1 报「施受与主语」+ G 报「漏译」产出同一 after_text）。"""
     def _rev_sig(x: dict) -> str:
@@ -819,6 +886,7 @@ def apply_to_file(
         stats = apply_to_issues(issues, src_norm=src_norm, threshold=threshold, model_path=model_path)
     stats.update(guard_faithful_ordinal_said(issues, src_norm=src_norm))
     stats.update(guard_oa_layout_and_boilerplate(issues, is_oa=detect_oa_workspace(p.parent, src_norm=src_norm)))
+    stats.update(guard_embedded_image_table_omission(issues, has_images=detect_embedded_image_trans(p.parent)))
     full_zh = _load_full_trans(p.parent, trans_paths)
     c_stats = resolve_contradictions(issues, full_zh=full_zh)
     stats.update(c_stats)

@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import para_mark  # noqa: E402
 
-_PLACE = re.compile(r"^[\s〔【\[(（]*(表|図|图|化|数|式|画像|Table|Fig)[^。．.]{0,12}$")
+_PLACE = re.compile(r"^[\s〔【\[(（]*(?:(?:表|図|图|化|数|式|画像|Table|Fig)[^。．.]{0,12}|嵌入图片/对象[^。．.]{0,30})$")
 
 
 def _placeholder(t):

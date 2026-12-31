@@ -1676,6 +1676,55 @@ def _():
     assert len(issues) == 1 and issues[0]["display"] == "archive"
 
 
+
+@case('img-table-align-v485：表格占位段[表1-1]不抢吸前段拆段正文 + 嵌入图片表格免误报整表/表注漏译')
+def _():
+    import importlib.util as _ilu
+
+    def _load(name):
+        sp = _ilu.spec_from_file_location(name, str(HERE / f"{name}.py"))
+        m = _ilu.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        return m
+
+    pm_mod = _load("para_mark")
+    sc2_mod = _load("apply_scorer_v2")
+
+    # 1) 原文 [0092] 含表1-1/表2-1，[0093] 为 FFF-ICP 分析，[0094]/[0096] 为表格占位；
+    #    译文无段号且把 [0092] 拆成多行 → 重挂不得把 [0092] 正文塞进 [0094]/[0096] 并把 [0093] 挤空
+    src = (
+        "[0091] 以下、実施例によって本発明を説明する。\n"
+        "[0092] <実施例1> 表1-1、表1-2に示す化学組成を有する鋼を溶製し、スラブを得た。表2-1に示す条件で熱間圧延し、一部の冷延鋼板に表2-1の条件で焼鈍を施した。\n"
+        "[0093] 得られた鋼板から試験片を切り出し、FFF-ICP装置を用いた分析を行い、V系析出物のV含有量を求めた。マルテンサイトの体積分率は50%未満であった。\n"
+        "[0094] [表1-1] [表1-2]\n"
+        "[0096] [表2-1] 圧延開始までの時間 -印は焼鈍を行っていないことを示す。\n"
+        "[0098] 表1-1~表2-2に示すとおり、発明例B1~B16は所定特性を得た。\n"
+    )
+    trans = (
+        "以下，通过实施例对本发明进行说明。\n"
+        "<实施例1>\n"
+        "将具有表1-1、表1-2中所示的化学组成的钢进行熔炼，得到板坯。\n"
+        "对于一部分冷轧钢板，以表2-1中所示的条件实施退火而制成退火钢板。\n"
+        "从所得到的钢板中切出试验片，进行使用FFF-ICP装置的分析，求出V系析出物的V含量。马氏体的体积分率低于50%。\n"
+        "如表1-1～表2-2中所示的那样，发明例B1～B16得到规定特性。\n"
+    )
+    r = pm_mod.realign_numbered(src, trans)
+    assert r["adopted"], r
+    parsed_t = dict(pm_mod.parse(r["trans_text"]).bodies)
+    assert "FFF-ICP" in parsed_t.get(93, ""), f"0093 应保留 FFF-ICP 分析段，而非被挤空: {parsed_t}"
+    assert "熔炼" not in parsed_t.get(94, "") and "退火" not in parsed_t.get(96, ""), f"表格段号不应吸入前段正文: {parsed_t}"
+
+    # 2) guard_embedded_image_table_omission：有嵌入图片时拦整表/表注漏译，不伤普通正文漏译
+    issues = [
+        {"id": "SP7", "type": "漏译", "src_text": "[表1-1] [表1-2]", "description": "原文「[表1-1] [表1-2]」等六张表格整体未译入", "suggestion": "补入表1-1~表3-2", "display": "main", "b_verdict": "成立", "review_verdict": "维持"},
+        {"id": "SP8", "type": "漏译", "src_text": "[表2-1] -印は焼鈍を行っていないことを示す。", "description": "表2-1表注「-印は焼鈍を行っていない」整句未译", "suggestion": "补译表注", "display": "main", "b_verdict": "成立", "review_verdict": "维持"},
+        {"id": "SP6", "type": "漏译", "src_text": "本発明は、鋼部材及び鋼板に関する。", "description": "原文首句「本発明は、鋼部材及び鋼板に関する。」漏译", "suggestion": "句首补译本发明涉及钢构件及钢板。", "display": "main", "b_verdict": "成立", "review_verdict": "维持"},
+    ]
+    st_img = sc2_mod.guard_embedded_image_table_omission(issues, has_images=True)
+    assert st_img["img_table_guard_demoted"] == 2, st_img
+    assert issues[0]["display"] == "archive" and issues[1]["display"] == "archive" and issues[2]["display"] == "main"
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('-v', '--verbose', action='store_true')

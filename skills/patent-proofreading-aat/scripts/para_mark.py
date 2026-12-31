@@ -560,6 +560,18 @@ def align_by_anchor(A, B):
         return [(i, None) for i in range(m)] + [(None, j) for j in range(n)]
     ancA = [_anchor(t) for t in A]          # 预计算：DP 内每对只做集合运算
     ancB = [_anchor(t) for t in B]
+    # v4.8.5 (3f404e40)：原文仅为表格标题/表注残片（如「[表1-1] [表1-2]」「[表2-1] 圧延開始までの時間…」）时，
+    # 不得仅因译文正文句中顺带提及「表1-1」「表2-1」就把前面拆段的正文吸进表格段号里导致整体顺延错挂。
+    _TBL_STUB_RE = re.compile(r"^\s*(?:[\[【]\s*表\s*[0-9０-９一二三四五六七八九十]|表\s*[0-9０-９一二三四五六七八九十]+(?:[-－—][0-9０-９]+)?\s*$)")
+    _PROSE_TBL_REF_RE = re.compile(r"^\s*(?:[\[【]\s*表|表\s*[0-9０-９]|\[嵌入图片/对象)")
+    def _is_table_stub_line(t: str) -> bool:
+        s = (t or "").strip()
+        return bool(_TBL_STUB_RE.match(s)) and len(s) <= 120
+    def _is_prose_not_table(t: str) -> bool:
+        s = (t or "").strip()
+        return len(s) >= 16 and ("\t" not in s) and (not _PROSE_TBL_REF_RE.match(s))
+    _a_tbl = [_is_table_stub_line(t) for t in A]
+    _b_prose = [_is_prose_not_table(t) for t in B]
     dp = [[0.0] * (n + 1) for _ in range(m + 1)]
     tb = [[0] * (n + 1) for _ in range(m + 1)]
     for i in range(1, m + 1):
@@ -570,7 +582,13 @@ def align_by_anchor(A, B):
         tb[0][j] = 2
     for i in range(1, m + 1):
         for j in range(1, n + 1):
-            best = (dp[i - 1][j - 1] + _sim_anchored(ancA[i - 1], ancB[j - 1]) + BASE, 0)
+            _s_ij = _sim_anchored(ancA[i - 1], ancB[j - 1])
+            if _a_tbl[i - 1] and _b_prose[j - 1]:
+                best = (dp[i - 1][j - 1] - 0.15, 0)
+            elif _a_tbl[i - 1] and "[嵌入图片/对象" in B[j - 1]:
+                best = (dp[i - 1][j - 1] + 0.6 + BASE, 0)
+            else:
+                best = (dp[i - 1][j - 1] + _s_ij + BASE, 0)
             v = dp[i - 1][j] + GAP
             if v > best[0]:
                 best = (v, 1)
