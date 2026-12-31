@@ -40,7 +40,7 @@ SCRIPT = re.compile(r"(\^\{[^{}]*\}|_\{[^{}]*\})")
 JA_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
 SENTENCE = re.compile(r"[をがはにでへと、。，．？！]")
 SPEC_ITEM = re.compile(r"^(表|化|数|式)\s*\d+")
-SPEC_HEADER = ["序号", "外语原文（日文）", "中文译文"]
+SPEC_HEADER = ["序号", "外语原文", "中文译文"]
 LATIN = "Times New Roman"
 CN_FONT = "SimSun"
 JA_FONT = "MS Mincho"
@@ -92,7 +92,7 @@ def check_terms(figures, terms, variants_ok):
     for ja, cns in by_ja.items():
         if len(cns) > 1:
             alts = "；".join(f"「{cn}」({'、'.join(dict.fromkeys(nos))})" for cn, nos in cns.items())
-            problems.append(f"同一日文「{ja}」有 {len(cns)} 种译法：{alts}")
+            problems.append(f"同一外文「{ja}」有 {len(cns)} 种译法：{alts}")
 
     glossary = {norm(k): norm(v) for k, v in terms.items() if norm(k) and norm(k) not in skip}
     for ja, cns in by_ja.items():
@@ -146,7 +146,9 @@ def main():
 
     data = json.load(open(args.figtable, encoding="utf-8"))
     title = data.get("title") or "附图文字中文翻译对照表"
-    header = data.get("header") or ["附图标记", "外语原文（日文）", "中文译文"]
+    _has_ja = any(JA_CHAR.search(str(r[1])) for f in data.get("figures", []) for r in f.get("rows", []) if len(r) >= 2)
+    _lang_label = "日文" if _has_ja else "英文"
+    header = data.get("header") or ["附图标记", f"外语原文（{_lang_label}）", "中文译文"]
     figures = [f for f in data.get("figures", []) if f.get("rows")]
     figures = ([f for f in figures if not SPEC_ITEM.match(str(f["no"]))]
                + [f for f in figures if SPEC_ITEM.match(str(f["no"]))])
