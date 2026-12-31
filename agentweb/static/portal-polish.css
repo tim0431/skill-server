@@ -229,6 +229,21 @@ body.oasuite-embed-detail #oa-task-files{display:flex!important}
 #oa-task-view .td-files-sec{margin-left:0;padding-left:20px;border-left-color:var(--pt-line,#e0e7f4)}
 #oa-task-files .td-dl-head{min-height:30px;padding-bottom:12px}
 @media(min-width:901px){#oa-task-view .td-files-sec>#oa-fb{padding-top:12px}}
+/* 统一对比文件清单卡片与获取按钮，去蓝降噪并遵循 4px 间距 */
+#d-cited-list,#d-cited-sec{border:1px solid var(--pt-line,#e0e7f4)!important;background:var(--pt-panel,#fff)!important;border-radius:var(--pp-r-card,14px)!important;padding:20px!important}
+#d-cited-list h3,#d-cited-sec h3{margin:0 0 12px;font-size:15px;font-weight:600;color:var(--pt-ink,#18243a)}
+#d-cited-list .cited-dl{
+  height:28px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:500;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:none;
+  background:var(--pt-panel,#fff);border:1px solid var(--pt-line,#dce3f0);color:var(--pt-ink,#18243a);
+  transition:background .15s,border-color .15s,color .15s;
+}
+#d-cited-list .cited-dl:hover:not(:disabled){
+  background:var(--pt-tint,#f5f7fc);
+  border-color:color-mix(in srgb,var(--pt-main,#4059df) 45%,var(--pt-line,#dce3f0));
+  color:var(--pt-main,#4059df);
+}
+#d-cited-list .cited-dl:disabled{opacity:.45;cursor:not-allowed}
 /* 聊天追问主按钮统一为克制深墨主按钮（与全站安静灰白风格协调，不突兀标蓝） */
 #oa-task-view.oa-chat-mode #oa-task-resume:not(:disabled){
   height:34px;padding:0 16px;border-radius:8px;font-size:13px;font-weight:500;border:0;box-shadow:none;

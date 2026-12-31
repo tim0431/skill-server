@@ -825,7 +825,7 @@ dialog.rep-dlg::backdrop{background:#34426338;backdrop-filter:blur(3px)}
     </section>
     <section class="oa-task-card" id="d-cited-list" hidden aria-labelledby="d-cited-list-title">
       <h3 id="d-cited-list-title">对比文件清单</h3>
-      <p class="cited-note">点「下载」才调用智慧芽计费，仅下载对应本体及日文同族。</p>
+      <p class="cited-note">点「获取」才调用智慧芽计费，仅获取对应本体及日文同族；完成后可在右上角统一打包或单独下载。</p>
       <div class="table-wrap"><table class="cited-list-table"><thead><tr><th>D 编号</th><th>公开号</th><th>国别</th><th>来源</th><th>文件</th><th>操作</th></tr></thead><tbody id="d-cited-list-rows"></tbody></table></div>
       <div class="cited-nonpatent" id="d-cited-list-np" hidden><b>非专利文献 · 需人工获取</b><ul id="d-cited-list-np-ul"></ul></div>
       <div id="d-cited-list-err" role="alert"></div>
@@ -2708,9 +2708,13 @@ async function submitFamilyDownload(t, box, submit, err) {
 
 function renderOaChat(t) {
   renderFamilyPending(t);
-  // 校对页转来的任务流程固定，不提供对话框（确认点由后台自动应答）。
+  // 校对页转来或对比文件下载任务流程固定，不提供对话框。
   const wrap = document.getElementById('oa-conversation');
-  if (t && t.no_chat) { if (wrap) wrap.hidden = true; return; }
+  if (t && (t.no_chat || isCitedTask(t))) {
+    if (wrap) wrap.hidden = true;
+    document.getElementById('oa-task-view').classList.remove('oa-chat-mode');
+    return;
+  }
   if (wrap) wrap.hidden = false;
   const enabled = t.kind === 'oa' || t.kind === 'skill';
   if (!enabled) { resetOaChat(); return; }
@@ -3020,13 +3024,17 @@ function renderDetail(t) {
   }
 
   const files = normalizeFiles(t.files);
-  const dlFiles = t.skill_id === 'aat-qa-denoise' ? files.filter(f => f && /\.json$/i.test(f.name || '')) : files;
+  const dlFiles = t.skill_id === 'aat-qa-denoise'
+    ? files.filter(f => f && /\.json$/i.test(f.name || ''))
+    : (cited ? files.filter(f => f && f.name !== 'identified_refs.json') : files);
   const filesEl = document.getElementById('oa-task-files');
   if (!dlFiles.length) {
     const msg = (t.skill_id === 'aat-qa-denoise' && t.status === 'done')
       ? '请在下方「QA噪声清单」中勾选确认需要忽略的条目（可逐条或全选），点击「确认并生成 JSON」下载可回导 AAT 的 JSON 文档（未确认不生成 JSON）。'
-      : (t.status === 'done' ? '本次任务没有产物文件。'
-        : (isActive(t.status) ? '任务尚未产出文件，完成后可在此下载。' : '暂无产物文件。'));
+      : (cited && t.status === 'done'
+        ? '请在下方「对比文件清单」点击获取文献，获取完成后可在此打包或单独下载。'
+        : (t.status === 'done' ? '本次任务没有产物文件。'
+          : (isActive(t.status) ? '任务尚未产出文件，完成后可在此下载。' : '暂无产物文件。')));
     filesEl.innerHTML = '<div class="hint">' + esc(msg) + '</div>';
   } else {
     // v4.6.16：列表前先给状态，避免「文件清单比任务状态晚几秒」被误读为缺失。
@@ -3191,20 +3199,19 @@ function renderCitedList(tid, r) {
   CITED_LIST_TID = String(tid);
   CITED_LIST_BUSY = String(r.busy || '');
   sec.hidden = false;
-  const link = (name, text) => '<a href="/api/tasks/' + encodeURIComponent(tid) + '/file/' + encodeURIComponent(name) + '" download>' + esc(text) + '</a>';
   const rows = (Array.isArray(r.cited) ? r.cited : []).map(c => {
     const st = String(c.status || 'pending');
     const jp = Array.isArray(c.jp_family) ? c.jp_family : [];
     let files = '';
-    if (CITED_LIST_BUSY === c.label) files = '<span class="hint">下载中…</span>';
+    if (CITED_LIST_BUSY === c.label) files = '<span class="hint">获取中…</span>';
     else if (st === 'success') {
-      files = link(c.file, '本体 ' + c.pn) + jp.map(j => '<br>' + link(j.file, '日文同族 ' + j.pn)).join('');
+      files = '<span>本体 ' + esc(c.pn) + '</span>' + jp.map(j => '<br><span>日文同族 ' + esc(j.pn) + '</span>').join('');
       if (!jp.length) files += '<br><span class="hint">' + esc(c.country === 'JP' ? '日本文献，无需日文同族' : (c.no_jp || '无另行下载的日文同族')) + '</span>';
       if (c.error) files += '<br><span class="bad">' + esc(c.error) + '</span>';
     } else if (st !== 'pending') files = '<span class="bad">' + esc(CITED_ITEM_STATUS[st] || st) + (c.error && c.error !== CITED_ITEM_STATUS[st] ? '：' + esc(c.error) : '') + '</span>';
-    else files = '<span class="hint">未下载</span>';
-    const btn = st === 'success' ? '<span class="hint">已下载</span>'
-      : '<button type="button" class="cited-dl" data-label="' + esc(c.label) + '"' + (CITED_LIST_BUSY ? ' disabled' : '') + '>' + (CITED_LIST_BUSY === c.label ? '下载中…' : st === 'pending' ? '下载' : '重试') + '</button>';
+    else files = '<span class="hint">未获取</span>';
+    const btn = st === 'success' ? '<span class="hint">已在右上角下载</span>'
+      : '<button type="button" class="cited-dl" data-label="' + esc(c.label) + '"' + (CITED_LIST_BUSY ? ' disabled' : '') + '>' + (CITED_LIST_BUSY === c.label ? '获取中…' : st === 'pending' ? '获取' : '重试') + '</button>';
     return '<tr><td>' + esc(c.label) + '</td><td>' + esc(c.pn) + '</td><td>' + esc(c.country) + '</td><td>' + esc(c.source === 'manual' ? '手动输入' : (c.source || '')) + '</td><td class="files">' + files + '</td><td>' + btn + '</td></tr>';
   }).join('');
   document.getElementById('d-cited-list-rows').innerHTML = rows || '<tr><td colspan="6" class="hint">未识别到专利对比文件。</td></tr>';
@@ -4395,7 +4402,7 @@ boot();
 })();
 </script>
 <link rel="stylesheet" href="/static/portal-rail.css?v=13">
-<link rel="stylesheet" href="/static/portal-polish.css?v=12">
+<link rel="stylesheet" href="/static/portal-polish.css?v=13">
 <script src="/static/portal-rail.js?v=11" defer></script>
 <script src="/static/portal-polish.js?v=1" defer></script>
 <script id="task-report-js">
