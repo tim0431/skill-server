@@ -600,93 +600,18 @@ class Handler(BaseHTTPRequestHandler):
                 u = self._session_user()
                 if not u or u["role"] != "admin":
                     return self._err(403, "需要管理员权限")
-                import urllib.request as _ur, urllib.error as _ue, concurrent.futures as _cf, time as _tm
-                def _mask(k):
-                    return (k[:6] + "…" + k[-4:]) if len(k) > 12 else ("已设置" if k else "")
-                labels = {}
+                import key_balance
+                return self._json(key_balance.fetch_balances(record=False))
+            if p == "/api/admin/key-balance-history":
+                u = self._session_user()
+                if not u or u["role"] != "admin":
+                    return self._err(403, "需要管理员权限")
+                import key_balance
                 try:
-                    lp = Path(__file__).resolve().parent / "key_labels.json"
-                    if lp.is_file():
-                        labels = json.loads(lp.read_text(encoding="utf-8"))
-                except Exception:
-                    labels = {}
-                def_key, def_base = "", "https://api.deepseek.com"
-                _q = chr(39) + chr(34)
-                try:
-                    sp = Path("/opt/skill-server/.secrets.env")
-                    if sp.is_file():
-                        for ln in sp.read_text(encoding="utf-8", errors="replace").splitlines():
-                            ln = ln.strip()
-                            if ln.startswith("DEEPSEEK_API_KEY="):
-                                def_key = ln.split("=", 1)[1].strip().strip(_q)
-                            elif ln.startswith("DEEPSEEK_BASE_URL="):
-                                def_base = (ln.split("=", 1)[1].strip().strip(_q) or def_base).rstrip("/")
-                except Exception:
-                    pass
-                groups = {}
-                if def_key:
-                    groups[(def_key, def_base)] = {"is_default": True, "users": []}
-                rows = db.q(
-                    "SELECT k.username, COALESCE(u.display_name, '') AS dn, k.api_key, COALESCE(k.base_url, '') AS bu "
-                    "FROM user_model_keys k LEFT JOIN users u ON u.username=k.username "
-                    "WHERE k.api_key != '' ORDER BY k.username"
-                )
-                for r in rows:
-                    ak = (r["api_key"] or "").strip()
-                    bu = ((r["bu"] or "").strip() or def_base).rstrip("/")
-                    if not ak:
-                        continue
-                    g = groups.setdefault((ak, bu), {"is_default": ak == def_key, "users": []})
-                    g["users"].append(r["dn"] or r["username"])
-                def _query_one(item):
-                    (ak, bu), meta = item
-                    hint = _mask(ak)
-                    out = {
-                        "hint": hint,
-                        "label": labels.get(hint, ""),
-                        "is_default": bool(meta["is_default"]),
-                        "users_count": len(meta["users"]),
-                        "users": meta["users"],
-                        "ok": False,
-                        "is_available": False,
-                        "total_balance": None,
-                        "topped_up_balance": None,
-                        "granted_balance": None,
-                        "currency": "CNY",
-                        "error": "",
-                    }
-                    try:
-                        req = _ur.Request(
-                            bu + "/user/balance",
-                            headers={"Authorization": "Bearer " + ak, "Accept": "application/json"},
-                        )
-                        with _ur.urlopen(req, timeout=10) as resp:
-                            data = json.loads(resp.read().decode("utf-8", "replace"))
-                        out["is_available"] = bool(data.get("is_available"))
-                        infos = data.get("balance_infos") or []
-                        b = next((x for x in infos if x.get("currency") == "CNY"), infos[0] if infos else {})
-                        out["currency"] = b.get("currency") or "CNY"
-                        out["total_balance"] = str(b.get("total_balance", "0.00"))
-                        out["topped_up_balance"] = str(b.get("topped_up_balance", "0.00"))
-                        out["granted_balance"] = str(b.get("granted_balance", "0.00"))
-                        out["ok"] = True
-                    except _ue.HTTPError as e:
-                        out["error"] = f"HTTP {e.code}"
-                    except Exception as e:
-                        out["error"] = type(e).__name__
-                    return out
-                items_in = list(groups.items())
-                results = []
-                if items_in:
-                    with _cf.ThreadPoolExecutor(max_workers=min(8, len(items_in))) as ex:
-                        results = list(ex.map(_query_one, items_in))
-                results.sort(key=lambda x: (not x["is_default"], x["label"] or x["hint"]))
-                return self._json({
-                    "ok": True,
-                    "checked_at": _tm.strftime("%H:%M:%S"),
-                    "items": results,
-                })
-
+                    days = int((qs.get("days") or ["7"])[0])
+                except (TypeError, ValueError):
+                    days = 7
+                return self._json(key_balance.history(days=days))
             if p == "/api/admin/overview":
                 u = self._require_admin()
                 if not u:
@@ -2792,6 +2717,7 @@ def main():
     bootstrap_admin()
     feedback.init_db()
     platform_issues.init()
+    import key_balance; key_balance.start_scheduler()
     global FB_ENV
     FB_ENV = feedback.Env(Path(cfg["work_root"]).parent, price=cfg.get("price") or {},
                           chat=_feedback_chat, convert_doc=_convert_doc_to_docx)

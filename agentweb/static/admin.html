@@ -584,6 +584,23 @@ body.admin-page>main{margin-left:var(--rail);max-width:none;padding:30px clamp(2
         <tbody id="kb-body"><tr><td colspan="6" class="hint">加载中…</td></tr></tbody>
       </table>
     </div>
+    <div id="kb-chart-wrap" style="padding:16px 20px 20px;border-top:1px solid var(--pt-line,#e0e7f4)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+          <span style="font-size:13.5px;font-weight:600;color:var(--pt-ink,#18243a)">余额变化曲线</span>
+          <span class="hint" id="kb-chart-meta">每天 06:00–23:45 每 15 分钟自动记录</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <select id="kb-key-sel" aria-label="选择 Key" style="height:30px;padding:0 26px 0 10px;border-radius:8px;border:1px solid var(--pt-line,#e0e7f4);background:var(--pt-panel,#fff);color:var(--pt-ink,#18243a);font-size:12px;width:auto"></select>
+          <div id="kb-range-seg" style="display:inline-flex;align-items:center;gap:2px;height:30px;padding:2px;border:1px solid var(--pt-line,#e0e7f4);border-radius:8px;background:var(--pt-tint,#f5f7fb)">
+            <button type="button" data-days="1" style="height:24px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--pt-muted,#53657f);font-size:12px;font-weight:500;cursor:pointer">24 小时</button>
+            <button type="button" data-days="7" class="on" style="height:24px;padding:0 10px;border:0;border-radius:6px;background:var(--pt-panel,#fff);color:var(--pt-ink,#18243a);font-size:12px;font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08);cursor:pointer">7 天</button>
+            <button type="button" data-days="30" style="height:24px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--pt-muted,#53657f);font-size:12px;font-weight:500;cursor:pointer">30 天</button>
+          </div>
+        </div>
+      </div>
+      <div id="kb-chart" style="position:relative;min-height:176px"></div>
+    </div>
   </section>
 
   <section class="panel">
@@ -913,10 +930,101 @@ async function loadKeyBalances() {
     if (btn) { btn.disabled = false; btn.textContent = '刷新余额'; }
   }
 }
-document.getElementById('kb-refresh')?.addEventListener('click', loadKeyBalances);
+let KB_DAYS = 7, KB_SERIES = [], KB_SELECTED = '';
+function renderKbChart() {
+  const box = document.getElementById('kb-chart');
+  const meta = document.getElementById('kb-chart-meta');
+  if (!box) return;
+  const s = KB_SERIES.find(x => x.hint === KB_SELECTED) || KB_SERIES[0];
+  if (!s || !(s.points && s.points.length)) {
+    box.innerHTML = '<div class="hint" style="padding:48px 0;text-align:center">暂无历史采样点，每天 06:00–23:45 每 15 分钟自动记录。</div>';
+    if (meta) meta.textContent = '每天 06:00–23:45 每 15 分钟自动记录';
+    return;
+  }
+  const pts = s.points;
+  const sym = s.currency === 'USD' ? '$' : '¥';
+  const fmtM = v => sym + Number(v).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  const fmtT = ts => {
+    const d = new Date(ts * 1000);
+    const mm = String(d.getMonth() + 1).padStart(2, '0'), dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0'), mi = String(d.getMinutes()).padStart(2, '0');
+    return KB_DAYS === 1 ? (hh + ':' + mi) : (mm + '-' + dd + ' ' + hh + ':' + mi);
+  };
+  if (meta) {
+    const d = Number(s.delta || 0);
+    const dStr = pts.length >= 2 ? ((d > 0 ? '+' : '') + fmtM(d)) : '等待更多采样点';
+    meta.textContent = '每天 06:00–23:45 每 15 分钟自动记录 · 已采 ' + pts.length + ' 点 · 周期变动 ' + dStr;
+  }
+  const W = 880, H = 180, PL = 72, PR = 18, PT = 16, PB = 28;
+  const cw = W - PL - PR, ch = H - PT - PB;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  let minY = Math.min(...ys), maxY = Math.max(...ys);
+  if (maxY - minY < 1) { minY = Math.max(0, minY - 5); maxY = maxY + 5; }
+  else { const pad = (maxY - minY) * 0.12; minY = Math.max(0, minY - pad); maxY = maxY + pad; }
+  const sx = x => maxX === minX ? (PL + cw / 2) : (PL + (x - minX) / (maxX - minX) * cw);
+  const sy = y => PT + (1 - (y - minY) / (maxY - minY)) * ch;
+  const coords = pts.map(p => [sx(p[0]), sy(p[1]), p[0], p[1]]);
+  const lineD = coords.map((c, i) => (i ? 'L' : 'M') + c[0].toFixed(1) + ',' + c[1].toFixed(1)).join(' ');
+  const areaD = coords.length >= 2
+    ? (lineD + ' L' + coords[coords.length - 1][0].toFixed(1) + ',' + (PT + ch) + ' L' + coords[0][0].toFixed(1) + ',' + (PT + ch) + ' Z')
+    : '';
+  const yTicks = [minY, (minY + maxY) / 2, maxY];
+  const gridSvg = yTicks.map(v => {
+    const yy = sy(v).toFixed(1);
+    return '<line x1="' + PL + '" y1="' + yy + '" x2="' + (W - PR) + '" y2="' + yy + '" stroke="var(--pt-line,#e0e7f4)" stroke-dasharray="3 3"/>'
+      + '<text x="' + (PL - 8) + '" y="' + (Number(yy) + 4) + '" text-anchor="end" fill="var(--pt-muted,#53657f)" font-size="11" style="font-variant-numeric:tabular-nums">' + esc(fmtM(v)) + '</text>';
+  }).join('');
+  const xIdx = coords.length >= 3 ? [0, Math.floor((coords.length - 1) / 2), coords.length - 1] : (coords.length === 2 ? [0, 1] : [0]);
+  const xSvg = xIdx.map(i => {
+    const c = coords[i];
+    const anc = i === 0 ? 'start' : (i === coords.length - 1 ? 'end' : 'middle');
+    return '<text x="' + c[0].toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + anc + '" fill="var(--pt-muted,#53657f)" font-size="11" style="font-variant-numeric:tabular-nums">' + esc(fmtT(c[2])) + '</text>';
+  }).join('');
+  const dotsSvg = coords.map((c, i) =>
+    '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="' + (coords.length <= 24 ? 3 : 2) + '" fill="var(--pt-panel,#fff)" stroke="var(--pt-main,#4059df)" stroke-width="1.8"><title>' + esc(fmtT(c[2]) + ' · ' + fmtM(c[3])) + '</title></circle>'
+  ).join('');
+  box.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;overflow:visible">'
+    + '<defs><linearGradient id="kbAreaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--pt-main,#4059df)" stop-opacity="0.14"/><stop offset="100%" stop-color="var(--pt-main,#4059df)" stop-opacity="0"/></linearGradient></defs>'
+    + gridSvg + xSvg
+    + (areaD ? '<path d="' + areaD + '" fill="url(#kbAreaGrad)"/>' : '')
+    + (coords.length >= 2 ? '<path d="' + lineD + '" fill="none" stroke="var(--pt-main,#4059df)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' : '')
+    + dotsSvg + '</svg>';
+}
+async function loadKeyBalanceHistory(days) {
+  if (days) KB_DAYS = days;
+  try {
+    const r = await fetch('/api/admin/key-balance-history?days=' + encodeURIComponent(KB_DAYS));
+    if (!r.ok) return;
+    const j = await r.json();
+    KB_SERIES = j.series || [];
+    const sel = document.getElementById('kb-key-sel');
+    if (sel) {
+      if (!KB_SELECTED || !KB_SERIES.some(x => x.hint === KB_SELECTED)) KB_SELECTED = (KB_SERIES[0] && KB_SERIES[0].hint) || '';
+      sel.innerHTML = KB_SERIES.map(x => '<option value="' + esc(x.hint) + '">' + esc((x.label ? x.label + ' · ' : '') + x.hint) + '</option>').join('');
+      sel.value = KB_SELECTED;
+      sel.hidden = KB_SERIES.length <= 1;
+    }
+    renderKbChart();
+  } catch (_) {}
+}
+document.getElementById('kb-key-sel')?.addEventListener('change', e => { KB_SELECTED = e.target.value; renderKbChart(); });
+document.querySelectorAll('#kb-range-seg button[data-days]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#kb-range-seg button[data-days]').forEach(x => {
+    const on = x === b;
+    x.classList.toggle('on', on);
+    x.style.background = on ? 'var(--pt-panel,#fff)' : 'transparent';
+    x.style.color = on ? 'var(--pt-ink,#18243a)' : 'var(--pt-muted,#53657f)';
+    x.style.fontWeight = on ? '600' : '500';
+    x.style.boxShadow = on ? '0 1px 2px rgba(15,23,42,.08)' : 'none';
+  });
+  loadKeyBalanceHistory(Number(b.dataset.days));
+}));
+document.getElementById('kb-refresh')?.addEventListener('click', () => { loadKeyBalances(); loadKeyBalanceHistory(); });
 
 async function overview() {
   loadKeyBalances();
+  loadKeyBalanceHistory();
   const r = await fetch('/api/admin/overview');
   if (r.status === 403) { location.href = '/'; return; }
   const j = await r.json();
