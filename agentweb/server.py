@@ -31,6 +31,7 @@ import jobs      # noqa: E402
 import pipes     # noqa: E402
 import skill_runtime
 import feedback  # noqa: E402
+import proofread_editor  # noqa: E402
 import task_reports  # noqa: E402
 import platform_issues  # noqa: E402
 import user_notices  # noqa: E402
@@ -610,6 +611,18 @@ class Handler(BaseHTTPRequestHandler):
                                    "tasks": [self._task_view(r) for r in rows],
                                    "total": total, "limit": limit, "offset": offset})
 
+            m_ed = re.match(r"^/api/tasks/([0-9a-f]{16})/edit-state$", p)
+            if m_ed:
+                u = self._session_user()
+                if not u:
+                    return self._err(401, "未登录")
+                row = db.task_get(m_ed.group(1))
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                wdir = Path(CFG["work_root"]) / row["id"]
+                st = proofread_editor.load_edit_state(wdir)
+                return self._json({"ok": True, "state": st})
+
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/reports$", p)
             if m:
                 u = self._session_user()
@@ -720,6 +733,49 @@ class Handler(BaseHTTPRequestHandler):
                             except Exception:
                                 pass
                 return self._json({"ok": True, "canceled": _n, "total": len(_rows)})
+
+            m_eds = re.match(r"^/api/tasks/([0-9a-f]{16})/edit-state$", p)
+            if m_eds:
+                row = db.task_get(m_eds.group(1))
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                body = self._read_json(4 * 1024 * 1024)
+                st_in = body.get("state") if isinstance(body, dict) and isinstance(body.get("state"), dict) else {}
+                wdir = Path(CFG["work_root"]) / row["id"]
+                st = proofread_editor.save_edit_state(wdir, st_in)
+                return self._json({"ok": True, "state": st})
+
+            m_exp = re.match(r"^/api/tasks/([0-9a-f]{16})/export-template$", p)
+            if m_exp:
+                row = db.task_get(m_exp.group(1))
+                if not row or (row["username"] != u["username"] and u["role"] != "admin"):
+                    return self._err(404, "任务不存在")
+                body = self._read_json(4 * 1024 * 1024)
+                st_in = body.get("state") if isinstance(body, dict) and isinstance(body.get("state"), dict) else None
+                no_bg = bool(body.get("no_bg")) if isinstance(body, dict) else False
+                wdir = Path(CFG["work_root"]) / row["id"]
+                is_test_env = "agentweb-test" in str(CFG.get("work_root") or "") or HERE.name == "agentweb-test"
+                tpl_dir = Path("/opt/skill-server/skills-test/patent-new-application-template") if is_test_env else Path("/opt/skill-server/skills/patent-new-application-template")
+                if not tpl_dir.is_dir():
+                    tpl_dir = Path("/opt/skill-server/skills/patent-new-application-template")
+                try:
+                    res = proofread_editor.export_edited_template_docx(
+                        tid=row["id"],
+                        task_row=dict(row),
+                        work_dir=wdir,
+                        state_payload=st_in,
+                        template_skill_dir=tpl_dir,
+                        python_bin=Path(sys.executable or "/usr/bin/python3"),
+                        db_mod=db,
+                        fb_env=FB_ENV,
+                        feedback_mod=feedback,
+                        no_bg=no_bg,
+                    )
+                    return self._json(res)
+                except ValueError as e:
+                    return self._err(400, str(e))
+                except Exception:
+                    return self._err(500, "生成定稿文档失败，请稍后重试")
 
             m = re.match(r"^/api/tasks/([0-9a-f]{16})/report$", p)
             if m:
@@ -1722,7 +1778,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._err(400, '只有 HTML 或 Markdown 产物支持内联预览')
             # 报告靠一段内联脚本渲染表格与分页；预览必须放行内联脚本，否则只剩空模板。
             # 宽度由服务端注入样式修正（iframe 用独立源沙箱，父页面读不到它，改不了）。
-            embed = (b'<style id="portal-embed">'
+            _params_inline = {}
+            try:
+                _params_inline = json.loads(row["params"] or "{}")
+            except Exception:
+                pass
+            _is_pr = row["kind"] == "proofread" or _params_inline.get("skill_id") in ("patent-proofreading", "patent-proofreading-aat") or b"const REVIEW_DATA" in data
+            _tid_meta = (f'<meta name="pr-task-id" content="{tid}">'.encode("utf-8")) if _is_pr else b""
+            embed = (_tid_meta
+                     + b'<style id="portal-embed">'
                      b'.main{max-width:none !important}'
                      b'html,body{height:auto !important;min-height:0 !important}'
                      b'.wrap,.layout,.sidebar,.main{max-width:none !important;min-height:0 !important}'
@@ -1732,13 +1796,25 @@ class Handler(BaseHTTPRequestHandler):
                 data = data[:idx] + embed + data[idx:]
             else:
                 data = embed + data
+            if _is_pr and b'id="pr-edit-script"' not in data:
+                _ui_p = HERE / "proofread_edit_ui.html"
+                if _ui_p.is_file():
+                    _ui_bytes = _ui_p.read_bytes()
+                    if b"</body>" in data:
+                        _bidx = data.rfind(b"</body>")
+                        data = data[:_bidx] + _ui_bytes + b"\n" + data[_bidx:]
+                    else:
+                        data = data + b"\n" + _ui_bytes
+            _csp = (
+                "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                "img-src data:; font-src data:"
+                + ("; connect-src 'self'" if _is_pr else "")
+            )
             return self._send(200, data, ctype='text/html; charset=utf-8', extra=[
                 ("Content-Disposition", "inline"),
                 ("Cache-Control", "no-store, private"),
                 ("X-Robots-Tag", "noindex, nofollow"),
-                ("Content-Security-Policy",
-                 "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                 "img-src data:; font-src data:"),
+                ("Content-Security-Policy", _csp),
             ])
         ctype = "text/html; charset=utf-8" if target.suffix == ".html" else "application/octet-stream"
         return self._send(200, data, ctype=ctype, extra=[

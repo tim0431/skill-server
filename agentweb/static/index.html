@@ -436,7 +436,7 @@ html .workspace-page .gallery-search input{background:transparent!important}
 </style>
 <style id="oa-inline-task-style">
 .oa-task-view{max-width:1060px;margin:4px auto 26px}.oa-task-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:17px}.oa-task-top-main{min-width:0;flex:1}.oa-task-top h2{margin:8px 0 3px;font-size:20px;color:#2b3e5c;overflow-wrap:anywhere}.oa-task-meta{display:flex;flex-wrap:wrap;gap:8px 18px;color:#6a7d98;font-size:11px}.oa-task-meta span{overflow-wrap:anywhere}.oa-task-card{background:#fff;border:1px solid #e2e8f1;border-radius:14px;padding:20px 22px;margin:0 0 16px;box-shadow:0 4px 14px #23385c04}.oa-task-card h3{margin:0 0 12px;color:#435a7d;font-size:13px;font-weight:650}.oa-conversation{border-color:#d8e3fb;background:linear-gradient(180deg,#f9fbff,#fff)}.oa-question{background:#f0f5ff;border:1px solid #e0e9fb;border-radius:10px;padding:13px 15px;color:#344b71;font-size:13px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}.oa-answer{width:100%;min-height:104px;border:1px solid #dfe6f0;border-radius:9px;padding:11px 13px;font:inherit;font-size:13px;line-height:1.7;resize:vertical;background:#fff}.oa-answer:disabled{background:#f7f9fc;color:#8290a5}#oa-task-reply{border-radius:10px;transition:background-color .15s,outline-color .15s}#oa-task-reply.chat-dragging{background:#edf2ff;outline:2px dashed #5368d9;outline-offset:6px}.oa-task-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:11px}.oa-task-actions .err{font-size:13px;color:#a33b3b}.oa-task-idle{color:#75849a;font-size:13px;margin:0 0 12px}.oa-task-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:16px}.oa-task-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.oa-task-stats .stat{background:#f7f9fc;border:1px solid #edf1f6;border-radius:9px;padding:11px}.oa-task-error{color:#9f3838;background:#fff6f5;border:1px solid #f3ddda;padding:12px 14px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}.oa-task-files .file-row{padding:9px 0}#oa-task-preview{grid-column:1/-1}
-#oa-task-preview h3{display:flex;align-items:center;justify-content:space-between;gap:12px}#oa-task-preview h3 .link{font-size:11px;font-weight:400}.oa-preview-frame{width:100%;height:clamp(560px,80vh,980px);border:1px solid #e2e8f1;border-radius:10px;background:#fff}.oa-task-log{background:#fff;border:1px solid #e2e8f1;border-radius:12px;margin:0 0 18px;overflow:hidden}.oa-task-log summary{cursor:pointer;padding:13px 17px;color:#667a99;font-size:13px;font-weight:600;list-style:none}.oa-task-log summary::-webkit-details-marker{display:none}.oa-task-log summary:after{content:'展开';float:right;color:#536eb6;font-weight:500}.oa-task-log[open] summary:after{content:'收起'}.oa-task-log pre{margin:0;padding:14px 17px;max-height:270px;overflow:auto;border-top:1px solid #edf1f6;background:#fafbfd;color:#52647e;font:11px/1.7 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.oa-task-back{height:34px;padding:0 12px;background:#fff;color:#546d9b;border:1px solid #dfe6f1;border-radius:8px;font-size:11px}.oa-task-back:hover{background:#f6f8fc}
+#oa-task-preview h3{display:flex;align-items:center;justify-content:space-between;gap:12px}#oa-task-preview h3 .link{font-size:12px;font-weight:400}.oa-preview-frame{display:block;width:100%;height:clamp(560px,80vh,980px);border:1px solid var(--pt-line,#e0e7f4);border-radius:10px;background:var(--pt-panel,#fff);overflow:hidden}.oa-task-view:has(.oa-preview-frame[data-edit-mode="1"]){max-width:1280px;transition:max-width .18s cubic-bezier(.23,1,.32,1)}.oa-task-log{background:#fff;border:1px solid #e2e8f1;border-radius:12px;margin:0 0 18px;overflow:hidden}.oa-task-log summary{cursor:pointer;padding:13px 17px;color:#667a99;font-size:13px;font-weight:600;list-style:none}.oa-task-log summary::-webkit-details-marker{display:none}.oa-task-log summary:after{content:'展开';float:right;color:#536eb6;font-weight:500}.oa-task-log[open] summary:after{content:'收起'}.oa-task-log pre{margin:0;padding:14px 17px;max-height:270px;overflow:auto;border-top:1px solid #edf1f6;background:#fafbfd;color:#52647e;font:11px/1.7 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}.oa-task-back{height:34px;padding:0 12px;background:#fff;color:#546d9b;border:1px solid #dfe6f1;border-radius:8px;font-size:11px}.oa-task-back:hover{background:#f6f8fc}
 @media(max-width:700px){.oa-task-view{margin:0 0 22px}.oa-task-card{padding:17px 15px}.oa-task-top h2{font-size:20px}.oa-task-cols{grid-template-columns:1fr}.oa-task-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.oa-task-stats .stat{padding:9px 7px}.oa-task-stats .stat b{font-size:15px}}
 </style>
 <style id="cited-confirm-style">
@@ -2753,6 +2753,7 @@ function renderOaChat(t) {
 }
 function fitPreviewFrame(frame) {
   // 报告自带 .main{max-width:960px}，在宽容器里会右侧留白；预览时放开宽度并按内容收紧高度。
+  if (frame && frame.dataset.editMode === '1') return;
   try {
     const doc = frame.contentDocument;
     if (!doc || !doc.head) return;
@@ -2845,8 +2846,10 @@ function renderInlinePreview(t, files) {
   const href = '/api/tasks/' + encodeURIComponent(t.id) + '/view/' + encodeURIComponent(html.name);
   sec.hidden = false;
   open.href = href;
+  frame.dataset.tid = String(t.id);
   if (frame.dataset.src !== href) {
     frame.dataset.src = href;
+    frame.dataset.editMode = '0';
     frame.style.height = t.skill_id === 'aat-qa-denoise' ? 'clamp(600px, calc(100vh - 180px), 960px)' : '';
     frame.onload = () => { if (t.skill_id !== 'aat-qa-denoise') fitPreviewFrame(frame); };
     frame.removeAttribute('src');
@@ -4214,6 +4217,88 @@ document.getElementById('rail-task-list').addEventListener('click', e => {
 document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => { showWorkspaceView(b.dataset.view); if (b.dataset.view === 'tasks') load(); });
 document.getElementById('guideToggle').onclick = () => { document.getElementById('guide').hidden = !document.getElementById('guide').hidden; };
 document.getElementById('out').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') {e.preventDefault(); document.getElementById('out').click();} });
+window.addEventListener('message', async (ev) => {
+  const d = ev.data || {};
+  const prFrame = document.getElementById('oa-preview-frame');
+  if (d.type === 'pr-edit-req' && prFrame && ev.source === prFrame.contentWindow) {
+    const reqId = d.reqId;
+    const tid = prFrame.dataset.tid || d.tid || DETAIL_ID;
+    const reply = (ok, data, error) => {
+      try { prFrame.contentWindow.postMessage({ type: 'pr-edit-res', reqId, ok, data, error }, '*'); } catch (_) {}
+    };
+    if (!tid) return reply(false, null, '未找到当前任务编号');
+    try {
+      if (d.action === 'layout') {
+        const isEdit = !!(d.payload && d.payload.editMode);
+        prFrame.dataset.editMode = isEdit ? '1' : '0';
+        if (isEdit) {
+          prFrame.style.height = 'clamp(620px, calc(100vh - 136px), 1040px)';
+        } else {
+          fitPreviewFrame(prFrame);
+        }
+        return reply(true, { ok: true });
+      }
+      const base = '/api/tasks/' + encodeURIComponent(tid);
+      if (d.action === 'load') {
+        const r = await fetch(base + '/edit-state', { credentials: 'same-origin' });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        j.theme = document.documentElement.dataset.portalTheme || 'blue';
+        return reply(true, j);
+      }
+      if (d.action === 'save') {
+        const r = await fetch(base + '/edit-state', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' },
+          body: JSON.stringify(d.payload || {}),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        return reply(true, j);
+      }
+      if (d.action === 'export') {
+        const r = await fetch(base + '/export-template', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' },
+          body: JSON.stringify(d.payload || {}),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        if (DETAIL_TASK && String(DETAIL_TASK.id) === String(tid) && Array.isArray(j.all_task_files)) {
+          DETAIL_TASK.files = j.all_task_files;
+          (TASK_ROWS || []).forEach((x) => { if (x && String(x.id) === String(tid)) x.files = j.all_task_files; });
+          renderDetail(DETAIL_TASK);
+        }
+        (j.files || []).forEach((f) => {
+          if (!f || !f.name) return;
+          const a = document.createElement('a');
+          a.href = base + '/file/' + encodeURIComponent(f.name);
+          a.download = f.name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        });
+        return reply(true, j);
+      }
+      return reply(false, null, '不支持的操作');
+    } catch (err) {
+      return reply(false, null, err.message || String(err));
+    }
+  }
+});
+if (!window.__prThemeObserver) {
+  window.__prThemeObserver = new MutationObserver(() => {
+    const f = document.getElementById('oa-preview-frame');
+    if (f && f.contentWindow) {
+      const th = document.documentElement.dataset.portalTheme || 'blue';
+      try { f.contentWindow.postMessage({ type: 'pr-theme-sync', theme: th }, '*'); } catch (_) {}
+    }
+  });
+  window.__prThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-portal-theme'] });
+}
+
 boot();
 </script>
 <script id="file-drop-support">
