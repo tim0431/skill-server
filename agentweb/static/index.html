@@ -1004,6 +1004,7 @@ const SKILL_UI = {
   'patent-formal-review':['专利形式审查','FR','检查申请文件的格式与形式缺陷'],
   'patent-office-action':['OA 答复辅助','OA','分步梳理答复思路'],
   'patent-writing':['专利交底书撰写','PW','根据交底书逐段起草申请文件'],
+  'patent-drawing':['专利智能制图','PD','代码化生成国知局标准黑白专利附图并校验标号'],
   'patent-proofreading':['专利译文校对','QC','中、日、英、德译文对照校对'],
   'aat-qa-denoise':['QA去噪','QA','过滤 AAT QA 报告中的误报'],
   'patent-oa-translation':['审查意见翻译','TR','上传 OA 通知书直接翻译'],
@@ -1129,6 +1130,7 @@ const SKILL_PAGES = Object.freeze({
   'patent-cited-docs-patsnap': '/skills/patent-cited-docs-patsnap',
   'patent-formal-review': '/skills/patent-formal-review',
   'patent-writing': '/skills/patent-writing',
+  'patent-drawing': '/skills/patent-drawing',
   'patent-oa-translation': '/skills/patent-oa-translation',
   'patent-wo-fulltext-export': '/skills/patent-wo-fulltext-export',
   'patent-family-claim-translation': '/skills/patent-family-claim-translation',
@@ -1485,7 +1487,7 @@ function showWorkspaceView(view, scroll = true) {
   if (scroll) window.scrollTo({top:0, behavior:'instant'});
 }
 const HOME_STAGES = Object.freeze([
-  {id:'writing',title:'撰写阶段',skills:['patent-search','patent-writing','patent-formal-review']},
+  {id:'writing',title:'撰写阶段',skills:['patent-search','patent-writing','patent-drawing','patent-formal-review']},
   {id:'application',title:'新申请阶段',skills:['patent-family-claim-translation','patent-drawing-translate','patent-proofreading','aat-qa-denoise','patent-new-application-template']},
   {id:'oa',title:'审查意见阶段',skills:['patent-cited-docs-patsnap','patent-oa-translation','patent-oa-transfer-fill','patent-family-search','patent-office-action']},
   {id:'other',title:'其他',skills:[]}

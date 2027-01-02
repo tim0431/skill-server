@@ -56,6 +56,7 @@ WORKBENCH_SIDS = frozenset((
     "terminology-upload",
     "patent-formal-review",
     "patent-writing",
+    "patent-drawing",
     "patent-oa-translation",
     "patent-search",
     "patent-oa-transfer-fill",
@@ -2258,7 +2259,7 @@ PROOFREAD_MAX_TOTAL = 28 * 1024 * 1024
 
 
 _PRODUCT_EXT = {'.docx', '.doc', '.pdf', '.xlsx', '.xls', '.pptx', '.ppt', '.html', '.htm',
-                '.md', '.txt', '.csv', '.zip', '.png', '.jpg', '.jpeg'}
+                '.md', '.txt', '.csv', '.zip', '.png', '.jpg', '.jpeg', '.svg'}
 _PROCESS_NAMES = {'result.html', 'result.md'}
 _PROCESS_HINTS = ('parsed', '-text.md', '_text.md', 'trace', '_issues', '-full-review')
 # v4.6.2：用户只应看到最终交付件。以下为「输入/中间产物」的识别规则——
@@ -2509,6 +2510,9 @@ def _product_files(items, kind='', skill_id=''):
                 continue
         elif skill_id == 'patent-drawing-translate':
             if Path(name).suffix.lower() not in _DRAWING_DELIVERABLE_EXT:
+                continue
+        elif skill_id == 'patent-drawing':
+            if Path(name).suffix.lower() not in ('.html', '.png', '.svg', '.zip', '.docx'):
                 continue
         elif kind == 'oa':
             if Path(name).suffix.lower() not in _OA_DELIVERABLE_EXT or not _OA_NAME_RE.search(name)                     or _OA_PROCESS_RE.search(name):

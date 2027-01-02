@@ -17,6 +17,7 @@ LIMITATIONS={
  'patent-family-search':'专属同族入口保持原检索流程；通用任务可经逐次确认补查智慧芽同族及文献资料，不提供表达式或语义检索。',
  'patent-cited-docs-patsnap':'专属页确认清单后下载本体及日文同族；通用任务可经逐次确认查询已知公开号的资料。非专利文献须人工获取；扫描版PDF可自动OCR。',
  'super-markdown':'支持文本、DOCX正文、PDF（扫描件自动OCR）与图片OCR；音频识别未接入。',
+ 'patent-drawing':'代码化生成符合国知局标准的纯黑白线条专利附图（矢量图、300dpi 高清图与在线预览校验报告），支持流程图、分层架构图、时序图、状态机图及装置/设备框图；机械剖视图、电路图与实验曲线图不适用。',
  'patent-drawing-translate':'提取PDF文字层并输出span坐标与矩形报告；文字层为空或不足时（扫描/位图附图）可用 run_shell 调 pdftoppm 逐页转图，再用 ocr_image 做 OCR（默认 RapidOCR，中日英通用，失败自动回退 tesseract），OCR 结果直接作为附图标签与对照译文，不需要人工复核提示；OCR 来源在报告中标注即可。',
  'patent-oa-translation':'处理已上传资料，扫描版通知书自动OCR；无外部翻译API、不导出Office；译文须人工校对。',
  'patent-family-claim-translation':'可经逐次确认补查已知公开号的同族资料和权项，不开放其他外部检索；术语映射须人工确认，扫描PDF自动OCR，不写入个人词库、不导出Office。',
@@ -28,14 +29,14 @@ LIMITATIONS={
 }
 
 # Keep the existing homepage default when no administrator has saved an order.
-DEFAULT_ORDER=('patent-formal-review','patent-office-action','patent-writing','patent-proofreading','aat-qa-denoise',
+DEFAULT_ORDER=('patent-formal-review','patent-office-action','patent-writing','patent-drawing','patent-proofreading','aat-qa-denoise',
  'patent-oa-translation','patent-family-claim-translation','patent-family-search','patent-search',
  'patsnap-search','patent-cited-docs-patsnap','patent-drawing-translate','patent-new-application-template',
  'super-markdown','terminology-upload','skill-feedback','outlook-local-archive')
 
 DEFAULT_NAMES={
  'patent-formal-review':'专利形式审查','patent-office-action':'OA 答复辅助',
- 'patent-writing':'专利交底书撰写','patent-proofreading':'专利译文校对','aat-qa-denoise':'QA去噪',
+ 'patent-writing':'专利交底书撰写','patent-drawing':'专利智能制图','patent-proofreading':'专利译文校对','aat-qa-denoise':'QA去噪',
  'patent-oa-translation':'审查意见翻译','patent-oa-transfer-fill':'Comment模版','patent-family-claim-translation':'同族权利要求翻译',
  'patent-family-search':'同族资料分析','patent-search':'现有技术检索',
  'patsnap-search':'智慧芽资料处理','patent-cited-docs-patsnap':'OA 对比文件整理',
@@ -55,7 +56,8 @@ def catalog(cfg,refresh=False,include_disabled=False,apply_portal_state=True,ord
             for row in rows:
                 sid=row.get('id','')
                 if not isinstance(sid,str) or not sid or not all(c.isalnum() or c=='-' for c in sid):continue
-                if not (pathlib.Path(cfg.get('skills_dir') or (ROOT/'skills'))/sid/'SKILL.md').is_file():continue
+                default_sdir = ROOT/('skills-test' if HERE.name.endswith('-test') else 'skills')
+                if not (pathlib.Path(cfg.get('skills_dir') or default_sdir)/sid/'SKILL.md').is_file():continue
                 clean.append({'id':sid,'name':sid,'version':row.get('version',''),'description':row.get('description',''),
                               'upstream_disabled':bool(row.get('disabled')),
                               'capabilities':['技能与参考资料读取','文本/DOCX/PDF解析（扫描件自动OCR）','受控文件生成','补充确认与恢复','任务取消'],
