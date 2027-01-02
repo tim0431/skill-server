@@ -1972,11 +1972,21 @@ class Handler(BaseHTTPRequestHandler):
                 data = data[:idx] + embed + data[idx:]
             else:
                 data = embed + data
-            if _is_pr and b'id="pr-edit-script"' not in data:
+            if _is_pr:
                 _ui_p = HERE / "proofread_edit_ui.html"
                 if _ui_p.is_file():
                     _ui_bytes = _ui_p.read_bytes()
-                    if b"</body>" in data:
+                    if b'id="pr-edit-script"' in data and b'id="pr-edit-style"' in data:
+                        data = re.sub(
+                            rb"(?:<!-- ====== Proofread Edit Mode[^
+]*
+)?<style id="pr-edit-style">.*?</script>",
+                            lambda _: _ui_bytes,
+                            data,
+                            count=1,
+                            flags=re.S,
+                        )
+                    elif b"</body>" in data:
                         _bidx = data.rfind(b"</body>")
                         data = data[:_bidx] + _ui_bytes + b"\n" + data[_bidx:]
                     else:

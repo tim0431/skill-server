@@ -2884,14 +2884,38 @@ body.view-edit #edit-workbench {
 .ed-hl-adopted {
   background: var(--st-ok-bg);
   color: var(--st-ok-fg);
-  padding: 0 2px;
+  padding: 0 3px;
   border-radius: 4px;
   font-weight: 500;
+}
+.ed-tc-wrap {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.ed-tc-del {
+  background: var(--st-err-bg);
+  color: var(--st-err-fg);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.ed-tc-ins {
+  background: var(--st-ok-bg);
+  color: var(--st-ok-fg);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 0 3px;
+  border-radius: 4px;
+}
+.ed-tc-del + .ed-tc-ins {
+  margin-left: 2px;
 }
 .ed-hl-pending {
   background: var(--st-err-bg);
   color: var(--st-err-fg);
   text-decoration: underline;
+  text-decoration-style: dashed;
   text-decoration-color: var(--st-err-fg);
   text-underline-offset: 3px;
   padding: 0 2px;
@@ -3674,36 +3698,149 @@ body.view-edit #edit-workbench {
     return { text: cur, adoptedCount: adoptedHere, hasManualOverride };
   }
 
+  // Build word/phrase-level LCS diff segments matching report_template.html diffRanges coalescing
+  function buildInlineDiffSegs(a, b) {
+    const n = a.length, m = b.length;
+    if (!n && !m) return [];
+    if (!n) return [{ eq: false, a0: 0, a1: 0, b0: 0, b1: m }];
+    if (!m) return [{ eq: false, a0: 0, a1: n, b0: 0, b1: 0 }];
+    if (n * m > 360000) {
+      let p = 0;
+      const minLen = Math.min(n, m);
+      while (p < minLen && a[p] === b[p]) p++;
+      let s = 0;
+      while (s < (minLen - p) && a[n - 1 - s] === b[m - 1 - s]) s++;
+      const out = [];
+      if (p > 0) out.push({ eq: true, a0: 0, a1: p, b0: 0, b1: p });
+      if (n - s > p || m - s > p) out.push({ eq: false, a0: p, a1: n - s, b0: p, b1: m - s });
+      if (s > 0) out.push({ eq: true, a0: n - s, a1: n, b0: m - s, b1: m });
+      return out;
+    }
+    const W = m + 1;
+    const L = new Uint16Array((n + 1) * W);
+    for (let i = n - 1; i >= 0; i--) {
+      for (let j = m - 1; j >= 0; j--) {
+        L[i * W + j] = a[i] === b[j]
+          ? L[(i + 1) * W + j + 1] + 1
+          : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+      }
+    }
+    const segs = [];
+    const push = (eq, da, db) => {
+      const last = segs[segs.length - 1];
+      if (last && last.eq === eq) { last.a1 += da; last.b1 += db; return; }
+      const a0 = last ? last.a1 : 0, b0 = last ? last.b1 : 0;
+      segs.push({ eq, a0, a1: a0 + da, b0, b1: b0 + db });
+    };
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { push(true, 1, 1); i++; j++; }
+      else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) { push(false, 1, 0); i++; }
+      else { push(false, 0, 1); j++; }
+    }
+    if (i < n || j < m) push(false, n - i, m - j);
+    for (let k = 1; k < segs.length - 1; k++) {
+      const e = segs[k], p = segs[k - 1], q = segs[k + 1];
+      if (!e.eq || p.eq || q.eq) continue;
+      const len = e.a1 - e.a0;
+      const big = (x) => Math.max(x.a1 - x.a0, x.b1 - x.b0) >= 3;
+      if (len <= 1 || (len === 2 && big(p) && big(q))) {
+        p.a1 = q.a1; p.b1 = q.b1;
+        segs.splice(k, 2); k--;
+      }
+    }
+    return segs;
+  }
+
+  function renderTrackChangesSpan(oldFrag, newFrag, cardKey) {
+    const segs = buildInlineDiffSegs(oldFrag, newFrag);
+    const hasDiff = segs.some((g) => !g.eq && (g.a1 > g.a0 || g.b1 > g.b0));
+    if (!hasDiff) {
+      return `<span class="ed-hl-pending" data-jump-card="${escapeHtml(cardKey)}" title="查看对应建议">${escapeHtml(oldFrag)}</span>`;
+    }
+    let html = '';
+    segs.forEach((g) => {
+      if (g.eq) {
+        html += escapeHtml(oldFrag.slice(g.a0, g.a1));
+      } else {
+        let chunk = '';
+        if (g.a1 > g.a0) chunk += `<del class="ed-tc-del">${escapeHtml(oldFrag.slice(g.a0, g.a1))}</del>`;
+        if (g.b1 > g.b0) chunk += `<ins class="ed-tc-ins">${escapeHtml(newFrag.slice(g.b0, g.b1))}</ins>`;
+        html += `<span class="ed-tc-wrap" data-jump-card="${escapeHtml(cardKey)}" title="点击定位右侧建议">${chunk}</span>`;
+      }
+    });
+    return html;
+  }
+
+  function renderAdoptedSlice(text, start, end, adoptedRanges) {
+    if (start >= end) return '';
+    if (!adoptedRanges || !adoptedRanges.length) return escapeHtml(text.slice(start, end));
+    let out = '', pos = start;
+    adoptedRanges.forEach((r) => {
+      if (r[1] <= r[0]) return;
+      const rs = Math.max(start, r[0]);
+      const re = Math.min(end, r[1]);
+      if (re <= rs || rs < pos) return;
+      out += escapeHtml(text.slice(pos, rs));
+      out += `<span class="ed-hl-adopted">${escapeHtml(text.slice(rs, re))}</span>`;
+      pos = re;
+    });
+    out += escapeHtml(text.slice(pos, end));
+    return out;
+  }
+
   function renderLiveTranslationHtml(blk, finalTrans) {
     if (!finalTrans) return '<span style="color:var(--pt-muted)">（空）</span>';
+    const hasManualOverride = Object.prototype.hasOwnProperty.call(edState.paraOverrides, blk.locKey)
+      && edState.paraOverrides[blk.locKey] !== blk.origTrans;
+
+    let adoptedRanges = [];
+    if (finalTrans !== blk.origTrans && typeof diffRanges === 'function') {
+      adoptedRanges = diffRanges(blk.origTrans, finalTrans).b || [];
+    }
+    if (hasManualOverride || typeof locate !== 'function') {
+      return renderAdoptedSlice(finalTrans, 0, finalTrans.length, adoptedRanges);
+    }
+
     const pendingCards = blk.cards.filter((c) => !c.isNeg && !c.isOrig && !edState.decisions[c.key] && c.issue.trans_text);
-    if (finalTrans !== blk.origTrans && typeof diffRanges === 'function' && typeof rangeHtml === 'function') {
-      const dr = diffRanges(blk.origTrans, finalTrans);
-      return rangeHtml(finalTrans, dr.b, 'ed-hl-adopted');
+    if (!pendingCards.length) {
+      return renderAdoptedSlice(finalTrans, 0, finalTrans.length, adoptedRanges);
     }
-    if (!pendingCards.length || typeof locate !== 'function') {
-      return escapeHtml(finalTrans);
-    }
+
     const spans = [];
     pendingCards.forEach((c) => {
       const sp = locate(finalTrans, c.issue.trans_text);
-      if (sp && sp[1] > sp[0]) spans.push([sp[0], sp[1], c.key]);
+      if (sp && sp[1] > sp[0]) {
+        let nf = effectiveCardNewText(c);
+        if (nf && !/^\s*[【\[]\s*[0-9０-９]{3,4}\s*[】\]]/.test(finalTrans.slice(sp[0], sp[1]))) {
+          nf = nf.replace(/^\s*[【\[]\s*[0-9０-９]{3,4}\s*[】\]]\s*/, '');
+        }
+        spans.push({ s: sp[0], e: sp[1], key: c.key, newFrag: nf });
+      }
     });
-    if (!spans.length) return escapeHtml(finalTrans);
-    spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
-    const merged = [];
-    spans.forEach((s) => {
-      const last = merged[merged.length - 1];
-      if (last && s[0] < last[1]) { last[1] = Math.max(last[1], s[1]); }
-      else merged.push(s.slice());
+    if (!spans.length) {
+      return renderAdoptedSlice(finalTrans, 0, finalTrans.length, adoptedRanges);
+    }
+
+    spans.sort((a, b) => a.s - b.s || b.e - a.e);
+    const nonOverlapping = [];
+    spans.forEach((sp) => {
+      const last = nonOverlapping[nonOverlapping.length - 1];
+      if (!last || sp.s >= last.e) nonOverlapping.push(sp);
     });
+
     let out = '', pos = 0;
-    merged.forEach(([s, e, ck]) => {
-      out += escapeHtml(finalTrans.slice(pos, s));
-      out += `<span class="ed-hl-pending" data-jump-card="${escapeHtml(ck)}" title="查看对应建议">${escapeHtml(finalTrans.slice(s, e))}</span>`;
-      pos = e;
+    nonOverlapping.forEach((sp) => {
+      out += renderAdoptedSlice(finalTrans, pos, sp.s, adoptedRanges);
+      const actualOld = finalTrans.slice(sp.s, sp.e);
+      if (sp.newFrag && sp.newFrag !== actualOld) {
+        out += renderTrackChangesSpan(actualOld, sp.newFrag, sp.key);
+      } else {
+        out += `<span class="ed-hl-pending" data-jump-card="${escapeHtml(sp.key)}" title="需手动确认改法，点击查看建议">${escapeHtml(actualOld)}</span>`;
+      }
+      pos = sp.e;
     });
-    out += escapeHtml(finalTrans.slice(pos));
+    out += renderAdoptedSlice(finalTrans, pos, finalTrans.length, adoptedRanges);
     return out;
   }
 
