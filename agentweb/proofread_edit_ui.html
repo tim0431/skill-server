@@ -1,0 +1,1762 @@
+<!-- ====== Proofread Edit Mode (AAT-Style Split Workbench) ====== -->
+<style id="pr-edit-style">
+:root {
+  --pt-bg: #f5f7fb;
+  --pt-panel: #ffffff;
+  --pt-tint: #f8faff;
+  --pt-ink: #18243a;
+  --pt-muted: #53657f;
+  --pt-line: #e0e7f4;
+  --pt-main: #4059df;
+  --pt-soft: #e9eeff;
+  --pt-focus: rgba(64, 89, 223, 0.24);
+  --st-ok-fg: #167942;
+  --st-ok-bg: #e7f8ee;
+  --st-ok-line: #b7e4c7;
+  --st-warn-fg: #b45309;
+  --st-warn-bg: #fff6e5;
+  --st-warn-line: #f5d599;
+  --st-err-fg: #b42318;
+  --st-err-bg: #ffecec;
+  --st-err-line: #f7c4c0;
+  --st-orig-fg: #7627bb;
+  --st-orig-bg: #f3e8fd;
+  --st-orig-line: #d7aefb;
+}
+:root[data-portal-theme="apple"] {
+  --pt-bg: #f5f5f7; --pt-panel: #ffffff; --pt-tint: #fbfbfd; --pt-ink: #1d1d1f;
+  --pt-muted: #6e6e73; --pt-line: #e5e5ea; --pt-main: #0071e3; --pt-soft: #e8f1fd; --pt-focus: rgba(0, 113, 227, 0.24);
+}
+:root[data-portal-theme="jade"] {
+  --pt-bg: #edf6f3; --pt-panel: #fafffd; --pt-tint: #f0f8f5; --pt-ink: #18352f;
+  --pt-muted: #49675d; --pt-line: #d3e8df; --pt-main: #116b59; --pt-soft: #d9efe6; --pt-focus: #55a08a;
+}
+:root[data-portal-theme="violet"] {
+  --pt-bg: #f5f1fa; --pt-panel: #fefcff; --pt-tint: #f8f3fc; --pt-ink: #342643;
+  --pt-muted: #635771; --pt-line: #e7ddef; --pt-main: #7350a1; --pt-soft: #ede2fa; --pt-focus: #a184c5;
+}
+:root[data-portal-theme="amber"] {
+  --pt-bg: #f8f1e8; --pt-panel: #fffdf8; --pt-tint: #fbf4e9; --pt-ink: #3a2c21;
+  --pt-muted: #6b5645; --pt-line: #eadbc5; --pt-main: #8c5326; --pt-soft: #f4e4ce; --pt-focus: #b48254;
+}
+:root[data-portal-theme="slate"] {
+  --pt-bg: #eff2f5; --pt-panel: #fafcfd; --pt-tint: #f3f5f7; --pt-ink: #26323e;
+  --pt-muted: #536170; --pt-line: #d9e1e8; --pt-main: #46566a; --pt-soft: #e3e9ef; --pt-focus: #8799ab;
+}
+:root[data-portal-theme="navy"] {
+  --pt-bg: #f5f7fa; --pt-panel: #ffffff; --pt-tint: #f7f9fc; --pt-ink: #1f2937;
+  --pt-muted: #4b5563; --pt-line: #e3e7ee; --pt-main: #2f5bea; --pt-soft: #e6edfd; --pt-focus: #7c9cf5;
+}
+:root[data-portal-theme="celadon"] {
+  --pt-bg: #f3f7f6; --pt-panel: #ffffff; --pt-tint: #f5faf9; --pt-ink: #17302e;
+  --pt-muted: #4d6461; --pt-line: #dce7e4; --pt-main: #0e7c70; --pt-soft: #ddf0ec; --pt-focus: #5fb3a8;
+}
+:root[data-portal-theme="sand"] {
+  --pt-bg: #faf7f2; --pt-panel: #ffffff; --pt-tint: #fcfaf6; --pt-ink: #2b2320;
+  --pt-muted: #6b5e55; --pt-line: #ece3d8; --pt-main: #8c5a3c; --pt-soft: #f3e8dd; --pt-focus: #c49a7c;
+}
+:root[data-portal-theme="indigo"] {
+  --pt-bg: #f6f5f8; --pt-panel: #ffffff; --pt-tint: #f9f8fb; --pt-ink: #1e1f33;
+  --pt-muted: #5a5c75; --pt-line: #e4e3ee; --pt-main: #4b4fb0; --pt-soft: #e8e8f7; --pt-focus: #8e91d8;
+}
+:root[data-portal-theme="night"] {
+  --pt-bg: #0f1117;
+  --pt-panel: #171a23;
+  --pt-tint: #1c2030;
+  --pt-ink: #e6e9f0;
+  --pt-muted: #b2bbcc;
+  --pt-line: #2a3040;
+  --pt-main: #4a66e6;
+  --pt-soft: #232a45;
+  --pt-focus: rgba(74, 102, 230, 0.36);
+  --st-ok-fg: #86efac;
+  --st-ok-bg: #1d3328;
+  --st-ok-line: #2b523e;
+  --st-warn-fg: #f5d58a;
+  --st-warn-bg: #3a3020;
+  --st-warn-line: #5c4b2e;
+  --st-err-fg: #ffb8bf;
+  --st-err-bg: #3a1e24;
+  --st-err-line: #612f39;
+  --st-orig-fg: #d8b4fe;
+  --st-orig-bg: #2e1d42;
+  --st-orig-line: #4c316e;
+}
+
+/* Dark theme basic readability when toggled inside iframe */
+:root[data-portal-theme="night"] body {
+  background: var(--pt-bg);
+  color: var(--pt-ink);
+}
+:root[data-portal-theme="night"] .main-header h1 { color: var(--pt-ink); }
+:root[data-portal-theme="night"] .main-header .meta { color: var(--pt-muted); }
+:root[data-portal-theme="night"] .main-header { border-bottom-color: var(--pt-line); }
+:root[data-portal-theme="night"] .ptoolbar { background: var(--pt-bg); border-bottom-color: var(--pt-line); }
+:root[data-portal-theme="night"] .hl-src { background: var(--pt-soft); color: color-mix(in srgb, var(--pt-main) 68%, var(--pt-ink)); }
+:root[data-portal-theme="night"] .hl-src-soft { border-bottom-color: var(--pt-main); }
+
+/* Segmented tabs & toolbar alignment (strictly 30px height, 0px top-edge delta) */
+.ptoolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ptoolbar .viewtabs {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  background: var(--pt-tint);
+  border: 1px solid var(--pt-line);
+  border-radius: 8px;
+  gap: 0;
+}
+.ptoolbar .viewtabs button {
+  height: 24px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--pt-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.ptoolbar .viewtabs button.on {
+  background: var(--pt-panel);
+  color: var(--pt-ink);
+  font-weight: 600;
+}
+
+.ed-toolbar-right {
+  display: none;
+  margin-left: auto;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+body.view-edit .ed-toolbar-right {
+  display: inline-flex;
+}
+body.view-edit #revision-view,
+body.view-edit #report-sections,
+body.view-edit .ptoolbar > label,
+body.view-edit .ptoolbar > .hint,
+body.view-edit .ptoolbar > .legend {
+  display: none !important;
+}
+body.view-edit .sidebar {
+  display: none !important;
+}
+html:has(body.view-edit),
+body.view-edit {
+  height: 100vh !important;
+  overflow: hidden !important;
+}
+body.view-edit .main {
+  max-width: none !important;
+  width: 100% !important;
+  padding: 16px 20px !important;
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  height: 100vh !important;
+}
+body.view-edit .main-header {
+  margin-bottom: 12px !important;
+  padding-bottom: 12px !important;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+body.view-edit .main-header h1 {
+  font-size: 18px !important;
+  margin: 0 !important;
+}
+body.view-edit .ptoolbar {
+  margin-bottom: 12px !important;
+  padding-bottom: 12px !important;
+}
+
+/* Unified Buttons (30px toolbar / 28px compact card buttons) */
+.ed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-panel);
+  color: var(--pt-ink);
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+  transition: background-color 0.14s, border-color 0.14s, color 0.14s, opacity 0.14s;
+}
+.ed-btn:hover:not(:disabled) {
+  background: var(--pt-tint);
+  border-color: color-mix(in srgb, var(--pt-main) 45%, var(--pt-line));
+  color: var(--pt-main);
+}
+:root[data-portal-theme="night"] .ed-btn:hover:not(:disabled) {
+  color: color-mix(in srgb, var(--pt-main) 72%, var(--pt-ink));
+}
+.ed-btn:focus-visible {
+  outline: 2px solid var(--pt-focus);
+  outline-offset: 2px;
+}
+.ed-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ed-btn-sm {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.ed-btn-primary {
+  background: var(--pt-ink);
+  border-color: var(--pt-ink);
+  color: var(--pt-panel);
+}
+.ed-btn-primary:hover:not(:disabled) {
+  background: var(--pt-ink);
+  border-color: var(--pt-ink);
+  color: var(--pt-panel);
+  opacity: 0.86;
+}
+
+.ed-save-hint {
+  font-size: 12px;
+  color: var(--pt-muted);
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ed-save-hint.is-ok { color: var(--st-ok-fg); }
+.ed-save-hint.is-err { color: var(--st-err-fg); }
+
+/* Toast / Status Banner */
+.ed-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-tint);
+  color: var(--pt-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ed-banner.is-show { display: flex; }
+.ed-banner.tone-ok {
+  background: var(--st-ok-bg);
+  border-color: var(--st-ok-line);
+  color: var(--st-ok-fg);
+}
+.ed-banner.tone-warn {
+  background: var(--st-warn-bg);
+  border-color: var(--st-warn-line);
+  color: var(--st-warn-fg);
+}
+.ed-banner.tone-err {
+  background: var(--st-err-bg);
+  border-color: var(--st-err-line);
+  color: var(--st-err-fg);
+}
+
+/* Split Workbench Grid: Left Aligned Doc + Right Cards Drawer */
+#edit-workbench {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+  font-family: "PingFang SC", "HarmonyOS Sans SC", "Source Han Sans SC", "Noto Sans SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+body.view-edit #edit-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 432px;
+}
+
+.ed-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--pt-panel);
+  border: 1px solid var(--pt-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* Both left & right headers strictly 44px height so divider lines align to 0px */
+.ed-pane-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  background: var(--pt-panel);
+  border-bottom: 1px solid var(--pt-line);
+}
+.ed-pane-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pt-ink);
+  line-height: 1.4;
+}
+.ed-pane-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ed-chk-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--pt-muted);
+  cursor: pointer;
+  user-select: none;
+}
+.ed-chk-lbl input {
+  margin: 0;
+  accent-color: var(--pt-ink);
+}
+
+/* Left Pane: Aligned Source & Live Translation */
+.ed-doc-colbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 8px 16px;
+  background: var(--pt-tint);
+  border-bottom: 1px solid var(--pt-line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pt-muted);
+  letter-spacing: 0.02em;
+}
+.ed-doc-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0;
+}
+.ed-sec-hd {
+  padding: 12px 16px 8px;
+  background: var(--pt-tint);
+  border-bottom: 1px solid var(--pt-line);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pt-ink);
+}
+.ed-pair {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--pt-line);
+  background: var(--pt-panel);
+  transition: background-color 0.2s;
+}
+.ed-pair.is-focus {
+  background: var(--pt-soft);
+}
+.ed-pair-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ed-pair-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ed-loc-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--pt-tint);
+  border: 1px solid var(--pt-line);
+  color: var(--pt-ink);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ed-pair-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ed-pair-tag.is-adopted {
+  background: var(--st-ok-bg);
+  color: var(--st-ok-fg);
+}
+.ed-pair-tag.is-pending {
+  background: var(--st-warn-bg);
+  color: var(--st-warn-fg);
+}
+.ed-pair-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+.ed-col-src,
+.ed-col-trg {
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: var(--pt-ink);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ed-col-src {
+  color: var(--pt-muted);
+  padding-right: 16px;
+  border-right: 1px solid var(--pt-line);
+}
+.ed-hl-adopted {
+  background: var(--st-ok-bg);
+  color: var(--st-ok-fg);
+  padding: 0 2px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+.ed-hl-pending {
+  background: var(--st-err-bg);
+  color: var(--st-err-fg);
+  text-decoration: underline;
+  text-decoration-color: var(--st-err-fg);
+  text-underline-offset: 3px;
+  padding: 0 2px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.ed-para-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ed-textarea {
+  width: 100%;
+  min-height: 92px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-panel);
+  color: var(--pt-ink);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  resize: vertical;
+}
+.ed-textarea:focus {
+  outline: 2px solid var(--pt-focus);
+  border-color: var(--pt-main);
+}
+.ed-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Right Pane: AAT-Plugin-Style Progress, Filter Chips & Cards */
+.ed-summary-box {
+  padding: 12px 16px;
+  background: var(--pt-panel);
+  border-bottom: 1px solid var(--pt-line);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ed-progress {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--pt-tint);
+  border: 1px solid var(--pt-line);
+  overflow: hidden;
+}
+.ed-prog-adopted {
+  background: var(--st-ok-fg);
+  transition: width 0.2s;
+}
+.ed-prog-dismissed {
+  background: var(--pt-muted);
+  opacity: 0.45;
+  transition: width 0.2s;
+}
+.ed-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--pt-muted);
+}
+.ed-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.ed-dot.is-a { background: var(--st-ok-fg); }
+.ed-dot.is-d { background: var(--pt-muted); opacity: 0.55; }
+.ed-dot.is-p { background: var(--st-warn-fg); }
+
+.ed-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.ed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-panel);
+  color: var(--pt-muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ed-chip:hover {
+  background: var(--pt-tint);
+  color: var(--pt-ink);
+}
+.ed-chip.is-on {
+  background: var(--pt-tint);
+  border-color: color-mix(in srgb, var(--pt-ink) 32%, var(--pt-line));
+  color: var(--pt-ink);
+  font-weight: 600;
+}
+.ed-chip.is-zero {
+  opacity: 0.48;
+}
+
+.ed-cards-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--pt-bg);
+}
+
+/* Pending Issue Card */
+.ed-card {
+  background: var(--pt-panel);
+  border: 1px solid var(--pt-line);
+  border-radius: 12px;
+  padding: 12px;
+  transition: border-color 0.16s;
+}
+.ed-card.is-pulse {
+  border-color: var(--pt-main);
+  outline: 2px solid var(--pt-focus);
+}
+.ed-card-hd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.ed-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--pt-tint);
+  border: 1px solid var(--pt-line);
+  color: var(--pt-ink);
+}
+.ed-tier-badge.t-b0 {
+  background: var(--st-err-bg);
+  border-color: var(--st-err-line);
+  color: var(--st-err-fg);
+}
+.ed-tier-badge.t-b1,
+.ed-tier-badge.t-b2 {
+  background: var(--st-warn-bg);
+  border-color: var(--st-warn-line);
+  color: var(--st-warn-fg);
+}
+.ed-tier-badge.t-b5 {
+  background: var(--st-orig-bg);
+  border-color: var(--st-orig-line);
+  color: var(--st-orig-fg);
+}
+.ed-type-txt {
+  font-size: 12px;
+  color: var(--pt-muted);
+}
+
+.ed-sub-row {
+  display: flex;
+  align-items: first baseline;
+  gap: 8px;
+  padding: 8px;
+  margin-top: 4px;
+  border-radius: 8px;
+  background: var(--pt-tint);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ed-sub-row.is-old {
+  background: color-mix(in srgb, var(--st-err-bg) 55%, var(--pt-panel));
+}
+.ed-sub-row.is-new {
+  background: color-mix(in srgb, var(--st-ok-bg) 55%, var(--pt-panel));
+}
+.ed-sub-lbl {
+  flex-shrink: 0;
+  width: 32px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pt-muted);
+}
+.ed-sub-txt {
+  flex: 1;
+  min-width: 0;
+  color: var(--pt-ink);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.ed-sub-txt .hl-trans {
+  background: var(--st-err-bg);
+  color: var(--st-err-fg);
+  text-decoration: line-through;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+.ed-sub-txt .diff-add {
+  background: var(--st-ok-bg);
+  color: var(--st-ok-fg);
+  font-weight: 600;
+  padding: 0 2px;
+  border-radius: 2px;
+}
+
+.ed-why {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--pt-muted);
+}
+.ed-why b {
+  color: var(--pt-ink);
+  margin-right: 4px;
+}
+.ed-why-more {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--pt-muted);
+}
+.ed-why-more summary {
+  cursor: pointer;
+  color: var(--pt-ink);
+  font-weight: 500;
+}
+
+.ed-card-editbox {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-tint);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ed-card-editbox label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pt-ink);
+}
+
+.ed-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Adopted & Dismissed Collapsed Bars (AAT Plugin 40px compact rows) */
+.ed-bar-collapsed {
+  border-radius: 8px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-panel);
+  overflow: hidden;
+}
+.ed-bar-collapsed.is-adopted {
+  background: var(--st-ok-bg);
+  border-color: var(--st-ok-line);
+}
+.ed-bar-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 12px;
+}
+.ed-bar-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.ed-bar-loc {
+  font-weight: 600;
+  color: var(--pt-ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ed-bar-collapsed.is-adopted .ed-bar-loc {
+  color: var(--st-ok-fg);
+}
+.ed-bar-meta {
+  color: var(--pt-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ed-bar-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.ed-bar-body {
+  padding: 8px 12px 12px;
+  background: var(--pt-panel);
+  border-top: 1px solid var(--pt-line);
+}
+
+.ed-empty {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--pt-muted);
+}
+
+@media (max-width: 960px) {
+  html:has(body.view-edit),
+  body.view-edit,
+  body.view-edit .main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body.view-edit #edit-workbench {
+    grid-template-columns: 1fr;
+  }
+  .ed-pane {
+    max-height: 72vh;
+  }
+}
+</style>
+
+<script id="pr-edit-script">
+(() => {
+  'use strict';
+  if (window.__PR_EDIT_BOOTED) return;
+  if (typeof REVIEW_DATA === 'undefined' || !REVIEW_DATA || !Array.isArray(REVIEW_DATA.sections)) return;
+  window.__PR_EDIT_BOOTED = true;
+
+  const isEmbedded = window.parent && window.parent !== window;
+  const metaTid = document.querySelector('meta[name="pr-task-id"]')?.getAttribute('content') || '';
+  const urlTidMatch = location.pathname.match(/^\/api\/tasks\/([0-9a-f]{16})\//);
+  const TASK_ID = metaTid || (urlTidMatch ? urlTidMatch[1] : '');
+
+  const edState = {
+    decisions: {},       // issueKey -> 'adopted' | 'dismissed'
+    customTexts: {},     // issueKey -> string
+    paraOverrides: {},   // locKey -> full paragraph translation string
+    filter: 'live',      // live | pending | all | b0..b5
+    onlyIssues: false,
+    peeked: new Set(),
+    editingCardKey: '',
+    editingParaKey: '',
+    pulseCardKey: '',
+    focusLocKey: '',
+    saving: false,
+    exporting: false,
+    saveStatus: '就绪',
+    saveTone: '',
+    bannerText: '',
+    bannerTone: '',
+    loadedRemote: false,
+  };
+
+  // Pending postMessage RPC map when embedded in portal index.html
+  let rpcSeq = 1;
+  const rpcWaiters = new Map();
+  window.addEventListener('message', (ev) => {
+    const d = ev.data || {};
+    if (d.type === 'pr-theme-sync' && d.theme) {
+      document.documentElement.dataset.portalTheme = d.theme;
+      return;
+    }
+    if (d.type === 'pr-edit-res' && d.reqId && rpcWaiters.has(d.reqId)) {
+      const w = rpcWaiters.get(d.reqId);
+      rpcWaiters.delete(d.reqId);
+      if (d.ok) w.resolve(d.data);
+      else w.reject(new Error(d.error || '操作失败'));
+    }
+  });
+
+  function portalCall(action, payload = {}, timeoutMs = 95000) {
+    if (isEmbedded) {
+      return new Promise((resolve, reject) => {
+        const reqId = 'pr_' + (rpcSeq++) + '_' + Date.now();
+        const timer = setTimeout(() => {
+          if (rpcWaiters.has(reqId)) {
+            rpcWaiters.delete(reqId);
+            reject(new Error('门户响应超时，请稍后重试'));
+          }
+        }, timeoutMs);
+        rpcWaiters.set(reqId, {
+          resolve: (v) => { clearTimeout(timer); resolve(v); },
+          reject: (e) => { clearTimeout(timer); reject(e); },
+        });
+        window.parent.postMessage({ type: 'pr-edit-req', reqId, action, tid: TASK_ID, payload }, '*');
+      });
+    }
+    if (TASK_ID && location.protocol.startsWith('http')) {
+      if (action === 'layout') return Promise.resolve({ ok: true });
+      const base = '/api/tasks/' + encodeURIComponent(TASK_ID);
+      if (action === 'load') {
+        return fetch(base + '/edit-state', { credentials: 'same-origin' })
+          .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; });
+      }
+      if (action === 'save') {
+        return fetch(base + '/edit-state', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' },
+          body: JSON.stringify(payload),
+        }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; });
+      }
+      if (action === 'export') {
+        return fetch(base + '/export-template', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF': '1' },
+          body: JSON.stringify(payload),
+        }).then(async (r) => {
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+          (j.files || []).forEach((f) => {
+            if (!f || !f.name) return;
+            const a = document.createElement('a');
+            a.href = base + '/file/' + encodeURIComponent(f.name);
+            a.download = f.name;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          });
+          return j;
+        });
+      }
+    }
+    // Offline file:// fallback
+    const lsKey = 'pr_offline_edit:' + (REVIEW_DATA.case_no || 'case');
+    if (action === 'load') {
+      try {
+        const raw = localStorage.getItem(lsKey);
+        return Promise.resolve({ ok: true, state: raw ? JSON.parse(raw) : null, offline: true });
+      } catch (_) {
+        return Promise.resolve({ ok: true, state: null, offline: true });
+      }
+    }
+    if (action === 'save') {
+      try { localStorage.setItem(lsKey, JSON.stringify(payload.state || {})); } catch (_) {}
+      return Promise.resolve({ ok: true, offline: true });
+    }
+    if (action === 'export') {
+      return Promise.reject(new Error('当前为本地离线打开的报告，请回到门户任务详情页点击「生成套模板定稿」'));
+    }
+    return Promise.resolve({ ok: true });
+  }
+
+  // Must match backend proofread_editor.py issue_key() 100%!
+  function calcIssueKey(issue, locStr, idx) {
+    const iid = issue.issue_id ?? issue.id;
+    if (iid !== undefined && iid !== null && String(iid).trim() !== '') {
+      return 'id:' + String(iid).trim();
+    }
+    const src = String(issue.src_text || issue.src || '');
+    const trg = String(issue.trans_text || issue.trg || '');
+    const sug = String(issue.suggestion || '');
+    const typ = String(issue.type || '');
+    return `${locStr}|${typ}|s${src.length}:${src.slice(0, 16)}|t${trg.length}:${trg.slice(0, 24)}:${trg.slice(-16)}|g${sug.length}:${sug.slice(0, 20)}:${sug.slice(-16)}`;
+  }
+
+  function formatParaLoc(pno) {
+    if (pno === undefined || pno === null || pno === '') return '';
+    const s = String(pno);
+    return /^\d+$/.test(s) ? `【${s.padStart(4, '0')}】` : s;
+  }
+
+  // Build normalized data model linking aligned blocks <-> flat issue descriptors
+  let BLOCKS = [];
+  let ALL_CARDS = [];
+
+  function buildEditorModel() {
+    BLOCKS = [];
+    ALL_CARDS = [];
+    let globalIdx = 0;
+
+    (REVIEW_DATA.sections || []).forEach((sec) => {
+      const sid = String(sec.id || '');
+      const stitle = String(sec.title || '章节');
+
+      if (Array.isArray(sec.paragraphs) && sec.paragraphs.length) {
+        sec.paragraphs.forEach((p, pIdx) => {
+          const pno = p.para_no;
+          const locStr = formatParaLoc(pno);
+          const locKey = (pno !== undefined && pno !== null && String(pno) !== '') ? `spec:${pno}` : `sec:${sid}:${pIdx}`;
+          const origSrc = String(p.original || '');
+          const origTrans = String(p.translation || '');
+          const blk = {
+            locKey,
+            locLabel: locStr || `段 ${pIdx + 1}`,
+            secTitle: stitle,
+            kind: 'spec',
+            num: pno,
+            origSrc,
+            origTrans,
+            cards: [],
+          };
+          (p.issues || []).forEach((iss) => {
+            iss.para_no = pno;
+            iss._para = origSrc;
+            iss._ptrans = origTrans;
+            const ik = calcIssueKey(iss, locStr, globalIdx++);
+            if (typeof isMonoOnly === 'function' && !SHOW_MONO && isMonoOnly(iss)) return;
+            const autoNew = (typeof rvNewText === 'function') ? rvNewText(iss) : '';
+            const tier = (typeof rvTier === 'function') ? rvTier(iss) : (iss.bucket_title || '未排序');
+            const slug = iss.bucket_slug || (tier === '高影响 · 高确信' ? 'b0' : tier === '高影响 · 中确信' ? 'b1' : tier === '高影响 · 低确信' ? 'b2' : tier === '低影响' ? 'b3' : tier === '已被否定' ? 'b4' : tier === '原文待确认' ? 'b5' : 'bnone');
+            const card = {
+              key: ik,
+              idx: ALL_CARDS.length,
+              locKey,
+              locLabel: blk.locLabel,
+              tier,
+              slug,
+              issue: iss,
+              autoNew,
+              isNeg: slug === 'b4' || tier === '已被否定',
+              isOrig: slug === 'b5' || tier === '原文待确认' || iss.source === 'original',
+            };
+            blk.cards.push(card);
+            ALL_CARDS.push(card);
+          });
+          BLOCKS.push(blk);
+        });
+      }
+
+      if (Array.isArray(sec.claims) && sec.claims.length) {
+        sec.claims.forEach((c, cIdx) => {
+          const cno = c.claim_no;
+          const locStr = (cno !== undefined && cno !== null && String(cno) !== '') ? `权${cno}` : '';
+          const locKey = locStr ? `claim:${cno}` : `claim_idx:${cIdx}`;
+          const origSrc = String(c.text || '');
+          const origTrans = String(c.translation || '');
+          const blk = {
+            locKey,
+            locLabel: locStr ? `权 ${cno}` : `权项 ${cIdx + 1}`,
+            secTitle: stitle,
+            kind: 'claim',
+            num: cno,
+            origSrc,
+            origTrans,
+            cards: [],
+          };
+          (c.issues || []).forEach((iss) => {
+            iss.claim_no = cno;
+            iss._para = origSrc;
+            iss._ptrans = origTrans;
+            const ik = calcIssueKey(iss, locStr, globalIdx++);
+            if (typeof isMonoOnly === 'function' && !SHOW_MONO && isMonoOnly(iss)) return;
+            const autoNew = (typeof rvNewText === 'function') ? rvNewText(iss) : '';
+            const tier = (typeof rvTier === 'function') ? rvTier(iss) : (iss.bucket_title || '未排序');
+            const slug = iss.bucket_slug || (tier === '高影响 · 高确信' ? 'b0' : tier === '高影响 · 中确信' ? 'b1' : tier === '高影响 · 低确信' ? 'b2' : tier === '低影响' ? 'b3' : tier === '已被否定' ? 'b4' : tier === '原文待确认' ? 'b5' : 'bnone');
+            const card = {
+              key: ik,
+              idx: ALL_CARDS.length,
+              locKey,
+              locLabel: blk.locLabel,
+              tier,
+              slug,
+              issue: iss,
+              autoNew,
+              isNeg: slug === 'b4' || tier === '已被否定',
+              isOrig: slug === 'b5' || tier === '原文待确认' || iss.source === 'original',
+            };
+            blk.cards.push(card);
+            ALL_CARDS.push(card);
+          });
+          BLOCKS.push(blk);
+        });
+      }
+    });
+  }
+
+  function effectiveCardNewText(card) {
+    if (Object.prototype.hasOwnProperty.call(edState.customTexts, card.key)) {
+      return edState.customTexts[card.key];
+    }
+    return card.autoNew || '';
+  }
+
+  function computeBlockTranslation(blk) {
+    let cur = blk.origTrans;
+    let adoptedHere = 0;
+    blk.cards.forEach((card) => {
+      if (edState.decisions[card.key] !== 'adopted') return;
+      const newFrag = effectiveCardNewText(card);
+      if (!newFrag) return;
+      const frag = String(card.issue.trans_text || '');
+      if (!blk.origTrans) {
+        cur = newFrag;
+        adoptedHere++;
+        return;
+      }
+      if (frag && typeof locate === 'function') {
+        const sp = locate(cur, frag);
+        if (sp) {
+          let nf = newFrag;
+          if (!/^\s*[【\[]\s*[0-9０-９]{3,4}\s*[】\]]/.test(cur.slice(sp[0], sp[1]))) {
+            nf = nf.replace(/^\s*[【\[]\s*[0-9０-９]{3,4}\s*[】\]]\s*/, '');
+          }
+          cur = cur.slice(0, sp[0]) + nf + cur.slice(sp[1]);
+          adoptedHere++;
+        }
+      } else if (Array.isArray(card.issue.replacements)) {
+        let hit = false;
+        card.issue.replacements.forEach((r) => {
+          if (r && r.old && cur.includes(r.old)) {
+            cur = cur.replace(r.old, r.new || '');
+            hit = true;
+          }
+        });
+        if (hit) adoptedHere++;
+      }
+    });
+    const hasManualOverride = Object.prototype.hasOwnProperty.call(edState.paraOverrides, blk.locKey)
+      && edState.paraOverrides[blk.locKey] !== blk.origTrans;
+    if (hasManualOverride) {
+      cur = edState.paraOverrides[blk.locKey];
+    }
+    return { text: cur, adoptedCount: adoptedHere, hasManualOverride };
+  }
+
+  function renderLiveTranslationHtml(blk, finalTrans) {
+    if (!finalTrans) return '<span style="color:var(--pt-muted)">（空）</span>';
+    // Highlight adopted additions vs origTrans, and mark remaining pending issue spans
+    const pendingCards = blk.cards.filter((c) => !c.isNeg && !c.isOrig && !edState.decisions[c.key] && c.issue.trans_text);
+    if (finalTrans !== blk.origTrans && typeof diffRanges === 'function' && typeof rangeHtml === 'function') {
+      const dr = diffRanges(blk.origTrans, finalTrans);
+      return rangeHtml(finalTrans, dr.b, 'ed-hl-adopted');
+    }
+    if (!pendingCards.length || typeof locate !== 'function') {
+      return escapeHtml(finalTrans);
+    }
+    const spans = [];
+    pendingCards.forEach((c) => {
+      const sp = locate(finalTrans, c.issue.trans_text);
+      if (sp && sp[1] > sp[0]) spans.push([sp[0], sp[1], c.key]);
+    });
+    if (!spans.length) return escapeHtml(finalTrans);
+    spans.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    const merged = [];
+    spans.forEach((s) => {
+      const last = merged[merged.length - 1];
+      if (last && s[0] < last[1]) { last[1] = Math.max(last[1], s[1]); }
+      else merged.push(s.slice());
+    });
+    let out = '', pos = 0;
+    merged.forEach(([s, e, ck]) => {
+      out += escapeHtml(finalTrans.slice(pos, s));
+      out += `<span class="ed-hl-pending" data-jump-card="${escapeHtml(ck)}" title="点击跳转到右侧校对卡">${escapeHtml(finalTrans.slice(s, e))}</span>`;
+      pos = e;
+    });
+    out += escapeHtml(finalTrans.slice(pos));
+    return out;
+  }
+
+  let saveTimer = null;
+  function scheduleSave() {
+    edState.saveStatus = '保存中…';
+    edState.saveTone = '';
+    updateToolbarStatus();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try {
+        await portalCall('save', {
+          state: {
+            decisions: edState.decisions,
+            custom_texts: edState.customTexts,
+            para_overrides: edState.paraOverrides,
+          },
+        });
+        edState.saveStatus = '已自动保存';
+        edState.saveTone = 'is-ok';
+      } catch (err) {
+        edState.saveStatus = '保存失败';
+        edState.saveTone = 'is-err';
+      }
+      updateToolbarStatus();
+    }, 320);
+  }
+
+  function showBanner(text, tone = 'tone-ok') {
+    edState.bannerText = text;
+    edState.bannerTone = tone;
+    const el = document.getElementById('ed-banner');
+    if (!el) return;
+    if (!text) {
+      el.className = 'ed-banner';
+      el.innerHTML = '';
+      return;
+    }
+    el.className = `ed-banner is-show ${tone}`;
+    el.innerHTML = `<span>${escapeHtml(text)}</span><button type="button" class="ed-btn ed-btn-sm" data-ed-act="close-banner">知道了</button>`;
+  }
+
+  function computeCounts() {
+    const c = { pending: 0, live: 0, all: ALL_CARDS.length, b0: 0, b1: 0, b2: 0, b3: 0, b4: 0, b5: 0, adopted: 0, dismissed: 0, b0PendingAdoptable: 0 };
+    ALL_CARDS.forEach((card) => {
+      if (c[card.slug] !== undefined) c[card.slug]++;
+      if (!card.isNeg) {
+        c.live++;
+        const d = edState.decisions[card.key];
+        if (d === 'adopted') c.adopted++;
+        else if (d === 'dismissed') c.dismissed++;
+        else {
+          c.pending++;
+          if (card.slug === 'b0' && !card.isOrig && effectiveCardNewText(card)) {
+            c.b0PendingAdoptable++;
+          }
+        }
+      }
+    });
+    return c;
+  }
+
+  function updateToolbarStatus() {
+    const sh = document.getElementById('ed-save-hint');
+    if (sh) {
+      sh.textContent = edState.saveStatus;
+      sh.className = 'ed-save-hint ' + (edState.saveTone || '');
+    }
+    const expBtn = document.getElementById('ed-export-btn');
+    if (expBtn) {
+      expBtn.disabled = edState.exporting;
+      expBtn.textContent = edState.exporting ? '生成中…' : '生成套模板定稿';
+    }
+  }
+
+  function renderLeftDocPane() {
+    const box = document.getElementById('ed-doc-scroll');
+    if (!box) return;
+    const prevTop = box.scrollTop;
+    let html = '';
+    let lastSec = '';
+    let shownBlocks = 0;
+
+    BLOCKS.forEach((blk) => {
+      const liveCards = blk.cards.filter((c) => !c.isNeg);
+      const { text: finalTrans, adoptedCount, hasManualOverride } = computeBlockTranslation(blk);
+      const isModified = finalTrans !== blk.origTrans;
+      const pendingCount = liveCards.filter((c) => !edState.decisions[c.key]).length;
+      if (edState.onlyIssues && liveCards.length === 0 && !isModified) return;
+      shownBlocks++;
+
+      if (blk.secTitle !== lastSec) {
+        lastSec = blk.secTitle;
+        html += `<div class="ed-sec-hd">${escapeHtml(lastSec)}</div>`;
+      }
+
+      const focusCls = edState.focusLocKey === blk.locKey ? ' is-focus' : '';
+      let tagsHtml = '';
+      if (adoptedCount > 0 || hasManualOverride) {
+        const lbl = hasManualOverride ? '✓ 已手改译文' : `✓ 已采用 ${adoptedCount} 处`;
+        tagsHtml += `<span class="ed-pair-tag is-adopted">${escapeHtml(lbl)}</span>`;
+      }
+      if (pendingCount > 0) {
+        tagsHtml += `<span class="ed-pair-tag is-pending">待处理 ${pendingCount} 处</span>`;
+      }
+
+      const activeIssues = liveCards.map((c) => c.issue);
+      const srcHtml = (typeof segHtml === 'function') ? segHtml(blk.origSrc, activeIssues, 'orig') : escapeHtml(blk.origSrc || '（空）');
+
+      let rightColHtml = '';
+      if (edState.editingParaKey === blk.locKey) {
+        rightColHtml = `<div class="ed-para-editor">`
+          + `<textarea class="ed-textarea" id="ed-para-ta">${escapeHtml(finalTrans)}</textarea>`
+          + `<div class="ed-editor-actions">`
+          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="save-para" data-loc="${escapeHtml(blk.locKey)}">保存修改</button>`
+          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="cancel-para">取消</button>`
+          + (hasManualOverride ? `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="reset-para" data-loc="${escapeHtml(blk.locKey)}">恢复自动译文</button>` : '')
+          + `</div></div>`;
+      } else {
+        rightColHtml = renderLiveTranslationHtml(blk, finalTrans);
+      }
+
+      html += `<div class="ed-pair${focusCls}" id="ed-blk-${escapeHtml(blk.locKey)}" data-loc="${escapeHtml(blk.locKey)}">`
+        + `<div class="ed-pair-bar">`
+        + `<div class="ed-pair-meta"><span class="ed-loc-pill">${escapeHtml(blk.locLabel)}</span>${tagsHtml}</div>`
+        + `<div class="ed-pane-controls">`
+        + (edState.editingParaKey !== blk.locKey ? `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para" data-loc="${escapeHtml(blk.locKey)}">编辑译文</button>` : '')
+        + `</div></div>`
+        + `<div class="ed-pair-grid"><div class="ed-col-src">${srcHtml}</div><div class="ed-col-trg">${rightColHtml}</div></div>`
+        + `</div>`;
+    });
+
+    if (!shownBlocks) {
+      html = `<div class="ed-empty">当前筛选条件下没有需要显示的段落。</div>`;
+    }
+    box.innerHTML = html;
+    box.scrollTop = prevTop;
+  }
+
+  function renderCardDiffRows(card) {
+    const iss = card.issue;
+    const srcHtml = iss.src_text
+      ? ((typeof rvSrc === 'function') ? rvSrc(iss) : escapeHtml(iss.src_text))
+      : '';
+    const origFrag = String(iss.trans_text || '');
+    const customNew = Object.prototype.hasOwnProperty.call(edState.customTexts, card.key) ? edState.customTexts[card.key] : null;
+    const effNew = effectiveCardNewText(card);
+
+    let oldHtml = escapeHtml(origFrag || '（无对照句）');
+    let newHtml = '';
+
+    if (card.isOrig) {
+      newHtml = `<span style="color:var(--pt-muted)">不改译文（原文问题，建议向申请人核实）</span>`;
+    } else if (card.isNeg) {
+      newHtml = `<span style="color:var(--pt-muted)">不改（复核已排除）</span>`;
+    } else if (effNew && origFrag && effNew !== origFrag && typeof diffHtml === 'function') {
+      const dh = diffHtml(origFrag, effNew);
+      oldHtml = dh.oldHtml;
+      newHtml = dh.newHtml + (customNew !== null ? ` <span class="ed-pair-tag is-adopted" style="height:20px;padding:0 6px">已微调</span>` : '');
+    } else if (effNew) {
+      newHtml = `<span class="diff-add">${escapeHtml(effNew)}</span>`;
+    } else {
+      newHtml = `<span style="color:var(--st-warn-fg)">需手工确认改法</span>`
+        + (iss.suggestion ? `<div style="margin-top:4px;color:var(--pt-muted)">建议：${escapeHtml(iss.suggestion)}</div>` : '');
+    }
+
+    const [pre, post] = (typeof transCtx === 'function') ? transCtx(iss) : ['', ''];
+    const wrapCtx = (inner) => (pre || post)
+      ? `<span style="color:var(--pt-muted)">${escapeHtml(pre)}</span>${inner}<span style="color:var(--pt-muted)">${escapeHtml(post)}</span>`
+      : inner;
+
+    let rows = '';
+    if (srcHtml) rows += `<div class="ed-sub-row"><span class="ed-sub-lbl">原文</span><div class="ed-sub-txt">${srcHtml}</div></div>`;
+    if (origFrag || !card.isOrig) {
+      rows += `<div class="ed-sub-row is-old"><span class="ed-sub-lbl">现译</span><div class="ed-sub-txt">${wrapCtx(oldHtml)}</div></div>`;
+      rows += `<div class="ed-sub-row is-new"><span class="ed-sub-lbl">改后</span><div class="ed-sub-txt">${ effNew ? wrapCtx(newHtml) : newHtml }</div></div>`;
+    }
+    return rows;
+  }
+
+  function renderRightCardsPane() {
+    const counts = computeCounts();
+    const doneN = counts.adopted + counts.dismissed;
+    const pctA = counts.live ? (counts.adopted / counts.live * 100).toFixed(1) : '0';
+    const pctD = counts.live ? (counts.dismissed / counts.live * 100).toFixed(1) : '0';
+
+    const statEl = document.getElementById('ed-done-stat');
+    if (statEl) statEl.textContent = `已处理（${doneN}/${counts.live}）`;
+
+    const batchBtn = document.getElementById('ed-batch-b0');
+    if (batchBtn) {
+      batchBtn.disabled = counts.b0PendingAdoptable === 0;
+      batchBtn.textContent = counts.b0PendingAdoptable > 0
+        ? `一键采用高确信（${counts.b0PendingAdoptable}）`
+        : '高确信已处理完';
+    }
+
+    const sumBox = document.getElementById('ed-summary-box');
+    if (sumBox) {
+      const chipDefs = [
+        ['live', '未否定', counts.live],
+        ['pending', '待处理', counts.pending],
+        ['all', '全部', counts.all],
+        ['b0', '高·高', counts.b0],
+        ['b1', '高·中', counts.b1],
+        ['b2', '高·低', counts.b2],
+        ['b3', '低影响', counts.b3],
+        ['b5', '原文', counts.b5],
+        ['b4', '已否定', counts.b4],
+      ];
+      sumBox.innerHTML = `<div class="ed-progress" title="采用 ${counts.adopted} · 不采用 ${counts.dismissed} · 待处理 ${counts.pending}">`
+        + `<div class="ed-prog-adopted" style="width:${pctA}%"></div>`
+        + `<div class="ed-prog-dismissed" style="width:${pctD}%"></div></div>`
+        + `<div class="ed-legend">`
+        + `<span><span class="ed-dot is-a"></span>采用 ${counts.adopted}</span>`
+        + `<span><span class="ed-dot is-d"></span>不采用 ${counts.dismissed}</span>`
+        + `<span><span class="ed-dot is-p"></span>待处理 ${counts.pending}</span>`
+        + `</div>`
+        + `<div class="ed-chips">`
+        + chipDefs.map(([k, lbl, n]) => {
+          const on = edState.filter === k ? ' is-on' : '';
+          const zero = (n === 0 && !['pending', 'live', 'all'].includes(k)) ? ' is-zero' : '';
+          return `<button type="button" class="ed-chip${on}${zero}" data-ed-filter="${k}">${lbl} <span>${n}</span></button>`;
+        }).join('')
+        + `</div>`;
+    }
+
+    const listBox = document.getElementById('ed-cards-scroll');
+    if (!listBox) return;
+    const prevTop = listBox.scrollTop;
+
+    const visibleCards = ALL_CARDS.filter((card) => {
+      const dec = edState.decisions[card.key];
+      if (edState.filter === 'pending') return !card.isNeg && !dec;
+      if (edState.filter === 'live') return !card.isNeg;
+      if (edState.filter === 'all') return true;
+      return card.slug === edState.filter;
+    });
+
+    if (!visibleCards.length) {
+      listBox.innerHTML = `<div class="ed-empty">${edState.filter === 'pending' ? '当前全部待处理建议已核对完毕，可点击上方「生成套模板定稿」导出文档。' : '该分类下暂无条目。'}</div>`;
+      return;
+    }
+
+    const cardsHtml = visibleCards.map((card) => {
+      const dec = edState.decisions[card.key];
+      const iss = card.issue;
+      const peek = edState.peeked.has(card.key);
+
+      if (dec === 'adopted') {
+        return `<div class="ed-bar-collapsed is-adopted" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
+          + `<div class="ed-bar-hd">`
+          + `<div class="ed-bar-info" data-ed-act="toggle-peek" data-key="${escapeHtml(card.key)}" title="点击展开或收起详情">`
+          + `<span class="ed-bar-loc">✓ ${escapeHtml(card.locLabel)}</span>`
+          + `<span class="ed-bar-meta">${escapeHtml(iss.type || '')} · 已采用 ${peek ? '▾' : '▸'}</span></div>`
+          + `<div class="ed-bar-btns">`
+          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="jump-loc" data-loc="${escapeHtml(card.locKey)}">定位</button>`
+          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="undo" data-key="${escapeHtml(card.key)}">撤销</button>`
+          + `</div></div>`
+          + (peek ? `<div class="ed-bar-body">${renderCardDiffRows(card)}</div>` : '')
+          + `</div>`;
+      }
+
+      if (dec === 'dismissed') {
+        return `<div class="ed-bar-collapsed" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
+          + `<div class="ed-bar-hd">`
+          + `<div class="ed-bar-info" data-ed-act="toggle-peek" data-key="${escapeHtml(card.key)}" title="点击展开或收起详情">`
+          + `<span class="ed-bar-loc">${escapeHtml(card.locLabel)}</span>`
+          + `<span class="ed-bar-meta">${escapeHtml(iss.type || '')} · 已不采用 ${peek ? '▾' : '▸'}</span></div>`
+          + `<div class="ed-bar-btns">`
+          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="undo" data-key="${escapeHtml(card.key)}">恢复</button>`
+          + `</div></div>`
+          + (peek ? `<div class="ed-bar-body">${renderCardDiffRows(card)}</div>` : '')
+          + `</div>`;
+      }
+
+      const whyBrief = iss.reason_short || iss.text || '';
+      const whyFull = iss.text || '';
+      const effNew = effectiveCardNewText(card);
+      const isEditingThis = edState.editingCardKey === card.key;
+      const pulseCls = edState.pulseCardKey === card.key ? ' is-pulse' : '';
+
+      let editBoxHtml = '';
+      if (isEditingThis) {
+        const seed = effNew || String(iss.trans_text || '');
+        editBoxHtml = `<div class="ed-card-editbox">`
+          + `<label>修改本处译文片段（保存后自动采用并写入左侧译文）</label>`
+          + `<textarea class="ed-textarea" id="ed-card-ta">${escapeHtml(seed)}</textarea>`
+          + `<div class="ed-editor-actions">`
+          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="save-card-edit" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-loc="${escapeHtml(card.locKey)}">保存并采用</button>`
+          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="cancel-card-edit">取消</button>`
+          + `</div></div>`;
+      }
+
+      let actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="jump-loc" data-loc="${escapeHtml(card.locKey)}">定位</button>`;
+      if (card.isNeg) {
+        actionsHtml += `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para-from-card" data-loc="${escapeHtml(card.locKey)}">手改译文</button>`;
+      } else if (card.isOrig) {
+        actionsHtml += `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para-from-card" data-loc="${escapeHtml(card.locKey)}">手改译文</button>`
+          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}">知悉收起</button>`;
+      } else if (effNew) {
+        actionsHtml += `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字</button>`
+          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}">不采用</button>`
+          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="adopt" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-loc="${escapeHtml(card.locKey)}">采用</button>`;
+      } else {
+        actionsHtml += `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}">不采用</button>`
+          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字并采用</button>`;
+      }
+
+      return `<article class="ed-card${pulseCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
+        + `<div class="ed-card-hd">`
+        + `<span class="ed-tier-badge t-${escapeHtml(card.slug)}">${escapeHtml(card.tier)}</span>`
+        + `<span class="ed-loc-pill">${escapeHtml(card.locLabel)}</span>`
+        + (iss.type ? `<span class="ed-type-txt">${escapeHtml(iss.type)}</span>` : '')
+        + `</div>`
+        + renderCardDiffRows(card)
+        + (whyBrief ? `<div class="ed-why"><b>原因</b>${escapeHtml(whyBrief)}</div>` : '')
+        + (whyFull && whyFull !== whyBrief ? `<details class="ed-why-more"><summary>详情</summary><div>${escapeHtml(whyFull)}</div></details>` : '')
+        + editBoxHtml
+        + `<div class="ed-card-actions">${actionsHtml}</div>`
+        + `</article>`;
+    }).join('');
+
+    listBox.innerHTML = cardsHtml;
+    listBox.scrollTop = prevTop;
+  }
+
+  function renderWorkbench() {
+    updateToolbarStatus();
+    renderLeftDocPane();
+    renderRightCardsPane();
+  }
+
+  function scrollLeftToLoc(locKey) {
+    if (!locKey) return;
+    edState.focusLocKey = locKey;
+    renderLeftDocPane();
+    const el = document.getElementById('ed-blk-' + locKey);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function scrollRightToNextPending(afterIdx) {
+    const listBox = document.getElementById('ed-cards-scroll');
+    if (!listBox) return;
+    const nextEl = [...listBox.querySelectorAll('article.ed-card[data-card-idx]')]
+      .find((el) => Number(el.dataset.cardIdx) > afterIdx);
+    if (nextEl) nextEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function doExportTemplate() {
+    if (edState.exporting) return;
+    edState.exporting = true;
+    showBanner('', '');
+    updateToolbarStatus();
+    try {
+      const res = await portalCall('export', {
+        state: {
+          decisions: edState.decisions,
+          custom_texts: edState.customTexts,
+          para_overrides: edState.paraOverrides,
+        },
+      });
+      const names = (res.files || []).map((f) => f.name).join('、') || '新申请定稿.docx';
+      const memTip = res.memory_count > 0 ? `；已自动沉淀 ${res.memory_count} 条术语/偏好到记忆库` : '';
+      showBanner(`已生成套模板定稿「${names}」（共写入 ${res.modified_paragraphs || 0} 段修改${memTip}），文件已同步到右上角交付件下载。`, 'tone-ok');
+      edState.saveStatus = '定稿已导出';
+      edState.saveTone = 'is-ok';
+    } catch (err) {
+      showBanner(err.message || '导出套模板文档失败，请稍后重试', 'tone-err');
+    } finally {
+      edState.exporting = false;
+      updateToolbarStatus();
+    }
+  }
+
+  function mountEditDom() {
+    const viewtabs = document.querySelector('.ptoolbar .viewtabs');
+    const toolbar = document.querySelector('.ptoolbar');
+    const main = document.getElementById('main-content') || document.querySelector('.main');
+    if (!viewtabs || !toolbar || !main) return;
+
+    if (!document.getElementById('tab-edit')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'tab-edit';
+      btn.textContent = '编辑模式';
+      btn.addEventListener('click', () => window.setView('edit'));
+      viewtabs.appendChild(btn);
+    }
+
+    if (!document.getElementById('ed-toolbar-right')) {
+      const right = document.createElement('div');
+      right.className = 'ed-toolbar-right';
+      right.id = 'ed-toolbar-right';
+      right.innerHTML = `<span class="ed-save-hint" id="ed-save-hint">就绪</span>`
+        + `<button type="button" class="ed-btn ed-btn-primary" id="ed-export-btn">生成套模板定稿</button>`;
+      toolbar.appendChild(right);
+      document.getElementById('ed-export-btn').addEventListener('click', doExportTemplate);
+    }
+
+    if (!document.getElementById('ed-banner')) {
+      const banner = document.createElement('div');
+      banner.id = 'ed-banner';
+      banner.className = 'ed-banner';
+      toolbar.insertAdjacentElement('afterend', banner);
+    }
+
+    if (!document.getElementById('edit-workbench')) {
+      const wb = document.createElement('section');
+      wb.id = 'edit-workbench';
+      wb.setAttribute('aria-label', '校对编辑工作台');
+      wb.innerHTML = `
+        <div class="ed-pane" id="ed-doc-pane">
+          <div class="ed-pane-hd">
+            <div class="ed-pane-title">原文 · 译文对照</div>
+            <div class="ed-pane-controls">
+              <label class="ed-chk-lbl"><input type="checkbox" id="ed-only-issues"><span>只看有问题段落</span></label>
+            </div>
+          </div>
+          <div class="ed-doc-colbar"><div>原文</div><div>译文（点采用自动改写 · 可点编辑微调）</div></div>
+          <div class="ed-doc-scroll" id="ed-doc-scroll"></div>
+        </div>
+        <div class="ed-pane" id="ed-cards-pane">
+          <div class="ed-pane-hd">
+            <div class="ed-pane-title">校对建议 <span class="ed-save-hint" id="ed-done-stat"></span></div>
+            <div class="ed-pane-controls">
+              <button type="button" class="ed-btn ed-btn-sm" id="ed-batch-b0">一键采用高确信</button>
+            </div>
+          </div>
+          <div class="ed-summary-box" id="ed-summary-box"></div>
+          <div class="ed-cards-scroll" id="ed-cards-scroll"></div>
+        </div>`;
+      main.appendChild(wb);
+
+      document.getElementById('ed-only-issues').addEventListener('change', (e) => {
+        edState.onlyIssues = !!e.target.checked;
+        renderLeftDocPane();
+      });
+
+      document.getElementById('ed-batch-b0').addEventListener('click', () => {
+        let added = 0;
+        ALL_CARDS.forEach((c) => {
+          if (c.slug === 'b0' && !c.isNeg && !c.isOrig && !edState.decisions[c.key] && effectiveCardNewText(c)) {
+            edState.decisions[c.key] = 'adopted';
+            added++;
+          }
+        });
+        if (added > 0) {
+          renderWorkbench();
+          scheduleSave();
+          showBanner(`已批量采用 ${added} 条「高影响 · 高确信」建议，左侧译文已实时更新。`, 'tone-ok');
+        }
+      });
+    }
+
+    // Wrap setView cleanly
+    const origSetView = window.setView;
+    window.setView = function (v) {
+      const isEdit = (v === 'edit');
+      document.body.classList.toggle('view-edit', isEdit);
+      const te = document.getElementById('tab-edit');
+      if (te) te.classList.toggle('on', isEdit);
+      if (isEdit) {
+        document.body.classList.remove('view-list');
+        const tl = document.getElementById('tab-list');
+        const tt = document.getElementById('tab-table');
+        if (tl) tl.classList.remove('on');
+        if (tt) tt.classList.remove('on');
+        renderWorkbench();
+        portalCall('layout', { editMode: true }).catch(() => {});
+      } else {
+        if (typeof origSetView === 'function') origSetView(v);
+        portalCall('layout', { editMode: false }).catch(() => {});
+      }
+    };
+
+    // Delegated clicks inside workbench & banner
+    document.addEventListener('click', (ev) => {
+      const jumpSpan = ev.target.closest('[data-jump-card]');
+      if (jumpSpan) {
+        const ck = jumpSpan.getAttribute('data-jump-card');
+        if (ck) {
+          if (edState.filter !== 'all' && edState.filter !== 'live' && edState.filter !== 'pending') {
+            edState.filter = 'live';
+          }
+          edState.pulseCardKey = ck;
+          renderRightCardsPane();
+          const cardEl = [...document.querySelectorAll('#ed-cards-scroll [data-card-key]')].find((x) => x.getAttribute('data-card-key') === ck);
+          if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => { if (edState.pulseCardKey === ck) { edState.pulseCardKey = ''; renderRightCardsPane(); } }, 1800);
+        }
+        return;
+      }
+
+      const fBtn = ev.target.closest('[data-ed-filter]');
+      if (fBtn) {
+        edState.filter = fBtn.getAttribute('data-ed-filter') || 'live';
+        renderRightCardsPane();
+        return;
+      }
+
+      const actEl = ev.target.closest('[data-ed-act]');
+      if (!actEl) return;
+      const act = actEl.getAttribute('data-ed-act');
+      const key = actEl.getAttribute('data-key') || '';
+      const loc = actEl.getAttribute('data-loc') || '';
+      const idx = Number(actEl.getAttribute('data-idx') || '0');
+
+      if (act === 'close-banner') {
+        showBanner('', '');
+        return;
+      }
+      if (act === 'jump-loc') {
+        scrollLeftToLoc(loc);
+        return;
+      }
+      if (act === 'adopt' && key) {
+        edState.decisions[key] = 'adopted';
+        edState.editingCardKey = '';
+        edState.focusLocKey = loc;
+        renderWorkbench();
+        scrollLeftToLoc(loc);
+        scrollRightToNextPending(idx);
+        scheduleSave();
+        return;
+      }
+      if (act === 'dismiss' && key) {
+        edState.decisions[key] = 'dismissed';
+        edState.editingCardKey = '';
+        renderRightCardsPane();
+        renderLeftDocPane();
+        scrollRightToNextPending(idx);
+        scheduleSave();
+        return;
+      }
+      if (act === 'undo' && key) {
+        delete edState.decisions[key];
+        edState.peeked.delete(key);
+        renderWorkbench();
+        scheduleSave();
+        return;
+      }
+      if (act === 'toggle-peek' && key) {
+        if (edState.peeked.has(key)) edState.peeked.delete(key);
+        else edState.peeked.add(key);
+        renderRightCardsPane();
+        return;
+      }
+      if (act === 'open-card-edit' && key) {
+        edState.editingCardKey = key;
+        renderRightCardsPane();
+        document.getElementById('ed-card-ta')?.focus();
+        return;
+      }
+      if (act === 'cancel-card-edit') {
+        edState.editingCardKey = '';
+        renderRightCardsPane();
+        return;
+      }
+      if (act === 'save-card-edit' && key) {
+        const val = (document.getElementById('ed-card-ta')?.value || '').trim();
+        if (!val) return;
+        edState.customTexts[key] = val;
+        edState.decisions[key] = 'adopted';
+        edState.editingCardKey = '';
+        edState.focusLocKey = loc;
+        renderWorkbench();
+        scrollLeftToLoc(loc);
+        scrollRightToNextPending(idx);
+        scheduleSave();
+        return;
+      }
+      if ((act === 'edit-para' || act === 'edit-para-from-card') && loc) {
+        edState.editingParaKey = loc;
+        edState.focusLocKey = loc;
+        renderLeftDocPane();
+        const blkEl = document.getElementById('ed-blk-' + loc);
+        if (blkEl) blkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('ed-para-ta')?.focus();
+        return;
+      }
+      if (act === 'cancel-para') {
+        edState.editingParaKey = '';
+        renderLeftDocPane();
+        return;
+      }
+      if (act === 'save-para' && loc) {
+        const ta = document.getElementById('ed-para-ta');
+        if (ta) {
+          edState.paraOverrides[loc] = ta.value;
+          edState.editingParaKey = '';
+          renderLeftDocPane();
+          scheduleSave();
+        }
+        return;
+      }
+      if (act === 'reset-para' && loc) {
+        delete edState.paraOverrides[loc];
+        edState.editingParaKey = '';
+        renderLeftDocPane();
+        scheduleSave();
+      }
+    });
+  }
+
+  async function boot() {
+    try {
+      const savedTheme = localStorage.getItem('portal-theme') || localStorage.getItem('portal_theme');
+      if (savedTheme) document.documentElement.dataset.portalTheme = savedTheme;
+    } catch (_) {}
+    buildEditorModel();
+    mountEditDom();
+    try {
+      const r = await portalCall('load', {}, 8000);
+      if (r && r.theme) document.documentElement.dataset.portalTheme = r.theme;
+      const st = r && r.state;
+      if (st && typeof st === 'object') {
+        if (st.decisions && typeof st.decisions === 'object') edState.decisions = st.decisions;
+        if (st.custom_texts && typeof st.custom_texts === 'object') edState.customTexts = st.custom_texts;
+        if (st.para_overrides && typeof st.para_overrides === 'object') edState.paraOverrides = st.para_overrides;
+        if (Object.keys(edState.decisions).length || Object.keys(edState.paraOverrides).length) {
+          edState.saveStatus = '已恢复上次编辑进度';
+          edState.saveTone = 'is-ok';
+        }
+      }
+      edState.loadedRemote = true;
+      if (document.body.classList.contains('view-edit')) renderWorkbench();
+      else updateToolbarStatus();
+    } catch (_) {
+      // Silently stay ready if offline
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    setTimeout(boot, 0);
+  }
+})();
+</script>
