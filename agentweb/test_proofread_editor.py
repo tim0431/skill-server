@@ -206,8 +206,20 @@ class TestProofreadEditor(unittest.TestCase):
                         },
                         {
                             "para_no": 24,
-                            "original": "【0024】…",
+                            "original": "【0024】垂直走査回路…",
                             "translation": "【0024】垂直扫描电路323向像素信号处理电路325输出电压信号。",
+                            "issues": [],
+                        },
+                        {
+                            "para_no": 25,
+                            "original": "【0025】座席に配置…",
+                            "translation": "【0025】配置于座椅，而非片材。",
+                            "issues": [],
+                        },
+                        {
+                            "para_no": 26,
+                            "original": "【0026】シートに配置…",
+                            "translation": "【0026】配置于座椅以及靠垫。",
                             "issues": [],
                         },
                     ],
@@ -232,7 +244,8 @@ class TestProofreadEditor(unittest.TestCase):
             "para_overrides": {},
             "global_replaces": [
                 {"find": "半导体存储装置", "replace": "半导体存储器", "scope": "all"},
-                {"find": "电压信号", "replace": "检测电压信号", "scope": "spec"},
+                {"src_terms": ["シート"], "trg_terms": ["座椅"], "mode": "replace", "replace": "片材"},
+                {"trg_terms": ["电压信号"], "mode": "prepend", "replace": "检测"},
                 {"find": "光源", "replace": "激光光源", "scope": "claim"},
             ],
         }
@@ -240,12 +253,15 @@ class TestProofreadEditor(unittest.TestCase):
         by_key = {b["loc_key"]: b["final_trans"] for b in mod_blocks}
         self.assertIn("形成发泡成型品的半导体存储器", by_key["spec:1"])
         self.assertIn("输出检测电压信号", by_key["spec:24"])
+        self.assertNotIn("spec:25", by_key)  # 【0025】 original has 座席 (not シート), so 座椅 stays untouched!
+        self.assertEqual("【0026】配置于片材以及靠垫。", by_key["spec:26"])  # 【0026】 original has シート, so 座椅 -> 片材!
         self.assertIn("一种半导体存储器，包括照射第一所述光脉冲的激光光源", by_key["claim:1"])
 
         mem_items = pe.extract_memory_items_from_adopted(
             adopted_recs, mod_blocks, has_case=True, feedback_mod=None, global_replaces=state["global_replaces"]
         )
         self.assertTrue(any("「半导体存储装置」统一改为「半导体存储器」" in m.get("text", "") for m in mem_items))
+        self.assertTrue(any(m.get("kind") == "term" and m.get("source") == "シート" and m.get("target") == "片材" for m in mem_items))
 
         # Also test DOCX patching with dense adjacent terms + title/abstract + superstring replacement ("装置" -> "微型装置")
         with tempfile.TemporaryDirectory() as td:
