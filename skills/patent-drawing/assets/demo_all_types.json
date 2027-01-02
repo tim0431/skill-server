@@ -1,0 +1,108 @@
+{
+  "drawings": [
+    {
+      "figure_no": 1,
+      "title": "本发明实施例提供的智能数据清洗与校验方法的流程示意图",
+      "type": "flowchart",
+      "nodes": [
+        {"id": "S101", "label": "S101 获取待处理原始数据集"},
+        {"id": "S102", "label": "S102 执行字段解析与归一化"},
+        {"id": "S103", "label": "S103 校验数据质量是否达标", "shape": "decision"},
+        {"id": "S104", "label": "S104 修订清洗参数并重算"},
+        {"id": "S105", "label": "S105 输出标准特征数据集"}
+      ],
+      "edges": [
+        {"from": "S101", "to": "S102"},
+        {"from": "S102", "to": "S103"},
+        {"from": "S103", "to": "S104", "label": "否"},
+        {"from": "S104", "to": "S102", "label": "重新校验"},
+        {"from": "S103", "to": "S105", "label": "是"}
+      ]
+    },
+    {
+      "figure_no": 2,
+      "title": "本发明实施例提供的分布式数据处理系统架构示意图",
+      "type": "layered",
+      "groups": [
+        {"id": "g1", "label": "接入层", "ref": "100"},
+        {"id": "g2", "label": "核心计算层", "ref": "200"},
+        {"id": "g3", "label": "存储层", "ref": "300"}
+      ],
+      "nodes": [
+        {"id": "n1", "label": "终端采集入口", "group": "g1", "ref": "101"},
+        {"id": "n2", "label": "协议网关", "group": "g1", "ref": "102"},
+        {"id": "n3", "label": "规则校验引擎", "group": "g2", "ref": "201"},
+        {"id": "n4", "label": "特征提取引擎", "group": "g2", "ref": "202"},
+        {"id": "n5", "label": "结构化数据库", "group": "g3", "ref": "301"},
+        {"id": "n6", "label": "特征缓存库", "group": "g3", "ref": "302"}
+      ],
+      "edges": [
+        {"from": "n1", "to": "n2"},
+        {"from": "n2", "to": "n3"},
+        {"from": "n3", "to": "n4"},
+        {"from": "n3", "to": "n5"},
+        {"from": "n4", "to": "n6"}
+      ]
+    },
+    {
+      "figure_no": 3,
+      "title": "本发明实施例提供的多端鉴权与任务下发时序图",
+      "type": "sequence",
+      "participants": [
+        {"id": "U", "label": "采集终端", "ref": "10"},
+        {"id": "G", "label": "接入网关", "ref": "20"},
+        {"id": "A", "label": "鉴权中心", "ref": "30"}
+      ],
+      "messages": [
+        {"from": "U", "to": "G", "label": "发送设备身份凭证"},
+        {"from": "G", "to": "A", "label": "转发鉴权请求"},
+        {"kind": "alt", "label": "凭证校验通过"},
+        {"from": "A", "to": "A", "label": "生成会话令牌"},
+        {"from": "A", "to": "G", "label": "返回令牌与策略", "dashed": true},
+        {"from": "G", "to": "U", "label": "下发采集任务", "dashed": true},
+        {"kind": "else", "label": "凭证校验失败"},
+        {"from": "A", "to": "G", "label": "返回拒绝错误码", "dashed": true},
+        {"from": "G", "to": "U", "label": "阻断连接并告警", "dashed": true},
+        {"kind": "end"}
+      ]
+    },
+    {
+      "figure_no": 4,
+      "title": "本发明实施例提供的清洗任务生命周期状态机图",
+      "type": "state",
+      "nodes": [
+        {"id": "st0", "shape": "start"},
+        {"id": "st1", "label": "待调度"},
+        {"id": "st2", "label": "执行中"},
+        {"id": "st3", "label": "异常挂起"},
+        {"id": "st4", "label": "已完成"},
+        {"id": "st5", "shape": "end"}
+      ],
+      "edges": [
+        {"from": "st0", "to": "st1", "label": "创建任务"},
+        {"from": "st1", "to": "st2", "label": "分配算力"},
+        {"from": "st2", "to": "st3", "label": "校验失败"},
+        {"from": "st3", "to": "st1", "label": "修订重试"},
+        {"from": "st2", "to": "st4", "label": "处理完成"},
+        {"from": "st4", "to": "st5"}
+      ]
+    },
+    {
+      "figure_no": 5,
+      "title": "本发明实施例提供的智能数据清洗装置的结构示意图",
+      "type": "block",
+      "container": {"ref": "400"},
+      "nodes": [
+        {"id": "m1", "label": "数据获取模块", "ref": "401"},
+        {"id": "m2", "label": "解析归一化模块", "ref": "402"},
+        {"id": "m3", "label": "质量校验模块", "ref": "403"},
+        {"id": "m4", "label": "特征输出模块", "ref": "404"}
+      ],
+      "edges": [
+        {"from": "m1", "to": "m2"},
+        {"from": "m2", "to": "m3"},
+        {"from": "m3", "to": "m4"}
+      ]
+    }
+  ]
+}
