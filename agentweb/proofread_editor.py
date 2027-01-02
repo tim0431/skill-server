@@ -79,12 +79,44 @@ def _atomic_write_json(path: pathlib.Path, obj: Any) -> None:
     os.replace(tmp, path)
 
 
+def _sanitize_global_replaces(raw_list: Any) -> List[Dict[str, str]]:
+    if not isinstance(raw_list, list):
+        return []
+    out: List[Dict[str, str]] = []
+    for item in raw_list[:200]:
+        if not isinstance(item, dict):
+            continue
+        f_str = str(item.get("find") or "")[:200]
+        r_str = str(item.get("replace") or "")[:200]
+        sc = str(item.get("scope") or "all")
+        if sc not in ("all", "claim", "spec"):
+            sc = "all"
+        if f_str and f_str != r_str:
+            out.append({"find": f_str, "replace": r_str, "scope": sc})
+    return out
+
+
+def _apply_global_replaces_text(text: str, kind: str, rules: Sequence[Dict[str, str]]) -> str:
+    if not text or not rules:
+        return text
+    cur = text
+    for r in rules:
+        sc = r.get("scope") or "all"
+        if sc != "all" and sc != kind:
+            continue
+        f_str = r.get("find") or ""
+        if f_str and f_str in cur:
+            cur = cur.replace(f_str, r.get("replace") or "")
+    return cur
+
+
 def load_edit_state(work_dir: pathlib.Path) -> Dict[str, Any]:
     sp = work_dir / "state" / "edit_state.json"
     default = {
-        "decisions": {},       # issue_key -> "adopted" | "dismissed"
-        "custom_texts": {},    # issue_key -> custom replacement string (for issue.trans_text)
-        "para_overrides": {},  # loc_key ("spec:24" | "claim:6") -> full edited translation text
+        "decisions": {},         # issue_key -> "adopted" | "dismissed"
+        "custom_texts": {},      # issue_key -> custom replacement string (for issue.trans_text)
+        "para_overrides": {},    # loc_key ("spec:24" | "claim:6") -> full edited translation text
+        "global_replaces": [],   # [{"find": str, "replace": str, "scope": "all"|"claim"|"spec"}]
         "updated_at": "",
     }
     if not sp.exists():
@@ -100,6 +132,7 @@ def load_edit_state(work_dir: pathlib.Path) -> Dict[str, Any]:
             "decisions": {str(k): str(v) for k, v in raw["decisions"].items() if v in ("adopted", "dismissed")},
             "custom_texts": {str(k): str(v) for k, v in raw["custom_texts"].items() if isinstance(v, str)},
             "para_overrides": {str(k): str(v) for k, v in raw["para_overrides"].items() if isinstance(v, str)},
+            "global_replaces": _sanitize_global_replaces(raw.get("global_replaces")),
             "updated_at": str(raw.get("updated_at") or ""),
             "last_export": raw.get("last_export"),
         }
@@ -127,6 +160,8 @@ def save_edit_state(work_dir: pathlib.Path, payload: Dict[str, Any]) -> Dict[str
             for k, v in payload["para_overrides"].items()
             if isinstance(v, str)
         }
+    if "global_replaces" in payload:
+        cur["global_replaces"] = _sanitize_global_replaces(payload.get("global_replaces"))
     cur["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
     _atomic_write_json(work_dir / "state" / "edit_state.json", cur)
     return cur
@@ -343,6 +378,7 @@ def apply_decisions_to_review_data(
     decisions: Dict[str, str] = state.get("decisions") or {}
     custom_texts: Dict[str, str] = state.get("custom_texts") or {}
     para_overrides: Dict[str, str] = state.get("para_overrides") or {}
+    global_replaces: List[Dict[str, str]] = _sanitize_global_replaces(state.get("global_replaces"))
 
     modified_blocks: List[Dict[str, Any]] = []
     adopted_records: List[Dict[str, Any]] = []
@@ -400,7 +436,11 @@ def apply_decisions_to_review_data(
                         if ok_any:
                             adopted_records.append({"issue_key": ik, "loc": loc_str, "issue": iss_copy, "old_frag": "", "new_frag": new_frag})
 
-                # Direct manual paragraph override wins as final polish on top
+                # Layer 2: Global Find & Replace rules (composes cleanly on top of adopted cards)
+                if global_replaces:
+                    cur_trans = _apply_global_replaces_text(cur_trans, "spec", global_replaces)
+
+                # Layer 3: Direct manual paragraph override wins as final polish on top
                 if loc_key in para_overrides and para_overrides[loc_key] != orig_trans:
                     cur_trans = para_overrides[loc_key]
 
@@ -447,6 +487,9 @@ def apply_decisions_to_review_data(
                         if sp is not None:
                             cur_trans = cur_trans[:sp[0]] + new_frag + cur_trans[sp[1]:]
                             adopted_records.append({"issue_key": ik, "loc": loc_str, "issue": iss_copy, "old_frag": frag, "new_frag": new_frag})
+
+                if global_replaces:
+                    cur_trans = _apply_global_replaces_text(cur_trans, "claim", global_replaces)
 
                 if loc_key in para_overrides and para_overrides[loc_key] != orig_trans:
                     cur_trans = para_overrides[loc_key]
@@ -559,28 +602,27 @@ def _extract_edit_hunks(orig: str, final: str, ctx: int = 8) -> List[Tuple[str, 
 
     hunks: List[Tuple[str, str]] = []
     for idx, (i1, i2, j1, j2) in enumerate(merged):
-        prev_i2 = merged[idx - 1][1] if idx > 0 else 0
         next_i1 = merged[idx + 1][0] if idx + 1 < len(merged) else len(orig)
 
-        # Do not expand across paragraph newlines (\n) because \n in REVIEW_DATA often
-        # corresponds to separate <w:p> elements in Word!
-        left_bound = max(prev_i2, i1 - ctx)
-        while left_bound < i1 and "\n" in orig[left_bound:i1]:
-            left_bound = orig.rfind("\n", left_bound, i1) + 1
-        # Also avoid including leading 【0024】 in anchor if it may sit on its own <w:p>
-        m_pno = re.match(r"^\s*[【\[]\s*[0-9０-９]{3,5}\s*[】\]]\s*", orig[:i1])
-        if m_pno and left_bound < m_pno.end() <= i1:
-            left_bound = m_pno.end()
+        # Because hunks apply sequentially left-to-right on the live <w:p>, text to the
+        # left of the current hunk has ALREADY been transformed to `final[:j1]`!
+        # Take left context from `final[:j1]` and right context from `orig[i2:next_i1]`.
+        left_bound_j = max(0, j1 - ctx)
+        while left_bound_j < j1 and "\n" in final[left_bound_j:j1]:
+            left_bound_j = final.rfind("\n", left_bound_j, j1) + 1
+        m_pno = re.match(r"^\s*[【\[]\s*[0-9０-９]{3,5}\s*[】\]]\s*", final[:j1])
+        if m_pno and left_bound_j < m_pno.end() <= j1:
+            left_bound_j = m_pno.end()
 
         right_bound = min(next_i1, i2 + ctx)
         nl_pos = orig.find("\n", i2, right_bound)
         if nl_pos >= 0:
             right_bound = nl_pos
 
-        left_len = i1 - left_bound
-        right_len = right_bound - i2
-        old_span = orig[left_bound:right_bound]
-        new_span = final[j1 - left_len: j2 + right_len]
+        left_ctx = final[left_bound_j:j1]
+        right_ctx = orig[i2:right_bound]
+        old_span = left_ctx + orig[i1:i2] + right_ctx
+        new_span = left_ctx + final[j1:j2] + right_ctx
         if old_span != new_span:
             hunks.append((old_span, new_span))
     return hunks
@@ -673,9 +715,11 @@ def patch_docx_preserving_runs(
     src_docx: pathlib.Path,
     dst_docx: pathlib.Path,
     modified_blocks: Sequence[Dict[str, Any]],
+    global_replaces: Optional[Sequence[Dict[str, str]]] = None,
 ) -> Dict[str, Any]:
-    """Patch modified_blocks into src_docx -> dst_docx without losing runs/images/tables."""
-    if not modified_blocks:
+    """Patch modified_blocks (and any global_replaces) into src_docx -> dst_docx without losing runs/images/tables."""
+    clean_gr = _sanitize_global_replaces(list(global_replaces or []))
+    if not modified_blocks and not clean_gr:
         shutil.copy2(src_docx, dst_docx)
         return {"applied_hunks": 0, "total_hunks": 0, "unmatched": []}
 
@@ -690,6 +734,7 @@ def patch_docx_preserving_runs(
     spec_buckets: Dict[int, List[ET.Element]] = {}
     claim_buckets: Dict[int, List[ET.Element]] = {}
     abstract_ps: List[ET.Element] = []
+    p_zone_map: Dict[int, str] = {}
     zone = "spec"
     cur_pno: Optional[int] = None
     cur_cno: Optional[int] = None
@@ -710,12 +755,14 @@ def patch_docx_preserving_runs(
             cur_cno = None
             continue
 
+        p_zone_map[id(p_el)] = "claim" if zone == "claims" else "spec"
         if zone == "abstract":
             abstract_ps.append(p_el)
 
         m_ctag = _DOCX_CLAIM_TAG_RE.match(s)
         if m_ctag:
             zone = "claims"
+            p_zone_map[id(p_el)] = "claim"
             cur_cno = int(m_ctag.group(1).translate(_FW_DIGITS))
             claim_buckets.setdefault(cur_cno, []).append(p_el)
             continue
@@ -836,6 +883,37 @@ def patch_docx_preserving_runs(
                 applied_hunks += 1
             else:
                 unmatched.append({"loc_key": blk["loc_key"], "old": old_span[:60], "new": new_span[:60]})
+
+    # Direct DOCX sweep for global_replaces: catches titles, abstract, tables, and dense repeated occurrences
+    if clean_gr:
+        for gr in clean_gr:
+            f_str = gr["find"]
+            r_str = gr["replace"]
+            sc = gr.get("scope") or "all"
+            if not f_str or f_str == r_str:
+                continue
+            for p_el in all_ps:
+                pz = p_zone_map.get(id(p_el), "spec")
+                if sc != "all" and pz != sc:
+                    continue
+                # Guard against infinite loop if r_str contains f_str (e.g. "控制" -> "进行控制"):
+                # do single-pass non-recursive replacement on touching runs when r_str contains f_str
+                if f_str in r_str:
+                    _, _, sub_txt, _ = _build_p_views(p_el)
+                    if f_str in sub_txt:
+                        # Replace via sentinel in 2 safe passes so subscripts/runs remain intact!
+                        sentinel = "\ue000\ue001"
+                        guard = 0
+                        while guard < 200 and _apply_span_to_p(p_el, f_str, sentinel):
+                            guard += 1
+                        while guard > 0 and _apply_span_to_p(p_el, sentinel, r_str):
+                            guard -= 1
+                            applied_hunks += 1
+                else:
+                    guard = 0
+                    while guard < 200 and _apply_span_to_p(p_el, f_str, r_str):
+                        guard += 1
+                        applied_hunks += 1
 
     new_xml = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     dst_docx.parent.mkdir(parents=True, exist_ok=True)
@@ -991,6 +1069,7 @@ def extract_memory_items_from_adopted(
     modified_blocks: Sequence[Dict[str, Any]],
     has_case: bool,
     feedback_mod: Any,
+    global_replaces: Optional[Sequence[Dict[str, str]]] = None,
 ) -> List[Dict[str, Any]]:
     """Extract high-confidence personal/case terminology pairs and preferences
     from adopted proofreading issues + manual edits (0 LLM cost).
@@ -1055,6 +1134,17 @@ def extract_memory_items_from_adopted(
                 if (sc, rule_txt) not in seen_rules:
                     seen_rules.add((sc, rule_txt))
                     items.append({"kind": "rule", "scope": sc, "text": rule_txt})
+
+    # Explicit user global Find & Replace rules -> confirmed terminology/ wording preference
+    for gr in (global_replaces or []):
+        bf = str(gr.get("find") or "").strip()
+        af = str(gr.get("replace") or "").strip()
+        if 2 <= len(bf) <= 18 and 1 <= len(af) <= 24 and bf != af and not re.search(r"[，。；：！？\n]", bf + af):
+            rule_txt = f"定稿偏好：「{bf}」统一改为「{af}」"
+            sc = "case" if has_case else "user"
+            if (sc, rule_txt) not in seen_rules:
+                seen_rules.add((sc, rule_txt))
+                items.append({"kind": "rule", "scope": sc, "text": rule_txt})
 
     # Capture repeated manual inline word replacements via feedback.diff + term_candidates
     if feedback_mod is not None and modified_blocks:
@@ -1124,7 +1214,12 @@ def export_edited_template_docx(
     base_docx = find_base_translation_docx(work_dir, task_row)
     edited_src = tpl_stage / "edited_source.docx"
     if base_docx is not None:
-        patch_stats = patch_docx_preserving_runs(base_docx, edited_src, modified_blocks)
+        patch_stats = patch_docx_preserving_runs(
+            base_docx,
+            edited_src,
+            modified_blocks,
+            global_replaces=state.get("global_replaces"),
+        )
     else:
         synthesize_docx_from_review_data(review_data, state, edited_src, python_bin)
         patch_stats = {"applied_hunks": len(modified_blocks), "total_hunks": len(modified_blocks), "unmatched": [], "synthesized": True}
@@ -1257,6 +1352,7 @@ def export_edited_template_docx(
             modified_blocks,
             has_case=bool(roots.get("case")),
             feedback_mod=feedback_mod,
+            global_replaces=state.get("global_replaces"),
         )
         if mem_items:
             written_mem = feedback_mod.apply_memory(mem_items, roots, fid, tid, skill_id)
