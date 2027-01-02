@@ -1796,11 +1796,18 @@ class Handler(BaseHTTPRequestHandler):
                 data = data[:idx] + embed + data[idx:]
             else:
                 data = embed + data
-            if _is_pr and b'id="pr-edit-script"' not in data:
+            if _is_pr:
                 _ui_p = HERE / "proofread_edit_ui.html"
                 if _ui_p.is_file():
                     _ui_bytes = _ui_p.read_bytes()
-                    if b"</body>" in data:
+                    if b'id="pr-edit-script"' in data and b'id="pr-edit-style"' in data:
+                        _s0 = data.find(b"<!-- ====== Proofread Edit Mode")
+                        if _s0 < 0:
+                            _s0 = data.find(b'<style id="pr-edit-style">')
+                        _s1 = data.find(b"</script>", data.find(b'id="pr-edit-script"'))
+                        if _s0 >= 0 and _s1 > _s0:
+                            data = data[:_s0] + _ui_bytes + data[_s1 + len(b"</script>"):]
+                    elif b"</body>" in data:
                         _bidx = data.rfind(b"</body>")
                         data = data[:_bidx] + _ui_bytes + b"\n" + data[_bidx:]
                     else:
