@@ -79,24 +79,78 @@ def _atomic_write_json(path: pathlib.Path, obj: Any) -> None:
     os.replace(tmp, path)
 
 
-def _sanitize_global_replaces(raw_list: Any) -> List[Dict[str, str]]:
+def _sanitize_str_list(val: Any, max_items: int = 8) -> List[str]:
+    if isinstance(val, str):
+        s = val[:200]
+        return [s] if s else []
+    if isinstance(val, list):
+        out = []
+        for x in val[:max_items]:
+            if isinstance(x, str) and x:
+                s = x[:200]
+                if s not in out:
+                    out.append(s)
+        return out
+    return []
+
+
+def _sanitize_global_replaces(raw_list: Any) -> List[Dict[str, Any]]:
     if not isinstance(raw_list, list):
         return []
-    out: List[Dict[str, str]] = []
+    out: List[Dict[str, Any]] = []
     for item in raw_list[:200]:
         if not isinstance(item, dict):
             continue
-        f_str = str(item.get("find") or "")[:200]
-        r_str = str(item.get("replace") or "")[:200]
+        src_terms = _sanitize_str_list(item.get("src_terms") if "src_terms" in item else item.get("src"))
+        trg_terms = _sanitize_str_list(item.get("trg_terms") if "trg_terms" in item else item.get("find"))
+        if not trg_terms:
+            continue
+        mode = str(item.get("mode") or "replace")
+        if mode not in ("replace", "prepend", "append", "delete"):
+            mode = "replace"
+        r_str = "" if mode == "delete" else str(item.get("replace") or "")[:200]
         sc = str(item.get("scope") or "all")
         if sc not in ("all", "claim", "spec"):
             sc = "all"
-        if f_str and f_str != r_str:
-            out.append({"find": f_str, "replace": r_str, "scope": sc})
+        if mode in ("prepend", "append") and not r_str:
+            continue
+        if mode == "replace" and len(trg_terms) == 1 and trg_terms[0] == r_str:
+            continue
+        out.append({
+            "src_terms": src_terms,
+            "trg_terms": trg_terms,
+            "mode": mode,
+            "replace": r_str,
+            "scope": sc,
+        })
     return out
 
 
-def _apply_global_replaces_text(text: str, kind: str, rules: Sequence[Dict[str, str]]) -> str:
+def _apply_one_rule_to_str(text: str, rule: Dict[str, Any]) -> str:
+    mode = rule.get("mode") or "replace"
+    rep = rule.get("replace") or ""
+    cur = text
+    for t in (rule.get("trg_terms") or []):
+        if not t or t not in cur:
+            continue
+        if mode == "delete":
+            cur = cur.replace(t, "")
+        elif mode == "prepend":
+            cur = cur.replace(t, rep + t)
+        elif mode == "append":
+            cur = cur.replace(t, t + rep)
+        else:
+            if t != rep:
+                cur = cur.replace(t, rep)
+    return cur
+
+
+def _apply_global_replaces_text(
+    text: str,
+    kind: str,
+    rules: Sequence[Dict[str, Any]],
+    orig_src: str = "",
+) -> str:
     if not text or not rules:
         return text
     cur = text
@@ -104,9 +158,10 @@ def _apply_global_replaces_text(text: str, kind: str, rules: Sequence[Dict[str, 
         sc = r.get("scope") or "all"
         if sc != "all" and sc != kind:
             continue
-        f_str = r.get("find") or ""
-        if f_str and f_str in cur:
-            cur = cur.replace(f_str, r.get("replace") or "")
+        src_terms = r.get("src_terms") or []
+        if src_terms and not any(st in orig_src for st in src_terms):
+            continue
+        cur = _apply_one_rule_to_str(cur, r)
     return cur
 
 
@@ -396,6 +451,7 @@ def apply_decisions_to_review_data(
                     else str(pno or "")
                 )
                 loc_key = f"spec:{pno}" if pno is not None and str(pno) != "" else f"sec:{sid}:{p_idx}"
+                orig_src = str(p.get("original") or "")
                 orig_trans = str(p.get("translation") or "")
                 cur_trans = orig_trans
 
@@ -436,9 +492,9 @@ def apply_decisions_to_review_data(
                         if ok_any:
                             adopted_records.append({"issue_key": ik, "loc": loc_str, "issue": iss_copy, "old_frag": "", "new_frag": new_frag})
 
-                # Layer 2: Global Find & Replace rules (composes cleanly on top of adopted cards)
+                # Layer 2: Global Find & Replace rules (supports optional 原文 src_terms filter!)
                 if global_replaces:
-                    cur_trans = _apply_global_replaces_text(cur_trans, "spec", global_replaces)
+                    cur_trans = _apply_global_replaces_text(cur_trans, "spec", global_replaces, orig_src=orig_src)
 
                 # Layer 3: Direct manual paragraph override wins as final polish on top
                 if loc_key in para_overrides and para_overrides[loc_key] != orig_trans:
@@ -488,8 +544,9 @@ def apply_decisions_to_review_data(
                             cur_trans = cur_trans[:sp[0]] + new_frag + cur_trans[sp[1]:]
                             adopted_records.append({"issue_key": ik, "loc": loc_str, "issue": iss_copy, "old_frag": frag, "new_frag": new_frag})
 
+                c_orig_src = str(c.get("text") or "")
                 if global_replaces:
-                    cur_trans = _apply_global_replaces_text(cur_trans, "claim", global_replaces)
+                    cur_trans = _apply_global_replaces_text(cur_trans, "claim", global_replaces, orig_src=c_orig_src)
 
                 if loc_key in para_overrides and para_overrides[loc_key] != orig_trans:
                     cur_trans = para_overrides[loc_key]
@@ -884,36 +941,44 @@ def patch_docx_preserving_runs(
             else:
                 unmatched.append({"loc_key": blk["loc_key"], "old": old_span[:60], "new": new_span[:60]})
 
-    # Direct DOCX sweep for global_replaces: catches titles, abstract, tables, and dense repeated occurrences
+    # Direct DOCX sweep ONLY for unconditional global_replaces (no src_terms filter):
+    # catches [发明名称], abstract, tables, and headings outside REVIEW_DATA, while
+    # rules filtered by 原文 (src_terms) strictly apply only to their matched paragraphs!
     if clean_gr:
         for gr in clean_gr:
-            f_str = gr["find"]
-            r_str = gr["replace"]
-            sc = gr.get("scope") or "all"
-            if not f_str or f_str == r_str:
+            if gr.get("src_terms"):
                 continue
-            for p_el in all_ps:
-                pz = p_zone_map.get(id(p_el), "spec")
-                if sc != "all" and pz != sc:
+            mode = gr.get("mode") or "replace"
+            rep_val = gr.get("replace") or ""
+            sc = gr.get("scope") or "all"
+            for f_str in (gr.get("trg_terms") or []):
+                if not f_str:
                     continue
-                # Guard against infinite loop if r_str contains f_str (e.g. "控制" -> "进行控制"):
-                # do single-pass non-recursive replacement on touching runs when r_str contains f_str
-                if f_str in r_str:
-                    _, _, sub_txt, _ = _build_p_views(p_el)
-                    if f_str in sub_txt:
-                        # Replace via sentinel in 2 safe passes so subscripts/runs remain intact!
-                        sentinel = "\ue000\ue001"
+                r_str = (
+                    "" if mode == "delete"
+                    else (rep_val + f_str if mode == "prepend" else (f_str + rep_val if mode == "append" else rep_val))
+                )
+                if f_str == r_str:
+                    continue
+                for p_el in all_ps:
+                    pz = p_zone_map.get(id(p_el), "spec")
+                    if sc != "all" and pz != sc:
+                        continue
+                    if f_str in r_str:
+                        _, _, sub_txt, _ = _build_p_views(p_el)
+                        if f_str in sub_txt:
+                            sentinel = "\ue000\ue001"
+                            guard = 0
+                            while guard < 200 and _apply_span_to_p(p_el, f_str, sentinel):
+                                guard += 1
+                            while guard > 0 and _apply_span_to_p(p_el, sentinel, r_str):
+                                guard -= 1
+                                applied_hunks += 1
+                    else:
                         guard = 0
-                        while guard < 200 and _apply_span_to_p(p_el, f_str, sentinel):
+                        while guard < 200 and _apply_span_to_p(p_el, f_str, r_str):
                             guard += 1
-                        while guard > 0 and _apply_span_to_p(p_el, sentinel, r_str):
-                            guard -= 1
                             applied_hunks += 1
-                else:
-                    guard = 0
-                    while guard < 200 and _apply_span_to_p(p_el, f_str, r_str):
-                        guard += 1
-                        applied_hunks += 1
 
     new_xml = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     dst_docx.parent.mkdir(parents=True, exist_ok=True)
@@ -1135,16 +1200,28 @@ def extract_memory_items_from_adopted(
                     seen_rules.add((sc, rule_txt))
                     items.append({"kind": "rule", "scope": sc, "text": rule_txt})
 
-    # Explicit user global Find & Replace rules -> confirmed terminology/ wording preference
-    for gr in (global_replaces or []):
-        bf = str(gr.get("find") or "").strip()
+    # Explicit user global Find & Replace rules -> confirmed terminology / wording preference
+    for gr in _sanitize_global_replaces(list(global_replaces or [])):
+        if (gr.get("mode") or "replace") != "replace":
+            continue
         af = str(gr.get("replace") or "").strip()
-        if 2 <= len(bf) <= 18 and 1 <= len(af) <= 24 and bf != af and not re.search(r"[，。；：！？\n]", bf + af):
-            rule_txt = f"定稿偏好：「{bf}」统一改为「{af}」"
-            sc = "case" if has_case else "user"
-            if (sc, rule_txt) not in seen_rules:
-                seen_rules.add((sc, rule_txt))
-                items.append({"kind": "rule", "scope": sc, "text": rule_txt})
+        src_ts = gr.get("src_terms") or []
+        trg_ts = gr.get("trg_terms") or []
+        if len(src_ts) == 1 and 1 <= len(src_ts[0]) <= 18 and 1 <= len(af) <= 18 and not re.search(r"[，。；：！？\n]", src_ts[0] + af):
+            for sc in (("user", "case") if has_case else ("user",)):
+                key = (sc, src_ts[0], af)
+                if key not in seen_terms:
+                    seen_terms.add(key)
+                    items.append({"kind": "term", "scope": sc, "source": src_ts[0], "target": af})
+        for bf in trg_ts[:3]:
+            bf = bf.strip()
+            if 2 <= len(bf) <= 18 and 1 <= len(af) <= 24 and bf != af and not re.search(r"[，。；：！？\n]", bf + af):
+                src_note = f"（原文「{src_ts[0]}」）" if len(src_ts) == 1 else ""
+                rule_txt = f"定稿偏好：「{bf}」统一改为「{af}」{src_note}"
+                sc = "case" if has_case else "user"
+                if (sc, rule_txt) not in seen_rules:
+                    seen_rules.add((sc, rule_txt))
+                    items.append({"kind": "rule", "scope": sc, "text": rule_txt})
 
     # Capture repeated manual inline word replacements via feedback.diff + term_candidates
     if feedback_mod is not None and modified_blocks:

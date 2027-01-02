@@ -2834,12 +2834,12 @@ body.view-edit #edit-workbench {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.2L6.6 11.3L12.5 4.8'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
-/* Inline Collapsible Full-Text Find & Replace Bar + Active Rule Chips */
+/* AAT-Style Bilingual Find & Replace Bar (原文 + 译文 + 将译文替换成) */
 .ed-fr-bar {
   display: none;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   padding: 8px 16px;
   background: var(--pt-tint);
   border-bottom: 1px solid var(--pt-line);
@@ -2849,12 +2849,33 @@ body.view-edit #edit-workbench {
 .ed-fr-bar.is-open {
   display: flex;
 }
+.ed-fr-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ed-fr-lbl {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--pt-ink);
+  white-space: nowrap;
+}
+.ed-fr-inputs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ed-fr-in-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
 .ed-fr-input {
   height: 30px;
-  flex: 1 1 132px;
-  max-width: 164px;
-  min-width: 108px;
-  padding: 0 12px;
+  width: 112px;
+  padding: 0 8px;
   border-radius: 8px;
   border: 1px solid var(--pt-line);
   background: var(--pt-panel);
@@ -2863,26 +2884,82 @@ body.view-edit #edit-workbench {
   font-size: 12px;
   line-height: 1;
 }
+.ed-fr-in-wrap.has-rm .ed-fr-input {
+  padding-right: 24px;
+}
 .ed-fr-input::placeholder {
-  color: color-mix(in srgb, var(--pt-muted) 75%, transparent);
+  color: color-mix(in srgb, var(--pt-muted) 72%, transparent);
 }
 .ed-fr-input:focus {
   outline: 2px solid var(--pt-focus);
   border-color: var(--pt-main);
 }
-.ed-fr-arrow {
+.ed-fr-input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background: var(--pt-tint);
+}
+.ed-fr-in-rm {
+  position: absolute;
+  right: 4px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pt-muted);
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+}
+.ed-fr-in-rm:hover {
+  background: var(--pt-line);
+  color: var(--pt-ink);
+}
+.ed-fr-in-rm svg {
+  width: 10px;
+  height: 10px;
+}
+.ed-fr-plus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-panel);
   color: var(--pt-muted);
-}
-.ed-fr-arrow svg {
-  width: 14px;
-  height: 14px;
-}
-.ed-fr-scope-wrap {
-  position: relative;
-  width: 104px;
+  cursor: pointer;
   flex-shrink: 0;
+  transition: border-color 0.14s, color 0.14s, background-color 0.14s;
+}
+.ed-fr-plus:hover {
+  border-color: color-mix(in srgb, var(--pt-main) 45%, var(--pt-line));
+  color: var(--pt-main);
+  background: var(--pt-tint);
+}
+.ed-fr-plus svg {
+  width: 12px;
+  height: 12px;
+}
+.ed-fr-div {
+  width: 1px;
+  height: 18px;
+  background: var(--pt-line);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.ed-fr-mode-wrap {
+  position: relative;
+  width: 118px;
+  flex-shrink: 0;
+}
+.ed-fr-mode-wrap .ed-select {
+  padding: 0 24px 0 8px;
 }
 .ed-fr-stat {
   font-size: 12px;
@@ -2902,10 +2979,11 @@ body.view-edit #edit-workbench {
 .ed-fr-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   margin-left: auto;
 }
-.ed-btn.is-active {
+.ed-btn.is-active,
+.ptoolbar .ed-btn.is-active {
   background: var(--pt-tint);
   border-color: color-mix(in srgb, var(--pt-ink) 35%, var(--pt-line));
   font-weight: 600;
@@ -3527,7 +3605,7 @@ body.view-edit #edit-workbench {
     chevronDown: `<svg class="ed-select-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.2L8 9.8l3.5-3.6"/></svg>`,
     edit: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.6l2.2 2.2-7.6 7.6-2.9.7.7-2.9 7.6-7.6z"/></svg>`,
     replace: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.8" cy="6.8" r="4.3"/><path d="M10 10l3.5 3.5"/></svg>`,
-    arrowRight: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5"/></svg>`,
+    plus: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>`,
     arrowUp: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 12.5v-9M4.5 7L8 3.5 11.5 7"/></svg>`,
     arrowDown: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5v9M4.5 9L8 12.5 11.5 9"/></svg>`,
     close: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>`,
@@ -3546,12 +3624,12 @@ body.view-edit #edit-workbench {
     decisions: {},       // issueKey -> 'adopted' | 'dismissed'
     customTexts: {},     // issueKey -> string
     paraOverrides: {},   // locKey -> full paragraph translation string
-    globalReplaces: [],  // [{ find, replace, scope: 'all'|'claim'|'spec' }]
+    globalReplaces: [],  // [{ src_terms: [], trg_terms: [], mode: 'replace'|'prepend'|'append'|'delete', replace: '' }]
     frOpen: false,
-    frFind: '',
+    frSrcs: [''],
+    frTrgs: [''],
+    frMode: 'replace',   // 'replace' | 'prepend' | 'append' | 'delete'
     frReplace: '',
-    frScope: 'all',      // 'all' | 'claim' | 'spec'
-    frOnlyMatches: false,
     frCursorIdx: 0,
     scope: 'live',       // 'live' | 'pending' | 'all'
     tierFilter: '',      // '' | 'b0'..'b5'
@@ -3809,15 +3887,31 @@ body.view-edit #edit-workbench {
     return card.autoNew || '';
   }
 
-  function applyGlobalReplacesToStr(str, kind) {
+  function applyOneRuleToText(str, r) {
+    if (!str) return str;
+    const trgs = Array.isArray(r.trg_terms) ? r.trg_terms : (r.find ? [r.find] : []);
+    const mode = r.mode || 'replace';
+    const rep = mode === 'delete' ? '' : (r.replace || '');
+    let out = str;
+    trgs.forEach((t) => {
+      if (!t || !out.includes(t)) return;
+      if (mode === 'delete') out = out.split(t).join('');
+      else if (mode === 'prepend') { if (rep) out = out.split(t).join(rep + t); }
+      else if (mode === 'append') { if (rep) out = out.split(t).join(t + rep); }
+      else if (t !== rep) out = out.split(t).join(rep);
+    });
+    return out;
+  }
+
+  function applyGlobalReplacesToStr(str, kind, origSrc = '') {
     if (!str || !edState.globalReplaces.length) return str;
     let out = str;
     edState.globalReplaces.forEach((r) => {
       const sc = r.scope || 'all';
       if (sc !== 'all' && sc !== kind) return;
-      if (r.find && out.includes(r.find)) {
-        out = out.split(r.find).join(r.replace || '');
-      }
+      const srcs = Array.isArray(r.src_terms) ? r.src_terms.filter(Boolean) : [];
+      if (srcs.length && !srcs.some((s) => origSrc.includes(s))) return;
+      out = applyOneRuleToText(out, r);
     });
     return out;
   }
@@ -3858,7 +3952,7 @@ body.view-edit #edit-workbench {
     });
     const beforeGlobal = cur;
     if (edState.globalReplaces.length) {
-      cur = applyGlobalReplacesToStr(cur, blk.kind);
+      cur = applyGlobalReplacesToStr(cur, blk.kind, blk.origSrc);
     }
     const hasGlobalChange = cur !== beforeGlobal;
     const hasManualOverride = Object.prototype.hasOwnProperty.call(edState.paraOverrides, blk.locKey)
@@ -3943,13 +4037,28 @@ body.view-edit #edit-workbench {
     return html;
   }
 
+  function escapeWithTermsHighlight(rawStr, terms) {
+    if (!rawStr) return '';
+    const active = (terms || []).filter(Boolean);
+    if (!active.length || !active.some((t) => rawStr.includes(t))) return escapeHtml(rawStr);
+    // Sort longer terms first so overlapping prefixes highlight longest match
+    const sorted = [...new Set(active)].sort((a, b) => b.length - a.length);
+    const escRe = sorted.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const re = new RegExp(`(${escRe})`, 'g');
+    let out = '', last = 0, m;
+    while ((m = re.exec(rawStr)) !== null) {
+      out += escapeHtml(rawStr.slice(last, m.index));
+      out += `<mark class="ed-hl-find">${escapeHtml(m[0])}</mark>`;
+      last = m.index + m[0].length;
+    }
+    out += escapeHtml(rawStr.slice(last));
+    return out;
+  }
+
   function escapeWithFindHighlight(rawStr) {
     if (!rawStr) return '';
-    const q = (edState.frOpen && edState.frFind) ? edState.frFind : '';
-    if (!q || !rawStr.includes(q)) return escapeHtml(rawStr);
-    const parts = rawStr.split(q);
-    const qHtml = `<mark class="ed-hl-find">${escapeHtml(q)}</mark>`;
-    return parts.map(escapeHtml).join(qHtml);
+    const qs = edState.frOpen ? edState.frTrgs.filter(Boolean) : [];
+    return escapeWithTermsHighlight(rawStr, qs);
   }
 
   function renderAdoptedSlice(text, start, end, adoptedRanges) {
@@ -3991,14 +4100,14 @@ body.view-edit #edit-workbench {
     pendingCards.forEach((c) => {
       const rawFrag = String(c.issue.trans_text || '');
       let sp = locate(finalTrans, rawFrag);
-      const grFrag = edState.globalReplaces.length ? applyGlobalReplacesToStr(rawFrag, blk.kind) : rawFrag;
+      const grFrag = edState.globalReplaces.length ? applyGlobalReplacesToStr(rawFrag, blk.kind, blk.origSrc) : rawFrag;
       if (!sp && grFrag !== rawFrag) {
         sp = locate(finalTrans, grFrag);
       }
       if (sp && sp[1] > sp[0]) {
         let nf = effectiveCardNewText(c);
         if (nf && edState.globalReplaces.length) {
-          nf = applyGlobalReplacesToStr(nf, blk.kind);
+          nf = applyGlobalReplacesToStr(nf, blk.kind, blk.origSrc);
         }
         if (nf && !/^\s*[【\[]\s*[0-9０-９]{3,4}\s*[】\]]/.test(finalTrans.slice(sp[0], sp[1]))) {
           nf = nf.replace(/^\s*[【\[]\s*[0-9０-９]{3,4}\s*[】\]]\s*/, '');
@@ -4110,6 +4219,12 @@ body.view-edit #edit-workbench {
       sh.textContent = edState.saveStatus;
       sh.className = 'ed-save-hint ' + (edState.saveTone || '');
     }
+    const frBtn = document.getElementById('ed-open-fr-btn');
+    if (frBtn) {
+      const grCount = edState.globalReplaces.length;
+      frBtn.classList.toggle('is-active', Boolean(edState.frOpen));
+      frBtn.innerHTML = `${ICONS.replace}<span>${grCount > 0 ? `全文替换（${grCount}）` : '全文替换'}</span>`;
+    }
     const expBtn = document.getElementById('ed-export-btn');
     if (expBtn) {
       expBtn.disabled = edState.exporting;
@@ -4195,77 +4310,83 @@ body.view-edit #edit-workbench {
     return n;
   }
 
-  function extractCardTermPair(card) {
-    if (!card || card.isOrig || card.isNeg) return null;
-    const iss = card.issue || {};
-    if (Array.isArray(iss.replacements) && iss.replacements.length === 1) {
-      const r0 = iss.replacements[0];
-      const o = String(r0?.old || '').trim();
-      const n = String(r0?.new || '').trim();
-      if (o.length >= 2 && o.length <= 18 && n.length >= 1 && n.length <= 24 && o !== n && !/[，。；：！？\r\n]/.test(o + n)) {
-        return { find: o, replace: n };
-      }
-    }
-    const origFrag = String(iss.trans_text || '');
-    const effNew = effectiveCardNewText(card);
-    if (!origFrag || !effNew || origFrag === effNew) return null;
-    const segs = buildInlineDiffSegs(origFrag, effNew);
-    const diffs = segs.filter((g) => !g.eq);
-    if (diffs.length === 1) {
-      const g = diffs[0];
-      const o = origFrag.slice(g.a0, g.a1).trim();
-      const n = effNew.slice(g.b0, g.b1).trim();
-      if (o.length >= 2 && o.length <= 18 && n.length >= 1 && n.length <= 24 && o !== n && !/[，。；：！？\r\n]/.test(o + n)) {
-        return { find: o, replace: n };
-      }
-    }
-    return null;
-  }
-
-  function countRemainingTermOccurrences(findStr, card) {
-    if (!findStr) return 0;
-    let total = 0;
-    BLOCKS.forEach((blk) => {
-      const info = liveTransCache.get(blk.locKey) || computeBlockTranslation(blk);
-      total += countSubstring(info.text, findStr);
-    });
-    const isDecidedAdopted = edState.decisions[card.key] === 'adopted';
-    return Math.max(0, total - (isDecidedAdopted ? 0 : 1));
-  }
-
   function computeFindMatches() {
-    const q = edState.frFind || '';
-    if (!q) return { blocks: [], rowIds: [], totalOccurrences: 0 };
+    const srcs = edState.frSrcs.filter(Boolean);
+    const trgs = edState.frTrgs.filter(Boolean);
+    if (!srcs.length && !trgs.length) return { blocks: [], rowIds: [], totalOccurrences: 0 };
     const matchedBlocks = [];
     const rowIds = [];
     let totalOcc = 0;
     BLOCKS.forEach((blk) => {
-      if (edState.frScope !== 'all' && blk.kind !== edState.frScope) return;
+      if (srcs.length && !srcs.some((s) => blk.origSrc.includes(s))) return;
       const info = liveTransCache.get(blk.locKey) || computeBlockTranslation(blk);
-      const cnt = countSubstring(info.text, q);
-      if (cnt > 0) {
+      if (trgs.length) {
+        let cnt = 0;
+        trgs.forEach((t) => { cnt += countSubstring(info.text, t); });
+        if (cnt > 0) {
+          matchedBlocks.push(blk);
+          rowIds.push(`main:${blk.locKey}`);
+          totalOcc += cnt;
+        }
+      } else {
         matchedBlocks.push(blk);
         rowIds.push(`main:${blk.locKey}`);
-        totalOcc += cnt;
       }
     });
     return { blocks: matchedBlocks, rowIds, totalOccurrences: totalOcc };
   }
 
+  function formatRuleLabel(r) {
+    const srcs = Array.isArray(r.src_terms) ? r.src_terms.filter(Boolean) : [];
+    const trgs = Array.isArray(r.trg_terms) ? r.trg_terms.filter(Boolean) : (r.find ? [r.find] : []);
+    const mode = r.mode || 'replace';
+    const rep = r.replace || '';
+    const srcPart = srcs.length ? `原文「${srcs.join(' / ')}」· ` : '';
+    const trgPart = trgs.join(' / ');
+    if (mode === 'delete') return `${srcPart}删除「${trgPart}」`;
+    if (mode === 'prepend') return `${srcPart}「${trgPart}」前加「${rep}」`;
+    if (mode === 'append') return `${srcPart}「${trgPart}」后加「${rep}」`;
+    return `${srcPart}${trgPart} → ${rep || '（空）'}`;
+  }
+
+  function rebuildFrInputBoxes() {
+    const srcBox = document.getElementById('ed-fr-src-box');
+    const trgBox = document.getElementById('ed-fr-trg-box');
+    if (srcBox) {
+      const canRm = edState.frSrcs.length > 1;
+      srcBox.innerHTML = edState.frSrcs.map((val, i) => (
+        `<span class="ed-fr-in-wrap${canRm ? ' has-rm' : ''}">`
+        + `<input type="text" class="ed-fr-input" data-fr-kind="src" data-fr-idx="${i}" value="${escapeHtml(val)}" placeholder="请输入原文" aria-label="请输入原文">`
+        + (canRm ? `<button type="button" class="ed-fr-in-rm" data-ed-act="rm-fr-src" data-idx="${i}" title="移除">${ICONS.close}</button>` : '')
+        + `</span>`
+      )).join('');
+    }
+    if (trgBox) {
+      const canRm = edState.frTrgs.length > 1;
+      trgBox.innerHTML = edState.frTrgs.map((val, i) => (
+        `<span class="ed-fr-in-wrap${canRm ? ' has-rm' : ''}">`
+        + `<input type="text" class="ed-fr-input" data-fr-kind="trg" data-fr-idx="${i}" value="${escapeHtml(val)}" placeholder="请输入译文" aria-label="请输入译文">`
+        + (canRm ? `<button type="button" class="ed-fr-in-rm" data-ed-act="rm-fr-trg" data-idx="${i}" title="移除">${ICONS.close}</button>` : '')
+        + `</span>`
+      )).join('');
+    }
+  }
+
   function updateFindReplaceBarUi() {
+    updateToolbarStatus();
     const bar = document.getElementById('ed-fr-bar');
     if (bar) bar.classList.toggle('is-open', Boolean(edState.frOpen));
-    const toggleBtn = document.getElementById('ed-open-fr-btn');
-    if (toggleBtn) toggleBtn.classList.toggle('is-active', Boolean(edState.frOpen));
 
-    const findIn = document.getElementById('ed-fr-find');
+    const modeSel = document.getElementById('ed-fr-mode');
     const repIn = document.getElementById('ed-fr-rep');
-    const scSel = document.getElementById('ed-fr-scope');
-    const onlyChk = document.getElementById('ed-fr-only');
-    if (findIn && document.activeElement !== findIn && findIn.value !== edState.frFind) findIn.value = edState.frFind;
-    if (repIn && document.activeElement !== repIn && repIn.value !== edState.frReplace) repIn.value = edState.frReplace;
-    if (scSel && scSel.value !== edState.frScope) scSel.value = edState.frScope;
-    if (onlyChk) onlyChk.checked = Boolean(edState.frOnlyMatches);
+    if (modeSel && modeSel.value !== edState.frMode) modeSel.value = edState.frMode;
+    if (repIn) {
+      repIn.disabled = edState.frMode === 'delete';
+      repIn.placeholder = edState.frMode === 'delete'
+        ? '删除匹配译文'
+        : (edState.frMode === 'prepend' ? '请输入前加内容' : (edState.frMode === 'append' ? '请输入后加内容' : '请输入替换内容'));
+      if (document.activeElement !== repIn && repIn.value !== edState.frReplace) repIn.value = edState.frReplace;
+    }
 
     const statEl = document.getElementById('ed-fr-stat');
     const prevBtn = document.getElementById('ed-fr-prev');
@@ -4273,25 +4394,33 @@ body.view-edit #edit-workbench {
     const oneBtn = document.getElementById('ed-fr-one');
     const allBtn = document.getElementById('ed-fr-all');
 
+    const srcs = edState.frSrcs.filter(Boolean);
+    const trgs = edState.frTrgs.filter(Boolean);
     const m = computeFindMatches();
-    const hasQ = Boolean(edState.frFind);
-    const sameWord = hasQ && edState.frFind === edState.frReplace;
 
     if (statEl) {
-      if (!hasQ) statEl.textContent = '输入原译词定位';
-      else if (m.totalOccurrences === 0) statEl.textContent = '无匹配';
-      else {
+      if (!srcs.length && !trgs.length) statEl.textContent = '';
+      else if (!m.blocks.length) statEl.textContent = '无匹配段';
+      else if (!trgs.length) {
+        const curPos = Math.min(m.blocks.length, Math.max(1, edState.frCursorIdx + 1));
+        statEl.textContent = `${curPos}/${m.blocks.length} 段含此原文`;
+      } else {
         const curPos = Math.min(m.blocks.length, Math.max(1, edState.frCursorIdx + 1));
         statEl.textContent = `${curPos}/${m.blocks.length} 段 · ${m.totalOccurrences} 处`;
       }
     }
-    const canNav = hasQ && m.blocks.length > 0;
+
+    const canNav = m.blocks.length > 0;
+    const needNonEmptyRep = edState.frMode === 'prepend' || edState.frMode === 'append';
+    const isNoopReplace = edState.frMode === 'replace' && trgs.length === 1 && trgs[0] === edState.frReplace;
+    const canApply = trgs.length > 0 && m.totalOccurrences > 0 && !isNoopReplace && (!needNonEmptyRep || Boolean(edState.frReplace));
+
     if (prevBtn) prevBtn.disabled = !canNav;
     if (nextBtn) nextBtn.disabled = !canNav;
-    if (oneBtn) oneBtn.disabled = !canNav || sameWord;
+    if (oneBtn) oneBtn.disabled = !canApply;
     if (allBtn) {
-      allBtn.disabled = !canNav || sameWord;
-      allBtn.textContent = canNav ? `全部替换（${m.totalOccurrences}）` : '全部替换';
+      allBtn.disabled = !canApply;
+      allBtn.textContent = canApply ? `全部替换（${m.totalOccurrences}）` : '全部替换';
     }
 
     const rulesBox = document.getElementById('ed-fr-rules');
@@ -4300,12 +4429,10 @@ body.view-edit #edit-workbench {
         rulesBox.className = 'ed-fr-rules';
         rulesBox.innerHTML = '';
       } else {
-        const scNames = { all: '全文', claim: '仅权利要求', spec: '仅说明书' };
         rulesBox.className = 'ed-fr-rules has-rules';
         rulesBox.innerHTML = `<span>已全文替换：</span>` + edState.globalReplaces.map((r, idx) => (
           `<span class="ed-rule-chip">`
-          + `<span>${escapeHtml(r.find)} → ${escapeHtml(r.replace || '（删除）')}</span>`
-          + (r.scope && r.scope !== 'all' ? `<span class="ed-rule-chip-scope">· ${escapeHtml(scNames[r.scope] || '全文')}</span>` : '')
+          + `<span>${escapeHtml(formatRuleLabel(r))}</span>`
           + `<button type="button" class="ed-rule-rm" data-ed-act="rm-global-rep" data-idx="${idx}" title="撤销此条全文替换">${ICONS.close}</button>`
           + `</span>`
         )).join('');
@@ -4317,11 +4444,6 @@ body.view-edit #edit-workbench {
     const dec = edState.decisions[card.key];
     const iss = card.issue;
     const peek = edState.peeked.has(card.key);
-    const termPair = extractCardTermPair(card);
-    const remOcc = termPair ? countRemainingTermOccurrences(termPair.find, card) : 0;
-    const frQuickBtn = (termPair && remOcc > 0)
-      ? `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="prefill-fr" data-find="${escapeHtml(termPair.find)}" data-rep="${escapeHtml(termPair.replace)}" title="全文还有 ${remOcc} 处「${escapeHtml(termPair.find)}」，点击打开全文替换">全文替换（${remOcc}）</button>`
-      : '';
 
     if (dec === 'adopted' || dec === 'dismissed') {
       const isAd = dec === 'adopted';
@@ -4334,7 +4456,6 @@ body.view-edit #edit-workbench {
         + ICONS.chevron
         + `</div>`
         + `<div class="ed-bar-btns">`
-        + (isAd ? frQuickBtn : '')
         + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="undo" data-key="${escapeHtml(card.key)}">撤销</button>`
         + `</div></div>`
         + (peek ? `<div class="ed-bar-body">${renderCardDiffRows(card)}</div>` : '')
@@ -4366,8 +4487,7 @@ body.view-edit #edit-workbench {
       actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para-from-card" data-loc="${escapeHtml(card.locKey)}" data-row="${escapeHtml(card.rowId)}">编辑段落</button>`
         + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">已核实</button>`;
     } else if (effNew) {
-      actionsHtml = frQuickBtn
-        + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字</button>`
+      actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字</button>`
         + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">不采用</button>`
         + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="adopt" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">采用</button>`;
     } else {
@@ -4414,13 +4534,8 @@ body.view-edit #edit-workbench {
       ['b4', `复核已排除（${counts.b4}）`],
     ];
 
-    const grCount = edState.globalReplaces.length;
-    const frBtnCls = edState.frOpen ? ' is-active' : '';
-    const frBtnLbl = grCount > 0 ? `全文替换（${grCount}）` : '全文替换';
-
     sub.innerHTML = `<div class="ed-subbar-left">`
       + `<label class="ed-chk-lbl"><input type="checkbox" class="ed-chk" id="ed-only-issues"${edState.onlyIssues ? ' checked' : ''}><span>只看有建议段落</span></label>`
-      + `<button type="button" class="ed-btn${frBtnCls}" id="ed-open-fr-btn" data-ed-act="toggle-fr">${ICONS.replace}<span>${frBtnLbl}</span></button>`
       + `<div class="ed-progress-inline">`
       + `<div class="ed-progress" role="progressbar" aria-valuenow="${doneN}" aria-valuemin="0" aria-valuemax="${counts.live}">`
       + `<div class="ed-prog-adopted" style="width:${pctA}%"></div>`
@@ -4448,7 +4563,10 @@ body.view-edit #edit-workbench {
     const { text: finalTrans, adoptedCount, hasGlobalChange, hasManualOverride } = liveTransCache.get(blk.locKey) || computeBlockTranslation(blk);
     const focusCls = edState.focusRowId === rowId ? ' is-focus' : '';
     const activeIssues = cardsForRow.length ? cardsForRow.map((c) => c.issue) : blk.cards.filter((c) => !c.isNeg).map((c) => c.issue);
-    const srcHtml = (typeof segHtml === 'function') ? segHtml(blk.origSrc, activeIssues, 'orig') : escapeHtml(blk.origSrc || '（空）');
+    const activeSrcSearch = edState.frOpen ? edState.frSrcs.filter(Boolean) : [];
+    const srcHtml = activeSrcSearch.length
+      ? escapeWithTermsHighlight(blk.origSrc || '（空）', activeSrcSearch)
+      : ((typeof segHtml === 'function') ? segHtml(blk.origSrc, activeIssues, 'orig') : escapeHtml(blk.origSrc || '（空）'));
 
     let trgInner = '';
     if (edState.editingParaKey === rowId) {
@@ -4498,7 +4616,9 @@ body.view-edit #edit-workbench {
       + `<div class="ed-grid-hd-cell"><span>校对建议</span><span class="ed-save-hint">${doneN} / ${counts.live} 已处理</span></div>`
       + `</div>`;
 
-    const hasActiveFind = Boolean(edState.frOpen && edState.frFind);
+    const activeSrcs = edState.frOpen ? edState.frSrcs.filter(Boolean) : [];
+    const activeTrgs = edState.frOpen ? edState.frTrgs.filter(Boolean) : [];
+    const hasActiveFind = Boolean(activeSrcs.length || activeTrgs.length);
     const autoFilterRows = Boolean(edState.onlyIssues || edState.tierFilter || edState.scope === 'pending');
     let lastSec = '';
     let shownRows = 0;
@@ -4509,15 +4629,14 @@ body.view-edit #edit-workbench {
         const rowCards = blk.cards.filter((c) => !c.isOrig && cardMatchesFilter(c));
         const { text: finalTrans } = liveTransCache.get(blk.locKey) || computeBlockTranslation(blk);
         const isModified = finalTrans !== blk.origTrans;
-        const matchesFind = hasActiveFind
-          && (edState.frScope === 'all' || blk.kind === edState.frScope)
-          && finalTrans.includes(edState.frFind);
+        const srcOk = !activeSrcs.length || activeSrcs.some((s) => blk.origSrc.includes(s));
+        const trgOk = !activeTrgs.length || activeTrgs.some((t) => finalTrans.includes(t));
+        const matchesFind = hasActiveFind && srcOk && trgOk;
 
-        if (hasActiveFind && edState.frOnlyMatches && !matchesFind) {
+        if (hasActiveFind && !matchesFind) {
           return;
         }
-        // When actively searching in 全文替换, surface ALL matching paragraphs (even clean ones proofreading missed!)
-        if (!matchesFind && autoFilterRows && rowCards.length === 0 && !(edState.onlyIssues && !edState.tierFilter && edState.scope === 'live' && isModified)) {
+        if (!hasActiveFind && autoFilterRows && rowCards.length === 0 && !(edState.onlyIssues && !edState.tierFilter && edState.scope === 'live' && isModified)) {
           return;
         }
         if (blk.secTitle !== lastSec) {
@@ -4530,7 +4649,7 @@ body.view-edit #edit-workbench {
     }
 
     // 2. Original-text issues (原文相关问题) grouped cleanly at the very end, still 3-column aligned!
-    if (!(hasActiveFind && edState.frOnlyMatches)) {
+    if (!hasActiveFind) {
       const origBlocks = [];
       BLOCKS.forEach((blk) => {
         const oCards = blk.cards.filter((c) => c.isOrig && cardMatchesFilter(c));
@@ -4663,7 +4782,8 @@ body.view-edit #edit-workbench {
       right.className = 'ed-toolbar-right';
       right.id = 'ed-toolbar-right';
       right.innerHTML = `<span class="ed-save-hint" id="ed-save-hint"></span>`
-        + `<button type="button" class="ed-btn ed-btn-sm" id="ed-batch-b0" style="display:none">采用高确信</button>`
+        + `<button type="button" class="ed-btn" id="ed-open-fr-btn" data-ed-act="toggle-fr">${ICONS.replace}<span>全文替换</span></button>`
+        + `<button type="button" class="ed-btn" id="ed-batch-b0" style="display:none">采用高确信</button>`
         + `<button type="button" class="ed-btn ed-btn-primary" id="ed-export-btn">导出套模板定稿</button>`;
       toolbar.appendChild(right);
       document.getElementById('ed-export-btn').addEventListener('click', doExportTemplate);
@@ -4695,58 +4815,80 @@ body.view-edit #edit-workbench {
       wb.id = 'edit-workbench';
       wb.setAttribute('aria-label', '校对编辑工作台');
       wb.innerHTML = `
-        <div class="ed-subbar" id="ed-subbar"></div>
         <div class="ed-fr-bar" id="ed-fr-bar">
-          <input type="text" class="ed-fr-input" id="ed-fr-find" placeholder="输入原译词" aria-label="输入原译词">
-          <span class="ed-fr-arrow">${ICONS.arrowRight}</span>
-          <input type="text" class="ed-fr-input" id="ed-fr-rep" placeholder="输入替换词" aria-label="输入替换词">
-          <div class="ed-fr-scope-wrap">
-            <select class="ed-select" id="ed-fr-scope" aria-label="替换范围">
-              <option value="all">全文</option>
-              <option value="claim">权利要求</option>
-              <option value="spec">说明书</option>
-            </select>${ICONS.chevronDown}
+          <div class="ed-fr-group">
+            <span class="ed-fr-lbl">原文：</span>
+            <div class="ed-fr-inputs" id="ed-fr-src-box"></div>
+            <button type="button" class="ed-fr-plus" data-ed-act="add-fr-src" title="增加原文条件">${ICONS.plus}</button>
           </div>
-          <span class="ed-fr-stat" id="ed-fr-stat">输入原译词定位</span>
-          <div class="ed-fr-nav">
-            <button type="button" class="ed-btn" id="ed-fr-prev" title="上一处匹配" disabled>${ICONS.arrowUp}</button>
-            <button type="button" class="ed-btn" id="ed-fr-next" title="下一处匹配" disabled>${ICONS.arrowDown}</button>
+          <span class="ed-fr-div" aria-hidden="true"></span>
+          <div class="ed-fr-group">
+            <span class="ed-fr-lbl">译文：</span>
+            <div class="ed-fr-inputs" id="ed-fr-trg-box"></div>
+            <button type="button" class="ed-fr-plus" data-ed-act="add-fr-trg" title="增加译文词">${ICONS.plus}</button>
           </div>
-          <label class="ed-chk-lbl"><input type="checkbox" class="ed-chk" id="ed-fr-only"><span>仅看匹配段</span></label>
+          <span class="ed-fr-div" aria-hidden="true"></span>
+          <div class="ed-fr-group">
+            <div class="ed-fr-mode-wrap">
+              <select class="ed-select" id="ed-fr-mode" aria-label="替换方式">
+                <option value="replace">将译文替换成</option>
+                <option value="prepend">在译文前添加</option>
+                <option value="append">在译文后添加</option>
+                <option value="delete">删除匹配译文</option>
+              </select>${ICONS.chevronDown}
+            </div>
+            <input type="text" class="ed-fr-input" id="ed-fr-rep" placeholder="请输入替换内容" aria-label="请输入替换内容">
+          </div>
           <div class="ed-fr-actions">
+            <span class="ed-fr-stat" id="ed-fr-stat"></span>
+            <div class="ed-fr-nav">
+              <button type="button" class="ed-btn" id="ed-fr-prev" title="上一处匹配" disabled>${ICONS.arrowUp}</button>
+              <button type="button" class="ed-btn" id="ed-fr-next" title="下一处匹配" disabled>${ICONS.arrowDown}</button>
+            </div>
             <button type="button" class="ed-btn" id="ed-fr-one" disabled>替换本段</button>
             <button type="button" class="ed-btn ed-btn-primary" id="ed-fr-all" disabled>全部替换</button>
-            <button type="button" class="ed-btn ed-btn-ghost" data-ed-act="close-fr">收起</button>
           </div>
         </div>
         <div class="ed-fr-rules" id="ed-fr-rules"></div>
+        <div class="ed-subbar" id="ed-subbar"></div>
         <div class="ed-rows-scroll" id="ed-rows-scroll"></div>`;
       main.appendChild(wb);
+      rebuildFrInputBoxes();
 
-      let composingFind = false;
+      let composingBox = false;
       let composingRep = false;
-      const findIn = document.getElementById('ed-fr-find');
+      const frBar = document.getElementById('ed-fr-bar');
       const repIn = document.getElementById('ed-fr-rep');
 
-      const syncFindQuery = (autoJump) => {
-        edState.frFind = findIn.value;
+      const syncDynamicInputs = (el) => {
+        const kind = el.getAttribute('data-fr-kind');
+        const idx = Number(el.getAttribute('data-fr-idx') || '0');
+        if (kind === 'src' && idx >= 0 && idx < edState.frSrcs.length) edState.frSrcs[idx] = el.value;
+        if (kind === 'trg' && idx >= 0 && idx < edState.frTrgs.length) edState.frTrgs[idx] = el.value;
         edState.frCursorIdx = 0;
         rebuildLiveTransCache();
         const m = computeFindMatches();
-        if (autoJump && m.rowIds.length > 0) {
-          edState.focusRowId = m.rowIds[0];
-        }
+        if (m.rowIds.length > 0) edState.focusRowId = m.rowIds[0];
         renderAlignedRows();
-        if (autoJump && m.rowIds.length > 0) {
-          scrollToRowOrCard(m.rowIds[0], null);
-        }
+        if (m.rowIds.length > 0) scrollToRowOrCard(m.rowIds[0], null);
       };
 
-      findIn.addEventListener('compositionstart', () => { composingFind = true; });
-      findIn.addEventListener('compositionend', () => { composingFind = false; syncFindQuery(true); });
-      findIn.addEventListener('input', () => { if (!composingFind) syncFindQuery(true); });
-      findIn.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !composingFind) {
+      frBar.addEventListener('compositionstart', (e) => {
+        if (e.target && e.target.hasAttribute('data-fr-kind')) composingBox = true;
+      });
+      frBar.addEventListener('compositionend', (e) => {
+        if (e.target && e.target.hasAttribute('data-fr-kind')) {
+          composingBox = false;
+          syncDynamicInputs(e.target);
+        }
+      });
+      frBar.addEventListener('input', (e) => {
+        if (!composingBox && e.target && e.target.hasAttribute('data-fr-kind')) {
+          syncDynamicInputs(e.target);
+        }
+      });
+      frBar.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !composingBox && e.target && e.target.hasAttribute('data-fr-kind')) {
           e.preventDefault();
           document.getElementById('ed-fr-next')?.click();
         }
@@ -4756,19 +4898,9 @@ body.view-edit #edit-workbench {
       repIn.addEventListener('compositionend', () => { composingRep = false; edState.frReplace = repIn.value; updateFindReplaceBarUi(); });
       repIn.addEventListener('input', () => { if (!composingRep) { edState.frReplace = repIn.value; updateFindReplaceBarUi(); } });
 
-      document.getElementById('ed-fr-scope').addEventListener('change', (e) => {
-        edState.frScope = e.target.value || 'all';
-        edState.frCursorIdx = 0;
-        rebuildLiveTransCache();
-        const m = computeFindMatches();
-        if (m.rowIds.length > 0) edState.focusRowId = m.rowIds[0];
-        renderAlignedRows();
-        if (m.rowIds.length > 0) scrollToRowOrCard(m.rowIds[0], null);
-      });
-
-      document.getElementById('ed-fr-only').addEventListener('change', (e) => {
-        edState.frOnlyMatches = Boolean(e.target.checked);
-        renderAlignedRows();
+      document.getElementById('ed-fr-mode').addEventListener('change', (e) => {
+        edState.frMode = e.target.value || 'replace';
+        updateFindReplaceBarUi();
       });
 
       const stepMatch = (delta) => {
@@ -4785,9 +4917,10 @@ body.view-edit #edit-workbench {
       document.getElementById('ed-fr-next').addEventListener('click', () => stepMatch(1));
 
       document.getElementById('ed-fr-one').addEventListener('click', () => {
-        const fStr = edState.frFind;
-        const rStr = edState.frReplace;
-        if (!fStr || fStr === rStr) return;
+        const srcs = edState.frSrcs.filter(Boolean);
+        const trgs = edState.frTrgs.filter(Boolean);
+        const rule = { src_terms: srcs, trg_terms: trgs, mode: edState.frMode, replace: edState.frReplace, scope: 'all' };
+        if (!trgs.length) return;
         rebuildLiveTransCache();
         const m = computeFindMatches();
         if (!m.blocks.length) return;
@@ -4799,20 +4932,20 @@ body.view-edit #edit-workbench {
         idx = Math.min(m.blocks.length - 1, Math.max(0, idx));
         const blk = m.blocks[idx];
         const curText = (liveTransCache.get(blk.locKey) || computeBlockTranslation(blk)).text;
-        if (!curText.includes(fStr)) return;
+        const nextText = applyOneRuleToText(curText, rule);
+        if (nextText === curText) return;
 
-        // Auto-adopt any pending card in this block whose edit is identical to fStr -> rStr
         blk.cards.forEach((c) => {
           if (!c.isOrig && !c.isNeg && !edState.decisions[c.key]) {
             const oFrag = String(c.issue.trans_text || '');
             const eNew = effectiveCardNewText(c);
-            if (oFrag && oFrag.includes(fStr) && eNew === oFrag.split(fStr).join(rStr)) {
+            if (oFrag && eNew && eNew === applyOneRuleToText(oFrag, rule)) {
               edState.decisions[c.key] = 'adopted';
             }
           }
         });
 
-        edState.paraOverrides[blk.locKey] = curText.split(fStr).join(rStr);
+        edState.paraOverrides[blk.locKey] = nextText;
         rebuildLiveTransCache();
         const nextM = computeFindMatches();
         if (nextM.rowIds.length > 0) {
@@ -4825,53 +4958,47 @@ body.view-edit #edit-workbench {
       });
 
       document.getElementById('ed-fr-all').addEventListener('click', () => {
-        const fStr = edState.frFind;
-        const rStr = edState.frReplace;
-        const sc = edState.frScope || 'all';
-        if (!fStr || fStr === rStr) return;
+        const srcs = edState.frSrcs.filter(Boolean);
+        const trgs = edState.frTrgs.filter(Boolean);
+        const mode = edState.frMode || 'replace';
+        const rStr = mode === 'delete' ? '' : edState.frReplace;
+        if (!trgs.length) return;
+        if ((mode === 'prepend' || mode === 'append') && !rStr) return;
+        if (mode === 'replace' && trgs.length === 1 && trgs[0] === rStr) return;
+
         rebuildLiveTransCache();
         const m = computeFindMatches();
         if (!m.totalOccurrences) return;
 
-        // 1. Auto-adopt any pending card in scope whose entire edit equals fStr -> rStr
-        ALL_CARDS.forEach((c) => {
-          if (c.isOrig || c.isNeg || edState.decisions[c.key]) return;
-          if (sc !== 'all' && c.blk.kind !== sc) return;
-          const oFrag = String(c.issue.trans_text || '');
-          const eNew = effectiveCardNewText(c);
-          if (oFrag && oFrag.includes(fStr) && eNew === oFrag.split(fStr).join(rStr)) {
-            edState.decisions[c.key] = 'adopted';
-          }
-        });
+        const newRule = { src_terms: srcs, trg_terms: trgs, mode, replace: rStr, scope: 'all' };
 
-        // 2. Also update any existing manual paragraph overrides in scope
-        BLOCKS.forEach((blk) => {
-          if (sc !== 'all' && blk.kind !== sc) return;
-          if (Object.prototype.hasOwnProperty.call(edState.paraOverrides, blk.locKey)) {
-            const pv = edState.paraOverrides[blk.locKey];
-            if (pv && pv.includes(fStr)) {
-              edState.paraOverrides[blk.locKey] = pv.split(fStr).join(rStr);
+        // 1. Auto-adopt any pending card in matched blocks whose entire edit matches newRule
+        m.blocks.forEach((blk) => {
+          blk.cards.forEach((c) => {
+            if (c.isOrig || c.isNeg || edState.decisions[c.key]) return;
+            const oFrag = String(c.issue.trans_text || '');
+            const eNew = effectiveCardNewText(c);
+            if (oFrag && eNew && eNew === applyOneRuleToText(oFrag, newRule)) {
+              edState.decisions[c.key] = 'adopted';
             }
+          });
+          // 2. Update any existing manual paragraph override on matched blocks
+          if (Object.prototype.hasOwnProperty.call(edState.paraOverrides, blk.locKey)) {
+            edState.paraOverrides[blk.locKey] = applyOneRuleToText(edState.paraOverrides[blk.locKey], newRule);
           }
         });
 
-        // 3. Record persistent global replacement rule (dedup identical rule)
-        const dup = edState.globalReplaces.some((r) => r.find === fStr && r.replace === rStr && (r.scope || 'all') === sc);
-        if (!dup) {
-          edState.globalReplaces.push({ find: fStr, replace: rStr, scope: sc });
-        }
-
-        const scNames = { all: '全文', claim: '权利要求', spec: '说明书' };
+        edState.globalReplaces.push(newRule);
         const hitBlocks = m.blocks.length;
         const hitOcc = m.totalOccurrences;
-        edState.frFind = '';
+        edState.frSrcs = [''];
+        edState.frTrgs = [''];
         edState.frReplace = '';
-        edState.frOnlyMatches = false;
-        findIn.value = '';
         repIn.value = '';
+        rebuildFrInputBoxes();
         renderWorkbench();
         scheduleSave();
-        showBanner(`已将${scNames[sc] || '全文'} ${hitBlocks} 段（共 ${hitOcc} 处）「${fStr}」替换为「${rStr || '（删除）'}」，可在顶部标签点 × 撤销。`, 'tone-ok');
+        showBanner(`已在 ${hitBlocks} 段（共 ${hitOcc} 处）完成替换：${formatRuleLabel(newRule)}（点顶部标签 × 可撤销）。`, 'tone-ok');
       });
     }
 
@@ -4956,36 +5083,45 @@ body.view-edit #edit-workbench {
       }
       if (act === 'toggle-fr') {
         edState.frOpen = !edState.frOpen;
-        renderSubbar();
+        updateToolbarStatus();
         renderAlignedRows();
-        if (edState.frOpen) document.getElementById('ed-fr-find')?.focus();
+        if (edState.frOpen) document.querySelector('#ed-fr-trg-box input')?.focus();
         return;
       }
-      if (act === 'close-fr') {
-        edState.frOpen = false;
-        edState.frOnlyMatches = false;
-        renderSubbar();
-        renderAlignedRows();
+      if (act === 'add-fr-src') {
+        if (edState.frSrcs.length < 6) {
+          edState.frSrcs.push('');
+          rebuildFrInputBoxes();
+          const ins = document.querySelectorAll('#ed-fr-src-box input');
+          ins[ins.length - 1]?.focus();
+        }
         return;
       }
-      if (act === 'prefill-fr') {
-        const fStr = actEl.getAttribute('data-find') || '';
-        const rStr = actEl.getAttribute('data-rep') || '';
-        edState.frOpen = true;
-        edState.frFind = fStr;
-        edState.frReplace = rStr;
-        edState.frScope = 'all';
-        edState.frCursorIdx = 0;
-        const fIn = document.getElementById('ed-fr-find');
-        const rIn = document.getElementById('ed-fr-rep');
-        if (fIn) fIn.value = fStr;
-        if (rIn) rIn.value = rStr;
-        rebuildLiveTransCache();
-        const m = computeFindMatches();
-        if (m.rowIds.length > 0) edState.focusRowId = m.rowIds[0];
-        renderWorkbench();
-        if (m.rowIds.length > 0) scrollToRowOrCard(m.rowIds[0], null);
-        document.getElementById('ed-fr-rep')?.focus();
+      if (act === 'rm-fr-src') {
+        const rIdx = Number(actEl.getAttribute('data-idx') || '-1');
+        if (edState.frSrcs.length > 1 && rIdx >= 0 && rIdx < edState.frSrcs.length) {
+          edState.frSrcs.splice(rIdx, 1);
+          rebuildFrInputBoxes();
+          renderAlignedRows();
+        }
+        return;
+      }
+      if (act === 'add-fr-trg') {
+        if (edState.frTrgs.length < 6) {
+          edState.frTrgs.push('');
+          rebuildFrInputBoxes();
+          const ins = document.querySelectorAll('#ed-fr-trg-box input');
+          ins[ins.length - 1]?.focus();
+        }
+        return;
+      }
+      if (act === 'rm-fr-trg') {
+        const rIdx = Number(actEl.getAttribute('data-idx') || '-1');
+        if (edState.frTrgs.length > 1 && rIdx >= 0 && rIdx < edState.frTrgs.length) {
+          edState.frTrgs.splice(rIdx, 1);
+          rebuildFrInputBoxes();
+          renderAlignedRows();
+        }
         return;
       }
       if (act === 'rm-global-rep') {
@@ -4994,7 +5130,7 @@ body.view-edit #edit-workbench {
           const removed = edState.globalReplaces.splice(rIdx, 1)[0];
           renderWorkbench();
           scheduleSave();
-          if (removed) showBanner(`已撤销全文替换「${removed.find} → ${removed.replace || '（删除）'}」。`, 'tone-ok');
+          if (removed) showBanner(`已撤销全文替换：${formatRuleLabel(removed)}。`, 'tone-ok');
         }
         return;
       }
