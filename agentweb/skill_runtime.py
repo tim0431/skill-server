@@ -36,7 +36,7 @@ DEFAULT_ORDER=('patent-formal-review','patent-office-action','patent-writing','p
 
 DEFAULT_NAMES={
  'patent-formal-review':'专利形式审查','patent-office-action':'OA 答复辅助',
- 'patent-writing':'专利交底书撰写','patent-drawing':'专利智能制图','patent-proofreading':'专利译文校对','aat-qa-denoise':'QA去噪',
+ 'patent-writing':'专利交底书撰写','patent-drawing':'撰写制图','patent-proofreading':'专利译文校对','aat-qa-denoise':'QA去噪',
  'patent-oa-translation':'审查意见翻译','patent-oa-transfer-fill':'Comment模版','patent-family-claim-translation':'同族权利要求翻译',
  'patent-family-search':'同族资料分析','patent-search':'现有技术检索',
  'patsnap-search':'智慧芽资料处理','patent-cited-docs-patsnap':'OA 对比文件整理',
