@@ -2296,7 +2296,7 @@ function setView(v) {
 // Boot
 document.addEventListener('DOMContentLoaded', init);
 </script>
-<!-- ====== Proofread Edit Mode (Unified Portal Operate Workbench v2) ====== -->
+<!-- ====== Proofread Edit Mode (Unified 3-Column Row-Aligned Workbench v3) ====== -->
 <style id="pr-edit-style">
 :root {
   --pt-bg: #f5f7fb;
@@ -2400,7 +2400,7 @@ body.view-edit * {
   scrollbar-color: var(--pt-line) transparent;
 }
 
-/* Dark theme basic readability across views */
+/* Dark theme basic readability */
 :root[data-portal-theme="night"] body {
   background: var(--pt-bg);
   color: var(--pt-ink);
@@ -2412,12 +2412,12 @@ body.view-edit * {
 :root[data-portal-theme="night"] .hl-src { background: var(--pt-soft); color: color-mix(in srgb, var(--pt-main) 72%, var(--pt-ink)); }
 :root[data-portal-theme="night"] .hl-src-soft { border-bottom-color: var(--pt-main); }
 
-/* Embedded deduplication: parent portal page already renders task header */
+/* Embedded deduplication */
 body.is-embedded .main-header {
   display: none !important;
 }
 
-/* Segmented tabs & toolbar alignment (strictly 30px height, 0px top-edge delta) */
+/* Segmented tabs & toolbar alignment (30px height, 0px top-edge delta) */
 .ptoolbar {
   display: flex;
   align-items: center;
@@ -2476,7 +2476,7 @@ body.is-embedded .main-header {
   display: none;
   margin-left: auto;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   font-variant-numeric: tabular-nums lining-nums;
 }
 body.view-edit .ed-toolbar-right {
@@ -2491,7 +2491,7 @@ body.view-edit .sidebar {
   display: none !important;
 }
 
-/* Edge-to-edge unified workbench (zero nested boxes inside iframe/window) */
+/* Edge-to-edge unified workbench */
 html:has(body.view-edit),
 body.view-edit {
   height: 100vh !important;
@@ -2540,7 +2540,7 @@ body.view-edit .ptoolbar {
   flex-shrink: 0;
 }
 
-/* Unified Buttons (30px toolbar / 28px compact card buttons; beat .ptoolbar button specificity) */
+/* Unified Buttons (30px toolbar / 28px compact card buttons) */
 .ed-btn,
 .ptoolbar .ed-btn {
   display: inline-flex;
@@ -2594,7 +2594,8 @@ body.view-edit .ptoolbar {
   opacity: 0.5;
   cursor: not-allowed;
 }
-.ed-btn-sm {
+.ed-btn-sm,
+.ptoolbar .ed-btn.ed-btn-sm {
   height: 28px;
   padding: 0 12px;
   font-size: 12px;
@@ -2638,7 +2639,7 @@ body.view-edit .ptoolbar {
 .ed-save-hint.is-ok { color: var(--st-ok-fg); }
 .ed-save-hint.is-err { color: var(--st-err-fg); }
 
-/* Slim Flat Feedback Strip (no floating nested rounded box) */
+/* Slim Flat Feedback Strip */
 .ed-banner {
   display: none;
   align-items: center;
@@ -2673,90 +2674,131 @@ body.view-edit .ptoolbar {
   color: var(--st-err-fg);
 }
 
-/* Split Workbench Grid: Left Aligned Doc + Right Suggestions Feed */
+/* ====== Unified 3-Column Row-Aligned Workbench ====== */
 #edit-workbench {
   display: none;
   flex: 1;
   min-height: 0;
-  gap: 0;
+  flex-direction: column;
   background: var(--pt-panel);
+  --ed-cards-w: 396px;
 }
 body.view-edit #edit-workbench {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 420px;
-}
-
-.ed-pane {
   display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-  background: var(--pt-panel);
-  overflow: hidden;
-}
-#ed-cards-pane {
-  border-left: 1px solid var(--pt-line);
 }
 
-/* Both left & right headers strictly 44px height -> horizontal divider 0px delta */
-.ed-pane-hd {
+/* Unified Filter & Progress Subbar (above the 3-column aligned table) */
+.ed-subbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  height: 44px;
+  flex-wrap: wrap;
+  gap: 12px;
   min-height: 44px;
-  padding: 0 16px;
-  background: var(--pt-tint);
+  padding: 6px 16px;
+  background: var(--pt-panel);
   border-bottom: 1px solid var(--pt-line);
   flex-shrink: 0;
+  font-variant-numeric: tabular-nums lining-nums;
 }
-.ed-doc-hd {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0;
-  padding: 0;
+.ed-subbar-left,
+.ed-subbar-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
 }
-.ed-doc-hd-col {
+.ed-progress-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.ed-progress {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 100%;
-  padding: 0 16px;
+  width: 88px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--pt-tint);
+  overflow: hidden;
+  flex-shrink: 0;
 }
-.ed-doc-hd-col:first-child {
-  border-right: 1px solid var(--pt-line);
+.ed-prog-adopted {
+  background: var(--st-ok-fg);
 }
-.ed-pane-title {
+.ed-prog-dismissed {
+  background: var(--pt-muted);
+  opacity: 0.4;
+}
+.ed-legend {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--pt-muted);
+}
+.ed-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.ed-dot.is-a { background: var(--st-ok-fg); }
+.ed-dot.is-d { background: var(--pt-muted); opacity: 0.55; }
+.ed-dot.is-p { background: var(--st-warn-fg); }
+
+.ed-select-wrap {
+  position: relative;
+  width: 156px;
+}
+.ed-select {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 30px;
+  padding: 0 28px 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-panel);
   color: var(--pt-ink);
-  line-height: 1.4;
-  letter-spacing: 0.02em;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums lining-nums;
+  text-overflow: ellipsis;
 }
-.ed-pane-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.ed-select:hover {
+  background: var(--pt-tint);
+  border-color: color-mix(in srgb, var(--pt-main) 45%, var(--pt-line));
+}
+.ed-select:focus-visible {
+  outline: 2px solid var(--pt-focus);
+  outline-offset: 2px;
+}
+.ed-select-arrow {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--pt-muted);
+  pointer-events: none;
 }
 
-/* Portal Unified 16x16 Vector SVG Checkbox (no browser default blue box) */
+/* Portal Unified 16x16 Vector SVG Checkbox */
 .ed-chk-lbl {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
+  height: 30px;
   font-size: 12px;
-  font-weight: 400;
-  color: var(--pt-muted);
+  font-weight: 500;
+  color: var(--pt-ink);
   cursor: pointer;
   user-select: none;
-}
-.ed-chk-lbl:hover {
-  color: var(--pt-ink);
 }
 .ed-chk {
   appearance: none;
@@ -2792,13 +2834,41 @@ body.view-edit #edit-workbench {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' d='M3.5 8.2L6.6 11.3L12.5 4.8'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
-/* Left Pane: Calm Side-by-Side Document */
-.ed-doc-scroll {
+/* Single Synchronized Scroll Container holding Sticky 3-Column Header + Aligned 3-Column Rows */
+.ed-rows-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0;
+  position: relative;
   background: var(--pt-panel);
 }
+
+.ed-grid-hd {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--ed-cards-w);
+  height: 40px;
+  min-height: 40px;
+  background: var(--pt-tint);
+  border-bottom: 1px solid var(--pt-line);
+}
+.ed-grid-hd-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pt-ink);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.ed-grid-hd-cell + .ed-grid-hd-cell {
+  border-left: 1px solid var(--pt-line);
+}
+
 .ed-sec-hd {
   padding: 12px 16px 8px;
   background: var(--pt-tint);
@@ -2808,21 +2878,22 @@ body.view-edit #edit-workbench {
   color: var(--pt-ink);
   line-height: 1.4;
 }
-.ed-pair {
+
+/* Aligned 3-Column Row: Source | Translation | Suggestion Cards */
+.ed-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--ed-cards-w);
   border-bottom: 1px solid var(--pt-line);
   background: var(--pt-panel);
   transition: background-color 0.16s cubic-bezier(0.23, 1, 0.32, 1);
 }
-.ed-pair:hover {
+.ed-row:hover > .ed-col-src,
+.ed-row:hover > .ed-col-trg {
   background: color-mix(in srgb, var(--pt-tint) 65%, var(--pt-panel));
 }
-.ed-pair.is-focus {
+.ed-row.is-focus > .ed-col-src,
+.ed-row.is-focus > .ed-col-trg {
   background: var(--pt-soft);
-}
-.ed-pair-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0;
 }
 .ed-col-src,
 .ed-col-trg {
@@ -2833,14 +2904,28 @@ body.view-edit #edit-workbench {
   white-space: pre-line;
   overflow-wrap: anywhere;
   text-wrap: pretty;
+  min-width: 0;
 }
 .ed-col-src {
   color: var(--pt-muted);
-  border-right: 1px solid var(--pt-line);
 }
 .ed-col-trg {
   position: relative;
+  border-left: 1px solid var(--pt-line);
 }
+.ed-col-cards {
+  padding: 12px;
+  border-left: 1px solid var(--pt-line);
+  background: var(--pt-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ed-col-cards.is-empty {
+  padding: 0;
+}
+
 .ed-tail-tag {
   display: inline-flex;
   align-items: center;
@@ -2879,7 +2964,7 @@ body.view-edit #edit-workbench {
   color: var(--st-ok-fg);
 }
 
-/* Floating hover edit trigger on clean paragraphs (zero button clutter at rest) */
+/* Floating hover edit trigger on translation cell */
 .ed-hover-edit {
   position: absolute;
   top: 8px;
@@ -2890,8 +2975,8 @@ body.view-edit #edit-workbench {
   background: var(--pt-panel);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
 }
-.ed-pair:hover .ed-hover-edit,
-.ed-pair:focus-within .ed-hover-edit {
+.ed-row:hover .ed-hover-edit,
+.ed-row:focus-within .ed-hover-edit {
   opacity: 1;
 }
 @media (hover: none) {
@@ -2902,6 +2987,7 @@ body.view-edit #edit-workbench {
   }
 }
 
+/* Plan A Inline Track-Changes Diff */
 .ed-hl-adopted {
   background: var(--st-ok-bg);
   color: var(--st-ok-fg);
@@ -2943,6 +3029,7 @@ body.view-edit #edit-workbench {
   border-radius: 4px;
   cursor: pointer;
 }
+
 .ed-para-editor {
   display: flex;
   flex-direction: column;
@@ -2972,113 +3059,7 @@ body.view-edit #edit-workbench {
   gap: 8px;
 }
 
-/* Right Pane: Progress, Clean Single-Row Filter & Cards */
-.ed-summary-box {
-  padding: 12px 16px;
-  background: var(--pt-panel);
-  border-bottom: 1px solid var(--pt-line);
-  font-variant-numeric: tabular-nums lining-nums;
-  flex-shrink: 0;
-}
-.ed-progress {
-  display: flex;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--pt-tint);
-  overflow: hidden;
-}
-.ed-prog-adopted {
-  background: var(--st-ok-fg);
-}
-.ed-prog-dismissed {
-  background: var(--pt-muted);
-  opacity: 0.4;
-}
-.ed-legend {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--pt-muted);
-}
-.ed-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  margin-right: 4px;
-  vertical-align: middle;
-}
-.ed-dot.is-a { background: var(--st-ok-fg); }
-.ed-dot.is-d { background: var(--pt-muted); opacity: 0.55; }
-.ed-dot.is-p { background: var(--st-warn-fg); }
-
-.ed-filter-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-}
-.ed-filter-bar .ed-seg {
-  flex-shrink: 0;
-}
-.ed-filter-bar .ed-seg button {
-  padding: 0 8px;
-}
-.ed-select-wrap {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-.ed-select {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: 30px;
-  padding: 0 28px 0 12px;
-  border-radius: 8px;
-  border: 1px solid var(--pt-line);
-  background: var(--pt-panel);
-  color: var(--pt-ink);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  font-variant-numeric: tabular-nums lining-nums;
-  text-overflow: ellipsis;
-}
-.ed-select:hover {
-  background: var(--pt-tint);
-  border-color: color-mix(in srgb, var(--pt-main) 45%, var(--pt-line));
-}
-.ed-select:focus-visible {
-  outline: 2px solid var(--pt-focus);
-  outline-offset: 2px;
-}
-.ed-select-arrow {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 14px;
-  height: 14px;
-  color: var(--pt-muted);
-  pointer-events: none;
-}
-
-.ed-cards-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px 16px 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: var(--pt-bg);
-}
-
-/* Pending Issue Card — Concentric Radii (12px card -> 8px diff group -> 4px inline mark) */
+/* Aligned Card inside Column 3 — Concentric Radii (12px card -> 8px diff group -> 4px inline mark) */
 .ed-card {
   flex-shrink: 0;
   background: var(--pt-panel);
@@ -3113,7 +3094,8 @@ body.view-edit #edit-workbench {
 }
 .ed-type-txt {
   font-size: 12px;
-  color: var(--pt-muted);
+  font-weight: 600;
+  color: var(--pt-ink);
 }
 .ed-tier-tag {
   display: inline-flex;
@@ -3142,7 +3124,6 @@ body.view-edit #edit-workbench {
 .ed-tier-tag.t-b2 .ed-tier-dot { background: var(--st-warn-fg); }
 .ed-tier-tag.t-b5 .ed-tier-dot { background: var(--st-orig-fg); }
 
-/* Neutral Diff Container — zero full-row pink/green wash */
 .ed-diff-group {
   border: 1px solid var(--pt-line);
   border-radius: 8px;
@@ -3263,7 +3244,7 @@ body.view-edit #edit-workbench {
   margin-top: 12px;
 }
 
-/* Processed Collapsed Bars (40px neutral rows, SVG status icon, zero green slab) */
+/* Processed Collapsed Bars inside Column 3 */
 .ed-bar-collapsed {
   flex-shrink: 0;
   border-radius: 8px;
@@ -3338,17 +3319,8 @@ body.view-edit #edit-workbench {
   border-top: 1px solid var(--pt-line);
 }
 
-.ed-group-sep {
-  padding: 8px 4px 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--pt-muted);
-  line-height: 1.4;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
 .ed-empty {
-  padding: 24px 16px;
+  padding: 28px 16px;
   text-align: center;
   font-size: 13px;
   line-height: 1.65;
@@ -3364,15 +3336,19 @@ body.view-edit #edit-workbench {
     height: auto !important;
     overflow: visible !important;
   }
-  body.view-edit #edit-workbench {
+  .ed-grid-hd {
+    display: none;
+  }
+  .ed-row {
     grid-template-columns: 1fr;
   }
-  #ed-cards-pane {
+  .ed-col-trg,
+  .ed-col-cards {
     border-left: 0;
     border-top: 1px solid var(--pt-line);
   }
-  .ed-pane {
-    max-height: 72vh;
+  .ed-col-cards.is-empty {
+    display: none;
   }
 }
 </style>
@@ -3391,7 +3367,6 @@ body.view-edit #edit-workbench {
   const urlTidMatch = location.pathname.match(/^\/api\/tasks\/([0-9a-f]{16})\//);
   const TASK_ID = metaTid || (urlTidMatch ? urlTidMatch[1] : '');
 
-  // Authored crisp 1.75px stroke SVG icons (zero Unicode glyph substitutes)
   const ICONS = {
     check: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="6.25"/><path d="M5.4 8.2l1.8 1.8 3.5-3.8"/></svg>`,
     checkInline: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.6 8.3l3 3 5.8-6.2"/></svg>`,
@@ -3399,7 +3374,6 @@ body.view-edit #edit-workbench {
     chevron: `<svg class="ed-bar-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>`,
     chevronDown: `<svg class="ed-select-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.2L8 9.8l3.5-3.6"/></svg>`,
     edit: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.2 2.6l2.2 2.2-7.6 7.6-2.9.7.7-2.9 7.6-7.6z"/></svg>`,
-    locate: `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2"/></svg>`,
   };
 
   const TIER_SHORT = {
@@ -3422,7 +3396,7 @@ body.view-edit #edit-workbench {
     editingCardKey: '',
     editingParaKey: '',
     pulseCardKey: '',
-    focusLocKey: '',
+    focusRowId: '',
     saving: false,
     exporting: false,
     saveStatus: '',
@@ -3432,7 +3406,6 @@ body.view-edit #edit-workbench {
     loadedRemote: false,
   };
 
-  // Pending postMessage RPC map when embedded in portal index.html
   let rpcSeq = 1;
   const rpcWaiters = new Map();
   window.addEventListener('message', (ev) => {
@@ -3503,7 +3476,6 @@ body.view-edit #edit-workbench {
         });
       }
     }
-    // Offline file:// fallback
     const lsKey = 'pr_offline_edit:' + (REVIEW_DATA.case_no || 'case');
     if (action === 'load') {
       try {
@@ -3540,20 +3512,6 @@ body.view-edit #edit-workbench {
     if (pno === undefined || pno === null || pno === '') return '';
     const s = String(pno);
     return /^\d+$/.test(s) ? `【${s.padStart(4, '0')}】` : s;
-  }
-
-  function textAlreadyHasLoc(txt, pno, kind) {
-    if (!txt) return false;
-    const head = String(txt).trimStart().slice(0, 20);
-    if (kind === 'spec' && pno !== undefined && pno !== null && /^\d+$/.test(String(pno))) {
-      const n = Number(pno);
-      const m = head.match(/^[【\[]\s*([0-9０-９]{1,5})\s*[】\]]/);
-      if (m) {
-        const parsed = Number(m[1].replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)));
-        if (parsed === n) return true;
-      }
-    }
-    return false;
   }
 
   let BLOCKS = [];
@@ -3593,18 +3551,23 @@ body.view-edit #edit-workbench {
             const autoNew = (typeof rvNewText === 'function') ? rvNewText(iss) : '';
             const tier = (typeof rvTier === 'function') ? rvTier(iss) : (iss.bucket_title || '未排序');
             const slug = iss.bucket_slug || (tier === '高影响 · 高确信' ? 'b0' : tier === '高影响 · 中确信' ? 'b1' : tier === '高影响 · 低确信' ? 'b2' : tier === '低影响' ? 'b3' : tier === '已被否定' ? 'b4' : tier === '原文待确认' ? 'b5' : 'bnone');
+            const isNeg = slug === 'b4' || tier === '已被否定';
+            const isOrig = !isNeg && (slug === 'b5' || tier === '原文待确认' || iss.source === 'original');
+            const rowId = isOrig ? `orig:${locKey}` : `main:${locKey}`;
             const card = {
               key: ik,
               idx: ALL_CARDS.length,
               locKey,
+              rowId,
+              blk,
               locLabel: blk.locLabel,
               tier,
               tierShort: TIER_SHORT[slug] || tier,
               slug,
               issue: iss,
               autoNew,
-              isNeg: slug === 'b4' || tier === '已被否定',
-              isOrig: slug === 'b5' || tier === '原文待确认' || iss.source === 'original',
+              isNeg,
+              isOrig,
             };
             blk.cards.push(card);
             ALL_CARDS.push(card);
@@ -3639,18 +3602,23 @@ body.view-edit #edit-workbench {
             const autoNew = (typeof rvNewText === 'function') ? rvNewText(iss) : '';
             const tier = (typeof rvTier === 'function') ? rvTier(iss) : (iss.bucket_title || '未排序');
             const slug = iss.bucket_slug || (tier === '高影响 · 高确信' ? 'b0' : tier === '高影响 · 中确信' ? 'b1' : tier === '高影响 · 低确信' ? 'b2' : tier === '低影响' ? 'b3' : tier === '已被否定' ? 'b4' : tier === '原文待确认' ? 'b5' : 'bnone');
+            const isNeg = slug === 'b4' || tier === '已被否定';
+            const isOrig = !isNeg && (slug === 'b5' || tier === '原文待确认' || iss.source === 'original');
+            const rowId = isOrig ? `orig:${locKey}` : `main:${locKey}`;
             const card = {
               key: ik,
               idx: ALL_CARDS.length,
               locKey,
+              rowId,
+              blk,
               locLabel: blk.locLabel,
               tier,
               tierShort: TIER_SHORT[slug] || tier,
               slug,
               issue: iss,
               autoNew,
-              isNeg: slug === 'b4' || tier === '已被否定',
-              isOrig: slug === 'b5' || tier === '原文待确认' || iss.source === 'original',
+              isNeg,
+              isOrig,
             };
             blk.cards.push(card);
             ALL_CARDS.push(card);
@@ -3660,8 +3628,8 @@ body.view-edit #edit-workbench {
       }
     });
 
-    // Keep all original-text issues (原文相关问题) at the end after translation suggestions,
-    // and excluded items (复核已排除) after those, preserving document order within each group.
+    // Order ALL_CARDS so translation suggestions come first in document order,
+    // original-text issues (原文相关问题) sit at the end, and excluded items after those.
     ALL_CARDS.sort((a, b) => {
       const rank = (c) => (c.isNeg ? 2 : (c.isOrig ? 1 : 0));
       const d = rank(a) - rank(b);
@@ -3719,7 +3687,7 @@ body.view-edit #edit-workbench {
     return { text: cur, adoptedCount: adoptedHere, hasManualOverride };
   }
 
-  // Build word/phrase-level LCS diff segments matching report_template.html diffRanges coalescing
+  // Word/phrase-level LCS diff segments for Plan A inline track-changes
   function buildInlineDiffSegs(a, b) {
     const n = a.length, m = b.length;
     if (!n && !m) return [];
@@ -3787,7 +3755,7 @@ body.view-edit #edit-workbench {
         let chunk = '';
         if (g.a1 > g.a0) chunk += `<del class="ed-tc-del">${escapeHtml(oldFrag.slice(g.a0, g.a1))}</del>`;
         if (g.b1 > g.b0) chunk += `<ins class="ed-tc-ins">${escapeHtml(newFrag.slice(g.b0, g.b1))}</ins>`;
-        html += `<span class="ed-tc-wrap" data-jump-card="${escapeHtml(cardKey)}" title="点击定位右侧建议">${chunk}</span>`;
+        html += `<span class="ed-tc-wrap" data-jump-card="${escapeHtml(cardKey)}" title="对应右侧建议">${chunk}</span>`;
       }
     });
     return html;
@@ -3857,7 +3825,7 @@ body.view-edit #edit-workbench {
       if (sp.newFrag && sp.newFrag !== actualOld) {
         out += renderTrackChangesSpan(actualOld, sp.newFrag, sp.key);
       } else {
-        out += `<span class="ed-hl-pending" data-jump-card="${escapeHtml(sp.key)}" title="需手动确认改法，点击查看建议">${escapeHtml(actualOld)}</span>`;
+        out += `<span class="ed-hl-pending" data-jump-card="${escapeHtml(sp.key)}" title="需手动确认改法">${escapeHtml(actualOld)}</span>`;
       }
       pos = sp.e;
     });
@@ -3924,6 +3892,18 @@ body.view-edit #edit-workbench {
     return c;
   }
 
+  function cardMatchesFilter(card) {
+    if (edState.tierFilter) return card.slug === edState.tierFilter;
+    const dec = edState.decisions[card.key];
+    if (edState.scope === 'pending') return !card.isNeg && !dec;
+    if (edState.scope === 'live') return !card.isNeg;
+    return true;
+  }
+
+  function getVisibleCards() {
+    return ALL_CARDS.filter(cardMatchesFilter);
+  }
+
   function updateToolbarStatus() {
     const sh = document.getElementById('ed-save-hint');
     if (sh) {
@@ -3935,67 +3915,25 @@ body.view-edit #edit-workbench {
       expBtn.disabled = edState.exporting;
       expBtn.textContent = edState.exporting ? '导出中…' : '导出套模板定稿';
     }
-  }
-
-  function renderLeftDocPane() {
-    const box = document.getElementById('ed-doc-scroll');
-    if (!box) return;
-    const prevTop = box.scrollTop;
-    let html = '';
-    let lastSec = '';
-    let shownBlocks = 0;
-
-    BLOCKS.forEach((blk) => {
-      const liveCards = blk.cards.filter((c) => !c.isNeg);
-      const { text: finalTrans, adoptedCount, hasManualOverride } = computeBlockTranslation(blk);
-      const isModified = finalTrans !== blk.origTrans;
-      const pendingCount = liveCards.filter((c) => !edState.decisions[c.key]).length;
-      if (edState.onlyIssues && liveCards.length === 0 && !isModified) return;
-      shownBlocks++;
-
-      if (blk.secTitle !== lastSec) {
-        lastSec = blk.secTitle;
-        html += `<div class="ed-sec-hd">${escapeHtml(lastSec)}</div>`;
-      }
-
-      const focusCls = edState.focusLocKey === blk.locKey ? ' is-focus' : '';
-      const activeIssues = liveCards.map((c) => c.issue);
-      const srcHtml = (typeof segHtml === 'function') ? segHtml(blk.origSrc, activeIssues, 'orig') : escapeHtml(blk.origSrc || '（空）');
-
-      let rightColHtml = '';
-      if (edState.editingParaKey === blk.locKey) {
-        rightColHtml = `<div class="ed-para-editor">`
-          + `<textarea class="ed-textarea" id="ed-para-ta" aria-label="编辑段落译文">${escapeHtml(finalTrans)}</textarea>`
-          + `<div class="ed-editor-actions">`
-          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="save-para" data-loc="${escapeHtml(blk.locKey)}">保存</button>`
-          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="cancel-para">取消</button>`
-          + (hasManualOverride ? `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="reset-para" data-loc="${escapeHtml(blk.locKey)}">恢复自动译文</button>` : '')
-          + `</div></div>`;
+    const counts = computeCounts();
+    const batchBtn = document.getElementById('ed-batch-b0');
+    if (batchBtn) {
+      if (counts.b0PendingAdoptable > 0) {
+        batchBtn.style.display = '';
+        batchBtn.disabled = false;
+        batchBtn.textContent = `采用高确信（${counts.b0PendingAdoptable}）`;
       } else {
-        let tailBadge = '';
-        if (adoptedCount > 0 || hasManualOverride) {
-          const lbl = hasManualOverride ? '已手动修改' : `已采用 ${adoptedCount} 处`;
-          tailBadge = `<span class="ed-tail-tag">${ICONS.checkInline}<span>${escapeHtml(lbl)}</span></span>`;
-        }
-        rightColHtml = `<button type="button" class="ed-btn ed-hover-edit" data-ed-act="edit-para" data-loc="${escapeHtml(blk.locKey)}">${ICONS.edit}<span>编辑</span></button>`
-          + `<div class="ed-trg-text">${renderLiveTranslationHtml(blk, finalTrans)}${tailBadge}</div>`;
+        batchBtn.style.display = 'none';
       }
-
-      html += `<div class="ed-pair${focusCls}" id="ed-blk-${escapeHtml(blk.locKey)}" data-loc="${escapeHtml(blk.locKey)}">`
-        + `<div class="ed-pair-grid"><div class="ed-col-src"><div class="ed-src-text">${srcHtml}</div></div><div class="ed-col-trg">${rightColHtml}</div></div>`
-        + `</div>`;
-    });
-
-    if (!shownBlocks) {
-      html = `<div class="ed-empty">没有需要处理的段落。取消勾选「只看有建议段落」可浏览全文。</div>`;
     }
-    box.innerHTML = html;
-    box.scrollTop = prevTop;
   }
 
+  // Since 原文 is right next to the card in Col 1 of the exact same row,
+  // omit redundant 原文 box inside translation cards (keep it only for 原文待核实 or missing Col 1)
   function renderCardDiffRows(card) {
     const iss = card.issue;
-    const srcHtml = iss.src_text
+    const showSrcInCard = card.isOrig || !card.blk.origSrc;
+    const srcHtml = (showSrcInCard && iss.src_text)
       ? ((typeof rvSrc === 'function') ? rvSrc(iss) : escapeHtml(iss.src_text))
       : '';
     const origFrag = String(iss.trans_text || '');
@@ -4030,195 +3968,253 @@ body.view-edit #edit-workbench {
     if (origFrag || !card.isOrig) {
       rows += `<div class="ed-sub-row"><span class="ed-sub-lbl">现译</span><div class="ed-sub-txt">${wrapCtx(oldHtml)}</div></div>`;
       rows += `<div class="ed-sub-row"><span class="ed-sub-lbl">改后</span><div class="ed-sub-txt">${effNew ? wrapCtx(newHtml) : newHtml}</div></div>`;
+    } else if (card.isOrig) {
+      rows += `<div class="ed-sub-row"><span class="ed-sub-lbl">处理</span><div class="ed-sub-txt">${newHtml}</div></div>`;
     }
     return `<div class="ed-diff-group">${rows}</div>`;
   }
 
-  function getVisibleCards() {
-    return ALL_CARDS.filter((card) => {
-      if (edState.tierFilter) return card.slug === edState.tierFilter;
-      const dec = edState.decisions[card.key];
-      if (edState.scope === 'pending') return !card.isNeg && !dec;
-      if (edState.scope === 'live') return !card.isNeg;
-      return true;
-    });
+  function renderSingleCardHtml(card) {
+    const dec = edState.decisions[card.key];
+    const iss = card.issue;
+    const peek = edState.peeked.has(card.key);
+
+    if (dec === 'adopted' || dec === 'dismissed') {
+      const isAd = dec === 'adopted';
+      const openCls = peek ? ' is-open' : '';
+      return `<div class="ed-bar-collapsed${isAd ? ' is-adopted' : ''}${openCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
+        + `<div class="ed-bar-hd">`
+        + `<div class="ed-bar-info" data-ed-act="toggle-peek" data-key="${escapeHtml(card.key)}" title="展开或收起详情">`
+        + `<span class="ed-bar-icon">${isAd ? ICONS.check : ICONS.skip}</span>`
+        + `<span class="ed-bar-meta">${escapeHtml(iss.type || '建议')} · ${isAd ? '已采用' : '不采用'}</span>`
+        + ICONS.chevron
+        + `</div>`
+        + `<div class="ed-bar-btns">`
+        + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="undo" data-key="${escapeHtml(card.key)}">撤销</button>`
+        + `</div></div>`
+        + (peek ? `<div class="ed-bar-body">${renderCardDiffRows(card)}</div>` : '')
+        + `</div>`;
+    }
+
+    const whyBrief = iss.reason_short || iss.text || '';
+    const whyFull = iss.text || '';
+    const effNew = effectiveCardNewText(card);
+    const isEditingThis = edState.editingCardKey === card.key;
+    const pulseCls = edState.pulseCardKey === card.key ? ' is-pulse' : '';
+
+    let editBoxHtml = '';
+    if (isEditingThis) {
+      const seed = effNew || String(iss.trans_text || '');
+      editBoxHtml = `<div class="ed-card-editbox">`
+        + `<label for="ed-card-ta">译文片段</label>`
+        + `<textarea class="ed-textarea" id="ed-card-ta">${escapeHtml(seed)}</textarea>`
+        + `<div class="ed-editor-actions">`
+        + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="save-card-edit" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">保存并采用</button>`
+        + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="cancel-card-edit">取消</button>`
+        + `</div></div>`;
+    }
+
+    let actionsHtml = '';
+    if (card.isNeg) {
+      actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para-from-card" data-loc="${escapeHtml(card.locKey)}" data-row="${escapeHtml(card.rowId)}">编辑段落</button>`;
+    } else if (card.isOrig) {
+      actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para-from-card" data-loc="${escapeHtml(card.locKey)}" data-row="${escapeHtml(card.rowId)}">编辑段落</button>`
+        + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">已核实</button>`;
+    } else if (effNew) {
+      actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字</button>`
+        + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">不采用</button>`
+        + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="adopt" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">采用</button>`;
+    } else {
+      actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-row="${escapeHtml(card.rowId)}">不采用</button>`
+        + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字并采用</button>`;
+    }
+
+    return `<article class="ed-card${pulseCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
+      + `<div class="ed-card-hd">`
+      + `<div class="ed-card-meta">`
+      + `<span class="ed-type-txt">${escapeHtml(iss.type || '校对建议')}</span>`
+      + `<span class="ed-tier-tag t-${escapeHtml(card.slug)}"><span class="ed-tier-dot"></span>${escapeHtml(card.tierShort)}</span>`
+      + `</div>`
+      + `<span class="ed-card-loc">${escapeHtml(card.locLabel)}</span>`
+      + `</div>`
+      + renderCardDiffRows(card)
+      + (whyBrief ? `<div class="ed-why"><b>原因</b>${escapeHtml(whyBrief)}</div>` : '')
+      + (whyFull && whyFull !== whyBrief ? `<details class="ed-why-more"><summary>${ICONS.chevron}<span>详情</span></summary><div>${escapeHtml(whyFull)}</div></details>` : '')
+      + editBoxHtml
+      + `<div class="ed-card-actions">${actionsHtml}</div>`
+      + `</article>`;
   }
 
-  function renderRightCardsPane() {
+  function renderSubbar() {
+    const sub = document.getElementById('ed-subbar');
+    if (!sub) return;
     const counts = computeCounts();
     const doneN = counts.adopted + counts.dismissed;
     const pctA = counts.live ? (counts.adopted / counts.live * 100).toFixed(1) : '0';
     const pctD = counts.live ? (counts.dismissed / counts.live * 100).toFixed(1) : '0';
 
-    const statEl = document.getElementById('ed-done-stat');
-    if (statEl) statEl.textContent = `${doneN} / ${counts.live} 已处理`;
+    const segDefs = [
+      ['live', '有效', counts.live],
+      ['pending', '待处理', counts.pending],
+      ['all', '全部', counts.all],
+    ];
+    const tierOpts = [
+      ['', '全部分档'],
+      ['b0', `高确信（${counts.b0}）`],
+      ['b1', `中确信（${counts.b1}）`],
+      ['b2', `低确信（${counts.b2}）`],
+      ['b3', `低影响（${counts.b3}）`],
+      ['b5', `原文待核实（${counts.b5}）`],
+      ['b4', `复核已排除（${counts.b4}）`],
+    ];
 
-    const batchBtn = document.getElementById('ed-batch-b0');
-    if (batchBtn) {
-      if (counts.b0PendingAdoptable > 0) {
-        batchBtn.style.display = '';
-        batchBtn.disabled = false;
-        batchBtn.textContent = `采用高确信（${counts.b0PendingAdoptable}）`;
-      } else {
-        batchBtn.style.display = 'none';
+    sub.innerHTML = `<div class="ed-subbar-left">`
+      + `<label class="ed-chk-lbl"><input type="checkbox" class="ed-chk" id="ed-only-issues"${edState.onlyIssues ? ' checked' : ''}><span>只看有建议段落</span></label>`
+      + `<div class="ed-progress-inline">`
+      + `<div class="ed-progress" role="progressbar" aria-valuenow="${doneN}" aria-valuemin="0" aria-valuemax="${counts.live}">`
+      + `<div class="ed-prog-adopted" style="width:${pctA}%"></div>`
+      + `<div class="ed-prog-dismissed" style="width:${pctD}%"></div></div>`
+      + `<div class="ed-legend">`
+      + `<span><span class="ed-dot is-a"></span>已采用 ${counts.adopted}</span>`
+      + `<span><span class="ed-dot is-d"></span>不采用 ${counts.dismissed}</span>`
+      + `<span><span class="ed-dot is-p"></span>待处理 ${counts.pending}</span>`
+      + `</div></div></div>`
+      + `<div class="ed-subbar-right">`
+      + `<div class="ed-seg" role="tablist" aria-label="处理状态筛选">`
+      + segDefs.map(([k, lbl, n]) => {
+        const on = (!edState.tierFilter && edState.scope === k) ? ' is-on' : '';
+        return `<button type="button" class="${on.trim()}" data-ed-scope="${k}">${lbl} <span>${n}</span></button>`;
+      }).join('')
+      + `</div>`
+      + `<div class="ed-select-wrap">`
+      + `<select class="ed-select" id="ed-tier-select" aria-label="按建议分档筛选">`
+      + tierOpts.map(([val, lbl]) => `<option value="${val}"${edState.tierFilter === val ? ' selected' : ''}>${lbl}</option>`).join('')
+      + `</select>${ICONS.chevronDown}</div>`
+      + `</div>`;
+  }
+
+  function renderOneAlignedRow(blk, rowId, cardsForRow) {
+    const { text: finalTrans, adoptedCount, hasManualOverride } = computeBlockTranslation(blk);
+    const focusCls = edState.focusRowId === rowId ? ' is-focus' : '';
+    const activeIssues = cardsForRow.length ? cardsForRow.map((c) => c.issue) : blk.cards.filter((c) => !c.isNeg).map((c) => c.issue);
+    const srcHtml = (typeof segHtml === 'function') ? segHtml(blk.origSrc, activeIssues, 'orig') : escapeHtml(blk.origSrc || '（空）');
+
+    let trgInner = '';
+    if (edState.editingParaKey === rowId) {
+      trgInner = `<div class="ed-para-editor">`
+        + `<textarea class="ed-textarea" id="ed-para-ta" aria-label="编辑段落译文">${escapeHtml(finalTrans)}</textarea>`
+        + `<div class="ed-editor-actions">`
+        + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="save-para" data-loc="${escapeHtml(blk.locKey)}">保存</button>`
+        + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="cancel-para">取消</button>`
+        + (hasManualOverride ? `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="reset-para" data-loc="${escapeHtml(blk.locKey)}">恢复自动译文</button>` : '')
+        + `</div></div>`;
+    } else {
+      let tailBadge = '';
+      if (adoptedCount > 0 || hasManualOverride) {
+        const lbl = hasManualOverride ? '已手动修改' : `已采用 ${adoptedCount} 处`;
+        tailBadge = `<span class="ed-tail-tag">${ICONS.checkInline}<span>${escapeHtml(lbl)}</span></span>`;
       }
+      trgInner = `<button type="button" class="ed-btn ed-hover-edit" data-ed-act="edit-para" data-loc="${escapeHtml(blk.locKey)}" data-row="${escapeHtml(rowId)}">${ICONS.edit}<span>编辑</span></button>`
+        + `<div class="ed-trg-text">${renderLiveTranslationHtml(blk, finalTrans)}${tailBadge}</div>`;
     }
 
-    const sumBox = document.getElementById('ed-summary-box');
-    if (sumBox) {
-      const segDefs = [
-        ['live', '有效', counts.live],
-        ['pending', '待处理', counts.pending],
-        ['all', '全部', counts.all],
-      ];
-      const tierOpts = [
-        ['', '全部分档'],
-        ['b0', `高确信（${counts.b0}）`],
-        ['b1', `中确信（${counts.b1}）`],
-        ['b2', `低确信（${counts.b2}）`],
-        ['b3', `低影响（${counts.b3}）`],
-        ['b5', `原文待核实（${counts.b5}）`],
-        ['b4', `复核已排除（${counts.b4}）`],
-      ];
-      sumBox.innerHTML = `<div class="ed-progress" role="progressbar" aria-valuenow="${doneN}" aria-valuemin="0" aria-valuemax="${counts.live}">`
-        + `<div class="ed-prog-adopted" style="width:${pctA}%"></div>`
-        + `<div class="ed-prog-dismissed" style="width:${pctD}%"></div></div>`
-        + `<div class="ed-legend">`
-        + `<span><span class="ed-dot is-a"></span>已采用 ${counts.adopted}</span>`
-        + `<span><span class="ed-dot is-d"></span>不采用 ${counts.dismissed}</span>`
-        + `<span><span class="ed-dot is-p"></span>待处理 ${counts.pending}</span>`
-        + `</div>`
-        + `<div class="ed-filter-bar">`
-        + `<div class="ed-seg" role="tablist" aria-label="处理状态筛选">`
-        + segDefs.map(([k, lbl, n]) => {
-          const on = (!edState.tierFilter && edState.scope === k) ? ' is-on' : '';
-          return `<button type="button" class="${on.trim()}" data-ed-scope="${k}">${lbl} <span>${n}</span></button>`;
-        }).join('')
-        + `</div>`
-        + `<div class="ed-select-wrap">`
-        + `<select class="ed-select" id="ed-tier-select" aria-label="按建议分档筛选">`
-        + tierOpts.map(([val, lbl]) => `<option value="${val}"${edState.tierFilter === val ? ' selected' : ''}>${lbl}</option>`).join('')
-        + `</select>${ICONS.chevronDown}</div>`
-        + `</div>`;
+    const cardsHtml = cardsForRow.map(renderSingleCardHtml).join('');
+    const emptyCls = cardsForRow.length === 0 ? ' is-empty' : '';
+
+    return `<div class="ed-row ed-pair${focusCls}" id="ed-row-${escapeHtml(rowId)}" data-row-id="${escapeHtml(rowId)}" data-loc="${escapeHtml(blk.locKey)}">`
+      + `<div class="ed-col-src"><div class="ed-src-text">${srcHtml}</div></div>`
+      + `<div class="ed-col-trg">${trgInner}</div>`
+      + `<div class="ed-col-cards${emptyCls}">${cardsHtml}</div>`
+      + `</div>`;
+  }
+
+  function renderAlignedRows() {
+    const box = document.getElementById('ed-rows-scroll');
+    if (!box) return;
+    const prevTop = box.scrollTop;
+    const counts = computeCounts();
+    const doneN = counts.adopted + counts.dismissed;
+
+    let html = `<div class="ed-grid-hd">`
+      + `<div class="ed-grid-hd-cell"><span>原文</span></div>`
+      + `<div class="ed-grid-hd-cell"><span>译文</span></div>`
+      + `<div class="ed-grid-hd-cell"><span>校对建议</span><span class="ed-save-hint">${doneN} / ${counts.live} 已处理</span></div>`
+      + `</div>`;
+
+    const autoFilterRows = Boolean(edState.onlyIssues || edState.tierFilter || edState.scope === 'pending');
+    let lastSec = '';
+    let shownRows = 0;
+
+    // 1. Main document rows (with non-orig cards aligned directly in Col 3)
+    if (edState.tierFilter !== 'b5') {
+      BLOCKS.forEach((blk) => {
+        const rowCards = blk.cards.filter((c) => !c.isOrig && cardMatchesFilter(c));
+        const { text: finalTrans } = computeBlockTranslation(blk);
+        const isModified = finalTrans !== blk.origTrans;
+        if (autoFilterRows && rowCards.length === 0 && !(edState.onlyIssues && !edState.tierFilter && edState.scope === 'live' && isModified)) {
+          return;
+        }
+        if (blk.secTitle !== lastSec) {
+          lastSec = blk.secTitle;
+          html += `<div class="ed-sec-hd">${escapeHtml(lastSec)}</div>`;
+        }
+        shownRows++;
+        html += renderOneAlignedRow(blk, `main:${blk.locKey}`, rowCards);
+      });
     }
 
-    const listBox = document.getElementById('ed-cards-scroll');
-    if (!listBox) return;
-    const prevTop = listBox.scrollTop;
-
-    const visibleCards = getVisibleCards();
-
-    if (!visibleCards.length) {
-      listBox.innerHTML = `<div class="ed-empty">${edState.scope === 'pending' && !edState.tierFilter ? '待处理建议已全部核对完，可点击右上角「导出套模板定稿」。' : '当前筛选下没有建议。'}</div>`;
-      return;
+    // 2. Original-text issues (原文相关问题) grouped cleanly at the very end, still 3-column aligned!
+    const origBlocks = [];
+    BLOCKS.forEach((blk) => {
+      const oCards = blk.cards.filter((c) => c.isOrig && cardMatchesFilter(c));
+      if (oCards.length) origBlocks.push([blk, oCards]);
+    });
+    if (origBlocks.length) {
+      const origCardTotal = origBlocks.reduce((acc, pair) => acc + pair[1].length, 0);
+      html += `<div class="ed-sec-hd">原文待核实（${origCardTotal}）</div>`;
+      origBlocks.forEach(([blk, oCards]) => {
+        shownRows++;
+        html += renderOneAlignedRow(blk, `orig:${blk.locKey}`, oCards);
+      });
     }
 
-    let shownOrigSep = false;
-    const hasNonOrigVisible = !edState.tierFilter && visibleCards.some((c) => !c.isOrig && !c.isNeg);
-    const origVisibleCount = visibleCards.filter((c) => c.isOrig && !c.isNeg).length;
+    if (!shownRows) {
+      const emptyMsg = (edState.scope === 'pending' && !edState.tierFilter)
+        ? '待处理建议已全部核对完，可点击右上角「导出套模板定稿」。'
+        : '当前筛选下没有需要显示的段落。';
+      html += `<div class="ed-empty">${escapeHtml(emptyMsg)}</div>`;
+    }
 
-    const cardsHtml = visibleCards.map((card) => {
-      let sepHtml = '';
-      if (!shownOrigSep && hasNonOrigVisible && card.isOrig && !card.isNeg) {
-        shownOrigSep = true;
-        sepHtml = `<div class="ed-group-sep">原文待核实（${origVisibleCount}）</div>`;
-      }
-      const dec = edState.decisions[card.key];
-      const iss = card.issue;
-      const peek = edState.peeked.has(card.key);
-
-      if (dec === 'adopted' || dec === 'dismissed') {
-        const isAd = dec === 'adopted';
-        const openCls = peek ? ' is-open' : '';
-        return sepHtml + `<div class="ed-bar-collapsed${isAd ? ' is-adopted' : ''}${openCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
-          + `<div class="ed-bar-hd">`
-          + `<div class="ed-bar-info" data-ed-act="toggle-peek" data-key="${escapeHtml(card.key)}" title="展开或收起详情">`
-          + `<span class="ed-bar-icon">${isAd ? ICONS.check : ICONS.skip}</span>`
-          + `<span class="ed-bar-loc">${escapeHtml(card.locLabel)}</span>`
-          + `<span class="ed-bar-meta">${escapeHtml(iss.type || '建议')} · ${isAd ? '已采用' : '不采用'}</span>`
-          + ICONS.chevron
-          + `</div>`
-          + `<div class="ed-bar-btns">`
-          + `<button type="button" class="ed-btn ed-btn-ghost" data-ed-act="jump-loc" data-loc="${escapeHtml(card.locKey)}">定位</button>`
-          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="undo" data-key="${escapeHtml(card.key)}">撤销</button>`
-          + `</div></div>`
-          + (peek ? `<div class="ed-bar-body">${renderCardDiffRows(card)}</div>` : '')
-          + `</div>`;
-      }
-
-      const whyBrief = iss.reason_short || iss.text || '';
-      const whyFull = iss.text || '';
-      const effNew = effectiveCardNewText(card);
-      const isEditingThis = edState.editingCardKey === card.key;
-      const pulseCls = edState.pulseCardKey === card.key ? ' is-pulse' : '';
-
-      let editBoxHtml = '';
-      if (isEditingThis) {
-        const seed = effNew || String(iss.trans_text || '');
-        editBoxHtml = `<div class="ed-card-editbox">`
-          + `<label for="ed-card-ta">译文片段</label>`
-          + `<textarea class="ed-textarea" id="ed-card-ta">${escapeHtml(seed)}</textarea>`
-          + `<div class="ed-editor-actions">`
-          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="save-card-edit" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-loc="${escapeHtml(card.locKey)}">保存并采用</button>`
-          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="cancel-card-edit">取消</button>`
-          + `</div></div>`;
-      }
-
-      let actionsHtml = '';
-      if (card.isNeg) {
-        actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para-from-card" data-loc="${escapeHtml(card.locKey)}">编辑段落</button>`;
-      } else if (card.isOrig) {
-        actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="edit-para-from-card" data-loc="${escapeHtml(card.locKey)}">编辑段落</button>`
-          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}">已核实</button>`;
-      } else if (effNew) {
-        actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字</button>`
-          + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}">不采用</button>`
-          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="adopt" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}" data-loc="${escapeHtml(card.locKey)}">采用</button>`;
-      } else {
-        actionsHtml = `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="dismiss" data-key="${escapeHtml(card.key)}" data-idx="${card.idx}">不采用</button>`
-          + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字并采用</button>`;
-      }
-
-      return sepHtml + `<article class="ed-card${pulseCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
-        + `<div class="ed-card-hd">`
-        + `<div class="ed-card-meta">`
-        + `<span class="ed-card-loc">${escapeHtml(card.locLabel)}</span>`
-        + (iss.type ? `<span class="ed-type-txt">${escapeHtml(iss.type)}</span>` : '')
-        + `<span class="ed-tier-tag t-${escapeHtml(card.slug)}"><span class="ed-tier-dot"></span>${escapeHtml(card.tierShort)}</span>`
-        + `</div>`
-        + `<button type="button" class="ed-btn ed-btn-ghost" data-ed-act="jump-loc" data-loc="${escapeHtml(card.locKey)}" title="定位到左侧对应段落">${ICONS.locate}<span>定位</span></button>`
-        + `</div>`
-        + renderCardDiffRows(card)
-        + (whyBrief ? `<div class="ed-why"><b>原因</b>${escapeHtml(whyBrief)}</div>` : '')
-        + (whyFull && whyFull !== whyBrief ? `<details class="ed-why-more"><summary>${ICONS.chevron}<span>详情</span></summary><div>${escapeHtml(whyFull)}</div></details>` : '')
-        + editBoxHtml
-        + `<div class="ed-card-actions">${actionsHtml}</div>`
-        + `</article>`;
-    }).join('');
-
-    listBox.innerHTML = cardsHtml;
-    listBox.scrollTop = prevTop;
+    box.innerHTML = html;
+    box.scrollTop = prevTop;
   }
 
   function renderWorkbench() {
     updateToolbarStatus();
-    renderLeftDocPane();
-    renderRightCardsPane();
+    renderSubbar();
+    renderAlignedRows();
   }
 
   let pulseTimer = null;
-  function scrollContainerToChild(container, child, align = 'upper') {
-    if (!container || !child) return;
-    const cRect = container.getBoundingClientRect();
-    const eRect = child.getBoundingClientRect();
-    const offset = align === 'top'
-      ? 12
-      : Math.max(24, Math.min(120, (cRect.height - eRect.height) / 3));
-    const dest = Math.max(0, container.scrollTop + (eRect.top - cRect.top) - offset);
-    if (Math.abs(dest - container.scrollTop) > 1400) {
-      container.scrollTop = dest + (dest > container.scrollTop ? -280 : 280);
+  function scrollToRowOrCard(rowId, cardIdx) {
+    const box = document.getElementById('ed-rows-scroll');
+    if (!box) return;
+    let targetEl = null;
+    if (cardIdx !== undefined && cardIdx !== null) {
+      targetEl = box.querySelector(`article.ed-card[data-card-idx="${cardIdx}"]`);
     }
-    container.scrollTo({ top: dest, behavior: 'smooth' });
+    if (!targetEl && rowId) {
+      targetEl = document.getElementById('ed-row-' + rowId);
+    }
+    if (!targetEl) return;
+    // Account for 40px sticky .ed-grid-hd header + 12px breathing room = 52px
+    const bRect = box.getBoundingClientRect();
+    const tRect = targetEl.getBoundingClientRect();
+    const dest = Math.max(0, box.scrollTop + (tRect.top - bRect.top) - 52);
+    if (Math.abs(dest - box.scrollTop) > 1400) {
+      box.scrollTop = dest + (dest > box.scrollTop ? -280 : 280);
+    }
+    box.scrollTo({ top: dest, behavior: 'smooth' });
   }
 
   function clearPulseLater(ck) {
@@ -4227,21 +4223,12 @@ body.view-edit #edit-workbench {
     pulseTimer = setTimeout(() => {
       if (edState.pulseCardKey === ck) {
         edState.pulseCardKey = '';
-        document.querySelectorAll('#ed-cards-scroll .ed-card.is-pulse').forEach((el) => el.classList.remove('is-pulse'));
+        document.querySelectorAll('#ed-rows-scroll .ed-card.is-pulse').forEach((el) => el.classList.remove('is-pulse'));
       }
     }, 1400);
   }
 
-  function scrollLeftToLoc(locKey) {
-    if (!locKey) return;
-    edState.focusLocKey = locKey;
-    renderLeftDocPane();
-    const docBox = document.getElementById('ed-doc-scroll');
-    const el = document.getElementById('ed-blk-' + locKey);
-    scrollContainerToChild(docBox, el, 'upper');
-  }
-
-  function advanceToNextSuggestion(afterIdx, fallbackLoc) {
+  function advanceToNextSuggestion(afterIdx, fallbackRowId) {
     const pendingVisible = getVisibleCards().filter((c) => !c.isNeg && !edState.decisions[c.key]);
     const nextCard = pendingVisible.find((c) => c.idx > afterIdx)
       || pendingVisible[0]
@@ -4249,21 +4236,15 @@ body.view-edit #edit-workbench {
       || ALL_CARDS.find((c) => !c.isNeg && !edState.decisions[c.key])
       || null;
 
-    const targetLoc = nextCard ? nextCard.locKey : (fallbackLoc || '');
-    edState.focusLocKey = targetLoc;
+    edState.focusRowId = nextCard ? nextCard.rowId : (fallbackRowId || '');
     edState.pulseCardKey = nextCard ? nextCard.key : '';
     renderWorkbench();
 
-    if (targetLoc) {
-      const docBox = document.getElementById('ed-doc-scroll');
-      const blkEl = document.getElementById('ed-blk-' + targetLoc);
-      scrollContainerToChild(docBox, blkEl, 'upper');
-    }
     if (nextCard) {
-      const listBox = document.getElementById('ed-cards-scroll');
-      const nextEl = listBox ? listBox.querySelector(`article.ed-card[data-card-idx="${nextCard.idx}"]`) : null;
-      scrollContainerToChild(listBox, nextEl, 'top');
+      scrollToRowOrCard(nextCard.rowId, nextCard.idx);
       clearPulseLater(nextCard.key);
+    } else if (edState.focusRowId) {
+      scrollToRowOrCard(edState.focusRowId, null);
     }
   }
 
@@ -4313,50 +4294,10 @@ body.view-edit #edit-workbench {
       right.className = 'ed-toolbar-right';
       right.id = 'ed-toolbar-right';
       right.innerHTML = `<span class="ed-save-hint" id="ed-save-hint"></span>`
+        + `<button type="button" class="ed-btn ed-btn-sm" id="ed-batch-b0" style="display:none">采用高确信</button>`
         + `<button type="button" class="ed-btn ed-btn-primary" id="ed-export-btn">导出套模板定稿</button>`;
       toolbar.appendChild(right);
       document.getElementById('ed-export-btn').addEventListener('click', doExportTemplate);
-    }
-
-    if (!document.getElementById('ed-banner')) {
-      const banner = document.createElement('div');
-      banner.id = 'ed-banner';
-      banner.className = 'ed-banner';
-      toolbar.insertAdjacentElement('afterend', banner);
-    }
-
-    if (!document.getElementById('edit-workbench')) {
-      const wb = document.createElement('section');
-      wb.id = 'edit-workbench';
-      wb.setAttribute('aria-label', '校对编辑工作台');
-      wb.innerHTML = `
-        <div class="ed-pane" id="ed-doc-pane">
-          <div class="ed-pane-hd ed-doc-hd">
-            <div class="ed-doc-hd-col"><span class="ed-pane-title">原文</span></div>
-            <div class="ed-doc-hd-col">
-              <span class="ed-pane-title">译文</span>
-              <label class="ed-chk-lbl"><input type="checkbox" class="ed-chk" id="ed-only-issues"><span>只看有建议段落</span></label>
-            </div>
-          </div>
-          <div class="ed-doc-scroll" id="ed-doc-scroll"></div>
-        </div>
-        <div class="ed-pane" id="ed-cards-pane">
-          <div class="ed-pane-hd">
-            <div class="ed-pane-title">校对建议 <span class="ed-save-hint" id="ed-done-stat"></span></div>
-            <div class="ed-pane-controls">
-              <button type="button" class="ed-btn ed-btn-sm" id="ed-batch-b0" style="display:none">采用高确信</button>
-            </div>
-          </div>
-          <div class="ed-summary-box" id="ed-summary-box"></div>
-          <div class="ed-cards-scroll" id="ed-cards-scroll"></div>
-        </div>`;
-      main.appendChild(wb);
-
-      document.getElementById('ed-only-issues').addEventListener('change', (e) => {
-        edState.onlyIssues = Boolean(e.target.checked);
-        renderLeftDocPane();
-      });
-
       document.getElementById('ed-batch-b0').addEventListener('click', () => {
         let added = 0;
         ALL_CARDS.forEach((c) => {
@@ -4373,6 +4314,23 @@ body.view-edit #edit-workbench {
       });
     }
 
+    if (!document.getElementById('ed-banner')) {
+      const banner = document.createElement('div');
+      banner.id = 'ed-banner';
+      banner.className = 'ed-banner';
+      toolbar.insertAdjacentElement('afterend', banner);
+    }
+
+    if (!document.getElementById('edit-workbench')) {
+      const wb = document.createElement('section');
+      wb.id = 'edit-workbench';
+      wb.setAttribute('aria-label', '校对编辑工作台');
+      wb.innerHTML = `
+        <div class="ed-subbar" id="ed-subbar"></div>
+        <div class="ed-rows-scroll" id="ed-rows-scroll"></div>`;
+      main.appendChild(wb);
+    }
+
     const origSetView = window.setView;
     window.setView = function (v) {
       const isEdit = (v === 'edit');
@@ -4385,15 +4343,14 @@ body.view-edit #edit-workbench {
         const tt = document.getElementById('tab-table');
         if (tl) tl.classList.remove('on');
         if (tt) tt.classList.remove('on');
-        if (!edState.focusLocKey) {
-          const firstPending = getVisibleCards().find((c) => !c.isNeg && !edState.decisions[c.key]);
-          if (firstPending) edState.focusLocKey = firstPending.locKey;
+        let firstPending = null;
+        if (!edState.focusRowId) {
+          firstPending = getVisibleCards().find((c) => !c.isNeg && !edState.decisions[c.key]);
+          if (firstPending) edState.focusRowId = firstPending.rowId;
         }
         renderWorkbench();
-        if (edState.focusLocKey) {
-          const docBox = document.getElementById('ed-doc-scroll');
-          const blkEl = document.getElementById('ed-blk-' + edState.focusLocKey);
-          scrollContainerToChild(docBox, blkEl, 'upper');
+        if (firstPending) {
+          scrollToRowOrCard(firstPending.rowId, firstPending.idx);
         }
         portalCall('layout', { editMode: true }).catch(() => {});
       } else {
@@ -4403,9 +4360,15 @@ body.view-edit #edit-workbench {
     };
 
     document.addEventListener('change', (ev) => {
+      if (ev.target && ev.target.id === 'ed-only-issues') {
+        edState.onlyIssues = Boolean(ev.target.checked);
+        renderAlignedRows();
+        return;
+      }
       if (ev.target && ev.target.id === 'ed-tier-select') {
         edState.tierFilter = ev.target.value || '';
-        renderRightCardsPane();
+        renderSubbar();
+        renderAlignedRows();
       }
     });
 
@@ -4414,16 +4377,14 @@ body.view-edit #edit-workbench {
       if (jumpSpan) {
         const ck = jumpSpan.getAttribute('data-jump-card');
         if (ck) {
-          edState.tierFilter = '';
-          if (edState.scope !== 'all' && edState.scope !== 'live' && edState.scope !== 'pending') {
-            edState.scope = 'live';
+          const cardObj = ALL_CARDS.find((c) => c.key === ck);
+          if (cardObj) {
+            edState.pulseCardKey = ck;
+            edState.focusRowId = cardObj.rowId;
+            renderAlignedRows();
+            scrollToRowOrCard(cardObj.rowId, cardObj.idx);
+            clearPulseLater(ck);
           }
-          edState.pulseCardKey = ck;
-          renderRightCardsPane();
-          const listBox = document.getElementById('ed-cards-scroll');
-          const cardEl = [...document.querySelectorAll('#ed-cards-scroll [data-card-key]')].find((x) => x.getAttribute('data-card-key') === ck);
-          scrollContainerToChild(listBox, cardEl, 'top');
-          clearPulseLater(ck);
         }
         return;
       }
@@ -4432,7 +4393,8 @@ body.view-edit #edit-workbench {
       if (sBtn) {
         edState.scope = sBtn.getAttribute('data-ed-scope') || 'live';
         edState.tierFilter = '';
-        renderRightCardsPane();
+        renderSubbar();
+        renderAlignedRows();
         return;
       }
 
@@ -4441,27 +4403,24 @@ body.view-edit #edit-workbench {
       const act = actEl.getAttribute('data-ed-act');
       const key = actEl.getAttribute('data-key') || '';
       const loc = actEl.getAttribute('data-loc') || '';
+      const rowId = actEl.getAttribute('data-row') || (loc ? `main:${loc}` : '');
       const idx = Number(actEl.getAttribute('data-idx') || '0');
 
       if (act === 'close-banner') {
         showBanner('', '');
         return;
       }
-      if (act === 'jump-loc') {
-        scrollLeftToLoc(loc);
-        return;
-      }
       if (act === 'adopt' && key) {
         edState.decisions[key] = 'adopted';
         edState.editingCardKey = '';
-        advanceToNextSuggestion(idx, loc);
+        advanceToNextSuggestion(idx, rowId);
         scheduleSave();
         return;
       }
       if (act === 'dismiss' && key) {
         edState.decisions[key] = 'dismissed';
         edState.editingCardKey = '';
-        advanceToNextSuggestion(idx, loc);
+        advanceToNextSuggestion(idx, rowId);
         scheduleSave();
         return;
       }
@@ -4475,18 +4434,18 @@ body.view-edit #edit-workbench {
       if (act === 'toggle-peek' && key) {
         if (edState.peeked.has(key)) edState.peeked.delete(key);
         else edState.peeked.add(key);
-        renderRightCardsPane();
+        renderAlignedRows();
         return;
       }
       if (act === 'open-card-edit' && key) {
         edState.editingCardKey = key;
-        renderRightCardsPane();
+        renderAlignedRows();
         document.getElementById('ed-card-ta')?.focus();
         return;
       }
       if (act === 'cancel-card-edit') {
         edState.editingCardKey = '';
-        renderRightCardsPane();
+        renderAlignedRows();
         return;
       }
       if (act === 'save-card-edit' && key) {
@@ -4495,23 +4454,21 @@ body.view-edit #edit-workbench {
         edState.customTexts[key] = val;
         edState.decisions[key] = 'adopted';
         edState.editingCardKey = '';
-        advanceToNextSuggestion(idx, loc);
+        advanceToNextSuggestion(idx, rowId);
         scheduleSave();
         return;
       }
       if ((act === 'edit-para' || act === 'edit-para-from-card') && loc) {
-        edState.editingParaKey = loc;
-        edState.focusLocKey = loc;
-        renderLeftDocPane();
-        const docBox = document.getElementById('ed-doc-scroll');
-        const blkEl = document.getElementById('ed-blk-' + loc);
-        scrollContainerToChild(docBox, blkEl, 'upper');
+        edState.editingParaKey = rowId;
+        edState.focusRowId = rowId;
+        renderAlignedRows();
+        scrollToRowOrCard(rowId, null);
         document.getElementById('ed-para-ta')?.focus();
         return;
       }
       if (act === 'cancel-para') {
         edState.editingParaKey = '';
-        renderLeftDocPane();
+        renderAlignedRows();
         return;
       }
       if (act === 'save-para' && loc) {
@@ -4519,7 +4476,7 @@ body.view-edit #edit-workbench {
         if (ta) {
           edState.paraOverrides[loc] = ta.value;
           edState.editingParaKey = '';
-          renderLeftDocPane();
+          renderAlignedRows();
           scheduleSave();
         }
         return;
@@ -4527,7 +4484,7 @@ body.view-edit #edit-workbench {
       if (act === 'reset-para' && loc) {
         delete edState.paraOverrides[loc];
         edState.editingParaKey = '';
-        renderLeftDocPane();
+        renderAlignedRows();
         scheduleSave();
       }
     });
