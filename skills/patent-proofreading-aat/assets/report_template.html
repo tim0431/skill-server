@@ -2820,51 +2820,42 @@ body.view-edit #edit-workbench {
 .ed-col-trg {
   position: relative;
 }
-.ed-trg-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  min-height: 24px;
-}
-.ed-trg-badges {
+.ed-tail-tag {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-.ed-loc-inline {
+  gap: 4px;
+  height: 20px;
+  padding: 0 8px;
+  margin-left: 8px;
+  border-radius: 999px;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--pt-muted);
-  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 500;
+  line-height: 1;
+  vertical-align: text-bottom;
+  white-space: nowrap;
+  user-select: none;
+  background: var(--st-ok-bg);
+  color: var(--st-ok-fg);
+}
+.ed-tail-tag svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
 }
 .ed-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
+  height: 22px;
   padding: 0 8px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.2;
 }
-.ed-status-pill svg {
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-}
 .ed-status-pill.is-adopted {
   background: var(--st-ok-bg);
   color: var(--st-ok-fg);
-}
-.ed-status-pill.is-pending {
-  background: var(--pt-tint);
-  border: 1px solid var(--pt-line);
-  color: var(--pt-muted);
 }
 
 /* Floating hover edit trigger on clean paragraphs (zero button clutter at rest) */
@@ -3795,9 +3786,6 @@ body.view-edit #edit-workbench {
       const activeIssues = liveCards.map((c) => c.issue);
       const srcHtml = (typeof segHtml === 'function') ? segHtml(blk.origSrc, activeIssues, 'orig') : escapeHtml(blk.origSrc || '（空）');
 
-      const hasStatus = adoptedCount > 0 || hasManualOverride || pendingCount > 0;
-      const needsLocLabel = !textAlreadyHasLoc(finalTrans, blk.num, blk.kind);
-
       let rightColHtml = '';
       if (edState.editingParaKey === blk.locKey) {
         rightColHtml = `<div class="ed-para-editor">`
@@ -3807,32 +3795,18 @@ body.view-edit #edit-workbench {
           + `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="cancel-para">取消</button>`
           + (hasManualOverride ? `<button type="button" class="ed-btn ed-btn-sm" data-ed-act="reset-para" data-loc="${escapeHtml(blk.locKey)}">恢复自动译文</button>` : '')
           + `</div></div>`;
-      } else if (hasStatus) {
-        let badges = '';
-        if (needsLocLabel) {
-          badges += `<span class="ed-loc-inline">${escapeHtml(blk.locLabel)}</span>`;
-        }
+      } else {
+        let tailBadge = '';
         if (adoptedCount > 0 || hasManualOverride) {
           const lbl = hasManualOverride ? '已手动修改' : `已采用 ${adoptedCount} 处`;
-          badges += `<span class="ed-status-pill is-adopted">${ICONS.checkInline}<span>${escapeHtml(lbl)}</span></span>`;
+          tailBadge = `<span class="ed-tail-tag">${ICONS.checkInline}<span>${escapeHtml(lbl)}</span></span>`;
         }
-        if (pendingCount > 0) {
-          badges += `<span class="ed-status-pill is-pending">待处理 ${pendingCount} 处</span>`;
-        }
-        rightColHtml = `<div class="ed-trg-top">`
-          + `<div class="ed-trg-badges">${badges}</div>`
-          + `<button type="button" class="ed-btn ed-btn-ghost" data-ed-act="edit-para" data-loc="${escapeHtml(blk.locKey)}">${ICONS.edit}<span>编辑</span></button>`
-          + `</div>`
-          + `<div>${renderLiveTranslationHtml(blk, finalTrans)}</div>`;
-      } else {
-        const locPrefix = needsLocLabel && blk.kind === 'claim' ? '' : '';
         rightColHtml = `<button type="button" class="ed-btn ed-hover-edit" data-ed-act="edit-para" data-loc="${escapeHtml(blk.locKey)}">${ICONS.edit}<span>编辑</span></button>`
-          + locPrefix
-          + renderLiveTranslationHtml(blk, finalTrans);
+          + `<div class="ed-trg-text">${renderLiveTranslationHtml(blk, finalTrans)}${tailBadge}</div>`;
       }
 
       html += `<div class="ed-pair${focusCls}" id="ed-blk-${escapeHtml(blk.locKey)}" data-loc="${escapeHtml(blk.locKey)}">`
-        + `<div class="ed-pair-grid"><div class="ed-col-src">${srcHtml}</div><div class="ed-col-trg">${rightColHtml}</div></div>`
+        + `<div class="ed-pair-grid"><div class="ed-col-src"><div class="ed-src-text">${srcHtml}</div></div><div class="ed-col-trg">${rightColHtml}</div></div>`
         + `</div>`;
     });
 
