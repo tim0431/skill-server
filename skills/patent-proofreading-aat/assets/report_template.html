@@ -4214,8 +4214,11 @@ body.view-edit #edit-workbench {
     const offset = align === 'top'
       ? 12
       : Math.max(24, Math.min(120, (cRect.height - eRect.height) / 3));
-    const targetTop = container.scrollTop + (eRect.top - cRect.top) - offset;
-    container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+    const dest = Math.max(0, container.scrollTop + (eRect.top - cRect.top) - offset);
+    if (Math.abs(dest - container.scrollTop) > 1400) {
+      container.scrollTop = dest + (dest > container.scrollTop ? -280 : 280);
+    }
+    container.scrollTo({ top: dest, behavior: 'smooth' });
   }
 
   function clearPulseLater(ck) {
