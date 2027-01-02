@@ -3314,6 +3314,15 @@ body.view-edit #edit-workbench {
   border-top: 1px solid var(--pt-line);
 }
 
+.ed-group-sep {
+  padding: 8px 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--pt-muted);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
 .ed-empty {
   padding: 24px 16px;
   text-align: center;
@@ -3626,6 +3635,15 @@ body.view-edit #edit-workbench {
         });
       }
     });
+
+    // Keep all original-text issues (原文相关问题) at the end after translation suggestions,
+    // and excluded items (复核已排除) after those, preserving document order within each group.
+    ALL_CARDS.sort((a, b) => {
+      const rank = (c) => (c.isNeg ? 2 : (c.isOrig ? 1 : 0));
+      const d = rank(a) - rank(b);
+      return d !== 0 ? d : (a.idx - b.idx);
+    });
+    ALL_CARDS.forEach((c, i) => { c.idx = i; });
   }
 
   function effectiveCardNewText(card) {
@@ -3879,6 +3897,16 @@ body.view-edit #edit-workbench {
     return `<div class="ed-diff-group">${rows}</div>`;
   }
 
+  function getVisibleCards() {
+    return ALL_CARDS.filter((card) => {
+      if (edState.tierFilter) return card.slug === edState.tierFilter;
+      const dec = edState.decisions[card.key];
+      if (edState.scope === 'pending') return !card.isNeg && !dec;
+      if (edState.scope === 'live') return !card.isNeg;
+      return true;
+    });
+  }
+
   function renderRightCardsPane() {
     const counts = computeCounts();
     const doneN = counts.adopted + counts.dismissed;
@@ -3941,20 +3969,23 @@ body.view-edit #edit-workbench {
     if (!listBox) return;
     const prevTop = listBox.scrollTop;
 
-    const visibleCards = ALL_CARDS.filter((card) => {
-      if (edState.tierFilter) return card.slug === edState.tierFilter;
-      const dec = edState.decisions[card.key];
-      if (edState.scope === 'pending') return !card.isNeg && !dec;
-      if (edState.scope === 'live') return !card.isNeg;
-      return true;
-    });
+    const visibleCards = getVisibleCards();
 
     if (!visibleCards.length) {
       listBox.innerHTML = `<div class="ed-empty">${edState.scope === 'pending' && !edState.tierFilter ? '待处理建议已全部核对完，可点击右上角「导出套模板定稿」。' : '当前筛选下没有建议。'}</div>`;
       return;
     }
 
+    let shownOrigSep = false;
+    const hasNonOrigVisible = !edState.tierFilter && visibleCards.some((c) => !c.isOrig && !c.isNeg);
+    const origVisibleCount = visibleCards.filter((c) => c.isOrig && !c.isNeg).length;
+
     const cardsHtml = visibleCards.map((card) => {
+      let sepHtml = '';
+      if (!shownOrigSep && hasNonOrigVisible && card.isOrig && !card.isNeg) {
+        shownOrigSep = true;
+        sepHtml = `<div class="ed-group-sep">原文待核实（${origVisibleCount}）</div>`;
+      }
       const dec = edState.decisions[card.key];
       const iss = card.issue;
       const peek = edState.peeked.has(card.key);
@@ -3962,7 +3993,7 @@ body.view-edit #edit-workbench {
       if (dec === 'adopted' || dec === 'dismissed') {
         const isAd = dec === 'adopted';
         const openCls = peek ? ' is-open' : '';
-        return `<div class="ed-bar-collapsed${isAd ? ' is-adopted' : ''}${openCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
+        return sepHtml + `<div class="ed-bar-collapsed${isAd ? ' is-adopted' : ''}${openCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
           + `<div class="ed-bar-hd">`
           + `<div class="ed-bar-info" data-ed-act="toggle-peek" data-key="${escapeHtml(card.key)}" title="展开或收起详情">`
           + `<span class="ed-bar-icon">${isAd ? ICONS.check : ICONS.skip}</span>`
@@ -4011,7 +4042,7 @@ body.view-edit #edit-workbench {
           + `<button type="button" class="ed-btn ed-btn-sm ed-btn-primary" data-ed-act="open-card-edit" data-key="${escapeHtml(card.key)}">改字并采用</button>`;
       }
 
-      return `<article class="ed-card${pulseCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
+      return sepHtml + `<article class="ed-card${pulseCls}" data-card-key="${escapeHtml(card.key)}" data-card-idx="${card.idx}">`
         + `<div class="ed-card-hd">`
         + `<div class="ed-card-meta">`
         + `<span class="ed-card-loc">${escapeHtml(card.locLabel)}</span>`
@@ -4038,20 +4069,62 @@ body.view-edit #edit-workbench {
     renderRightCardsPane();
   }
 
+  let pulseTimer = null;
+  function scrollContainerToChild(container, child, align = 'upper') {
+    if (!container || !child) return;
+    const cRect = container.getBoundingClientRect();
+    const eRect = child.getBoundingClientRect();
+    const offset = align === 'top'
+      ? 12
+      : Math.max(24, Math.min(120, (cRect.height - eRect.height) / 3));
+    const targetTop = container.scrollTop + (eRect.top - cRect.top) - offset;
+    container.scrollTo({ top: Math.max(0, targetTop), behavior: 'smooth' });
+  }
+
+  function clearPulseLater(ck) {
+    clearTimeout(pulseTimer);
+    if (!ck) return;
+    pulseTimer = setTimeout(() => {
+      if (edState.pulseCardKey === ck) {
+        edState.pulseCardKey = '';
+        document.querySelectorAll('#ed-cards-scroll .ed-card.is-pulse').forEach((el) => el.classList.remove('is-pulse'));
+      }
+    }, 1400);
+  }
+
   function scrollLeftToLoc(locKey) {
     if (!locKey) return;
     edState.focusLocKey = locKey;
     renderLeftDocPane();
+    const docBox = document.getElementById('ed-doc-scroll');
     const el = document.getElementById('ed-blk-' + locKey);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    scrollContainerToChild(docBox, el, 'upper');
   }
 
-  function scrollRightToNextPending(afterIdx) {
-    const listBox = document.getElementById('ed-cards-scroll');
-    if (!listBox) return;
-    const nextEl = [...listBox.querySelectorAll('article.ed-card[data-card-idx]')]
-      .find((el) => Number(el.dataset.cardIdx) > afterIdx);
-    if (nextEl) nextEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  function advanceToNextSuggestion(afterIdx, fallbackLoc) {
+    const pendingVisible = getVisibleCards().filter((c) => !c.isNeg && !edState.decisions[c.key]);
+    const nextCard = pendingVisible.find((c) => c.idx > afterIdx)
+      || pendingVisible[0]
+      || ALL_CARDS.find((c) => !c.isNeg && !edState.decisions[c.key] && c.idx > afterIdx)
+      || ALL_CARDS.find((c) => !c.isNeg && !edState.decisions[c.key])
+      || null;
+
+    const targetLoc = nextCard ? nextCard.locKey : (fallbackLoc || '');
+    edState.focusLocKey = targetLoc;
+    edState.pulseCardKey = nextCard ? nextCard.key : '';
+    renderWorkbench();
+
+    if (targetLoc) {
+      const docBox = document.getElementById('ed-doc-scroll');
+      const blkEl = document.getElementById('ed-blk-' + targetLoc);
+      scrollContainerToChild(docBox, blkEl, 'upper');
+    }
+    if (nextCard) {
+      const listBox = document.getElementById('ed-cards-scroll');
+      const nextEl = listBox ? listBox.querySelector(`article.ed-card[data-card-idx="${nextCard.idx}"]`) : null;
+      scrollContainerToChild(listBox, nextEl, 'top');
+      clearPulseLater(nextCard.key);
+    }
   }
 
   async function doExportTemplate() {
@@ -4172,7 +4245,16 @@ body.view-edit #edit-workbench {
         const tt = document.getElementById('tab-table');
         if (tl) tl.classList.remove('on');
         if (tt) tt.classList.remove('on');
+        if (!edState.focusLocKey) {
+          const firstPending = getVisibleCards().find((c) => !c.isNeg && !edState.decisions[c.key]);
+          if (firstPending) edState.focusLocKey = firstPending.locKey;
+        }
         renderWorkbench();
+        if (edState.focusLocKey) {
+          const docBox = document.getElementById('ed-doc-scroll');
+          const blkEl = document.getElementById('ed-blk-' + edState.focusLocKey);
+          scrollContainerToChild(docBox, blkEl, 'upper');
+        }
         portalCall('layout', { editMode: true }).catch(() => {});
       } else {
         if (typeof origSetView === 'function') origSetView(v);
@@ -4198,9 +4280,10 @@ body.view-edit #edit-workbench {
           }
           edState.pulseCardKey = ck;
           renderRightCardsPane();
+          const listBox = document.getElementById('ed-cards-scroll');
           const cardEl = [...document.querySelectorAll('#ed-cards-scroll [data-card-key]')].find((x) => x.getAttribute('data-card-key') === ck);
-          if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          setTimeout(() => { if (edState.pulseCardKey === ck) { edState.pulseCardKey = ''; renderRightCardsPane(); } }, 1800);
+          scrollContainerToChild(listBox, cardEl, 'top');
+          clearPulseLater(ck);
         }
         return;
       }
@@ -4231,19 +4314,14 @@ body.view-edit #edit-workbench {
       if (act === 'adopt' && key) {
         edState.decisions[key] = 'adopted';
         edState.editingCardKey = '';
-        edState.focusLocKey = loc;
-        renderWorkbench();
-        scrollLeftToLoc(loc);
-        scrollRightToNextPending(idx);
+        advanceToNextSuggestion(idx, loc);
         scheduleSave();
         return;
       }
       if (act === 'dismiss' && key) {
         edState.decisions[key] = 'dismissed';
         edState.editingCardKey = '';
-        renderRightCardsPane();
-        renderLeftDocPane();
-        scrollRightToNextPending(idx);
+        advanceToNextSuggestion(idx, loc);
         scheduleSave();
         return;
       }
@@ -4277,10 +4355,7 @@ body.view-edit #edit-workbench {
         edState.customTexts[key] = val;
         edState.decisions[key] = 'adopted';
         edState.editingCardKey = '';
-        edState.focusLocKey = loc;
-        renderWorkbench();
-        scrollLeftToLoc(loc);
-        scrollRightToNextPending(idx);
+        advanceToNextSuggestion(idx, loc);
         scheduleSave();
         return;
       }
@@ -4288,8 +4363,9 @@ body.view-edit #edit-workbench {
         edState.editingParaKey = loc;
         edState.focusLocKey = loc;
         renderLeftDocPane();
+        const docBox = document.getElementById('ed-doc-scroll');
         const blkEl = document.getElementById('ed-blk-' + loc);
-        if (blkEl) blkEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        scrollContainerToChild(docBox, blkEl, 'upper');
         document.getElementById('ed-para-ta')?.focus();
         return;
       }
