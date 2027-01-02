@@ -609,8 +609,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not u or u["role"] != "admin":
                     return self._err(403, "需要管理员权限")
                 import key_balance
+                from urllib.parse import parse_qs as _pqs, urlsplit as _us
                 try:
-                    days = int((qs.get("days") or ["7"])[0])
+                    days = int((_pqs(_us(self.path).query).get("days") or ["7"])[0])
                 except (TypeError, ValueError):
                     days = 7
                 return self._json(key_balance.history(days=days))
