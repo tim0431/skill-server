@@ -182,6 +182,91 @@ class TestProofreadEditor(unittest.TestCase):
         term_items = [m for m in mem_items if m["kind"] == "term"]
         self.assertTrue(any(m["source"] == "とする" and m["target"] == "形成" for m in term_items))
 
+    def test_global_replaces_compose_with_cards_and_scopes(self):
+        review_data = {
+            "case_no": "236001",
+            "sections": [
+                {
+                    "id": "spec",
+                    "title": "说明书校对",
+                    "paragraphs": [
+                        {
+                            "para_no": 1,
+                            "original": "【0001】…",
+                            "translation": "【0001】本公开涉及包含Si₃N₄绝缘膜的成为发泡成型品的半导体存储装置。",
+                            "issues": [
+                                {
+                                    "issue_id": "SP001",
+                                    "type": "术语漂移",
+                                    "bucket_title": "高影响 · 高确信",
+                                    "trans_text": "成为发泡成型品",
+                                    "replacements": [{"old": "成为", "new": "形成"}],
+                                }
+                            ],
+                        },
+                        {
+                            "para_no": 24,
+                            "original": "【0024】…",
+                            "translation": "【0024】垂直扫描电路323向像素信号处理电路325输出电压信号。",
+                            "issues": [],
+                        },
+                    ],
+                },
+                {
+                    "id": "claims",
+                    "title": "权利要求书校对",
+                    "claims": [
+                        {
+                            "claim_no": 1,
+                            "text": "1. …",
+                            "translation": "1. 一种半导体存储装置，包括照射第一所述光脉冲的光源。",
+                            "issues": [],
+                        }
+                    ],
+                },
+            ],
+        }
+        state = {
+            "decisions": {"id:SP001": "adopted"},
+            "custom_texts": {},
+            "para_overrides": {},
+            "global_replaces": [
+                {"find": "半导体存储装置", "replace": "半导体存储器", "scope": "all"},
+                {"find": "电压信号", "replace": "检测电压信号", "scope": "spec"},
+                {"find": "光源", "replace": "激光光源", "scope": "claim"},
+            ],
+        }
+        mod_blocks, adopted_recs = pe.apply_decisions_to_review_data(review_data, state)
+        by_key = {b["loc_key"]: b["final_trans"] for b in mod_blocks}
+        self.assertIn("形成发泡成型品的半导体存储器", by_key["spec:1"])
+        self.assertIn("输出检测电压信号", by_key["spec:24"])
+        self.assertIn("一种半导体存储器，包括照射第一所述光脉冲的激光光源", by_key["claim:1"])
+
+        mem_items = pe.extract_memory_items_from_adopted(
+            adopted_recs, mod_blocks, has_case=True, feedback_mod=None, global_replaces=state["global_replaces"]
+        )
+        self.assertTrue(any("「半导体存储装置」统一改为「半导体存储器」" in m.get("text", "") for m in mem_items))
+
+        # Also test DOCX patching with dense adjacent terms + title/abstract + superstring replacement ("装置" -> "微型装置")
+        with tempfile.TemporaryDirectory() as td:
+            src_docx = pathlib.Path(td) / "src.docx"
+            dst_docx = pathlib.Path(td) / "dst.docx"
+            _build_rich_docx(src_docx)
+            gr_super = [
+                {"find": "半导体存储装置", "replace": "半导体存储器", "scope": "all"},
+                {"find": "电路", "replace": "控制电路", "scope": "spec"},
+            ]
+            pe.patch_docx_preserving_runs(src_docx, dst_docx, mod_blocks, global_replaces=gr_super)
+            with zipfile.ZipFile(dst_docx, "r") as zf:
+                xml_out = zf.read("word/document.xml").decode("utf-8")
+            root = ET.fromstring(xml_out)
+            full_plain = "\n".join(pe._build_p_views(p)[0] for p in root.iter(f"{pe._W}p"))
+            full_subsup = "\n".join(pe._build_p_views(p)[2] for p in root.iter(f"{pe._W}p"))
+            self.assertNotIn("半导体存储装置", full_plain)  # replaced even in [发明名称] and 摘要!
+            self.assertIn("[发明名称]半导体存储器", full_plain)
+            self.assertIn("垂直扫描控制电路323向像素信号处理控制电路325", full_plain)
+            self.assertIn("Si₃N₄", full_subsup)
+
 
 if __name__ == "__main__":
     unittest.main()
